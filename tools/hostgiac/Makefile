@@ -1,5 +1,5 @@
 # Host (x86-64 Linux) build of KhiCAS's giac with AddressSanitizer + LeakSanitizer.
-# Driven by build.sh: T = prepared source tree (repo copy + host.patch [+ fix.patch]),
+# Driven by build.sh: T = prepared source tree (repo copy + host.patch),
 # OBJ = object directory, EXE = executable. tommath is compiled from the repo, unchanged.
 HG := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 REPO := $(abspath $(HG)/../..)

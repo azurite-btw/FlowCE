@@ -13,39 +13,24 @@
   <img src="https://img.shields.io/badge/engine-Giac-555" alt="Engine: Giac">
 </p>
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/flowce_steps.gif" alt="FlowCE: an antiderivative from the calculus menu, then enter for its steps: integration by parts, down to the answer"></td>
-    <td width="50%"><img src="docs/khicasflow.gif" alt="KhiCAS + Flow: its start screen, an integral from KhiCAS's calculus list typed in 2D over its text, a factorization, KhiCAS's algebra list, the spreadsheet"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>FlowCE</b>: exact answers, and every step to get there</td>
-    <td align="center"><b>KhiCAS + Flow</b>: KhiCAS as Bernard Parisse made it, in FlowCE's look</td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/flowce_steps.gif" alt="FlowCE: an antiderivative from the calculus menu, then enter for its steps: integration by parts, down to the answer"><br>
+  Exact answers, and every step to get there
+</p>
 
-Two apps for the TI-84 Plus CE, from one codebase:
+FlowCE is a computer algebra system for the TI-84 Plus CE, built for Calc 1 and Calc 2. It gives
+exact answers (`π²/6`, not `1.64493`), the decimal value right under them, and after an answer
+`enter` shows how to get it, step by step, the way a worked example in your textbook does.
 
-- **FlowCE** is a computer algebra system built for Calc 1 and Calc 2. It gives exact answers
-  (`π²/6`, not `1.64493`), the decimal value right under them, and after an answer `enter` shows
-  how to get it, step by step, the way a worked example in your textbook does.
-- **KhiCAS + Flow** is Bernard Parisse's KhiCAS as he arranged it: his menus, keys and catalog,
-  the 2D editor with the line as typed under it, the spreadsheet, programs and their debugger,
-  drawn in FlowCE's look and at its speed. For KhiCAS users and for writing programs.
-
-**[Install from the FlowCE page](https://tommyb3ll.github.io/FlowCE/)**: plug in the calculator,
-pick one, click Install, and follow the short calculator prompts.
+This is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE), made faster, with only
+FlowCE itself: KhiCAS + Flow and the web installer stay in the original.
 
 ## What's new
 
 - **This fork, branch `speed`:** faster answers, steps, analyze, graphs, menus and history. What changed, by how much, and what is still slow: [docs/speed.md](docs/speed.md).
 - **3.0:** choose what's in it when you install from the [web page](https://tommyb3ll.github.io/FlowCE/#install): *Series and sequences* (power series and their interval of convergence, Taylor series in sigma notation, sequences typed as aₙ or by a recurrence, the convergence tests in more detail; without it, sums keep 2.4's steps), *Vectors, lines and curves* (products, projections, lines in space, tangent lines, arc length, r(t), as forms with steps), *Statistics and probability*, *Differential equations*, as many as the calculator holds (`FlowCE.b84` has statistics and differential equations, as 2.4). Also [factoring steps](#factoring-step-by-step) with several variables, grouping and special patterns; complex solutions when an equation has no real one (x²+9=0: x = 3i, x = −3i); arccos of a decimal fixed; numbers in E notation past 10³⁸ worked out exactly; `mode` → Degrees; *more* → Quit.
-- **KhiCAS + Flow 1.3:** the periodic table's names spelled right (Iodine, Thallium...) and Moscovium's symbol Mc, arccos of a decimal fixed, backspace after `]` steps into the list.
 - **2.4:** logs with any base: `math`, `0` (or `log`, the number, a comma, the base) draws log₂(8) as textbooks write it, with exact answers (log₄ 8 is 3/2) and steps for log equations; algebra's steps show for problems typed with `^` or `x²` (they did not); the TI-83 Premium CE's trig key offers all six functions.
 - **2.3:** the normal line and the osculating circle on the graph screen, the TI-83 Premium CE's own keys (trig, résol, frac), a start screen that flows into the app, and the installer's leftover files deleted at the first start (256 KB of archive back).
-- **KhiCAS + Flow 1.2:** the graph shows the slope m and the radius R (`X,T,θ,n`: the full equation), the Config in khicasce's order, the TI-83 Premium CE's trig key offers sin, cos, tan and their inverses, faster menus.
-- **KhiCAS + Flow 1.1:** KhiCAS's 1D command line in color (`mode` → 2D history off), the normal line and the osculating circle, the TI-83 Premium CE's keys.
-- **KhiCAS + Flow 1.0** replaces FlowCE Python: Bernard Parisse's KhiCAS as he arranged it (his menus, keys, catalog, 2D editor, spreadsheet, programs and debugger), in FlowCE's look and at its speed.
 - **2.2:** themes you can tell apart on the calculator's screen, their colors picked on a TI-84 Plus CE (2.2.1: a clean start screen).
 - **2.1:** faster: menus open in about half the time, everyday problems answer 25 to 45% sooner.
 - **2.0:** steps for algebra, Calculus → Applications, a real graph screen, nine themes, and more.
@@ -110,25 +95,7 @@ To see what the binary does by hand:
 `bash tests/host/factor/render/run_render.sh <binary> <outdir>` renders a list of problems with `-V`
 (and converts to PNG when `ffmpeg` is on the PATH).
 
-## Which one?
-
-| | **FlowCE** | **KhiCAS + Flow** |
-|---|---|---|
-| Step-by-step solutions | calculus (derivatives, integrals, limits, sums, Taylor series) and algebra (equations, factoring, systems, inequalities); series tests and vectors in their packs | |
-| Graphs | the graph screen: key points, pan and zoom, conics, parametric, polar, slope fields | the graph screen; small graphs kept in the history |
-| Calculus → Applications | area, volumes, arc length, surface area, average value | |
-| Statistics and probability | data, box plots, regressions, distributions, tests (a pack) | KhiCAS's spreadsheet and statistics |
-| Packs (3.0) | Series and sequences, Vectors, lines and curves, Statistics and probability, Differential equations: as many as fit, chosen on the [web page](https://tommyb3ll.github.io/FlowCE/#install) | |
-| Menus and keys | FlowCE's | KhiCAS's, as Bernard Parisse arranged them (`mode` → Shortcuts lists them) |
-| Programs (the program editor, the debugger) | | yes, in Xcas syntax |
-| Themes | nine | Paper |
-| Download | [`FlowCE.b84`](https://tommyb3ll.github.io/FlowCE/files/FlowCE.b84) (statistics, differential equations; the others: `FlowCE-*.b84` in the release) | [`KhiCAS-Flow.b84`](https://tommyb3ll.github.io/FlowCE/files/KhiCAS-Flow.b84) |
-
-FlowCE is the one for class. KhiCAS + Flow is Bernard Parisse's KhiCAS as he made it, drawn in
-FlowCE's look and at its speed: for KhiCAS users and for programs. It replaces FlowCE Python.
-Install one at a time.
-
-## FlowCE
+## Using it
 
 After an answer, press `enter`. Each step says what it does and the rule it uses (integration by
 parts, the chain rule, L'Hôpital's rule, the quadratic formula, elimination...); a part worked
@@ -303,37 +270,12 @@ Gruvbox, Rosé Pine, Dracula).
 
 </details>
 
-## KhiCAS + Flow
-
-KhiCAS's screens, drawn in FlowCE's look: its F-key menus rise from the key as numbered lists, the
-2D editor is a panel at the bottom with the line as typed under it (the caret and a selection in
-both), the history reads like KhiCAS's, and the catalog, the spreadsheet, the periodic table and
-the program debugger keep KhiCAS's keys. `mode` → Shortcuts lists them; `mode` → *Arrows by
-character* makes left and right step through the typed line instead of the 2D; `mode` → *2D history*
-off gives KhiCAS's command line, the input and the history as text in KhiCAS's colors.
-
-| | |
-|:-:|:-:|
-| ![The 2D editor over the line as typed: an integral, its text with the caret](docs/screenshots/kh_editor.png) | ![KhiCAS's calculus list, rising from F2](docs/screenshots/kh_menu.png) |
-| the 2D editor, the line as typed under it | KhiCAS's menus, from the F-keys |
-| ![The spreadsheet: a column selected](docs/screenshots/kh_sheet.png) | ![The periodic table: oxygen](docs/screenshots/kh_periodic.png) |
-| the spreadsheet (`stat`) | the periodic table |
-
 ## Install
 
-**[The FlowCE page](https://tommyb3ll.github.io/FlowCE/#install) selects the installer for your OS.** Open it in Chrome
-or Edge with the calculator plugged in, pick FlowCE or KhiCAS + Flow, and click Install: it checks
-the calculator, erases its archive (after you agree), sends FlowCE and opens the installer. Press
-`enter` once on the calculator: it installs and restarts by itself. On Windows it needs
-[TI Connect CE](https://education.ti.com/en/products/computer-software/ti-connect-ce-sw) 6.1 or
-newer installed (for its USB driver).
-
-**OS 5.8.5:** the page selects **arTIfiCE v3** and guides you through Inequalz, **AsmHook2**,
-then **INST**. The page supplies and transfers all required files; there is nothing to download
-or select yourself. It prepares RAM and starts INST automatically, with two short calculator prompts in between.
-[TI Connect CE instructions](docs/install/os-5.8.5.md) are also available.
-OS **5.8.4.0058** still uses v2.1. The one-enter automatic finish above applies to the v2.1 path.
-Keep your current OS; upgrading is not necessary to use FlowCE.
+The original FlowCE installs from [its web page](https://tommyb3ll.github.io/FlowCE/#install).
+This fork has no release: build it (below), then send `INST` to RAM and the `AppIns` files to the
+archive, and run INST as in the steps here. OS 5.8.5 needs arTIfiCE v3:
+[instructions](docs/install/os-5.8.5.md).
 
 You need a **TI-84 Plus CE** (or TI-83 Premium CE). FlowCE fills most of the
 memory (about 2.8 MB), so installing it erases the calculator's apps and archived files: back up
@@ -347,13 +289,12 @@ rules (some tests, like the ACT, don't allow one).
 
 1. **Clear the memory:** `2nd` `+` (MEM) → `7:Reset...` → right arrow twice to **ALL** →
    `1:All Memory...` → `2:Reset`.
-2. **Send the bundle:** download [`FlowCE.b84`](https://tommyb3ll.github.io/FlowCE/files/FlowCE.b84)
-   or [`KhiCAS-Flow.b84`](https://tommyb3ll.github.io/FlowCE/files/KhiCAS-Flow.b84),
-   drag it onto the calculator in TI Connect CE and send it.
+2. **Send the bundle:** the original's [`FlowCE.b84`](https://tommyb3ll.github.io/FlowCE/files/FlowCE.b84),
+   or your own build: drag it onto the calculator in TI Connect CE and send it.
 3. **Run the installer:** `prgm` → `enter` → `enter` opens the arTIfiCE shell; `enter` starts
    INST and `enter` again installs. It counts down to 0; don't touch the calculator.
 4. At *"Success! Will now reset"*, press `enter` (a few times if the screen looks odd).
-5. **Start:** `clear`, then `apps` → **FlowCE** (KhiCAS + Flow: **KhiFlow**).
+5. **Start:** `clear`, then `apps` → **FlowCE**.
 
 | 1. Clear the memory | 3. Run the installer | 5. Start FlowCE |
 |:-:|:-:|:-:|
@@ -370,13 +311,14 @@ rules (some tests, like the ACT, don't allow one).
 
 ## Building
 
-FlowCE 2.3 builds with the [CE C/C++ toolchain](https://github.com/CE-Programming/toolchain)'s nightly
-release (2.2.4 and earlier: v15) plus `g++` and `python3`. Clone with `--recursive` (the engine is the
-`src/giac` submodule). `tools/dev/build.sh en-steps-v15-nightly` builds it in WSL from the working tree (`APPLANG=en STEPS=1`;
-`tools/dev/wsl_build_v15.sh` links the app and cuts it into the AppIns appvars installed by the
-INST program). KhiCAS + Flow builds with `tools/dev/build.sh en-khicas-v15-nightly` (`APPLANG=en KHICAS=1`).
-FlowCE Python 1.9.1 is the `v1.9.1-rc1` tag, built with CEdev v14.2 and `./mkappen`. `tools/emu/` drives the CEmu emulator for the regression tests, the screenshots and
-the GIFs above, and `tests/host/` holds host tests of the editor and the 2D layout.
+FlowCE builds on Linux with the [CE C/C++ toolchain](https://github.com/CE-Programming/toolchain)'s
+nightly release, plus `python3`. Clone with `--recursive` (the engine is the `src/giac` submodule).
+`tools/dev/build.sh` builds the working tree and prints where the result is; its first lines list the
+folders it expects. `tools/dev/wsl_build_v15.sh`, which it calls, links the app and cuts it into the
+AppIns appvars that the INST program installs. The packs (series, vectors, statistics, differential
+equations) are part of the variant's name: `en-steps-p0011-v15-nightly` has the last two.
+`tools/emu/` drives the CEmu emulator for the regression tests, `tools/hostgiac/build.sh` builds the
+PC version, and `tests/host/` holds PC tests of the editor and the 2D layout.
 
 The app must fit in 43 flash pages (at most 2,818,045 bytes); the build prints the room left.
 

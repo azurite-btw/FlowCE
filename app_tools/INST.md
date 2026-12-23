@@ -19,17 +19,11 @@ Upstream still silently returns on OS 5.8.5 before reaching the installation pro
 already supports launching on that OS through arTIfiCE v3/AsmHook2. One byte at file offset
 `0x2696` changes `cp 5` to `cp 6`, allowing 5.8.5 while retaining the rejection of 5.8.6+ in
 that gate. The TI file checksum is recomputed. The new port-unlock implementation is unchanged.
-This supersedes the old `tools/dev/patch_inst.py` patch, which removed an older OS gate entirely.
-
-The website's existing prompt/success/exit patches still match this binary exactly. Those
-patches automate installation; they do not implement the newer boot-code unlock.
 
 ## Distribution and validation
 
-`site/build.sh` uses `tools/dev/repack_installer.py` to replace only INST in downloaded release
-bundles. AppIns data, arTIfiCE and ZIP entry order stay unchanged. The website and its manual
-bundle downloads therefore use the same current installer. Historical GitHub release assets
-remain their original files. New source builds take INST from this directory.
+New builds take INST from this directory. `tools/dev/repack_installer.py` replaces only INST in an
+existing bundle: AppIns data, arTIfiCE and ZIP entry order stay unchanged.
 
 Emulator checks cover genuine OS 5.8.2.0029 and 5.8.5.0074 on boot 5.6.1.0006, both current app
 variants, and native/website-patched INST. Full installed app bytes and math/steps/reopening

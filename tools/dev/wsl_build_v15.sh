@@ -1,16 +1,14 @@
 #!/bin/bash
-# WSL side of tools/dev/build.sh for the CE toolchain v15 variants (en-v15, en-steps-v15, en-units-v15), called by
-# wsl_build.sh. Args: <windows-repo-path-in-wsl> <variant> <repo-commit> <giac-commit>
-# Toolchain: $CEDEV15 (default /home/bell/cedev15/x/CEdev); own source tree $KB/src15, so the v14.2
-# objects are not mixed in. The app is linked twice with GNU ld (the toolchain's application linker
+# Builds the app with the CE toolchain v15 or the nightly (NIGHTLY=1), called by build.sh.
+# Args: <repo> <variant> <repo-commit> <giac-commit>
+# Toolchain: $CEDEV15 (default /home/bell/cedev15/x/CEdev); own source tree $KB/src15. The app is linked twice with GNU ld (the toolchain's application linker
 # script and crt0), the second time at its final flash address, then app_tools/pack_app.py adds
-# the headers INST expects and make_segments.py cuts the AppIns, as for v14.2.
+# the headers INST expects and make_segments.py cuts the AppIns.
 set -uo pipefail
 WIN="$1"; VARIANT="$2"; SUPER="$3"; GIAC="$4"
 KB="${KB:-/home/bell/khicas-review-build}"
 CEDEV15="${CEDEV15:-/home/bell/cedev15/x/CEdev}"
-SRC="$KB/src15"; [ "${VARIANT#*tilook}" != "$VARIANT" ] && SRC="$KB/src15ti" # (objects of its own)
-[ "${VARIANT#*khicas}" != "$VARIANT" ] && SRC="$KB/src15kh"
+SRC="$KB/src15"
 OUT="$KB/out/$VARIANT"; LOG="$KB/logs"
 if [ -n "${NIGHTLY:-}" ]; then # (variant-nightly: the nightly toolchain, its own objects and outputs)
   CEDEV15="${CEDEVN:-/home/bell/cedev-nightly-20261014/CEdev}"; SRC="${SRC}n"; OUT="$OUT-nightly"
@@ -29,14 +27,10 @@ G -C "$SRC/src/giac" checkout -qf "$GIAC" || exit 1
 
 cd "$SRC"
 case "$VARIANT" in
-  en-v15) ARGS="APPLANG=en" ;;
   en-steps-v15) ARGS="APPLANG=en STEPS=1" ;;
-  en-units-v15) ARGS="APPLANG=en UNITS=1" ;;
-  en-steps-tilook-v15) ARGS="APPLANG=en STEPS=1 TILOOK=1" ;;
   en-steps-p[01][01][01][01]-v15) P=${VARIANT#en-steps-p}; ARGS="APPLANG=en STEPS=1 SERIES=${P:0:1} VECTORS=${P:1:1} STATS=${P:2:1} DIFFEQ=${P:3:1}" ;; # (3.0's packs: series, vectors, statistics, differential equations)
   en-steps-p[01][01][01][01]-i[0-9]*-v15) P=${VARIANT#en-steps-p}; I=${P#*-i}; I=${I%-v15}; B=0; [ "${I%b}" != "$I" ] && { B=1; I=${I%b}; }
     ARGS="APPLANG=en STEPS=1 SERIES=${P:0:1} VECTORS=${P:1:1} STATS=${P:2:1} DIFFEQ=${P:3:1} LTOINL=-$I BARRETT=$B" ;; # (a pack combination with less inlining at the link, -i30: -30; -i20b: and Barrett's reduction only, for it to fit)
-  en-khicas-v15) ARGS="APPLANG=en KHICAS=1"; export APP_NAME=KhiFlow APP_INFO="KhiCAS + Flow - CAS - GNU GPL" ;; # (its own name in APPS)
   *) echo "unknown variant $VARIANT"; exit 2 ;;
 esac
 if [ "$(cat obj/.variant 2>/dev/null)" != "$VARIANT" ]; then rm -rf obj bin; mkdir -p obj; echo "$VARIANT" > obj/.variant; fi

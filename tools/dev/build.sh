@@ -1,31 +1,23 @@
 #!/bin/bash
-# Build KhiCAS with CEdev v14.2 inside WSL from the CURRENT working tree:
-# uncommitted and untracked (non-ignored) files of this repo and of src/giac are included.
-#
-# How: each repo's working tree is snapshotted into a commit object (temporary index,
-# LF-normalized by git, real index/worktree untouched) stored at refs/devbuild/snapshot.
-# WSL fetches exactly that snapshot and builds it (see wsl_build.sh).
-#
-# Usage (Windows Git Bash):  tools/dev/build.sh [en|en-steps|en-units|fr|l2|en-v15|en-steps-v15|en-units-v15|en-steps-tilook-v15|en-khicas-v15]
-# (*-v15: CE toolchain v15, tools/dev/wsl_build_v15.sh)
+# Builds FlowCE on Linux from the working tree, committed or not (new files too).
+# Each repo's working tree is snapshotted into a commit at refs/devbuild/snapshot (index and branch
+# untouched) and built in $KB by wsl_build_v15.sh.
+# Usage: build.sh [variant=en-steps-p0000-v15-nightly]   Output: $KB/out/<variant>
+#   en-steps-p<series><vectors><stats><diffeq>-v15[-nightly]: the packs, each 0 or 1
+# KB: the build folder; CEDEV15, CEDEVN: the v15 and nightly toolchains
 set -euo pipefail
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-VARIANT="${1:-en}"
-
+export GIT_AUTHOR_NAME=devbuild GIT_AUTHOR_EMAIL=devbuild@localhost GIT_COMMITTER_NAME=devbuild GIT_COMMITTER_EMAIL=devbuild@localhost # (local snapshots only)
+export KB="${KB:-$HOME/Projects/flowce-bench}" CEDEV15="${CEDEV15:-$HOME/CEdev}"
+# nightly compiler and libraries with v15.0 headers: the 2026-11-22 nightly moved to libc++, which src/toolchain_compat.h does not know
+export CEDEVN="${CEDEVN:-$KB/nightly/CEdev-v15headers}"
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"; VARIANT="${1:-en-steps-p0000-v15-nightly}"
 snapshot() {
-  local dir="$1" idx tree commit
-  idx="$(mktemp -u)"   # must not exist yet: git rejects an empty index file
-  tree=$(cd "$dir" && GIT_INDEX_FILE="$idx" git read-tree HEAD && GIT_INDEX_FILE="$idx" git add -A . && GIT_INDEX_FILE="$idx" git write-tree)
+  local idx tree commit; idx=$(mktemp -u)
+  tree=$(cd "$1" && GIT_INDEX_FILE=$idx git read-tree HEAD && GIT_INDEX_FILE=$idx git add -A . && GIT_INDEX_FILE=$idx git write-tree)
   rm -f "$idx"
-  commit=$(cd "$dir" && git commit-tree "$tree" -p HEAD -m "devbuild snapshot")
-  git -C "$dir" update-ref refs/devbuild/snapshot "$commit"
-  echo "$commit"
+  commit=$(git -C "$1" commit-tree "$tree" -p HEAD -m "devbuild snapshot")
+  git -C "$1" update-ref refs/devbuild/snapshot "$commit"; echo "$commit"
 }
-
-giac=$(snapshot "$REPO/src/giac")
-super=$(snapshot "$REPO")
-echo "[build] snapshot repo=${super:0:10} giac=${giac:0:10} variant=$VARIANT"
-
-WSLREPO="/mnt/$(echo "${REPO:1:1}" | tr 'A-Z' 'a-z')${REPO:2}"
-MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 -- bash "$WSLREPO/tools/dev/wsl_build.sh" "$WSLREPO" "$VARIANT" "$super" "$giac" 2>&1 | tr -d '\0'
-exit "${PIPESTATUS[0]}"
+giac=$(snapshot "$REPO/src/giac"); super=$(snapshot "$REPO")
+case "$VARIANT" in *-nightly) export NIGHTLY=1; VARIANT=${VARIANT%-nightly} ;; esac
+exec bash "$REPO/tools/dev/wsl_build_v15.sh" "$REPO" "$VARIANT" "$super" "$giac"
