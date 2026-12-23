@@ -43,3 +43,4 @@ namespace giac {
   void makespreadsheetmatrice(matrice & m,GIAC_CONTEXT){}
   matrice extractmatricefromsheet(const matrice & m,bool value){ return m; }
 }
+extern "C" int key_waiting(void) { return 0; } // (no keys here: a page is always drawn whole)

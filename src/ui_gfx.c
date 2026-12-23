@@ -2,6 +2,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "ui_gfx.h"
+#include "ramcode.h"
 #ifdef TICE
 #include <time.h>
 #include <sys/lcd.h>
@@ -36,11 +37,21 @@ void ui_noclip(void) { ui_cx0 = 0; ui_cy0 = band_y0; ui_cx1 = UI_W; ui_cy1 = ban
 // heap runs out, the allocator takes it first (ui_strip_release), before the out-of-memory stop;
 // the screen is drawn directly until the calculation ends (ui_strip_rearm).
 enum { STRIP_ROWS = 64 };
+#ifdef TICE
+extern volatile char oom_soft; // allocator_custom.c: NULL when memory is short
+#else
+static char oom_soft;
+#endif
 int ui_band_open(int maxrows) {
   (void)maxrows;
-  if (!strip && !strip_given)
-    for (int r = STRIP_ROWS; r >= 8 && !strip; r /= 2)
+  if (!strip && !strip_given) {
+    // (softly: with no free block that large, malloc ended the app, 61 KB free in pieces after ten
+    // graphs. Not under 32 rows: 8 KB or less would take the out-of-memory reserve)
+    oom_soft = 1;
+    for (int r = STRIP_ROWS; r >= 32 && !strip; r /= 2)
       if ((strip = (unsigned char *)malloc(UI_W * r))) strip_rows = r;
+    oom_soft = 0;
+  }
   return strip_rows;
 }
 void ui_band_close(void) {}
@@ -84,6 +95,9 @@ void ui_scan_clear(int y0, int y1) {
 }
 void ui_band_end(void) {
   band_copy(FB + band_y0 * UI_W, strip);
+  ui_band_drop();
+}
+void ui_band_drop(void) {
   ui_fb = FB; band_y0 = 0; band_y1 = UI_H;
   ui_noclip();
   band_busy = 0;
@@ -325,6 +339,10 @@ const unsigned char * ui_ramp(int bank, int fg, int bg) {
   return r;
 }
 
+// h rows of n pixels from p on (n > 0): the tiles' and the stage's fills
+RAMFUNC static void fill_rows(unsigned char * p, int n, int h, unsigned char idx) {
+  for (; h > 0; --h, p += UI_W) memset(p, idx, n);
+}
 void ui_fill(int x, int y, int w, int h, unsigned char idx) {
   int x0 = x < ui_cx0 ? ui_cx0 : x, x1 = x + w > ui_cx1 ? ui_cx1 : x + w;
   int y0 = y < ui_cy0 ? ui_cy0 : y, y1 = y + h > ui_cy1 ? ui_cy1 : y + h;
@@ -335,7 +353,7 @@ void ui_fill(int x, int y, int w, int h, unsigned char idx) {
   const int n = x1 - x0;
   if (n == UI_W) { memset(p, idx, (size_t)(y1 - y0) * UI_W); return; }
   if (n == 1) { for (; y0 < y1; ++y0, p += UI_W) *p = idx; return; }
-  for (; y0 < y1; ++y0, p += UI_W) memset(p, idx, n);
+  fill_rows(p, n, y1 - y0, idx);
 }
 
 static int isqrt(long v) { // floor(sqrt(v)), v < 2^31
@@ -349,6 +367,14 @@ static int isqrt24(unsigned v) { // the same for v < 2^23, in 24-bit integers (c
   while (b > v) b >>= 2;
   while (b) { if (v >= r + b) { v -= r + b; r = (r >> 1) + b; } else r >>= 1; b >>= 2; }
   return (int)r;
+}
+
+static int hyp24(int a, int b) { // floor(sqrt(a^2 + b^2)), a and b < 2048; one of them small (most are): a few subtractions
+  if (a < b) { const int t = a; a = b; b = t; }
+  if (b >= 64) return isqrt24((unsigned)(a * a + b * b));
+  int m = b * b, o = 2 * a + 1;
+  for (; m >= o; m -= o, o += 2) ++a;
+  return a;
 }
 
 // shade of a pixel at squared distance q (1/64 px^2) from the center of a disc of radius R (1/8
@@ -478,7 +504,7 @@ void ui_rrect_r(int x, int y, int w, int h, int r, const unsigned char * ramp) {
     for (const unsigned char * s = t + j * r, * za = t + r * r + 2 * j; j < r && j < j1; ++j, row += UI_W, s += r, za += 2)
       rr_row(row, x, w, s, za, ramp);
   const int m1 = h - r < j1 ? h - r : j1;
-  for (; j < m1; ++j, row += UI_W) memset(row + f0, ramp[3], n);
+  if (j < m1) { fill_rows(row + f0, n, m1 - j, ramp[3]); row += (m1 - j) * UI_W; j = m1; }
   // the bottom corners' rows from the last one up, the table's rows downward. (Walked downward with
   // s -= r, clang 19 (CE toolchain 15.0) counted the rows from a subtraction that kept the borrow
   // of -r: one row short, and none left for a 3 px high tile: 16 M rows, a reset.)
@@ -512,6 +538,32 @@ void ui_fillet(int bank, int x, int y, int r, int q, int c, int bg) {
   ui_cx0 = c0; ui_cx1 = c1; ui_cy0 = r0; ui_cy1 = r1;
 }
 
+// The stroke across one line of pixels (d: its first; steep: a row, else a column), from v - hw to
+// v + hw (1/256 px), in the pixels p0 to p1 - 1: each shaded by the part of it that is covered
+typedef union { int v; struct __attribute__((packed)) { unsigned char f; short p; } s; } px8; // 1/256 px: the part, the pixel (>> 8 is a helper call)
+RAMFUNC unsigned char * ui_map(unsigned char * p, const unsigned char * e, const unsigned char * to) {
+  for (; p != e; ++p) {
+    const unsigned char v = to[*p];
+    if (!v) break;
+    *p = v;
+  }
+  return p;
+}
+RAMFUNC void ui_stroke(unsigned char * d, unsigned char steep, int v, int hw, int p0, int p1, const unsigned char * r) {
+  px8 lo, hi;
+  lo.v = v - hw; hi.v = v + hw - 1;
+  const int q = hi.s.p;
+  int p = lo.s.p, cov = 256 - lo.s.f;
+  if (p == q) cov = 2 * hw; // (inside one pixel)
+  d += steep ? p : p * UI_W;
+  for (; p <= q; ++p, d += steep ? 1 : UI_W, cov = p == q ? hi.s.f + 1 : 256) {
+    if (p < p0 || p >= p1 || cov < 36) continue;
+    const unsigned char o = *d;
+    if (cov >= 200) *d = r[3];
+    else if (o != r[3] && (cov >= 108 || o != r[2])) *d = r[cov >= 108 ? 2 : 1];
+  }
+}
+
 // A thick anti-aliased segment by spans: along its major axis (rows for a steep segment, columns
 // for a flat one) each pixel line crosses the stroke over [v - hw, v + hw] (v: the center line,
 // hw: half the stroke width measured along the line; 1/256 px), and each pixel is shaded by the
@@ -528,12 +580,12 @@ void ui_seg16(int ax, int ay, int bx, int by, int th, const unsigned char * ramp
   // ones (32-bit multiplications, divisions and the square root were slow helper calls: ~19 ms an
   // integral sign at the steps' size)
   const int small = adx < 2048 && ady < 2048 && th < 64 && av > -16384 && av < 16384;
-  const int L = small ? isqrt24((unsigned)(dx * dx + dy * dy)) : isqrt((long)dx * dx + (long)dy * dy);
+  const int L = small ? hyp24(adx, ady) : isqrt((long)dx * dx + (long)dy * dy);
   if (!du) du = 1;
   int hw = small ? th * 8 * (L ? L : 1) / du : (int)((long)th * 8 * (L ? L : 1) / du); // (th/2) * L/du, 1/16 -> 1/256 px
-  int ext = th / 4;
+  int ext = th >> 2;
   // pixel lines i (centers at 16 i + 8) within [au - ext, au + du + ext]
-  int i0 = (au - ext - 8 + 15 + 4096) / 16 - 256, i1 = (au + du + ext - 8 + 4096) / 16 - 256;
+  int i0 = ((au - ext - 8 + 15) >> 4), i1 = ((au + du + ext - 8) >> 4);
   int lo0 = steep ? ui_cy0 : ui_cx0, hi0 = steep ? ui_cy1 : ui_cx1; // the clip along u
   int vlo = steep ? ui_cx0 : ui_cy0, vhi = steep ? ui_cx1 : ui_cy1;  // and along v
   if (i0 < lo0) i0 = lo0;
@@ -541,21 +593,9 @@ void ui_seg16(int ax, int ay, int bx, int by, int th, const unsigned char * ramp
   int step = small ? dv * 256 / du : (int)((long)dv * 256 / du);   // v per line, 1/256 px
   const int d0 = i0 * 16 + 8 - au; // (the first line drawn from the start: far when clipped)
   int vc = small && d0 > -128 && d0 < 128 ? av * 16 + d0 * dv * 16 / du : (int)((long)av * 16 + (long)d0 * dv * 16 / du);
-  for (int i = i0; i <= i1; ++i, vc += step) {
-    int lo = vc - hw, hi = vc + hw, p0 = lo >> 8, p1 = (hi - 1) >> 8;
-    if (p0 < vlo) p0 = vlo;
-    if (p1 >= vhi) p1 = vhi - 1;
-    unsigned char * q = steep ? ui_fb + i * UI_W + p0 : ui_fb + p0 * UI_W + i;
-    for (int px = p0; px <= p1; ++px, q += steep ? 1 : UI_W) {
-      int c0 = px << 8, c1 = c0 + 256, cov = (hi < c1 ? hi : c1) - (lo > c0 ? lo : c0);
-      int lv = cov >= 200 ? 3 : cov >= 108 ? 2 : cov >= 36 ? 1 : 0;
-      if (lv) {
-        unsigned char o = *q;
-        int ol = o == ramp[3] ? 3 : o == ramp[2] ? 2 : o == ramp[1] ? 1 : 0;
-        if (lv > ol) *q = ramp[lv];
-      }
-    }
-  }
+  unsigned char * line = steep ? ui_fb + i0 * UI_W : ui_fb + i0;
+  const int dl = steep ? UI_W : 1;
+  for (int i = i0; i <= i1; ++i, vc += step, line += dl) ui_stroke(line, (unsigned char)steep, vc, hw, vlo, vhi, ramp);
 }
 
 void ui_poly16(const int * xy, int n, int th, const unsigned char * ramp) {

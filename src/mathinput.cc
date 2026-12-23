@@ -1298,17 +1298,27 @@ static void run(int r, int mode, int target) { // one place pass
 }
 static int clampc(int c) { return c < 0 ? 0 : c > L ? L : c; }
 
-void mi_build(const char * s, int len, int caret, const mi_metrics & m, mi_layout & out) {
-  int r = prep(s, len, m);
+static int root; // the tree mi_measure left
+void mi_measure(const char * s, int len, const mi_metrics & m, bool again, mi_layout & out) {
+  if (!again) root = prep(s, len, m);
+  else { M = &m; rd = 0; if (root) measure(root, 0); } // (the tree does not depend on the sizes)
+  const int r = root;
+  out.width = r ? T[r].w : 0;
+  out.asc = mx(m.big.asc, r ? T[r].as : 0);
+  out.desc = mx(m.big.desc, r ? T[r].ds : 0);
+}
+void mi_place(int caret, mi_layout & out) {
+  const int r = root;
   out.ops.clear();
   out.ops.reserve(nops + 1);
   OUT = &out; lx = ly = lh = 0;
   run(r, MD_LOC, caret < 0 ? -1 : clampc(caret));
   OUT = 0;
-  out.width = r ? T[r].w : 0;
-  out.asc = mx(m.big.asc, r ? T[r].as : 0);
-  out.desc = mx(m.big.desc, r ? T[r].ds : 0);
   out.cx = lx; out.cy = ly; out.ch = lh;
+}
+void mi_build(const char * s, int len, int caret, const mi_metrics & m, mi_layout & out) {
+  mi_measure(s, len, m, false, out);
+  mi_place(caret, out);
 }
 
 // LEFT/RIGHT walk what is drawn: in the constructs whose slots are not drawn in buffer order

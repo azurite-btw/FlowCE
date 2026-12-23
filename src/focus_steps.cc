@@ -424,12 +424,16 @@ static int lay(const char * s, int n, int lv, mi_layout & L) {
   mi_build(s, n, -1, ui_math_metrics(lv, MI_F_IMPLDOT), L);
   return L.width;
 }
+static int wide(const char * s, int n, int lv, mi_layout & L) { // (its size only: no display list)
+  mi_measure(s, n, ui_math_metrics(lv, MI_F_IMPLDOT), false, L);
+  return L.width;
+}
 // s[0,n) at x, y, at most w wide (lead: after "=", a line going on with an equation): the largest
 // level from lv0 down to LVMIN that fits; wider, lines broken between terms (one item each, the next
 // ones further in). Returns the height used.
 static int add_math(const char * s, int n, int x, int y, int w, int lv0, int kind, int lead = 0) {
   mi_layout L;
-  int lv = ui_math_fit(s, n, -1, lv0, w - (lead ? eqw(lv0) : 0), 200, MI_F_IMPLDOT, L), a = 0, h = -4;
+  int lv = ui_math_fit(s, n, -1, lv0, w - (lead ? eqw(lv0) : 0), 200, MI_F_IMPLDOT | MI_F_SIZE, L), a = 0, h = -4;
   if (L.width + (lead ? eqw(lv) : 0) <= w && lv <= LVMIN) {
     item * it = put(kind, dup(s, n), x, y, (lead ? eqw(lv) : 0) + L.width, L.asc + L.desc, L.asc, lv);
     if (it && lead) { it->num = 1; it->eqx = 0; }
@@ -448,13 +452,13 @@ static int add_math(const char * s, int n, int x, int y, int w, int lv0, int kin
     while (k < nc && at[k] <= a) ++k;
     for (int j = k; j <= nc; ++j) { // the longest line that fits
       const int e = j < nc ? at[j] : n;
-      if (lay(s + a, e - a, LVWRAP, L) <= wi) best = e;
+      if (wide(s + a, e - a, LVWRAP, L) <= wi) best = e;
       else break;
     }
     if (best < 0) best = k < nc ? at[k] : n; // (too wide anyway: smaller, down to 10 px, then clipped)
     const int ln = best - a - (best - a > 1 && s[best - 1] == ','); // (a list's line: its comma dropped)
     int lv = LVWRAP;
-    while (lay(s + a, ln, lv, L) > wi && lv < UI_NSIZES - 1) ++lv;
+    while (wide(s + a, ln, lv, L) > wi && lv < UI_NSIZES - 1) ++lv;
     item * it = put(kind, dup(s + a, ln), xi, y + h + 4, (a ? 0 : lr) + L.width, L.asc + L.desc, L.asc, lv);
     if (it && lead && !a) { it->num = 1; it->eqx = 0; }
     h += L.asc + L.desc + 4;
@@ -508,7 +512,7 @@ static int table_geom(const char * s, int lv, short * cw, short * ra, short * rh
       if (c == 16) return 0;
       const char * t = *p == '\1' ? p + 1 : p;
       if (q > t) {
-        lay(t, q - t, lv, L);
+        wide(t, q - t, lv, L);
         if (L.width > cw[c]) cw[c] = L.width;
         if (L.asc > a) a = L.asc;
         if (L.desc > d) d = L.desc;
@@ -625,7 +629,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
       if (fe >= 0 && eq == eqn && !strncmp(s, P[fe].s, eq)) { // = under the = above
         const int ex = P[fe].x + P[fe].eqx, lv0 = P[fe].lv, n = strlen(s + eq + 1);
         mi_layout L;
-        const int lv = ui_math_fit(s + eq + 1, n, -1, lv0, XR - ex - eqw(lv0), 200, MI_F_IMPLDOT, L);
+        const int lv = ui_math_fit(s + eq + 1, n, -1, lv0, XR - ex - eqw(lv0), 200, MI_F_IMPLDOT | MI_F_SIZE, L);
         if (lv <= LVMIN && ex + eqw(lv) + L.width <= XR) {
           item * it = put(K_EQ, dup(s + eq + 1, n), ex, y, eqw(lv) + L.width, L.asc + L.desc, L.asc, lv);
           if (it) it->num = 1;
@@ -638,7 +642,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
         ++GRP;
         y += add_math(s, strlen(s), X, y, W, 3, K_EQ) + 12;
         fe = -1;
-        if (NP == k + 1) { mi_layout L; P[k].eqx = lay(s, eq, P[k].lv, L); fe = k; eqn = eq; }
+        if (NP == k + 1) { mi_layout L; P[k].eqx = wide(s, eq, P[k].lv, L); fe = k; eqn = eq; }
       }
     }
     else { // working (u = x, dv = ...; an identity): the items of a line side by side when they fit
@@ -648,7 +652,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
         int n = top(s + a, ',');
         if (n < 0) n = strlen(s + a);
         mi_layout L;
-        const int lv = ui_math_fit(s + a, n, -1, 4, W, 60, MI_F_IMPLDOT, L);
+        const int lv = ui_math_fit(s + a, n, -1, 4, W, 60, MI_F_IMPLDOT | MI_F_SIZE, L);
         const item * p = P + NP - 1;
         const int px = p->x + p->w + 24, pb = p->y + p->base;
         if (a && p->kind == K_WORK && lv <= LVMIN && px + L.width <= XR) { // beside the one before
@@ -769,15 +773,23 @@ static void part(int sec, int & y0, int & y1) {
   for (const item * p = P; p < P + NP; ++p)
     if (p->kind == K_LINE) { if (p->sec == sec) y0 = p->y; else if (p->sec == sec + 1) { y1 = p->y; break; } }
 }
-// the page from its row top, on the screen's rows Y0..; part cur highlighted (not the answer)
-static void paint(int top, int cur) {
+// the page from its row top, on the screen's rows Y0..; part cur highlighted (not the answer);
+// stops: at a key (kept for the next getkey), false then, the page not finished
+static bool paint(int top, int cur, bool stops = false) {
+  bool done = true;
   cl_p = 0;
   int h0, h1;
   part(cur, h0, h1);
   if (cur == SEC && P[NP - 1].kind == K_ANS) h0 = -1;
   const int rows = ui_band_open(48), vis = UI_H - Y0;
-  for (int b = Y0; b < UI_H; b += rows ? rows : UI_H) {
-    const int e = rows && b + rows < UI_H ? b + rows : UI_H;
+  for (int b = Y0, e; b < UI_H; b = e) {
+    if (stops && b > Y0 && key_waiting()) { done = false; break; }
+    e = rows && b + rows < UI_H ? b + rows : UI_H;
+    if (e < UI_H) // the band ends over the first formula its end would cut (drawn twice, its signs' lines each time)
+      for (const item * p = P; p < P + NP; ++p) {
+        const int y = Y0 + p->y - top - 2;
+        if (y < e && y > b + 8 && y + p->h + 8 > e && p->kind != K_BOX && p->kind != K_TABLE && p->kind != K_LINE && p->h + 8 <= rows) e = y;
+      }
     if (rows) ui_band_begin(b, e);
     ui_fill(0, b, UI_W, e - b, ui_col(0, UC_BG));
     ui_clip(0, Y0, UI_W, UI_H);
@@ -800,6 +812,7 @@ static void paint(int top, int cur) {
   }
   ui_band_close();
   delete CL; CL = 0;
+  return done;
 }
 // where the page starts when part sec is read: its line near the top (the problem above part 1)
 static int stop(int sec, int maxtop) {
@@ -920,7 +933,7 @@ static int row(const an_line & l, int y) {
     mi_layout L;
     int w, asc = 11, desc = 3, lv = 0;
     if (tx) w = ui_text_width(&ui_tr12, m + 1, n - 1);
-    else { lv = ui_math_fit(m, n, -1, 4, XR - x0, 60, MI_F_IMPLDOT, L); w = L.width; asc = L.asc; desc = L.desc; }
+    else { lv = ui_math_fit(m, n, -1, 4, XR - x0, 60, MI_F_IMPLDOT | MI_F_SIZE, L); w = L.width; asc = L.asc; desc = L.desc; }
     const int need = (first ? 0 : sw) + w;
     if ((x + need > XR && x > x0) || ne > 13) { // the line is full: placed on its baseline (a comma
       if (!first && l.sep == AN_COMMA) { // ends it, "or" starts the next one)
@@ -1068,7 +1081,7 @@ static int show(const char * why, const char * name, int methods) {
   }
   else {
     const int vis = UI_H - Y0, maxtop = PH > vis ? PH - vis : 0;
-    int top = 0, cur = 1;
+    int top = 0, cur = 1, ptop = -1, pcur = -1; // (ptop, pcur: the page on screen, finished)
     static char lbl[24];
     for (;;) {
       if (SEC > 1) { // STEPS  3 / 8
@@ -1077,7 +1090,10 @@ static int show(const char * why, const char * name, int methods) {
         q = digits(q, cur); strcpy(q, " / "); digits(q + 3, SEC);
         focus_status_label(lbl);
       }
-      paint(top, cur);
+      while (top != ptop || cur != pcur) {
+        ptop = top; pcur = cur;
+        if (!paint(top, cur, true)) { ptop = -1; break; }
+      }
       GetKey(&key);
       if (key == KEY_CTRL_EXIT || key == KEY_CTRL_AC || key == KEY_CTRL_EXE || key == KEY_CTRL_OK || (key == KEY_CTRL_F4 && methods > 1)) break;
       if (key == KEY_CTRL_DOWN) move(1, cur, top, maxtop);

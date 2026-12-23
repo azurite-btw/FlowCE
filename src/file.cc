@@ -159,6 +159,7 @@ bool load_console_state_smem(const char * filename){
   }
   //dbg_printf("console loaded\n");
   console_changed=0;
+  focus_invalidate();
   Console_FMenu_Init(); // insure the menus are sync-ed
   return true;
 }

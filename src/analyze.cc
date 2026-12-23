@@ -21,6 +21,7 @@ using namespace giac;
 
 static const context * ctx_;
 #define CTX ctx_
+static bool israt(const gen & g){ return g.type==_INT_ || g.type==_FRAC; }
 static gen * var_; // the variable (no global gen: the app has no static constructors)
 #define X (*var_)
 static std::vector<an_line> * out_;
@@ -41,7 +42,16 @@ double hg_now_ms(); // tools/hostgiac/driver.cc
 #define TIMED(what,expr) (expr)
 #endif
 static NOINL gen ev(const gen & g){ return eval(g,1,CTX); }
-static NOINL gen at(const gen & g,const gen & v){ return ev(subst(g,X,v,false,CTX)); }
+static NOINL bool isroot(const gen & g){ return g.is_symb_of_sommet(at_sqrt) || g.is_symb_of_sommet(at_surd) || (g.is_symb_of_sommet(at_pow) && g._SYMBptr->feuille[1].type==_FRAC); }
+// g has a root (in: under another one)
+static NOINL bool hasroot(const gen & g,bool nested=false,bool in=true){
+  if (g.type==_VECT){ EACH(it,*g._VECTptr) if (hasroot(*it,nested,in)) return true; return false; }
+  if (g.type!=_SYMB) return false;
+  const bool rt=isroot(g);
+  return (rt && (in || !nested)) || hasroot(g._SYMBptr->feuille,nested,in || rt);
+}
+// g at v (in decimals at a root of roots: its value is shown so, and the exact one takes seconds)
+static NOINL gen at(const gen & g,const gen & v){ return hasroot(v,true,false)?evalf(subst(g,X,evalf(v,1,CTX),false,CTX),1,CTX):ev(subst(g,X,v,false,CTX)); }
 static NOINL double mag(double d){ return d<0?-d:d; }
 // g's value as a real number (false: undefined, complex, infinite)
 static NOINL bool real(const gen & g,double & d){
@@ -88,7 +98,7 @@ static NOINL bool mixed(const gen & u){
   }
   return bare && trig;
 }
-static NOINL gen nice(const gen & g);
+static NOINL gen nice(const gen & g,bool dec=true);
 // the number of different sin, cos, tan of x in u (2 in cos(x) - sin(x): giac solves it in 14 s
 // on the calculator, through tan(x/2))
 static NOINL int kinds(const gen & u){
@@ -151,10 +161,89 @@ static NOINL void numroots(const gen & u,pts & v){
     }
   }
 }
+// the zeros already found in this analysis (f' and f'' have the domain's edges and factors of f again)
+struct zmem { gen u; pts z; };
+static std::vector<zmem> * zm_;
+static NOINL bool known(const gen & u,pts & v){
+  if (zm_) for (unsigned i=0;i<zm_->size();++i) if ((*zm_)[i].u==u){
+    const pts & z=(*zm_)[i].z;
+    for (unsigned j=0;j<z.size();++j) add(v,z[j].v,z[j].d);
+    return true;
+  }
+  return false;
+}
+static NOINL void keep(const gen & u,const pts & z,pts & v){
+  if (zm_ && !stop()){ zmem m; m.u=u; m.z=z; zm_->push_back(m); }
+  for (unsigned j=0;j<z.size();++j) add(v,z[j].v,z[j].d);
+}
+// a x+b, a T+b with T the exp, sin, cos or tan of a linear argument and -b/a = 0, 1/2, 1 (or their
+// opposites): solved here (giac's solve: 0.13 s for x-3 on the calculator, 1 to 9 s for the others)
+static NOINL bool simple0(const gen & u,pts & v){
+  gen a,b,t;
+  double d;
+  vecteur k=lvarx(u,X);
+  if (k.size()!=1) return false;
+  if (k[0]==X){
+    if (is_linear_wrt(u,X,a,b,CTX) && israt(a) && israt(b)){
+      t=-b/a;
+      if (real(t,d) && inwin(d)) add(v,t,d);
+      return true;
+    }
+    gen c;
+    return is_quadratic_wrt(u,X,a,b,c,CTX) && israt(a) && israt(b) && israt(c) && is_strictly_positive(4*a*c-b*b,CTX); // (none)
+  }
+  const bool ex=k[0].is_symb_of_sommet(at_exp), sn=k[0].is_symb_of_sommet(at_sin), cs=k[0].is_symb_of_sommet(at_cos);
+  if (!ex && (!win_ || !istrig(k[0]))) return false;
+  gen al,be;
+  if (!is_linear_wrt(k[0]._SYMBptr->feuille,X,al,be,CTX) || !israt(al)) return false;
+  if (!is_linear_wrt(subst(u,k[0],X,false,CTX),X,a,b,CTX) || !israt(a) || !israt(b)) return false;
+  const gen c2=-2*b/a; // twice the value: an integer
+  if (ex){
+    if (!is_strictly_positive(c2,CTX)) return true; // (exp(u) > 0)
+    if (c2!=2) return false;
+    t=ratnormal(-be/al,CTX);
+    if (real(t,d) && inwin(d)) add(v,t,d);
+    return true;
+  }
+  if (c2.type!=_INT_) return false;
+  const int c=c2.val;
+  if (c>2 || c<-2) return sn || cs; // (|sin| <= 1; a tan: not here)
+  if (!sn && !cs && (c&1)) return false;
+  // the arguments in twelfths of pi: q0, q1, every p
+  static const signed char SQ[]={-6,-2,0,2,6},CQ[]={12,8,6,4,0};
+  int q0=sn?SQ[c+2]:cs?CQ[c+2]:c*3/2, p=(sn || cs) && c?24:12, q1=c==1 || c==-1?(sn?12-q0:-q0):q0;
+  double A,B;
+  if (!real(al,A) || !real(be,B)) return false;
+  for (int j=0;j<2;++j){
+    const int q=j?q1:q0;
+    if (j && q1==q0) break;
+    const double w=3.14159265358979/12;
+    double k0=((A*lo_+B)/w-q)/p,k1=((A*hi_+B)/w-q)/p;
+    if (k0>k1){ const double z=k0; k0=k1; k1=z; }
+    for (int n=(int)k0-1;n<=(int)k1+1 && n<(int)k0+40;++n){
+      t=ratnormal((gen(q+n*p)*cst_pi/12-be)/al,CTX);
+      if (real(t,d) && inwin(d)) add(v,t,d);
+    }
+  }
+  return true;
+}
 // the real zeros of u (in the window), into v
 static NOINL void solve0(const gen & u,pts & v);
-static NOINL void zeros(const gen & u,pts & v){
-  if (stop() || !dep(u)) return;
+// a factor's
+static NOINL void fzeros(const gen & g0,pts & v){
+  gen g=g0.is_symb_of_sommet(at_pow)?g0._SYMBptr->feuille[0]:g0;
+  unneg(g);
+  if (stop() || !dep(g) || g.is_symb_of_sommet(at_exp) || known(g,v)) return; // (exp: never 0)
+  pts z;
+  if (!simple0(g,z)){ if (win_ && (mixed(g) || kinds(g)>1)) numroots(g,z); else solve0(g,z); }
+  keep(g,z,v);
+}
+static NOINL void zeros(const gen & u0,pts & v){
+  gen u=u0;
+  while (u.is_symb_of_sommet(at_neg) || (u.is_symb_of_sommet(at_pow) && u._SYMBptr->feuille[1].type==_INT_ && u._SYMBptr->feuille[1].val>0))
+    u=gen(u.is_symb_of_sommet(at_neg)?u._SYMBptr->feuille:u._SYMBptr->feuille[0]);
+  if (stop() || !dep(u) || known(u,v)) return;
+
   // each factor of the numerator on its own: -cos(x)(2 sin(x)+1) solved in 4 ms on the PC, 20 ms
   // expanded; exactly, unless mixed on a window
   gen n=_numer(ratnormal(u,CTX),CTX), fa=_factor(n,CTX);
@@ -162,12 +251,24 @@ static NOINL void zeros(const gen & u,pts & v){
   vecteur fs;
   if (fa.is_symb_of_sommet(at_prod) && fa._SYMBptr->feuille.type==_VECT) fs=*fa._SYMBptr->feuille._VECTptr;
   else fs.push_back(fa);
-  EACH(it,fs){
-    gen g=it->is_symb_of_sommet(at_pow)?it->_SYMBptr->feuille[0]:*it;
-    unneg(g);
-    if (!dep(g) || g.is_symb_of_sommet(at_exp)) continue; // (exp: never 0)
-    if (win_ && (mixed(g) || kinds(g)>1)) numroots(g,v); else solve0(g,v);
-  }
+  pts z;
+  EACH(it,fs) fzeros(*it,z);
+  if (fs.size()==1 && fs[0]==u) for (unsigned j=0;j<z.size();++j) add(v,z[j].v,z[j].d); // (kept already)
+  else keep(u,z,v);
+}
+// g a product of factors and of inverses (a derivative factored for the report): the factors of its
+// numerator into fs; false if one is a fraction itself, or has a root
+static NOINL bool numfactors(const gen & g,vecteur & fs){
+  if (!dep(g) || g.is_symb_of_sommet(at_inv)) return true;
+  const gen & a=g._SYMBptr->feuille;
+  if (g.is_symb_of_sommet(at_neg)) return numfactors(a,fs);
+  if (g.is_symb_of_sommet(at_prod) && a.type==_VECT){ EACH(it,*a._VECTptr) if (!numfactors(*it,fs)) return false; return true; }
+  if (g.is_symb_of_sommet(at_pow) && a[1].type==_INT_) return a[1].val<0 || numfactors(a[0],fs);
+  vecteur k=rlvarx(g,X);
+  EACH(it,k) if (*it!=X && !istrig(*it) && !it->is_symb_of_sommet(at_exp) && !it->is_symb_of_sommet(at_ln)) return false;
+  if (lop(g,at_inv).size()) return false;
+  fs.push_back(g);
+  return true;
 }
 static NOINL void solve0(const gen & u,pts & v){
   gen s=TIMED("solve",_solve(makesequence(symbolic(at_equal,makesequence(u,0)),X),CTX));
@@ -275,6 +376,25 @@ static NOINL bool interior(const pts & B,const std::vector<signed char> & sd,dou
   return sd[j]!=2;
 }
 
+// the q of g's roots of x itself (x^(1/3), surd(x,3), 1/sqrt(x)); 0 if it has others or two of them
+static NOINL int rootdeg(const gen & g,int q){
+  if (g.type==_VECT){ for (unsigned i=0;i<g._VECTptr->size() && q;++i) q=rootdeg((*g._VECTptr)[i],q); return q; }
+  if (g.type!=_SYMB || !dep(g)) return q;
+  const gen & a=g._SYMBptr->feuille;
+  if (!isroot(g)) return rootdeg(a,q);
+  if (g.is_symb_of_sommet(at_sqrt) || a[0]!=X) return 0;
+  const gen n=a[1].type==_FRAC?a[1]._FRACptr->den:a[1];
+  return n.type==_INT_ && n.val<8 && (q==1 || q==n.val)?n.val:0;
+}
+// g with x = t^q (t written x)
+static NOINL gen intpow(const gen & g,int q){
+  if (g.type==_VECT){ vecteur v=*g._VECTptr; for (unsigned i=0;i<v.size();++i) v[i]=intpow(v[i],q); return gen(v,g.subtype); }
+  if (g==X) return symb_pow(X,q);
+  if (g.type!=_SYMB) return g;
+  if (isroot(g)) return dep(g)?symb_pow(X,g._SYMBptr->feuille[1].type==_FRAC?g._SYMBptr->feuille[1]._FRACptr->num:gen(1)):g;
+  return symbolic(g._SYMBptr->sommet,intpow(g._SYMBptr->feuille,q));
+}
+
 // ---------------------------------------------------------------- the report
 static NOINL void line(int kind,const char * text,const std::string & m,int sep=AN_COMMA){
   an_line l; l.kind=kind; l.sep=sep; l.text=text; l.math=m;
@@ -301,10 +421,38 @@ static NOINL gen realroots(const gen & g){
   return symbolic(g._SYMBptr->sommet,a);
 }
 // exact when short: (normal over radicals: 3 sqrt(3), not sqrt(3)^3), else a decimal
-static NOINL gen nice(const gen & g){
+// g with what is under its roots simplified: sqrt(9-(3 sqrt(2)/2)^2) is sqrt(9/2); nested: a root stays
+// inside a root (f at (-21+8 sqrt(3))/3 for sqrt(x+3)/(x-1): 63 s on the calculator, for a fourth root
+// of 3445288307712)
+static NOINL gen unnest(const gen & g,bool & nested){
+  if (g.type==_VECT){ vecteur v=*g._VECTptr; for (unsigned i=0;i<v.size();++i) v[i]=unnest(v[i],nested); return gen(v,g.subtype); }
+  if (g.type!=_SYMB) return g;
+  gen a=g._SYMBptr->feuille;
+  if (isroot(g)){
+    const bool sq=g.is_symb_of_sommet(at_sqrt);
+    gen b=sq?a:a[0];
+    if (!hasroot(b)) return g;
+    b=recursive_normal(ratnormal(b,CTX),CTX);
+    if (hasroot(b)) nested=true;
+    if (b.type==_FRAC && (sq || a[1].type==_FRAC) && (sq || a[1]._FRACptr->den==2) && is_strictly_positive(b,CTX)) // sqrt(4/3): sqrt(12)/3
+      return symbolic(at_prod,makesequence(symb_pow(b._FRACptr->num*b._FRACptr->den,sq?gen(plus_one_half):a[1]),symb_inv(symb_pow(b._FRACptr->den,sq?gen(1):a[1]._FRACptr->num))));
+    a=sq?b:gen(makevecteur(b,a[1]),a.subtype);
+  }
+  else a=unnest(a,nested);
+  return symbolic(g._SYMBptr->sommet,a);
+}
+// dec false: a derivative, never in decimals
+static NOINL gen nice(const gen & g0,bool dec){
+  if (israt(g0)) return g0;
+  gen g=g0;
+  if (dec && hasroot(g)){
+    bool nested=false;
+    g=ev(unnest(g,nested));
+    if (nested) return evalf(g,1,CTX);
+  }
   gen r=TIMED("ratnormal",ratnormal(g,CTX));
-  if (taille(r,80)<60){ gen n=TIMED("recursive_normal",recursive_normal(r,CTX)); if (taille(n,80)<=taille(r,80)) r=n; } // 3/4, not 9/(3+9); exp(-1/2)
-  if (taille(r,80)>60) r=evalf(r,1,CTX);
+  if (taille(r,80)<60 && (dec || rlvarx(r,X).size()>1)){ gen n=TIMED("recursive_normal",recursive_normal(r,CTX)); if (taille(n,80)<=taille(r,80)) r=n; } // 3/4, not 9/(3+9); exp(-1/2)
+  if (dec && taille(r,80)>60) r=evalf(r,1,CTX);
   return r;
 }
 static NOINL std::string point(const gen & a,const gen & b){
@@ -419,8 +567,10 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   wlo_=&wlo; whi_=&whi;
   Env en;
   env(en,win_);
+  std::vector<zmem> zm; zm_=&zm;
+  const bool rat=rlvarx(f,x).size()<2; // a quotient of polynomials
   std::string m;
-  gen d1;
+  gen d1,d1n;
   { std::string h="f("; h+=P(x); h+=")="; h+=P(fe); line(AN_HEAD,0,h); }
   if (win_){
     if (per_) line(AN_ROW,"Periodic, period",P(per));
@@ -436,7 +586,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   int n=0;
   for (unsigned j=0;j<sd.size();++j) if (sd[j]!=2) ++n;
   if (stop()) goto done;
-  if (!n){ back(en); return "No real values"; }
+  if (!n){ zm_=0; back(en); return "No real values"; }
   lone(AN_SECTION,"DOMAIN");
   {
     bool holes=true,all=true; // only points missing: x != a, b; none
@@ -457,13 +607,15 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   lone(AN_SECTION,"INTERCEPTS");
   {
     double y;
-    if (inwin(0) && real(at(f,0),y)){ line(AN_ROW,"y-intercept",point(0,at(f,0))); kp(1,0,at(f,0)); }
+    const gen f0_=inwin(0)?at(f,0):undef;
+    if (inwin(0) && real(f0_,y)){ line(AN_ROW,"y-intercept",point(0,f0_)); kp(1,0,f0_); }
     else rown("y-intercept",std::string());
     pts Z;
     zeros(f,Z);
     for (unsigned i=0;i<Z.size();++i) if (real(at(f,Z[i].v),y) && mag(y)<=1000*TOL){ item(m,point(Z[i].v,0)); kp(0,Z[i].v,0); }
     rown("x-intercepts",m); m.clear();
   }
+#ifndef FLOWCE_KHICAS // (key points only there: no report)
   // symmetry
   if (!kp_){
     static const double ts[]={0.37,1.29,2.13,0.61,3.7};
@@ -488,11 +640,32 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     lone(AN_SECTION,"ASYMPTOTES");
     std::string va,ho;
     int k=0;
+    gen N,D;
+    vecteur cn,cd; // their coefficients, the leading ones first
+    int q=1; // f is a quotient of polynomials in t, x = t^q (the limits of x^(1/3) took 9 s on the calculator)
+    if (rat || (!win_ && (q=rootdeg(f,1))>1)){
+      const gen R=ratnormal(q>1?ev(intpow(f,q)):f,CTX);
+      if (rat || rlvarx(R,x).size()<2){
+        N=_numer(R,CTX); D=_denom(R,CTX);
+        gen a=_symb2poly(makesequence(N,x),CTX),b=_symb2poly(makesequence(D,x),CTX);
+        if (a.type==_VECT) cn=*a._VECTptr;
+        if (b.type==_VECT) cd=*b._VECTptr;
+      }
+    }
+    const bool even=!rat && !win_ && ev(subst(f,x,-x,false,CTX))==f;
     for (unsigned i=0;i<B.size() && !stop();++i){
       if (dp[i]) continue;
       const bool l=sd[i]!=2 && !empty_iv(B,i), r=sd[i+1]!=2 && !empty_iv(B,i+1);
       if (!l && !r) continue;
-      gen L1=l?lim(f,B[i].v,-1):undef, L2=r?lim(f,B[i].v,1):undef;
+      gen L1=undef,L2=undef;
+      if (rat && B[i].v.type!=_DOUBLE_){ // its reduced fraction there
+        const gen q=ratnormal(at(D,B[i].v),CTX);
+        L1=L2=is_zero(q)?gen(plus_inf):ev(at(N,B[i].v)/q);
+      }
+      else {
+        if (l) L1=lim(f,B[i].v,-1);
+        if (r && !is_inf(L1)) L2=lim(f,B[i].v,1); // (one infinite side is enough)
+      }
       double a,b;
       if (is_inf(L1) || is_inf(L2)){
         if (per_ && B[i].d>=hi_-TOL) continue;
@@ -504,7 +677,23 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     if (!win_){ // at infinity: y = L, or y = m x + c
       std::string side[2];
       const char * kind[2]={0,0};
-      for (int s=0;s<2 && !stop();++s){
+      if (cn.size() && cd.size()){
+        const int e=int(cn.size())-int(cd.size());
+        gen M=ev(cn[0]/cd[0]),C=0;
+        if (e<=0){ side[0]=yeq(e?gen(0):M); kind[0]="Horizontal"; }
+        else if (e==q && cd.size()+q>2 && dep(ev(f-M*x))){ // f-M x is again a quotient: its limit C (a line itself: no asymptote)
+          bool ok=cd.size()>1 || q>1;
+          for (int i=1;i<=q && ok;++i){ // the coefficients over D's degree, then the one at it
+            const gen c=ratnormal(cn[i]-(i<(int)cd.size()?gen(M*cd[i]):gen(0)),CTX);
+            if (i<q) ok=is_zero(c); else C=ratnormal(c/cd[0],CTX);
+          }
+          if (ok){ side[0]=yeq(ev(M*x+C)); kind[0]="Slant"; }
+        }
+        for (int s=1;s>=0;--s) if (s?true:sd[0]!=2){ side[s]=side[0]; kind[s]=kind[0]; } else kind[s]=0;
+        if (sd[sd.size()-1]==2) kind[1]=0;
+      }
+      else for (int s=0;s<2 && !stop();++s){
+        if (s && even && !root5(f)){ side[1]=side[0]; kind[1]=kind[0]; continue; }
         if (sd[s?sd.size()-1:0]==2 || (!s && root5(f))) continue;
         const gen inf=s?plus_inf:minus_inf;
         gen L=lim(f,inf,0);
@@ -533,19 +722,23 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     if (!k) lone(AN_ROW,"None");
   }
   if (stop()) goto done;
+#endif
   // the first and the second derivative: their sign charts
   for (int o=1;o<=2 && !stop();++o){
-    gen d=ev(derive(o==1?f:d1,x,CTX)), dn=nice(d);
+    gen d=ev(derive(o==1?f:rat?d1n:d1,x,CTX)), dn=nice(d,false);
     if (o==1) d1=d;
     if (taille(dn,100)<100){ gen fd=TIMED("factor",_factor(dn,CTX)); if (taille(fd,200)<=2*taille(dn,200)+4) dn=fd; } // (factored: its sign is read off)
+    if (o==1) d1n=dn;
     lone(AN_SECTION,o==1?"INCREASING / DECREASING":"CONCAVITY");
     { std::string t=o==1?"f'(":"f''("; t+=P(x); t+=")="; t+=P(dn); line(AN_ROW,"",t); }
     if (is_zero(dn)){
       lone(AN_ROW,o==1?"Constant: no extrema":"No concavity"); break;
     }
     pts C, Q=B;
-    zeros(d,C);
-    edges(d,C);
+    vecteur fs;
+    if (numfactors(dn,fs)){ EACH(it,fs) fzeros(*it,C); }
+    else zeros(d,C);
+    if (!rat) edges(d,C); // (a quotient's: where f has none)
     for (unsigned i=0;i<C.size();){ // in the domain
       if (defat(f,C[i].v) && interior(B,sd,C[i].d)) ++i;
       else C.erase(C.begin()+i);
@@ -572,8 +765,9 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
       if (!qp[i] || (per_ && Q[i].d>=hi_-TOL)) continue;
       const signed char a=beside(Q,s,i,-1),b=beside(Q,s,i,1);
       if (a==2 || b==2 || a==b || !a || !b) continue;
-      std::string t=point(Q[i].v,at(f,Q[i].v));
-      kp(o==2?4:a>0?2:3,Q[i].v,at(f,Q[i].v));
+      const gen fq=at(f,Q[i].v);
+      if (kp_){ kp(o==2?4:a>0?2:3,Q[i].v,fq); continue; }
+      std::string t=point(Q[i].v,fq);
       if (o==2) item(m,t);
       else item(a>0?mx:mn,t);
     }
@@ -587,6 +781,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     m.clear();
   }
  done:
+  zm_=0;
   back(en);
   return stop()?"Stopped":0;
 }

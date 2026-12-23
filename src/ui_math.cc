@@ -123,18 +123,21 @@ const mi_metrics & ui_math_metrics(int lv, int flags) {
 
 int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int flags, mi_layout & L) {
   int lv = maxlv < 0 ? 0 : maxlv >= UI_NSIZES ? UI_NSIZES - 1 : maxlv;
-  mi_build(s, n, caret, ui_math_metrics(lv, flags), L);
-  if ((L.width <= w && L.asc + L.desc <= h) || lv == UI_NSIZES - 1) return lv;
-  // jump close to the size that fits (widths scale about linearly with the size), then step
-  int sz = ui_math_sizes[lv], tw = L.width > w ? sz * w / (L.width ? L.width : 1) : sz;
-  int th = L.asc + L.desc > h ? sz * h / (L.asc + L.desc) : sz;
-  int target = tw < th ? tw : th, nl = lv;
-  while (nl + 1 < UI_NSIZES && ui_math_sizes[nl] > target) ++nl;
-  if (nl > lv + 1) nl = nl - 1 > lv ? nl - 1 : nl; // one size above the estimate first
-  for (lv = nl; ; ++lv) {
-    mi_build(s, n, caret, ui_math_metrics(lv, flags), L);
-    if ((L.width <= w && L.asc + L.desc <= h) || lv == UI_NSIZES - 1) return lv;
+  mi_measure(s, n, ui_math_metrics(lv, flags), false, L);
+  if (!((L.width <= w && L.asc + L.desc <= h) || lv == UI_NSIZES - 1)) {
+    // jump close to the size that fits (widths scale about linearly with the size), then step
+    int sz = ui_math_sizes[lv], tw = L.width > w ? sz * w / (L.width ? L.width : 1) : sz;
+    int th = L.asc + L.desc > h ? sz * h / (L.asc + L.desc) : sz;
+    int target = tw < th ? tw : th, nl = lv;
+    while (nl + 1 < UI_NSIZES && ui_math_sizes[nl] > target) ++nl;
+    if (nl > lv + 1) nl = nl - 1 > lv ? nl - 1 : nl; // one size above the estimate first
+    for (lv = nl; ; ++lv) {
+      mi_measure(s, n, ui_math_metrics(lv, flags), true, L);
+      if ((L.width <= w && L.asc + L.desc <= h) || lv == UI_NSIZES - 1) break;
+    }
   }
+  if (!(flags & MI_F_SIZE)) mi_place(caret, L);
+  return lv;
 }
 
 int ui_math_refit(const char * s, int n, int caret, int maxlv, int lv0, int w, int h, int flags, mi_layout & L) {
@@ -261,24 +264,31 @@ void ui_math_draw(const mi_layout & L, const char * s, int lv, int x, int y, int
 #else
     case MI_SQRT: { // tick, heavy down stroke, up stroke, overbar (the prototype's shape)
       int rw = m.rad * osz / sz, b = oy + h - 1, t16 = oy * 16 + m.bar * 8, bh = osz * 16;
+      if (!ui_shape(UI_SH_SQRT, rw, h, osz | m.bar << 6, ox - 2, oy - 2, rw + 3, h + 4, r)) {
       int p[] = {ox * 16 + 8, b * 16 - bh * 26 / 100, ox * 16 + rw * 4, b * 16 - bh * 34 / 100};
       ui_poly16(p, 2, th - 4, r);
       ui_seg16(ox * 16 + rw * 4, b * 16 - bh * 34 / 100, ox * 16 + rw * 9, b * 16, th + 8, r);
       ui_seg16(ox * 16 + rw * 9, b * 16, (ox + rw) * 16 - 8, t16, th - 2, r);
+      ui_shape_end();
+      }
       ui_fill(ox + rw - 1, oy, w - rw + 1, m.bar, r[3]);
     } break;
     case MI_INTEGRAL: { // an elongated S: hooks at both ends (box = sign)
+      if (ui_shape(UI_SH_INT, w, h, th, ox - 2, oy - 2, w + 4, h + 4, r)) break;
       int x0 = ox * 16, y0 = oy * 16, W = w * 16, H = h * 16;
       bezier(x0 + W * 98 / 100, y0 + W * 20 / 100, x0 + W * 90 / 100, y0 - W * 5 / 100,
              x0 + W * 60 / 100, y0, x0 + W * 58 / 100, y0 + W * 38 / 100, th, r);
       ui_seg16(x0 + W * 58 / 100, y0 + W * 38 / 100, x0 + W * 42 / 100, y0 + H - W * 38 / 100, th + 4, r);
       bezier(x0 + W * 42 / 100, y0 + H - W * 38 / 100, x0 + W * 40 / 100, y0 + H,
              x0 + W * 10 / 100, y0 + H + W * 5 / 100, x0 + W * 2 / 100, y0 + H - W * 20 / 100, th, r);
+      ui_shape_end();
     } break;
     case MI_SIGMA: { // top bar, two diagonals, bottom bar
+      if (ui_shape(UI_SH_SIGMA, w, h, th, ox - 2, oy - 2, w + 4, h + 4, r)) break;
       int x0 = ox * 16, y0 = oy * 16, W = w * 16, H = h * 16;
       int p[] = {x0 + W - 8, y0 + 8, x0 + 8, y0 + 8, x0 + W * 55 / 100, y0 + H / 2, x0 + 8, y0 + H - 8, x0 + W - 8, y0 + H - 8};
       ui_poly16(p, 5, th, r);
+      ui_shape_end();
     } break;
 #endif
     case MI_LPAREN: case MI_RPAREN: {

@@ -184,7 +184,7 @@ static int cellh(const fm_menu & m) {
   return rows * h <= room ? h : room / rows;
 }
 
-static int px, py, pw, ph, cw; // the card
+static int px, py, pw, ph, cw, ch; // the card, a grid's cells
 // a list with formulas (the algebra card, the fits, the graph's points): the card's width, its labels at
 // the right; its rows taller (a fraction, d/dx)
 static int formulas(const fm_menu & m) { for (int k = 0; k < m.n; ++k) if (m.items[k].text) return 1; return 0; }
@@ -208,7 +208,8 @@ static void geometry(int id, const fm_menu & m, int rmin = 0) {
 #endif
   if (m.grid) {
     cw = m.grid == 2 ? (m.cols == 3 ? 100 : 150) : m.cols == 3 ? 76 : 60;
-    pw = m.cols * cw + 10; ph = grid_rows(m) * cellh(m) + (m.wide ? BH : 0) + 10;
+    ch = cellh(m);
+    pw = m.cols * cw + 10; ph = grid_rows(m) * ch + (m.wide ? BH : 0) + 10;
   } else { // (a long list: vis rows, scrolled; DeltaCE: rows lower than RH when they would cover the status bar)
     const int f = formulas(m), r0 = f ? (rmin > RH + 2 ? rmin : RH + 2) : RH;
     int rows = m.n < vis ? m.n : vis;
@@ -227,8 +228,12 @@ static void geometry(int id, const fm_menu & m, int rmin = 0) {
 
 // the box of item k (screen coordinates)
 static void item_box(const fm_menu & m, int k, int & x, int & y, int & w, int & h) {
-  if (m.grid && m.wide && k == m.n - 1) { x = px + 5; y = py + 5 + grid_rows(m) * cellh(m); w = m.cols * cw; h = BH; }
-  else if (m.grid) { x = px + 5 + (k % m.cols) * cw; h = cellh(m); y = py + 5 + (k / m.cols) * h; w = cw; }
+  if (m.grid && m.wide && k == m.n - 1) { x = px + 5; y = py + ph - 5 - BH; w = pw - 10; h = BH; }
+  else if (m.grid) { // (additions: a division is a slow helper call, and every band asks for every item)
+    x = px + 5; y = py + 5; w = cw; h = ch;
+    for (; k >= m.cols; k -= m.cols) y += h;
+    for (; k > 0; --k) x += w;
+  }
   else if (IN == 2) { x = px + 2; y = py + 2 + hdr + (k - top) * rh; w = pw - 4; h = rh; }
   else { x = px + 5; y = up_list ? py + ph - 5 - (k - top + 1) * rh : py + 5 + hdr + (k - top) * rh; w = pw - (m.n > vis ? 18 : 10); h = rh; }
 }
@@ -326,17 +331,51 @@ static void prepare(const fm_menu & m) {
       ++lv;
     }
 }
+#ifndef FLOWCE_TILOOK
+// then their signs made of lines (ui_shape), a preview a time: drawn in the strip, not shown, they are kept
+static void warm_shapes(int nw) {
+  static unsigned char c, k; // the next preview
+  for (; c < nw; ++c, k = 0) {
+#ifdef FLOWCE_STEPS
+    const fm_menu & m = c < 6 ? MENUS[c] : M_APPS;
+#else
+    const fm_menu & m = MENUS[c];
+#endif
+    const kept * q = KP[c];
+    if (!q) continue;
+    for (; k < m.n; ++k) {
+      const mi_layout & L = q->L[k];
+      int has = 0;
+      if (q->lv[k] >= 0)
+        for (unsigned j = 0; j < L.ops.size(); ++j) has |= L.ops[j].code == MI_INTEGRAL || L.ops[j].code == MI_SQRT || L.ops[j].code == MI_SIGMA;
+      if (!has) continue;
+      if (ui_band_open(64) < 64) return;
+      const char * t = m.items[k].pv ? m.items[k].pv : m.items[k].text;
+      ui_band_begin(ST, ST + 64);
+      ui_fill(0, ST, UI_W, 64, ui_col(1, UC_TILE));
+      ui_math_draw(L, t, q->lv[k], 20, ST + 4 + L.asc, 1, UC_INK, UC_TILE, UC_ACC);
+      ui_band_drop();
+      ++k;
+      return;
+    }
+  }
+}
+#endif
 // getkey at the console, idle (no card open): the next fixed menu's previews laid out and kept, so
 // even its first opening is quick (laying them out was a third of the calculus card's 0.46 s); a key
 // pressed meanwhile is kept (prepare latches keys) and read right after
 extern "C" void focus_warm(void) {
   static signed char next;
+  if (focus_hist_warm()) return;
 #ifdef FLOWCE_STEPS
   enum { NW = 7 };
 #else
   enum { NW = 6 };
 #endif
   while (next < NW && KP[next]) ++next;
+#ifndef FLOWCE_TILOOK
+  if (next >= NW) { warm_shapes(NW); return; }
+#endif
   if (next >= NW || (int)(size_t)malloc(0xffffff) < 40 * 1024) return; // (the heap short: the screen's strip would go)
   const int c = next++;
 #ifdef FLOWCE_STEPS
@@ -477,13 +516,25 @@ static int snap(const fm_menu & m, int b, int e) {
   }
   return best ? best : e;
 }
-static void paint_rows(const fm_menu & m, int y0, int y1, int sel, int all) {
+// all: the card opens; 0 when a key that closes it came meanwhile (the rest is not painted)
+static int paint_rows(const fm_menu & m, int y0, int y1, int sel, int all) {
+  int stop = 0;
   int rows = ui_band_open(48);
   fresh = (char)all;
   ui_band_cols(px - 2, px + pw + 4); // (the card and its shadow: the rest of the screen stays)
-  for (int b = y0, e; b < y1; b = e) {
+  for (int b = y0, e; b < y1 && !stop; b = e) {
     e = rows && b + rows < y1 ? snap(m, b, b + rows) : y1;
-    if (rows) { ui_band_begin(b, e); ui_band_load(); }
+    if (rows) {
+      ui_band_begin(b, e);
+#ifndef FLOWCE_TILOOK
+      if (all && b >= py + 8 && e <= py + ph - 8) { // between the card's corners: only its edges are not painted whole
+        ui_band_cols(px - 2, px); ui_band_load();
+        ui_band_cols(px + pw, px + pw + 4); ui_band_load();
+        ui_band_cols(px - 2, px + pw + 4);
+      } else
+#endif
+      ui_band_load();
+    }
     else ui_clip(0, b, UI_W, e);
     if (all) {
       card_bg();
@@ -492,11 +543,11 @@ static void paint_rows(const fm_menu & m, int y0, int y1, int sel, int all) {
         ui_draw_text(&ui_tb12, title, -1, px + (pw - tw) / 2, py + 22, ui_ramp(1, UC_INK, UC_CARD), 0);
       }
     }
-    for (int k = 0; k < m.n; ++k) { // the items this band touches
+    for (int k = 0; k < m.n && !stop; ++k) { // the items this band touches
       if (!m.grid && (k < top || k >= top + vis)) continue; // scrolled out of a long list
       int x, y, w, h;
       item_box(m, k, x, y, w, h);
-      if (y < e && y + h > b) { paint_item(m, k, sel); key_latch(); }
+      if (y < e && y + h > b) { paint_item(m, k, sel); stop = key_closes_card(m.n) && all; }
     }
     if (!m.grid && m.n > vis && IN != 2) { // a long list's scroll bar (TI look: the arrows of 1:)
       int ty = py + 5 + hdr, th = vis * rh, tx = px + pw - 10;
@@ -510,6 +561,7 @@ static void paint_rows(const fm_menu & m, int y0, int y1, int sel, int all) {
   }
   ui_band_cols(0, UI_W);
   ui_noclip();
+  return !stop;
 }
 
 static void repaint_item(const fm_menu & m, int k, int sel) {
@@ -555,8 +607,7 @@ static void open_card(const fm_menu & m, int col, int layer, int sel) {
   }
 #endif
   ui_dim(1);
-  paint_rows(m, py, col < 5 ? SBOT : py + ph + 4, sel, 1);
-  if (col < 5) card_tab(col, layer);
+  if (paint_rows(m, py, col < 5 ? SBOT : py + ph + 4, sel, 1) && col < 5) card_tab(col, layer);
   ui_band_close();
 }
 // closes the card: the scene comes back; under it, the stage is repainted (repaint) unless a
@@ -884,12 +935,20 @@ void focus_wave_landed() { exit_wave_draw(rv_x * 16, rv_y * 16, 14, 72, 16, 32, 
 int focus_revealing() { return rv_on; }
 static int smooth(int u) { u = u < 0 ? 0 : u > 256 ? 256 : u; return u * u / 256 * (768 - 2 * u) / 256; } // (0-256: slow, fast, slow)
 static int ease_out(int u) { u = u < 0 ? 0 : u > 256 ? 256 : u; return u * (512 - u) / 256; }
+static long splash_until; // the start screen is held until then (0: not held)
 void focus_splash_exit() {
 #ifdef FLOWCE_KHICAS
   enum { Y = 100, TOP = 64, BOT = 194, WY = Y + 46, T = 340, TT = 340, WAVE = 0 }; // (the splash's rows: all of it rises; ms)
 #else
   enum { Y = 100, TOP = 64, BOT = Y + 34, WY = Y + 46, T = 520, TT = 340, WAVE = 1 }; // (the splash's rows: the name and its line, the wave; ms)
 #endif
+  if (splash_until) {
+    focus_hist_load();
+    while ((long)(clock)() < splash_until && !key_waiting())
+      if (!focus_hist_warm()) os_wait_1ms(10);
+    key_discard();
+    splash_until = 0;
+  }
   ui_noclip();
   if (WAVE) {
     ui_fill(0, WY + 14, UI_W, 36, ui_col(0, UC_BG)); // ("press any key")
@@ -942,23 +1001,32 @@ void focus_reveal_bar(int icons) {
   const unsigned short bg = ui_slot16(UC_BG);
   rv_icons = (unsigned char)icons;
   rv_n = 0;
-  for (int y = SBOT; y < UI_H; ++y) {
-    unsigned char * p = ui_fb + y * UI_W;
-    for (int x = 0; x < UI_W; ++x) {
-      const int c = p[x];
-      if (c < 128) continue;
-      const int lv = x < 64 || x >= 256 ? 2 : x < 128 || x >= 192;
-      if (!lv && ic && (c == ic[1] || c == ic[2] || c == ic[3])) { p[x] = (unsigned char)(c == ic[1] ? RV_E : c == ic[2] ? RV_E + 1 : RV_E + 2); continue; }
-      int j = jx[c - 128];
-      if (!j) {
-        if (rv_n == RV_N) continue; // (more colors than entries: the rest fades with the screen)
-        rv_slot[rv_n] = (unsigned char)(c - 128);
-        jx[c - 128] = (unsigned char)(j = ++rv_n);
-        for (int l = 0; l < 3; ++l) ui_lend16(RV_L + l * RV_N + j - 1, bg);
+  unsigned char to[3][256]; // what a scene entry becomes in the tabs of each level (0: not seen yet)
+  memset(to, 0, sizeof to);
+  for (int c = 1; c < 128; ++c) to[0][c] = to[1][c] = to[2][c] = (unsigned char)c;
+  unsigned char * p = ui_fb + SBOT * UI_W;
+  for (int y = SBOT; y < UI_H; ++y)
+    for (int tab = 0; tab < 5; ++tab) {
+      const int lv = tab < 2 ? 2 - tab : tab - 2;
+      unsigned char * m = to[lv];
+      for (unsigned char * e = p + 64; (p = ui_map(p, e, m)) < e;) {
+        const unsigned char c = *p;
+        if (!c) { ++p; continue; }
+        unsigned char v;
+        int j = jx[c - 128];
+        if (!lv && ic && (c == ic[1] || c == ic[2] || c == ic[3])) v = (unsigned char)(c == ic[1] ? RV_E : c == ic[2] ? RV_E + 1 : RV_E + 2);
+        else if (!j && rv_n == RV_N) v = c; // (more colors than entries: the rest fades with the screen)
+        else {
+          if (!j) {
+            rv_slot[rv_n] = (unsigned char)(c - 128);
+            jx[c - 128] = (unsigned char)(j = ++rv_n);
+            for (int l = 0; l < 3; ++l) ui_lend16(RV_L + l * RV_N + j - 1, bg);
+          }
+          v = (unsigned char)(RV_L + lv * RV_N + j - 1);
+        }
+        m[c] = v;
       }
-      p[x] = (unsigned char)(RV_L + lv * RV_N + j - 1);
     }
-  }
 }
 // the console, drawn at the background's color after focus_splash_exit, faded in from the trig tab:
 // that tab 0-160 ms, the two beside it 70-230, the two at the ends 140-300 (lent entries), the rest of
@@ -1118,11 +1186,7 @@ void focus_splash(int first) {
     const char * go = "press any key";
     ui_draw_text(&ui_tb12, go, -1, (UI_W - ui_text_width(&ui_tb12, go, -1)) / 2, y + 82, ui_ramp(0, UC_ACC, UC_BG), 0);
   }
-  else if (!skip) { // held a moment (it flashed by: the session loads fast)
-    for (int k = 0; k < 6 && !key_waiting(); ++k)
-      os_wait_1ms(50);
-    key_discard();
-  }
+  else if (!skip) splash_until = (long)(clock)() + 9830; // held 300 ms (it flashed by), the session loading meanwhile
   focus_invalidate();
 }
 #ifdef FLOWCE_TILOOK
@@ -1908,8 +1972,12 @@ int focus_popover(int key, const char ** text, int * back) {
       }
     }
     // the card's rows are repainted from the stage (not under the command search, which covers
-    // the screen at once)
-    close_card(0, res != FA_CATALOG);
+    // the screen at once, nor for a template: the console draws the line it went to, all of the screen)
+    close_card(0, res != FA_CATALOG && res != FA_INSERT);
+#ifdef FLOWCE_STEPS
+    if (!af_nest)
+#endif
+    if (res == FA_INSERT) focus_invalidate();
     if (r > -2) return res;
     id = -2 - r;
     sub = 0;

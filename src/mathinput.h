@@ -28,7 +28,8 @@ typedef int (*mi_wfn)(const char * s, int n, int sm, int st);
 // is not drawn, 1/(x+1) typed is (1)/((x+1))
 // MI_F_HINTS (the edit line, with MI_F_CALLBOX): an empty argument of a call whose arguments have
 // names (mi_arg_label) is a box around its name, in the small font (powmod(a,n,p))
-enum { MI_F_IMPLDOT = 1, MI_F_CALLBOX = 2, MI_F_TIDY = 4, MI_F_HINTS = 8 };
+// MI_F_SIZE (ui_math_fit): the size only, no display list
+enum { MI_F_IMPLDOT = 1, MI_F_CALLBOX = 2, MI_F_TIDY = 4, MI_F_HINTS = 8, MI_F_SIZE = 16 };
 struct mi_metrics { mi_font big, small; short opgap; mi_wfn wf; short bar, gap, rad, isw, flags; };
 
 // display list op codes
@@ -62,6 +63,11 @@ struct mi_layout {
   short width, asc, desc;    // extent of the whole layout around the baseline
   short cx, cy, ch;          // caret: x, top y, height (valid if the caret argument was >= 0)
 };
+
+// mi_build in two parts: the size of s (again: the same s and flags as the call just before, at another
+// size: not parsed again), then its display list at that size
+void mi_measure(const char * s, int len, const mi_metrics & m, bool again, mi_layout & out);
+void mi_place(int caret, mi_layout & out);
 
 // Lay out s[0,len) (need not be 0-terminated). caret -1: none.
 void mi_build(const char * s, int len, int caret, const mi_metrics & m, mi_layout & out);

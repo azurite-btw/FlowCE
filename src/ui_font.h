@@ -27,6 +27,13 @@ int ui_draw_glyph(const ui_face * f, unsigned cp, int x, int y, const unsigned c
 // glyph cp stretched vertically to h rows, its box top at ytop (tall parentheses)
 int ui_draw_glyph_v(const ui_face * f, unsigned cp, int x, int ytop, int h, const unsigned char * ramp);
 
+// A shape made of lines, drawn once and then kept as pixels. if (!ui_shape(...)) { draw it;
+// ui_shape_end(); }. kind (UI_SH_*), a, b, c: all that its pixels depend on (0-255); x, y, w, h: the
+// box that holds every pixel of it.
+enum { UI_SH_INT, UI_SH_SQRT, UI_SH_SIGMA, UI_SH_ICON };
+int ui_shape(int kind, int a, int b, int c, int x, int y, int w, int h, const unsigned char * ramp);
+void ui_shape_end(void);
+
 #ifdef __cplusplus
 }
 #endif

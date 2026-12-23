@@ -745,9 +745,19 @@ static constexpr unsigned long cat_fnv(const char * s, unsigned long h) { return
 static constexpr int cat_at(unsigned long h, int i) { return i == CAT_N ? -1 : cat_keys[i] == h ? i : cat_at(h, i + 1); }
 template <int I> struct cat_index { static_assert(I >= 0, "a description is not in src/catalog_text.h: run tools/catpack.py"); enum { v = I }; };
 #define D(s) (cat_text + cat_offs[cat_index<cat_at(cat_fnv(s, 2166136261ul), 0)>::v])
-static void cat_put(unsigned char c, char *& o, char * end) {
-  if (const unsigned char k = cat_code[c]) { cat_put(cat_pair[k - 1][0], o, end); cat_put(cat_pair[k - 1][1], o, end); }
-  else if (o < end) *o++ = c;
+static void cat_put(unsigned char c, char *& o, char * end) { // (a loop: a call per pair took 0.15 s a letter in the search)
+  unsigned char st[16], n = 0; // the second halves to come (the pairs nest 5 deep)
+  for (;;) {
+    while (const unsigned char k = cat_code[c]) {
+      const auto & p = cat_pair[k - 1];
+      if (n == sizeof(st)) return;
+      st[n++] = p[1];
+      c = p[0];
+    }
+    if (o < end) *o++ = c;
+    if (!n) return;
+    c = st[--n];
+  }
 }
 const char * catalog_desc(const char * p) {
   static char buf[480];

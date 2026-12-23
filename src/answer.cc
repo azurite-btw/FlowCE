@@ -866,8 +866,17 @@ static int radicals(const giac::gen & g){
   }
   return bases.size()>1 || (bases.size()==1 && !(dens.front()==2))?0:1;
 }
+// answer_after's: the last one normalized and its form (0 outside it). auto_simplify and drop_constants
+// ask for the same one, 0.5 s on the calculator for an antiderivative with a root; the form is its own
+static giac::gen * normal_in,* normal_out;
 static giac::gen safe_normal(const giac::gen & g){
-  return radicals(g)==1?nrm(g):g;
+  if (normal_in && (g==*normal_in || g==*normal_out) && g.type==giac::_SYMB)
+    return *normal_out;
+  if (radicals(g)!=1)
+    return g;
+  const giac::gen r=nrm(g);
+  if (normal_in){ *normal_in=g; *normal_out=r; }
+  return r;
 }
 // a sum's terms rational in its variable, collected: the 4th derivative of ln(x^6)-cos(4x) was
 // 360/x^4-720/x^4-...-2016/x^4-256cos(4x)+..., now -36/x^4-256cos(4x)+... (kept if shorter)
@@ -1026,6 +1035,11 @@ static __attribute__((noinline)) giac::gen auto_simplify(const giac::gen & g){
   return s;
 }
 
+namespace giac { // (kintg.cc's)
+  extern vecteur int_failed;
+  bool trig_residue(const gen & e,const gen & x,const context * contextptr);
+  gen _sqrfree(const gen & args,const context * contextptr);
+}
 // + - * / powers and roots of numbers and letters, integrals
 static bool algebraic(const giac::gen & e){
   using namespace giac;
@@ -1052,7 +1066,7 @@ static bool algebraic(const giac::gen & e){
 // a radicand (evaluated) of degree <= 2 in x: its third derivative is 0
 static bool quadratic_radicand(const giac::gen & b,const giac::gen & x){
   using namespace giac;
-  if (algebraic(b)){ // not if its third difference is far from 0: no derivatives (a quarter of an arc length's time)
+  { // not if its third difference is far from 0: no derivatives (a quarter of an arc length's time)
     double d=0,m=0;
     int k=0;
     for (;k<4;++k){
@@ -1063,7 +1077,7 @@ static bool quadratic_radicand(const giac::gen & b,const giac::gen & x){
       d+=c*y._DOUBLE_val;
       m+=fabs(c*y._DOUBLE_val);
     }
-    if (k==4 && fabs(d)>1e-3*m) // (7-digit floats; false for a nan)
+    if (k==4 && fabs(d)>(algebraic(b)?1e-3:2e-4)*m) // (7-digit floats; false for a nan)
       return false;
   }
   const gen d3=ratnormal(derive(derive(derive(b,x,contextptr),x,contextptr),x,contextptr),contextptr);
@@ -1120,7 +1134,7 @@ static bool hard_radicand(const giac::gen & f,const giac::gen & x){
     const gen b=eval(base,1,contextptr);
     if (!quadratic_radicand(b,x)){
       gen rest=1;
-      odd_factors(_factor(normal(b,contextptr),contextptr),x,rest);
+      odd_factors(_sqrfree(normal(b,contextptr),contextptr),x,rest); // (only the powers' parity: _factor took 9 s on sin(x)^4*cos(x)^6+1)
       if (!quadratic_radicand(rest,x))
         return true;
     }
@@ -3414,6 +3428,8 @@ static __attribute__((noinline)) giac::gen parts_table(const giac::gen & g){
   if (free_of(P,x) || (is_zero(table0(sym2(at_integrate,h,x)))
       && !(trig_factor(h,1,x,c,v,m,n) && (m<0 || n<0))))
     return 0;
+  if (trig_residue(f,x,contextptr)) // (x*tan(x): none)
+    return 0;
   const gen r=by_parts(f,x,0);
   return is_undef(r)?zero:r;
 }
@@ -3428,7 +3444,8 @@ static __attribute__((noinline)) giac::gen integrate_by_parts(const giac::gen & 
   if (a.type!=_VECT || (a._VECTptr->size()!=2 && a._VECTptr->size()!=4) || (*a._VECTptr)[1].type!=_IDNT)
     return g;
   const vecteur & v=*a._VECTptr;
-  const gen F=by_parts(evl(v[0]),v[1],0);
+  const gen fe=evl(v[0]);
+  const gen F=trig_residue(fe,v[1],contextptr)?undef:by_parts(fe,v[1],0);
   if (v.size()==2)
     return is_undef(F)?g:F;
   const gen lo=evl(v[2]),hi=evl(v[3]),le=evf(lo),he=evf(hi);
@@ -4242,6 +4259,17 @@ static __attribute__((noinline)) bool real_of(const giac::gen & g,double & d){
   d=f._DOUBLE_val;
   return true;
 }
+// A cos(u) + B sin(u) = 0, u = m x + c: tan(u) = -A/B, one solution [x] (they are pi/m apart); 0 if not
+// that (giac's solve rewrote it in tan(u/2), a quadratic with roots: 20 s on the calculator)
+static __attribute__((noinline)) giac::gen tan_equation(const giac::gen & eq,const giac::gen & u,const giac::gen & x,const giac::gen & m){
+  using namespace giac;
+  const gen f=eq.is_equal()?eq._SYMBptr->feuille[0]-eq._SYMBptr->feuille[1]:eq,c(identificateur(" c")),s(identificateur(" s"));
+  const gen h=sbs(sbs(f,sym1(at_cos,u),c),sym1(at_sin,u),s);
+  if (!free_of(h,x)) return 0;
+  const gen A=ratn(sbs(sbs(h,c,1),s,0)),B=ratn(sbs(sbs(h,c,0),s,1));
+  if (is_zero(A) || is_zero(B) || !lidnt(makevecteur(A,B)).empty() || !is_zero(ratn(h-A*c-B*s))) return 0;
+  return gen(vecteur(1,ratn((atan(_simplify(-A/B,contextptr),contextptr)-ratn(u-m*x))/m)),0);
+}
 static __attribute__((noinline)) giac::gen trig_interval(const giac::gen & g){
   using namespace giac;
   if (!isv(g,at_solve,2)) return g;
@@ -4264,9 +4292,11 @@ static __attribute__((noinline)) giac::gen trig_interval(const giac::gen & g){
   const gen m=dv(u,x);
   if (one && (m.type==_INT_ || m.type==_FRAC) && !is_zero(m) && free_of(ratn(u-m*x),x))
     P=evl((sc?2*cst_pi:cst_pi)/abs(m,contextptr));
+  gen s=is_zero(P) || !sc?gen(0):tan_equation(eq,fs[0]._SYMBptr->feuille,x,m);
+  if (s.type==_VECT) P=evl(cst_pi/abs(m,contextptr));
   const bool old=all_trig_sol(contextptr);
   if (is_zero(P)) all_trig_sol(true,contextptr);
-  const gen s=ap2(_solve,eq,x);
+  if (s.type!=_VECT) s=ap2(_solve,eq,x);
   all_trig_sol(old,contextptr);
   if (s.type!=_VECT) return g;
   if (s._VECTptr->empty()) return s; // (no solution: not solved again)
@@ -4357,6 +4387,8 @@ static giac::gen taylor_form(const giac::gen & P,const giac::gen & tin){
 #endif
 void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   using namespace giac;
+  normal_in=0; // (a calculation stopped by ON)
+  giac::int_failed.clear();
   a.taylor=(g.is_symb_of_sommet(at_series) || g.is_symb_of_sommet(at_taylor)) && g._SYMBptr->feuille.type==_VECT && g._SYMBptr->feuille._VECTptr->size()>=3
     && !is_inf(eval(g._SYMBptr->feuille._VECTptr->back(),1,contextptr));
   if (a.taylor) a.tin=g;
@@ -4702,6 +4734,8 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
       && !contains(a.gin._SYMBptr->feuille._VECTptr->front(),at_derive))
     rs=steps_derivative(a.gin._SYMBptr->feuille._VECTptr->front(),a.gin._SYMBptr->feuille._VECTptr->back(),contextptr); // (as typed: cot stays cot)
 #endif
+  gen nin=0,nout=0;
+  normal_in=&nin; normal_out=&nout; // (safe_normal's memory, to drop_constants)
   if (a.autosimp && !a.tabled){
     g=auto_simplify(g);
 #if defined FLOWCE_SERIES || defined HOSTGIAC
@@ -4752,6 +4786,8 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     }
     trace_step("drop_constants",g);
   }
+  normal_in=0;
+  giac::int_failed=vecteur(0); // (its memory too)
   if (a.ivar.type==_IDNT) // (the table's too: 1/(5x) by usub)
     g=ln_split(g,a.ivar);
   focus_phase=84;

@@ -7,8 +7,10 @@
 #define ui_draw_glyph ui_fx_draw_glyph
 #define ui_draw_glyph_v ui_fx_draw_glyph_v
 #endif
+#include <stdlib.h>
 #include "ui_font.h"
 #include "ui_gfx.h"
+#include "ramcode.h"
 
 // glyph codes above 0x7f: 0x80 + index here (same order as EXTRA in mkfonts.py)
 static const unsigned short extra_cp[] = {0x3c0, 0x2212, 0xb7, 0x3b8, 0x3a3, 0xb1, 0xd7, 0x221e,
@@ -55,7 +57,7 @@ static const unsigned char pmask[4] = {0xc0, 0x30, 0x0c, 0x03}, pmid[4] = {0x80,
 #ifdef TICE
 // the same loop in assembly (tools/asm/ui_blit.asm), for glyphs not clipped horizontally and not
 // opaque: KhiCAS runs from flash, where every instruction fetch is slow
-#include "ui_blit_code.h"
+#include "ui_blit_code.h" // (run from RAM: ~50 ms of a menu's opening from flash)
 typedef void (*ui_blit_fn)(unsigned char *, const unsigned char *, unsigned char, unsigned char,
                            unsigned char, const unsigned char *);
 unsigned char ui_blit_c; // test switch (tools/emu pokes it): 1 = always the C loop
@@ -105,7 +107,7 @@ static void blit_rows(unsigned char * dst, const unsigned char * bp, unsigned ch
   }
 }
 
-int ui_draw_glyph(const ui_face * f, unsigned cp, int x, int y, const unsigned char * ramp, int opaque) {
+RAMFUNC int ui_draw_glyph(const ui_face * f, unsigned cp, int x, int y, const unsigned char * ramp, int opaque) {
   const ui_glyph * g = ui_glyph_of(f, cp);
   if (!g) return 0;
   int x0 = x + g->ox, y0 = y + g->oy, w = g->w, h = g->h;
@@ -137,6 +139,64 @@ int ui_draw_text(const ui_face * f, const char * s, int n, int x, int y, const u
   const char * e = n < 0 ? 0 : s + n;
   int x0 = x;
   unsigned cp;
+  if (y - f->size * 2 >= ui_cy1 || y + f->size <= ui_cy0) return ui_text_width(f, s, n); // (a repaint's other bands)
   while ((cp = ui_utf8(&s, e))) x += ui_draw_glyph(f, cp, x, y, ramp, opaque);
   return x - x0;
+}
+
+// Shapes drawn with lines (the integral sign, the bar's icons) kept as 2-bit pixels, drawn again
+// as a glyph: a third of the calculus card's opening was their lines. The first drawing is the
+// real one, read back from its box when the box was clean before and whole inside the clip.
+typedef struct { unsigned char kind, a, b, c, w, h, bits[1]; } shape;
+enum { SH_N = 24, SH_MAX = 600 }; // (at most ~14 KB, 1-2 KB in use)
+static shape * sh_tab[SH_N], sh_new;
+static unsigned char sh_next;
+static int sh_x, sh_y;
+static const unsigned char * sh_ramp; // the ramp of the shape being drawn, 0: not to be kept
+
+int ui_shape(int kind, int a, int b, int c, int x, int y, int w, int h, const unsigned char * ramp) {
+  sh_ramp = 0;
+  if (w <= 0 || h <= 0 || w > 255 || h > 255 || a > 255 || b > 255 || c > 255) return 0;
+  for (int i = 0; i < SH_N; ++i) {
+    const shape * s = sh_tab[i];
+    if (!s || s->kind != kind || s->a != a || s->b != b || s->c != c) continue;
+    if (x >= ui_cx1 || y >= ui_cy1 || x + w <= ui_cx0 || y + h <= ui_cy0) return 1;
+    const unsigned char xa = x < ui_cx0 ? ui_cx0 - x : 0, xb = x + w > ui_cx1 ? ui_cx1 - x : w;
+    const unsigned char ya = y < ui_cy0 ? ui_cy0 - y : 0, yb = y + h > ui_cy1 ? ui_cy1 - y : h;
+    const unsigned k = (unsigned)ya * (unsigned)w;
+    blit_rows(ui_fb + (y + ya) * UI_W + x, s->bits + k / 4, k & 3, w, yb - ya, xa, xb, ramp, 0);
+    return 1;
+  }
+  if (x < ui_cx0 || y < ui_cy0 || x + w > ui_cx1 || y + h > ui_cy1 || (unsigned)w * h > 4 * SH_MAX) return 0;
+  const unsigned char * p = ui_fb + y * UI_W + x;
+  for (int j = 0; j < h; ++j, p += UI_W)
+    for (int i = 0; i < w; ++i) if (p[i] != ramp[0]) return 0;
+  sh_new.kind = kind; sh_new.a = a; sh_new.b = b; sh_new.c = c; sh_new.w = w; sh_new.h = h;
+  sh_x = x; sh_y = y; sh_ramp = ramp;
+  return 0;
+}
+
+void ui_shape_end(void) {
+  const unsigned char * r = sh_ramp;
+  if (!r) return;
+  sh_ramp = 0;
+  const int w = sh_new.w, h = sh_new.h;
+  shape * s = (shape *)calloc(1, sizeof(shape) + (w * h + 3) / 4); // (one byte more: the copier reads ahead)
+  if (!s) return;
+  s->kind = sh_new.kind; s->a = sh_new.a; s->b = sh_new.b; s->c = sh_new.c; s->w = w; s->h = h;
+  const unsigned char * p = ui_fb + sh_y * UI_W + sh_x;
+  unsigned char * q = s->bits, mi = 0;
+  for (int j = 0; j < h; ++j, p += UI_W)
+    for (int i = 0; i < w; ++i) {
+      const unsigned char o = p[i];
+      if (o == r[0]) ; // (most of them)
+      else if (o == r[3]) *q |= pmask[mi];
+      else if (o == r[2]) *q |= pmid[mi];
+      else if (o == r[1]) *q |= pmask[mi] & ~pmid[mi];
+      else { free(s); return; }
+      if (++mi == 4) { mi = 0; ++q; }
+    }
+  free(sh_tab[sh_next]);
+  sh_tab[sh_next] = s;
+  sh_next = (unsigned char)(sh_next + 1 == SH_N ? 0 : sh_next + 1);
 }

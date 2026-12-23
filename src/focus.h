@@ -102,6 +102,8 @@ void focus_bar_redraw();                // repaints the F-key bar
 void focus_bar_reset();                 // repaints the F-key bar, plain layer
 void focus_invalidate();                // the next focus_disp repaints everything (after a full-screen view)
 void focus_splash_clear();              // the start screen erased, before the first console paint
+int focus_hist_warm();                  // idle: one more history entry measured ahead (0: none left)
+void focus_hist_load();                 // the restored history's entries, before the first paint
 void focus_splash_exit();               // the start screen's way out (then the console fades in)
 void focus_fade_in();                   // focus_disp: the console faded in after focus_splash_exit
 void focus_wave_spot(int & x, int & y); // where the start screen's wave lands: the trig tab's icon (px)

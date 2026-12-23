@@ -179,6 +179,18 @@ void key_discard(void){ if (key_n) key_pop(); } // the key that skipped an anima
 // key_waiting() unseen by the test harness (getkey_polls stays), also behind keys already kept: a
 // card opening for longer than a key press (the calculus card, 0.5 s: F2 then 1 lost the 1)
 void key_latch(void){ key_push(); }
+// the next key kept closes a card of n items whatever is chosen on it: enter, clear, or an item's digit
+// (not under 2nd or alpha; the arrows, 0 and the menu keys are the card's own business): the rest
+// of the card need not be drawn
+int key_closes_card(int n){
+  static const unsigned char dig[9]={sk_1,sk_2,sk_3,sk_4,sk_5,sk_6,sk_7,sk_8,sk_9};
+  key_push();
+  if (!key_n || shift || alpha) return 0;
+  const unsigned char k=key_q[0];
+  if (k==sk_Enter || k==sk_Annul) return 1;
+  for (int i=0;i<9 && i<n;++i) if (k==dig[i]) return 1;
+  return 0;
+}
 // a TI-83 Premium CE (the boot code's hardware type 1; KhiCAS's 83 build: FRANCAIS): its keyboard has
 // trig, resol and frac where the TI-84 Plus CE has sin, cos and tan, pi on 2nd trig
 int sdk_ti83(void){

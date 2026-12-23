@@ -8,6 +8,7 @@
 extern "C" volatile unsigned char focus_phase; // focus.cc: timing probe (tools/emu/phases.py)
 #endif
 #include <string.h>
+namespace giac { bool no_formula(const gen & e,const gen & x,const context * contextptr); } // (kintg.cc)
 using namespace giac;
 #define NOINL __attribute__((noinline))
 #ifdef TICE
@@ -1119,6 +1120,9 @@ static gen isteps(const gen & f,int lev);
 static const char * const UNAMES[]={"u","w","z","s"};
 static int nsub_,maxlev_;
 static bool cutlev_; // a search stopped at maxlev_
+static bool linu_; // inside a linear substitution
+static gen * okf_; // the whole problem's antiderivative, checked by subs
+static gen * trigv_; // the t of the trig substitution being integrated
 static gen * lo_, * hi_; // the variable's interval in a definite integral (0: none)
 static bool absi_; // |g| written g on it: F is checked there only
 // g sampled inside [lo_,hi_] (n points): -1 or 1 if g keeps its sign (0 allowed), else 0; or the
@@ -1173,6 +1177,7 @@ static NOINL gen subs(const gen & f,const gen & uu,const gen & ux,const gen & du
   gen G=in_var(g,uu,ux,lev),F=is_undef(G)?G:back(G,uu,ux);
   // checked here: a substitution can be right only on a branch (another method then)
   if (is_undef(F) || !same_num(D(F,X),ev(f),X)){ cut(m); return undef; }
+  if (!lev && okf_) *okf_=F;
   S(R_BACK,f,F);
   return F;
 }
@@ -1407,6 +1412,7 @@ static NOINL gen rewrite(const gen & fe,const gen & du,const gen & u,const gen &
         || (has_op(g,*at_exp) && !has_op(fe,*at_exp) && !has_op(fe,*at_sin) && !has_op(fe,*at_cos))) return undef;
   }
   if (dep(g) || is_undef(g) || has_op(g,*at_rootof) || taille(g,200)>2*taille(fe,200)+20) return undef;
+  if (t.type==_IDNT && rlvarx(g,t).size()<2) return g; // (rational: ratnormal's form is the shortest already)
   // only if simpler: it writes 1/sqrt(q) as sqrt(q)/q
   if (nrad(g)>1) return g;
   gen r=recursive_normal(g,CTX);
@@ -1437,6 +1443,35 @@ static NOINL bool ofpow(const gen & g,int k){
   if (a.type==_VECT){ EACH(it,*a._VECTptr) if (!ofpow(*it,k)) return false; return true; }
   return ofpow(a,k);
 }
+static NOINL gen trigarg(const gen & g){ return dep(g) && (is(g,at_sin) || is(g,at_cos) || is(g,at_tan))?arg(g):first_of(g,trigarg); }
+static NOINL bool at_num(const gen & g,double x,double & y){
+  const gen v=evf(sub(g,X,x));
+  y=v.type==_DOUBLE_?v._DOUBLE_val:0;
+  return v.type==_DOUBLE_ && y-y==0;
+}
+// two x with the same u and another f/u' (two numbers instead of a second of algebra: sin(x)^3 cos(x)^2 with
+// u = sin x, x = 0.7 and pi-0.7): 2 a period apart (x itself is in f: no function of u), 1 a reflection (a root of
+// u at best), 0 none found
+static NOINL int misfit(const gen & fe,const gen & du,const gen & u){
+  gen a=trigarg(u),A,B,C;
+  double m=1,c=0,h0,d0,u0,h,d,w;
+  int n=4;
+  if (is_zero(a)){ // u of x^2+bx+c: the parabola's other side
+    n=1;
+    if (!is_quadratic_wrt(u.is_pow()?arg(u,0):u,X,A,B,C,CTX) || is_zero(A) || !at_num(B/A,0,c)) return 0;
+  }
+  else if (!is_linear_wrt(a,X,A,B,CTX) || !at_num(A,0,m) || !at_num(B,0,c) || m==0) return 0;
+  const double a0=0.7,x0=(a0-(n>1?c:0))/m,pi=3.14159265358979;
+  if (!at_num(fe,x0,h0) || !at_num(du,x0,d0) || !at_num(u,x0,u0) || d0==0) return 0;
+  h0/=d0;
+  for (int i=0;i<n;++i){
+    const double x=n==1?-c-x0:((i==0?a0+2*pi:i==1?-a0:i==2?pi-a0:pi+a0)-c)/m;
+    if (!at_num(u,x,w) || fabs(w-u0)>1e-3*(1+fabs(u0)) || !at_num(fe,x,h) || !at_num(du,x,d) || d==0) continue;
+    h/=d;
+    if (fabs(h-h0)>0.01*(fabs(h)+fabs(h0))) return i==0 && n>1?2:1;
+  }
+  return 0;
+}
 static NOINL gen usub(const gen & f,int lev){
   if (nsub_>3) return undef;
   bool deep=nsub_>1; // two substitutions deep at most (u inside u), then only linear ones
@@ -1453,13 +1488,23 @@ static NOINL gen usub(const gen & f,int lev){
     }
   }
   // every candidate first: a linear u giving a known integral, then the simplest new integral
-  vecteur ok,gs; std::vector<int> sz;
+  vecteur ok,gs,later; std::vector<int> sz; // (later: those that leave a root at best)
+  const bool fr=froot(fe,0);
+  bool ts=false;
+  for (int pass=0;;++pass){
+  if (pass){ cv=later; later.clear(); }
   for (const_iterateur it=cv.begin();it!=cv.end() && budget_>0 && !interrupted;++it){
     gen u=*it,du=D(u,X),F,a,b; int r;
-    budget_-=2;
+    if (!pass) budget_-=2;
     if (is_zero(du)) continue;
     bool lin=is_linear_wrt(u,X,a,b,CTX);
     if (deep && !lin) continue;
+    if (!pass && !lin){
+      const int mf=misfit(fe,du,u);
+      if (mf==2 && !atrig(fe)) continue;
+      if (mf && !fr && !is_zero(trigarg(u))) continue; // (a root where there was none)
+      if (mf){ later.push_back(u); continue; }
+    }
     gen g=rewrite(fe,du,u,uu);
 #ifdef HOSTGIAC
     if (getenv("STEPDBG")) fprintf(stderr,"%*s  candidate u=%s: %s\n",2*lev,"",u.print(CTX).c_str(),g.print(CTX).c_str());
@@ -1469,8 +1514,8 @@ static NOINL gen usub(const gen & f,int lev){
     // candidates can cost giac minutes, x = u^(1/4) in roots...). A linear u otherwise only under
     // roots (x sqrt(x+2)), else the simplest new integral; a root of something else than u left
     // (sqrt(u-4)) after the trig substitution
-    const bool nr=froot(g,0) && !froot(fe,0); // a root that was not there: after the others
-    if (nr && shape(fe,SH_FRAC)) continue; // (never for a rational fraction)
+    const bool nr=froot(g,0) && !fr; // a root that was not there: after the others
+    if (nr && (var_==trigv_ || shape(fe,SH_FRAC))) continue; // (never for a rational fraction, nor back to the root a trig substitution took away)
     vecteur c2,v2; gen * old=var_; var_=&uu; factors(g,c2,v2);
     bool known=!nr && v2.size()==1 && basic(ev(v2[0]),F,r);
     int s=known?-1:int(taille(g,1000))+(is_zero(radicand(g))?0:10000)+(nr?5000:0);
@@ -1487,19 +1532,23 @@ static NOINL gen usub(const gen & f,int lev){
     }
     ok.push_back(u); gs.push_back(g); sz.push_back(lu?0:s);
   }
-  for (bool ts=false;;){
+  for (;;){
     unsigned b=0;
     for (unsigned i=1;i<ok.size();++i) if (sz[i]<sz[b]) b=i;
     if (!ts && (ok.empty() || sz[b]>=5000)){ // (a root left by them all)
       ts=true; gen F=trigsub(f,lev);
       if (!is_undef(F)) return F;
     }
+    if (!later.empty() && (ok.empty() || sz[b]>=5000)) break; // (now those)
     if (ok.empty()) return undef;
     gen u=ok[b],g=gs[b]; int s=sz[b]%5000; // (the penalties off)
     ok.erase(ok.begin()+b); gs.erase(gs.begin()+b); sz.erase(sz.begin()+b);
     if (s>int(taille(fe,1000))+6) continue; // not simpler (taille is unsigned)
+    const bool ol=linu_; linu_=ol || !s;
     gen F=subs(f,uu,u,D(u,X),g,lev);
+    linu_=ol;
     if (!is_undef(F)) return F;
+  }
   }
 }
 
@@ -1775,7 +1824,9 @@ static NOINL gen trigsub(const gen & f,int lev){
   S(R_TSUB,t,w[0],dx);
   S(R_TSUBR,SYM2(at_pow,q,gen(1)/2),w[1]);
   S(R_TSUBEQ,f,g,t);
+  gen * otv=trigv_; trigv_=&t;
   gen G=in_var(g,t,w[4],lev);
+  trigv_=otv;
   if (is_undef(G)){ cut(m); return G; }
   { gen * old=var_; var_=&t; S(R_TRI,w[2],w[3]); var_=old; } // sin(2t) = 2 sin t cos t...
   // sec t, tan t... straight from the triangle: (x sqrt(x^2+1)+ln(x+sqrt(x^2+1)))/2, not one fraction
@@ -1797,10 +1848,26 @@ static NOINL bool splits(const gen & f,bool rat){
   return !rat || (nd==1 && is_quadratic_wrt(d,X,A,B,C,CTX) && !is_zero(A) && spos(ev(4*A*C-B*B)));
 }
 static gen absarg(const gen & f);
-static gen isteps(const gen & f0,int lev){
-  if (lev>maxlev_){ cutlev_=true; return undef; }
+static vecteur * fail_; // integrands without steps, of this problem: [f, variable, substitutions around it, levels left (99: not cut)]
+static gen isteps_(const gen & f0,int lev);
+static gen isteps(const gen & f,int lev){
+  const int rem=maxlev_-lev;
+  if (rem<0 || lo_ || !fail_) return isteps_(f,lev); // (an interval: its own |g|)
+  EACH(it,*fail_){
+    const vecteur & w=*it->_VECTptr;
+    if (w[3].val>=rem && w[2].val<=nsub_ && w[1]==X && w[0]==f){ if (w[3].val<99) cutlev_=true; return undef; }
+  }
+  const bool cl=cutlev_; cutlev_=false;
+  const gen F=isteps_(f,lev);
+  if (is_undef(F) && budget_>0 && !ctrl_c && !interrupted && fail_->size()<16) fail_->push_back(makevecteur(f,X,nsub_,cutlev_?rem:99));
+  cutlev_=cutlev_ || cl;
+  return F;
+}
+static gen isteps_(const gen & f0,int lev){
+  const bool leaf=lev>maxlev_; // too deep: what is in the table only (1/w^2 after partial fractions; a whole round more for it before)
   if (--budget_<0 || ctrl_c || interrupted) return undef;
   gen f=norm(f0),F;
+  if (leaf && (f.is_plus() || linu_)){ cutlev_=true; return undef; } // (after u = x+4: the shorter way is found first without them, 1/(x sqrt(x+4)))
 #ifdef HOSTGIAC
   if (getenv("STEPDBG")) fprintf(stderr,"%*sisteps %d budget %d in %s: %s\n",2*lev,"",lev,budget_,X.print(CTX).c_str(),f.print(CTX).c_str());
 #endif
@@ -1862,6 +1929,7 @@ static gen isteps(const gen & f0,int lev){
   }
   gen fe=ev(f);
   if (basic(fe,F,r)){ S(r,f,F); return F; }
+  if (leaf){ cutlev_=true; return undef; }
   if (even_trig(fe) && !is_undef(F=trigid(f,lev))) return F;
   if (powers_only(fe)){ // expanded, unless that makes it long: x^2 (x^3+1)^5 is u = x^3+1, x (2x+1)^5
     // is u = 2x+1 (a power >= 3 of a linear sum, rooted); giac's degree expands the powers: not
@@ -4186,17 +4254,26 @@ static NOINL gen one_(const gen & op){
   }
   // the short solutions first: the methods are tried a few levels deep, then deeper
   size_t m=mark();
+  vecteur failed; fail_=&failed;
+  gen okf=undef; okf_=&okf;
+#ifdef FLOWCE
+  const bool none=no_formula(ev(f),x,CTX);
+#else
+  const bool none=false;
+#endif
+  if (!none)
   for (maxlev_=3;maxlev_<9;maxlev_+=2){
     budget_=150; nsub_=0; cutlev_=false;
     F=isteps(f,0);
     if (!is_undef(F) || interrupted || !cutlev_) break; // (nothing deeper to find)
     cut(m);
   }
+  fail_=0; okf_=0;
   if (interrupted) return undef; // (ON, or too long: giac's state after an interruption is fragile)
   // F checked inside [a,b] too; only there if |g| was written g there
-  if (is_undef(F) || !same_num(D(F,x),ev(v[0]),x,fin?&a:0,fin?&b:0,absi_)){
+  if (is_undef(F) || (!(v.size()==2 && F==okf) && !same_num(D(F,x),ev(v[0]),x,fin?&a:0,fin?&b:0,absi_))){
     cut(m0);
-    if (v.size()!=4 || elementary(_integrate(makesequence(v[0],x),CTX))) return undef;
+    if (v.size()!=4 || (!none && elementary(_integrate(makesequence(v[0],x),CTX)))) return undef;
     gen val=evf(op); // no elementary antiderivative: the decimal value
     S(R_NOELEM,op,val);
     return val;

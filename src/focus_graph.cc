@@ -11,7 +11,7 @@
 //   curves cross), exact; the cursor jumps to them (F3, 2nd left/right);
 // - a table of values, the tangent line, the area under the curve, f' too, the analysis.
 // Fast: each function is compiled to a small program over floats (giac's evalf took 0.4-0.8 s a
-// redraw on the calculator). A frame is about 0.5 s; while a key is held, 0.1 to 0.2 s (every 3rd
+// redraw on the calculator). A frame is about 0.5 s; while a key is held, 0.1 to 0.2 s (every 4th
 // column, lines without anti-aliasing; a view moved by whole pixels reuses the rows it had).
 #if defined FLOWCE_STEPS || defined FLOWCE_KHICAS // (the KhiCAS-like build: its graph screen too)
 #include <string.h>
@@ -27,16 +27,27 @@
 #include "analyze.h"
 using namespace giac;
 extern giac::context * contextptr;
+extern "C" { extern volatile char oom_soft; } // allocator_custom.c: malloc returns 0 when memory is short
 extern int dconsole_mode; // console.cc: 0, giac's notes go nowhere
 #define NOINL __attribute__((noinline))
 
 int focus_prompt(const char * title, const char * label, std::string & s, bool numeric); // focus_menu.cc
 
 // ---------------------------------------------------------------- the functions, compiled
-enum { O_X, O_C, O_ADD, O_MUL, O_NEG, O_INV, O_IPOW, O_POW, O_ROOT, O_F1, O_Y };
+enum { O_X, O_C, O_ADD, O_MUL, O_NEG, O_INV, O_IPOW, O_POW, O_ROOT, O_F1, O_Y, O_T };
 enum { F_SIN, F_COS, F_TAN, F_EXP, F_LN, F_SQRT, F_ABS, F_ASIN, F_ACOS, F_ATAN, F_SINH, F_COSH, F_TANH, F_LOG10, F_FLOOR, F_CEIL };
-enum { NMAX = 6, NGRP = 4, PMAX = 80, SMAX = 20 };
+enum { NMAX = 6, NGRP = 4, PMAX = 80, SMAX = 20, NT = 4, NC = 56 };
 struct prog { unsigned char op[PMAX], fn[PMAX]; float c[PMAX]; unsigned char n, depth, ok; };
+// Drawing the equations not solved for y (implicit(), below)
+struct imp {
+  prog t, q[2];                    // the equation with its parts in x alone as tables (O_T), then with y's put in, for two rows
+  float x[NC], T[NT][NC], V[2][NC]; // the columns' x, those parts there, the two rows' values
+  signed char S[2][NC];            // their signs (-1, 1; 0: none; 2: not evaluated)
+  int L[12][17]; unsigned char E[12][17]; // F at the corners of the 24 px blocks, one more around: 16 bits, its exponent (255: none)
+  unsigned short skip[NGRP][10];   // the blocks no curve enters (a bit per column of blocks)
+  int nt, g, i; bool lat;          // tables used; the cells' size they are for (0: none); the column evaluated; skip is this view's
+};
+static imp * IW_;
 static prog * P_;          // the functions' programs
 static gen * F_;           // the functions (giac), F_[i]
 static int NF;             // how many
@@ -133,7 +144,7 @@ static bool quick_;
 static float qsin(float u, unsigned long shift) {
   const float p = u * 667544.214f;
   if (!(p > -2.1e9f && p < 2.1e9f)) return shift ? cosf(u) : sinf(u);
-  const unsigned long t = (unsigned long)(long)p + shift;
+  const unsigned long m = (unsigned long)fabsf(p), t = (p < 0 ? -m : m) + shift; // (from |p|: the CE's conversion is wrong from -2^24 to -2^23, sin x from -25 to -12.6)
   const int q = (int)(t >> 20) & 3;
   int r = (int)(t & 0xFFFFF);
   if (q & 1) r = 0x100000 - r;
@@ -165,16 +176,16 @@ static NOINL bool fin(float v) {
   return (q.u & 0x7f800000UL) != 0x7f800000UL;
 }
 // g at x: its program p, else giac (a function the programs cannot do: slow)
-static NOINL float run_prog(const prog & p, const gen & g, float x, float yv = 0) {
-  if (!p.ok) return fl(subst(Yv_ ? subst(g, *Yv_, gen((double)yv), false, contextptr) : g, *X_, gen((double)x), false, contextptr));
+static NOINL float exec(const prog & p, int s, int e, float x, float yv) { // (its operations s to e - 1)
   // (pointers, no index: an index is a multiplication, a helper call on the eZ80)
   float st[SMAX], * sp = st - 1;
-  const unsigned char * op = p.op, * fn = p.fn;
-  const float * cc = p.c;
-  for (int j = p.n; j > 0; --j, ++op, ++fn, ++cc) {
+  const unsigned char * op = p.op + s, * fn = p.fn + s;
+  const float * cc = p.c + s;
+  for (int j = e - s; j > 0; --j, ++op, ++fn, ++cc) {
     switch (*op) {
     case O_X: *++sp = x; break;
     case O_Y: *++sp = yv; break;
+    case O_T: *++sp = IW_->T[*fn][IW_->i]; if (!fin(*sp)) return NAN; break;
     case O_C: *++sp = *cc; break;
     case O_ADD: sp[-1] += *sp; --sp; break;
     case O_MUL: sp[-1] *= *sp; --sp; break;
@@ -197,6 +208,10 @@ static NOINL float run_prog(const prog & p, const gen & g, float x, float yv = 0
     }
   }
   return sp == st ? *st : NAN;
+}
+static NOINL float run_prog(const prog & p, const gen & g, float x, float yv = 0) {
+  if (!p.ok) return fl(subst(Yv_ ? subst(g, *Yv_, gen((double)yv), false, contextptr) : g, *X_, gen((double)x), false, contextptr));
+  return exec(p, 0, p.n, x, yv);
 }
 static NOINL float val(int i, float x) { return fin(VX[i]) ? NAN : run_prog(P_[i], F_[i], x); } // f_i at x (a vertical line: none)
 
@@ -330,39 +345,73 @@ static int row16(float v) {
 // curve i continuous from column c0 (row a) to c1 (row z): a steep step is checked halfway (not
 // joined across tan(x)'s asymptote, 1/x at 0: halfway it is not between them)
 static NOINL bool joined(int i, int c0, int c1, int a, int z) {
-  if ((a > z ? a - z : z - a) <= GH * 16 / 3) return true;
+  if ((a > z ? a - z : z - a) <= GH * 16 / 3 || (a < GT * 16 && z < GT * 16) || (a > GB * 16 && z > GB * 16)) return true; // (both off one side: not drawn)
   const int m = row16(val(i, col_x((c0 + c1) * 0.5f)));
   if (m == NONE) return false;
   if ((a == TOPC && z == BOTC) || (a == BOTC && z == TOPC)) return m != TOPC && m != BOTC;
   return m >= (a < z ? a : z) - 32 && m <= (a < z ? z : a) + 32;
 }
-// the curves' rows (every 3 columns while a key is held); each float operation is a call to the
+// the curves' rows (every 4 columns while a key is held); each float operation is a call to the
 // OS (1000 cycles): the fewest, the row as A - v k
-static float lx0, ly0, lw, lh; // the view the rows are for
+struct view { float x, y, w, h; };
+// v the view now; true: it was that size, moved by nx, ny whole pixels since
+static NOINL bool moved(view & v, int & nx, int & ny) {
+  const float w = vx1 - vx0, h = vy1 - vy0;
+  bool re = fabsf(w - v.w) <= w * 1e-5f && fabsf(h - v.h) <= h * 1e-5f;
+  nx = ny = 0;
+  if (re) {
+    const float fx = (vx0 - v.x) * (UI_W - 1) / w, fy = (vy0 - v.y) * (GH - 1) / h;
+    nx = clampi(fx); ny = clampi(fy);
+    re = fabsf(fx - nx) < 0.02f && fabsf(fy - ny) < 0.02f && nx > -UI_W / 2 && nx < UI_W / 2 && ny > -GH && ny < GH;
+  }
+  v.x = vx0; v.y = vy0; v.w = w; v.h = h;
+  return re;
+}
+static view lv_;               // the view the rows are for
 static int lev;                // ... sampled every lev columns (0: none, the functions changed)
 static int accy;               // rows moved up or down since all were evaluated (TOPC, BOTC: kept)
 static int shx, shy;           // the last sample's shift (pixels; -1000: not a shift)
+static bool still_;            // the last sample: the view had not moved, every row kept
 static int lnk = -1;           // the key points the frame's pixels are for (-2: new ones)
+static float spw_, sk_, sa_, stop_, sbot_; // a column's width, the row's k and A, the highest and lowest y kept
+static NOINL int rowat(int i, int c) { // curve i's row at column c, evaluated
+  const float v = val(i, c == UI_W - 1 ? vx1 : vx0 + c * spw_);
+  return !fin(v) ? NONE : v > stop_ ? TOPC : v < sbot_ ? BOTC : (int)(sa_ - v * sk_);
+}
+// The row at c from those s, 3s and 5s columns away on both sides, in integers: a cubic through the
+// four nearest, 1/2 of 1/16 px off at most when their fourth differences are small (the error is
+// 3/128 of one); NONE where all six are; EVAL: not smooth enough here (a corner, a pole, a jump, an
+// end), to be evaluated.
+// shortcut: a spike narrower than 4 columns between smooth samples is not seen, zoom in for it.
+enum { EVAL = NONE + 1 };
+static NOINL int between(const int * y, int c, int s) {
+  if (c < 5 * s || c + 5 * s >= UI_W) return EVAL;
+  int p[6], none = 0;
+  y += c - 5 * s;
+  for (int k = 0; k < 6; ++k, y += 2 * s) none += (p[k] = *y) == NONE;
+  if (none) return none == 6 ? NONE : EVAL;
+  const int m = p[2] + p[3], t = 3 * (p[2] - p[3]) + p[4] - p[1];
+  const int q = t - (p[3] - 3 * (p[2] - p[1]) - p[0]), u = p[5] - 3 * (p[4] - p[3]) - p[2] - t;
+  if (q > 16 || q < -16 || u > 16 || u < -16) return EVAL;
+  return (9 * m - p[1] - p[4] + 8) >> 4;
+}
 static NOINL void sample(int every) {
-  const float w = vx1 - vx0, h = vy1 - vy0, pw = w / (UI_W - 1), dx = pw * every, k = 16 * (GH - 1) / h, A = GT * 16 + vy1 * k, top = vy1 + 64 * h, bot = vy0 - 64 * h;
+  const float w = vx1 - vx0, h = vy1 - vy0, pw = w / (UI_W - 1), k = 16 * (GH - 1) / h;
+  spw_ = pw; sk_ = k; sa_ = GT * 16 + vy1 * k; stop_ = vy1 + 64 * h; sbot_ = vy0 - 64 * h;
   // The view moved by whole pixels (pan): the rows reused, shifted; only the columns that came
   // into view evaluated (left, right), or none (up, down: those beyond a screen only)
-  int nx = 0, ny = 0;
-  // (a frame every 3 columns keeps the other rows it had, and marks the columns it did not sample
+  int nx, ny;
+  // (a frame every 4 columns keeps the other rows it had, and marks the columns it did not sample
   // (j bit 2): the next full frame evaluates those only. A tap of an arrow evaluated the whole
   // curve again: 0.7 s)
-  bool re = lev && fabsf(w - lw) <= w * 1e-5f && fabsf(h - lh) <= h * 1e-5f;
-  if (re) {
-    const float fx = (vx0 - lx0) / pw, fy = (vy0 - ly0) * (GH - 1) / h;
-    nx = clampi(fx); ny = clampi(fy);
-    re = fabsf(fx - nx) < 0.02f && fabsf(fy - ny) < 0.02f && nx > -UI_W / 2 && nx < UI_W / 2 && ny > -GH && ny < GH;
-    accy = re ? accy + ny : 0;
-    if (accy > 32 * GH || accy < -32 * GH) re = false, accy = 0; // (a point beyond 64 screens could be nearer now)
-  }
-  else accy = 0;
+  bool re = moved(lv_, nx, ny) && lev;
+  accy = re ? accy + ny : 0;
+  if (accy > 32 * GH || accy < -32 * GH) re = false, accy = 0; // (a point beyond 64 screens could be nearer now)
+  still_ = re && !nx && !ny && lev == 1;
+  if (still_) { shx = shy = 0; return; } // (trace: only the dot moves)
   const bool last = !re || (nx && lev != 1); // the last column: sampled always, not where its old one went
   quick_ = h > 0.05f; // (zoomed in further: 2e-5 shows)
-  lx0 = vx0; ly0 = vy0; lw = w; lh = h; lev = every;
+  lev = every;
   const int n0 = re && nx < 0 ? -nx : 0, n1 = re && nx > 0 ? UI_W - nx : UI_W; // reused: n0 to n1
   shx = re ? nx : -1000; shy = ny;
   for (int i = 0; i < NF; ++i) {
@@ -370,29 +419,28 @@ static NOINL void sample(int every) {
     unsigned char * j = FR->j + i * UI_W;
     if (re && nx > 0) { memmove(y, y + nx, (UI_W - nx) * sizeof(int)); memmove(j, j + nx, UI_W - nx); }
     if (re && nx < 0) { memmove(y - nx, y, (UI_W + nx) * sizeof(int)); memmove(j - nx, j, UI_W + nx); }
+    for (int c = 0; c < UI_W; ++c) // the rows it had (j bit 2: none)
+      if (re && c >= n0 && c < n1 && !(j[c] & 2) && !(c == UI_W - 1 && last)) {
+        j[c] = 0;
+        if (ny && y[c] != NONE && y[c] != TOPC && y[c] != BOTC) y[c] += 16 * ny;
+      }
+      else { y[c] = NONE; j[c] = 2; }
+    for (int c = 0;; c = c + 4 < UI_W ? c + 4 : UI_W - 1) {
+      if (j[c]) { y[c] = rowat(i, c); j[c] = 0; }
+      if (c == UI_W - 1) break;
+    }
+    if (every == 1) // the others: between those where the curve is smooth, else evaluated
+      for (int s = 2; s; s >>= 1)
+        for (int c = s; c < UI_W; c += 2 * s) {
+          if (!j[c]) continue;
+          const int r = between(y, c, s);
+          y[c] = r == EVAL ? rowat(i, c) : r; j[c] = 0;
+        }
     int pc = -1;
-    float x = vx0;
-    for (int c = 0, n = 0; c < UI_W; ++c, --n) { // (n: columns to the next sample; % is a helper call)
-      const bool kept = re && c >= n0 && c < n1 && !(j[c] & 2) && !(c == UI_W - 1 && last);
-      j[c] = 0;
-      if (n > 0 && c != UI_W - 1) { // not sampled by this frame: the row it had, else none until a full frame
-        if (!kept) { y[c] = NONE; j[c] = 2; }
-        else if (ny && y[c] != NONE && y[c] != TOPC && y[c] != BOTC) y[c] += 16 * ny;
-        continue;
-      }
-      n = every;
-      int r = y[c];
-      const bool ev = !kept;
-      if (!ev && ny && r != NONE && r != TOPC && r != BOTC) r += 16 * ny;
-      if (ev) {
-        const float v = val(i, c == UI_W - 1 ? vx1 : x);
-        r = !fin(v) ? NONE : v > top ? TOPC : v < bot ? BOTC : (int)(A - v * k);
-      }
-      x += dx;
-      y[c] = r;
-      if (r == NONE) { pc = -1; continue; }
-      if (pc >= 0) j[c] = joined(i, pc, c, y[pc], r);
-      pc = c;
+    for (int c = 0;; c = c + every < UI_W ? c + every : UI_W - 1) {
+      if (y[c] == NONE) pc = -1;
+      else { if (pc >= 0) j[c] = joined(i, pc, c, y[pc], y[c]); pc = c; }
+      if (c == UI_W - 1) break;
     }
   }
   quick_ = false;
@@ -577,7 +625,19 @@ static NOINL void fieldseg() {
     }
 }
 // the points' places this frame, 1/16 px (within 64 screens), NONE: a break
-static NOINL void pmap() {
+static view pv_; // the view they are for
+static NOINL void pmap(bool fresh) { // (fresh: the points are new. Moved by whole pixels: theirs shifted)
+  int nx, ny;
+  if (moved(pv_, nx, ny) && !fresh) {
+    if (!nx && !ny) return;
+    for (int c = 0; c < NC_; ++c) {
+      int * m = PM_ + PSS_ * c;
+      for (int k = PSN[c]; k > 0; --k, m += 2) if (m[0] != NONE) { m[0] -= 16 * nx; m[1] += 16 * ny; }
+    }
+    if (KIND_ == 3) fieldseg();
+    return;
+  }
+  if (KIND_ == 3) fieldseg();
   const float w = vx1 - vx0, h = vy1 - vy0, kx = 16 * (UI_W - 1) / w, ky = 16 * (GH - 1) / h;
   const float xl = vx0 - 64 * w, xh = vx1 + 64 * w, yl = vy0 - 64 * h, yh = vy1 + 64 * h;
   for (int c = 0; c < NC_; ++c) {
@@ -825,7 +885,7 @@ static NOINL void runs(int x0, int y0, int x1, int y1, int lo, int hi, unsigned 
     if (z - a < 1) z = a + 1;
     if (a < lo) a = lo;
     if (z >= hi) z = hi - 1;
-    if (z >= a) ui_fill(x0 + k, a, 1, z - a + 1, col);
+    for (unsigned char * p = ui_fb + a * UI_W + x0 + k; a <= z; ++a, p += UI_W) *p = col;
   }
 }
 // a number on the grid: on the background (not crossed by its line), if in the band b..e
@@ -900,25 +960,117 @@ static void readout(int b, int e) {
   }
   if (u) *u = '\x02';
 }
+// q's operations s to e - 1 (a part in x alone) worked out at the n columns, a table read in their place
+static NOINL void tab(prog & q, int s, int e, int n) {
+  imp & W = *IW_;
+  if (e - s < 2 || W.nt == NT) return;
+  for (int i = 0; i < n; ++i) W.T[W.nt][i] = exec(q, s, e, W.x[i], 0);
+  q.op[s] = O_T; q.fn[s] = (unsigned char)W.nt++; ++s;
+  memmove(q.op + s, q.op + e, q.n - e); memmove(q.fn + s, q.fn + e, q.n - e); memmove(q.c + s, q.c + e, (q.n - e) * sizeof(float));
+  q.n -= e - s;
+}
+// p into q, the same operations in the same order: n > 0, the largest parts in x alone as tables at
+// the n columns; n = 0, those without x worked out for this y (ok: 0, one is not a number)
+static NOINL void fold(const prog & p, prog & q, float y, int n) {
+  unsigned char at[SMAX], dep[SMAX]; // the values on the stack: where they start in q, what they depend on (1: x, 2: y)
+  int d = 0;
+  q.n = 0; q.ok = 1;
+  for (int j = 0; j < p.n; ++j) {
+    const int op = p.op[j];
+    if (op == O_X || op == O_Y || op == O_C || op == O_T) { at[d] = q.n; dep[d++] = op == O_C ? 0 : op == O_Y ? 2 : 1; }
+    else if (op == O_ADD || op == O_MUL || op == O_POW) {
+      --d;
+      if (n && (dep[d] | dep[d - 1]) == 3) {
+        if (dep[d] == 1) tab(q, at[d], q.n, n);
+        if (dep[d - 1] == 1) tab(q, at[d - 1], at[d], n);
+      }
+      dep[d - 1] |= dep[d];
+    }
+    q.op[q.n] = p.op[j]; q.fn[q.n] = p.fn[j]; q.c[q.n++] = p.c[j];
+    if (n || (dep[d - 1] & 1) || op == O_C) continue;
+    const int s = at[d - 1];
+    const float v = exec(q, s, q.n, 0, y);
+    if (!fin(v)) { q.ok = 0; return; }
+    q.op[s] = O_C; q.c[s] = v; q.n = (unsigned char)(s + 1);
+  }
+}
+// The 24 px blocks the curves do not enter: F of one sign at their corners, the least of them more
+// than what it bends by between them (4 times over), by the second differences with the corners
+// around; in integers, the block's values to one exponent. Not for the periodic functions (a wave
+// as narrow as a block is not seen) and floor, ceil: no block skipped.
+static NOINL void lattice() {
+  static const unsigned char AT[12] = {17, 18, 19, 20, 34, 35, 36, 37, 1, 52, 2, 53}; // the block's two rows, the ends of its two columns
+  imp & W = *IW_;
+  const float bx = 24 * (vx1 - vx0) / (UI_W - 1), by = 24 * (vy1 - vy0) / (GH - 1);
+  memset(W.skip, 0, sizeof(W.skip));
+  for (int m = 0; m < NI; ++m) {
+    const prog & p = IP_[m];
+    bool ok = p.ok;
+    for (int j = 0; j < p.n; ++j) if (p.op[j] == O_F1 && (p.fn[j] <= F_TAN || p.fn[j] >= F_FLOOR)) ok = false;
+    if (!ok) continue;
+    int * l = W.L[0];
+    unsigned char * x = W.E[0];
+    for (int j = 0; j < 12; ++j) {
+      key_latch();
+      fold(p, W.q[0], vy1 - (j - 1) * by, 0);
+      for (int i = 0; i < 17; ++i) {
+        union { float f; struct __attribute__((packed)) { unsigned char l; unsigned short m; unsigned char e; } s; } u;
+        u.f = W.q[0].ok ? exec(W.q[0], 0, W.q[0].n, vx0 + (i - 1) * bx, 0) : NAN;
+        const int v = u.s.m | 0x8000;
+        *l++ = u.s.e & 128 ? -v : v;
+        *x++ = fin(u.f) ? (unsigned char)(u.s.e << 1 | u.s.m >> 15) : 255;
+      }
+    }
+    for (int j = 0; j < 9; ++j)
+      for (int i = 0; i < 14; ++i) {
+        const int * l = W.L[j] + i;
+        const unsigned char * x = W.E[j] + i;
+        int v[12], em = 0, none = 0;
+        for (int k = 0; k < 12; ++k) { const int t = x[AT[k]]; if (t > em) em = t; none += t == 255; }
+        if (none && none < 12) continue;
+        for (int k = 0; k < 12; ++k) { const int d = em - x[AT[k]], t = l[AT[k]]; v[k] = d > 15 ? 0 : (l[18] < 0 ? -t : t) >> d; }
+        const int a = abs(v[0] - v[1] - v[2] + v[3]), b = abs(v[4] - v[5] - v[6] + v[7]), c = abs(v[8] - v[1] - v[5] + v[9]), d = abs(v[10] - v[2] - v[6] + v[11]);
+        const int q = (a > b ? a : b) + (c > d ? c : d);
+        if (none || (4 * v[1] > q && 4 * v[2] > q && 4 * v[5] > q && 4 * v[6] > q)) W.skip[m][j] |= 1u << i;
+      }
+  }
+}
+// F at corner i of row k (its program, its values), unless it is known
+static NOINL void corner(int m, int k, int i, float y) {
+  imp & W = *IW_;
+  if (W.S[k][i] != 2) return;
+  const prog & q = W.q[k];
+  W.i = i;
+  const float v = W.V[k][i] = !IP_[m].ok ? run_prog(IP_[m], IM_[m], W.x[i], y) : q.ok ? exec(q, 0, q.n, W.x[i], y) : NAN;
+  W.S[k][i] = !fin(v) ? 0 : v < 0 ? -1 : 1;
+}
 // The equations F(x, y) = 0 not solved for y, in the band b..e: F at the corners of G x G pixel
-// cells, the curve across each cell between the edges where its sign changes (marching squares)
-static NOINL void implicit(int b, int e, int G) {
-  enum { NC = UI_W / 6 + 2 }; // (G >= 6)
-  float A[NC], B[NC], XS[NC];
-  signed char SA[NC], SB[NC]; // each value's sign (-1, 1), 0: none (computed once, not per cell: a float compare is a call)
+// cells, the curve across each cell between the edges where its sign changes (marching squares).
+// true: stopped for a key
+static NOINL bool implicit(int b, int e, int G) { // (G >= 6)
+  imp & W = *IW_;
   const int nx = (UI_W - 1) / G + 1, lo = (b - 2) * 16, hi = (e + 2) * 16;
   const float pw = (vx1 - vx0) / (UI_W - 1), ph = (vy1 - vy0) / (GH - 1);
-  { float x = vx0; for (int i = 0; i < nx; ++i, x += G * pw) XS[i] = x; } // (the columns' x once)
+  { float x = vx0; for (int i = 0; i < nx; ++i, x += G * pw) W.x[i] = x; } // (the columns' x once)
   for (int m = 0; m < NI; ++m) {
     const unsigned char * rp = ui_ramp(0, COLS[IG_[m] & 3], UC_BG);
-    int r = GT + (b - GT) / G * G;
+    int n = (b - GT) / G, r = GT + n * G, k = 0; // (n: the row of cells; k: which of the two rows is its top)
     float y = vy1 - (r - GT) * ph;
-    for (int i = 0; i < nx; ++i) { A[i] = run_prog(IP_[m], IM_[m], XS[i], y); SA[i] = !fin(A[i]) ? 0 : A[i] < 0 ? -1 : 1; }
-    for (; r < e; r += G) {
-      if (G < 14 && key_waiting()) return; // (a key: the frame stops, the key is read next)
+    if (IP_[m].ok && (NI > 1 || W.g != G)) { W.nt = 0; fold(IP_[m], W.t, 0, nx); W.g = G; }
+    if (IP_[m].ok) fold(W.t, W.q[0], y, 0);
+    memset(W.S[0], 2, NC);
+    for (; r < e; r += G, ++n, k = !k) {
+      if (G < 14 && key_waiting()) return true; // (a key: the frame stops, the key is read next)
+      const float ya = y;
+      const unsigned skip = G == 6 ? W.skip[m][n >> 2] : 0;
+      const float * A = W.V[k], * B = W.V[!k];
+      const signed char * SA = W.S[k], * SB = W.S[!k];
       y -= G * ph;
-      for (int i = 0; i < nx; ++i) { B[i] = run_prog(IP_[m], IM_[m], XS[i], y); SB[i] = !fin(B[i]) ? 0 : B[i] < 0 ? -1 : 1; }
+      if (IP_[m].ok) fold(W.t, W.q[!k], y, 0);
+      memset(W.S[!k], 2, NC);
       for (int i = 0; i + 1 < nx; ++i) {
+        if (skip && (skip >> (i >> 2) & 1)) { i |= 3; continue; }
+        corner(m, k, i, ya); corner(m, k, i + 1, ya); corner(m, !k, i, y); corner(m, !k, i + 1, y);
         const signed char sg4[4] = {SA[i], SA[i + 1], SB[i + 1], SB[i]}; // the corners, clockwise from the top left
         if (!sg4[0] || !sg4[1] || !sg4[2] || !sg4[3] || (sg4[0] == sg4[1] && sg4[1] == sg4[2] && sg4[2] == sg4[3])) continue;
         const float v[4] = {A[i], A[i + 1], B[i + 1], B[i]};
@@ -932,9 +1084,9 @@ static NOINL void implicit(int b, int e, int G) {
         }
         for (int k = 0; k + 1 < n; k += 2) seg16(px[k], py[k], px[k + 1], py[k + 1], lo, hi, 26, rp);
       }
-      for (int i = 0; i < nx; ++i) { A[i] = B[i]; SA[i] = SB[i]; }
     }
   }
+  return false;
 }
 static char tnote[72]; // (a circle's equation: 3 numbers of up to 11 characters)
 static char * tang_note() { return tnote; }
@@ -972,21 +1124,73 @@ static NOINL bool tile_ok(const frame & F, int k, int x, int y, bool strict) {
       }
   return true;
 }
+// What a frame may leave as it is, by band (bit k: the k-th from the top), the view not moved: a band
+// drawn whole at full quality, without the trace point before and now, above the readout
+static unsigned char stale_ = 255; // bands not drawn so since something changed
+static unsigned char dots_;        // bands that show the trace point
+static bool noted_;                // the readout had a note
+static bool cut_;                  // the last full frame stopped for a key: it is not finished
 extern "C" { volatile unsigned graph_frames; } // frames drawn (for tools/emu: frames a second)
+// a segment one column wide, a row high at least (16 <= |z - a| <= 4096), from column c to the next:
+// ui_seg16's, with a square root by at most 6 subtractions
+static NOINL void steep(int c, int a, int z, int b, int e, const unsigned char * r) {
+  int v = c * 16 + 8, k = 0, s = 16;
+  if (z < a) { const int t = a; a = z; z = t; v += 16; s = -16; }
+  const int du = z - a;
+  if (du < 128) for (int m = 256, o = 2 * du + 1; m >= o; m -= o, o += 2) ++k; // floor(sqrt(du^2 + 256)) = du + k
+  const int hw = k ? 208 + 208 * k / du : 208, st = s * 256 / du;
+  int i = (a + 1) >> 4, i1 = (z - 2) >> 4;
+  if (i < b) i = b;
+  if (i1 >= e) i1 = e - 1;
+  v = v * 16 + (i * 16 + 8 - a) * s * 16 / du;
+  for (unsigned char * d = ui_fb + i * UI_W; i <= i1; ++i, d += UI_W, v += st) ui_stroke(d, 1, v, hw, 0, UI_W, r);
+}
+// curve i in the band b..e. A flat segment (one column, less than one row) covers its two columns, each
+// around the curve's row there: a column's two segments drawn at once, the thicker (no square root,
+// no division: ui_seg16 took 1 to 2 ms a segment)
+static NOINL void curve(int i, int b, int e, bool fast) {
+  static const unsigned char HW[16] = {0, 0, 0, 0, 0, 0, 13, 13, 13, 26, 26, 39, 52, 52, 65, 65}; // 13 floor(sqrt(256 + d^2)) - 208
+  const int * yr = FR->y + i * UI_W;
+  const unsigned char * jn = FR->j + i * UI_W, * r = ui_ramp(0, col(i), UC_BG);
+  const int lo = (b - 2) * 16, hi = (e + 2) * 16, st = fast ? 4 : 1;
+  int pc = -1, a = 0, hp = 0; // (hp: the segment before, flat: its half height, 0: none)
+  for (int c = 0;; c = c + st < UI_W ? c + st : UI_W - 1) {
+    if (!(c & 31)) key_latch(); // (0.2 s a band: a second tap meanwhile was lost)
+    const int z = yr[c];
+    int hn = 0;
+    if (z != NONE && pc >= 0 && jn[c] && (!fast || lev != 1 || c < 4 || (jn[c - 1] && jn[c - 2] && jn[c - 3])) // (fast over full rows: each step joined)
+        && !((a < lo && z < lo) || (a > hi && z > hi))) {
+      const int d = z > a ? z - a : a - z;
+      if (fast) runs(pc, a, c, z, b, e, r[3]);
+      else if (d < 16) hn = 208 + HW[d];
+      else if (d <= 4096) steep(pc, a, z, b, e, r);
+      else seg16(pc * 16 + 8, a, c * 16 + 8, z, lo, hi, 26, r);
+    }
+    if (hp || hn) ui_stroke(ui_fb + pc, 0, a * 16, hp > hn ? hp : hn, b, e, r);
+    hp = hn;
+    pc = z == NONE ? -1 : c; a = z;
+    if (c == UI_W - 1) break;
+  }
+  if (hp) ui_stroke(ui_fb + pc, 0, a * 16, hp, b, e, r);
+}
 static NOINL void paint(bool fast) {
   frame & F = *FR;
   ++graph_frames;
-  if (!KIND_) sample(fast ? 3 : 1);
+  if (!KIND_) sample(fast ? 4 : 1);
   else { // (curves: sampled again for a view twice as wide or narrow, not while a key is held)
     const float w = vx1 - vx0;
-    if (!psw || (!fast && (w < psw / 2 || w > psw * 2 || (KIND_ == 3 && (vx0 < sxl || vx1 > sxh))))) psample();
-    pmap();
-    if (KIND_ == 3) fieldseg();
+    bool fresh = false;
+    if (!psw || (!fast && (w < psw / 2 || w > psw * 2 || (KIND_ == 3 && (vx0 < sxl || vx1 > sxh))))) { psample(); fresh = true; }
+    pmap(fresh);
   }
   const float sx = step_of(vx1 - vx0, UI_W, 44), sy = step_of(vy1 - vy0, GH, 32);
   const int ax = px_of(0), ay = py_of(0);
   F.ngx = lines_of(F.gx, vx0, vx1, sx, true);
   F.ngy = lines_of(F.gy, vy0, vy1, sy, false);
+  if (NI) {
+    if (!still_) IW_->g = IW_->lat = 0;
+    if (!fast && !IW_->lat) { quick_ = vy1 - vy0 > 0.05f; lattice(); quick_ = false; IW_->lat = true; }
+  }
   F.nd = 0; // zoomed in: the curves' points at the grid's x, their coordinates
   if (!KIND_ && (coords || vx1 - vx0 <= w0 / 2))
     for (int i = 0; i < NF; ++i) {
@@ -1094,8 +1298,17 @@ static NOINL void paint(bool fast) {
   // the eZ80's 8-bit IX offsets, 9 KB more code)
   const int lb = ay + 13 < GB - 4 ? (ay < GT ? GT + 12 : ay + 13) : GB - 4; // the x numbers' baseline
   const int rows = ui_band_open(64), r0 = rows ? (GH % rows ? GH % rows : rows) : GH; // (the bands end at the bottom: the card in one)
-  for (int b = GT, e = GT + r0; b < GB; b = e, e += rows) {
-    if (NI && !fast && b > GT && key_waiting()) break; // (a slow frame, a key: stopped, the key read next)
+  const bool noted = shown_note(), some = still_ && !KIND_ && mode && !noted && !noted_ && !tg && !ng && !(osc && here) && pa > pb && rows >= 32; // (8 bands at most)
+  noted_ = noted;
+  cut_ = false;
+  if (!some) stale_ = 255;
+  unsigned char bit = 1;
+  for (int b = GT, e = GT + r0; b < GB; b = e, e += rows, bit <<= 1) {
+    const bool dot = mode && (tpy == NONE || (tpy + 7 >= b && tpy - 7 < e));
+    if (some && !dot && !((stale_ | dots_) & bit) && e <= GB - 72) continue;
+    if (!fast && b > GT && key_waiting()) { cut_ = true; break; } // (a key: stopped, the key read next)
+    if (fast) stale_ |= bit; else stale_ &= ~bit;
+    if (dot) dots_ |= bit; else dots_ &= ~bit;
     const int lo = (b - 2) * 16, hi = (e + 2) * 16;
     if (rows) ui_band_begin(b, e);
     ui_clip(0, b, UI_W, e);
@@ -1106,7 +1319,7 @@ static NOINL void paint(bool fast) {
     }
     for (int c = pa; c <= pb; ++c) { // the area under the curve: shaded from the x-axis
       int r = F.y[tf * UI_W + c];
-      for (int k = 1; r == NONE && k < 3 && c >= k; ++k) r = F.y[tf * UI_W + c - k]; // (fast: every 3 columns)
+      for (int k = 1; r == NONE && k < 4 && c >= k; ++k) r = F.y[tf * UI_W + c - k]; // (fast: every 4 columns)
       if (r == NONE) continue;
       int r0 = r / 16, r1 = ay;
       if (r0 > r1) { const int t = r0; r0 = r1; r1 = t; }
@@ -1134,30 +1347,22 @@ static NOINL void paint(bool fast) {
     for (int c = 0; c < NC_ && KIND_; ++c) { // parametric, polar: from point to point (a field's solutions)
       const int * m = PM_ + PSS_ * c;
       const unsigned char * r = ui_ramp(0, ccol(c), UC_BG);
-      for (int k = 1; k < PSN[c]; ++k, m += 2)
-        if (m[0] != NONE && m[2] != NONE) seg16(m[0], m[1], m[2], m[3], lo, hi, 26, r);
+      for (int k = 1, n; k < PSN[c]; k += n, m += 2 * n) {
+        n = fast && k + 1 < PSN[c] && m[2] != NONE && m[4] != NONE ? 2 : 1; // (a key held: every other point)
+        if (m[0] != NONE && m[2 * n] != NONE) seg16(m[0], m[1], m[2 * n], m[2 * n + 1], lo, hi, 26, r);
+      }
     }
     for (int i = 0; i < NF && !KIND_; ++i) { // the curves
-      const int * yr = F.y + i * UI_W;
-      const unsigned char * jn = F.j + i * UI_W, * r = ui_ramp(0, col(i), UC_BG);
-      int pc = -1;
-      for (int c = 0; c < UI_W; c += !fast || c == UI_W - 1 ? 1 : c + 3 < UI_W ? 3 : UI_W - 1 - c) { // (the columns sampled)
-        const int z = yr[c];
-        if (z == NONE) { pc = -1; continue; }
-        if (pc >= 0 && jn[c]) {
-          const int a = yr[pc];
-          if (!((a < lo && z < lo) || (a > hi && z > hi))) {
-            if (fast) runs(pc, a, c, z, b, e, r[3]);
-            else seg16(pc * 16 + 8, a, c * 16 + 8, z, lo, hi, 26, r);
-          }
-        }
-        pc = c;
-      }
-      if (fin(VX[i])) { const int X = px_of(VX[i]); seg16(X * 16 + 8, lo, X * 16 + 8, hi, lo, hi, 26, r); } // (x = 3)
+      curve(i, b, e, fast);
+      if (fin(VX[i])) { const int X = px_of(VX[i]); seg16(X * 16 + 8, lo, X * 16 + 8, hi, lo, hi, 26, ui_ramp(0, col(i), UC_BG)); } // (x = 3)
     }
     for (int k = 0; k < F.ne; ++k) // to where a domain ends
       seg16(F.ec[k] * 16 + 8, F.y[F.ei[k] * UI_W + F.ec[k]], F.ex[k], F.ey[k], lo, hi, 26, ui_ramp(0, col(F.ei[k]), UC_BG));
-    if (NI) implicit(b, e, fast ? 14 : 6);
+    if (NI) {
+      quick_ = vy1 - vy0 > 0.05f; // (as sample)
+      if (implicit(b, e, fast ? 14 : 6)) stale_ |= bit;
+      quick_ = false;
+    }
     for (int k = 0; k < F.nd; ++k) { // the dots, their coordinates
       const dt & d = F.d[k];
       if (d.y + 3 >= b && d.y - 3 < e) disc(d.x, d.y, 2, col(d.f), false);
@@ -1249,11 +1454,16 @@ static NOINL float tnear(int c) {
   return bt;
 }
 // a key that moves (arrows; + -): moved while it is held, a frame at a time, faster the longer
-static void hold() {
+// (key: the one that called; let go already, a tap: it moves once)
+static NOINL void hold(int key) {
+  const unsigned ka = key == KEY_CTRL_LEFT ? KB_LEFT : key == KEY_CTRL_RIGHT ? KB_RIGHT : key == KEY_CTRL_UP ? KB_UP : key == KEY_CTRL_DOWN ? KB_DOWN : 0;
+  const unsigned kz = key == KEY_CHAR_PLUS ? KB_ADD : key == KEY_CHAR_MINUS ? KB_SUB : 0;
   int fr = 0;
   for (;; ++fr) {
     kb_scan();
-    const unsigned a = kb_row(7), z = kb_row(6);
+    unsigned a = kb_row(7), z = kb_row(6);
+    const bool tap = !fr && !(a & ka) && !(z & kz);
+    if (tap) { a = ka; z = kz; }
     if (!(a & 15) && !(z & (KB_ADD | KB_SUB))) break;
     const float sp = fr < 4 ? 1 : fr < 12 ? 2 : 3, w = vx1 - vx0, h = vy1 - vy0;
     float cx, cy;
@@ -1262,7 +1472,7 @@ static void hold() {
     if (z & KB_SUB) zoom_at(cx, cy, 1 / 0.88f);
     if (vy0 != vy0 || vy1 - vy0 <= 0) { vy0 = -10; vy1 = 10; }
     if (!mode) {
-      const float dx = 9 * sp * w / (UI_W - 1), dy = 8 * sp * h / (GH - 1); // (whole pixels: the rows reused; 9: every 3)
+      const float dx = 8 * sp * w / (UI_W - 1), dy = 8 * sp * h / (GH - 1); // (whole pixels: the rows reused; 8: every 4)
       if (a & KB_LEFT) { vx0 -= dx; vx1 -= dx; }
       if (a & KB_RIGHT) { vx0 += dx; vx1 += dx; }
       if (a & KB_UP) { vy0 += dy; vy1 += dy; }
@@ -1272,11 +1482,18 @@ static void hold() {
       if (KIND_) tx = tx < PT0[tf] ? PT0[tf] : tx > PT1[tf] ? PT1[tf] : tx;
       follow();
     }
+    if (tap) break;
     paint(true);
-    if (fr == 0) os_wait_1ms(120); // (a tap moves once)
+    for (int i = 0; fr == 0 && i < 20; ++i) { // (a tap moves once)
+      os_wait_1ms(10);
+      kb_scan();
+      if (!(kb_row(7) & 15) && !(kb_row(6) & (KB_ADD | KB_SUB))) break;
+    }
   }
-  key_discard();
-  while (key_waiting()) key_discard(); // (the presses the OS saw meanwhile)
+  if (fr > 1) { // (the presses the OS saw meanwhile; after a tap, a key is the next one)
+    key_discard();
+    while (key_waiting()) key_discard();
+  }
   paint(false);
 }
 
@@ -1304,7 +1521,7 @@ static NOINL bool ask(const char * t, const char * sub, float & v, gen * exact =
 static void bar();
 static void redraw() { bar(); paint(false); } // (a menu closed: gone before a prompt)
 static void square_view() { const float m = (vy0 + vy1) / 2, h = (vx1 - vx0) * GH / UI_W; vy0 = m - h / 2; vy1 = m + h / 2; } // (equal units)
-static void zoom_menu() {
+static NOINL void zoom_menu() {
   static const char * const lab[] = {"Zoom in", "Zoom out", "Fit the curve", "Standard", "Trig", "Square", "Window..."};
   static const char * const hint[] = {"+", "-", 0, "-10 to 10", "x: -2pi to 2pi", "equal units", 0};
   const int c = focus_card_list(1, "zoom", 0, lab, hint, 7, 0);
@@ -1468,7 +1685,7 @@ static NOINL void fpoints_menu() {
   solve_ode(NC_);
   mode = 1; tf = NC_++; tx = x; // (traced from the point)
 }
-static void points_menu() {
+static NOINL void points_menu() {
   if (KIND_ == 3) { fpoints_menu(); return; }
   if (NK < 0) { kpt_find(); paint(false); } // (the busy dots gone)
   enum { NT = 4 };
@@ -1492,7 +1709,7 @@ static void points_menu() {
   if (c == 1) solve_for();
   if (c == 2) extrema_on();
 }
-static void next_point(int dir) { // 2nd left/right: the key point before/after the trace point
+static NOINL void next_point(int dir) { // 2nd left/right: the key point before/after the trace point
   if (NK < 0) { kpt_find(); paint(false); }
   int best = -1;
   for (int k = 0; k < NK; ++k) { // (a curve: by t, on it)
@@ -1502,7 +1719,7 @@ static void next_point(int dir) { // 2nd left/right: the key point before/after 
   }
   if (best >= 0) jump_to(best);
 }
-static void table() { // x around the trace point (the middle) by steps of 1, 2 or 5 x 10^k; up/down: more
+static NOINL void table() { // x around the trace point (the middle) by steps of 1, 2 or 5 x 10^k; up/down: more
   // (a curve: t from its start, or around the trace point, each curve's x and y; polar: θ and r)
   const bool cv = KIND_ == 1 || KIND_ == 2; // (a field's solutions: by x)
   const float st = cv ? step_of(PT1[tf] - PT0[tf], 32, 1) : step_of(vx1 - vx0, UI_W, 14);
@@ -1838,7 +2055,10 @@ static NOINL void run(float a, float b, bool eqs) {
   focus_status_msg("arrows move, + - zoom"); // (until a key)
   for (;;) {
     int key;
+    while (cut_ && !key_waiting()) paint(false); // (the key that stopped the frame drew none)
     GetKey(&key);
+    const unsigned char st = stale_;
+    stale_ = 255;
     focus_status_msg(0);
     if (key == KEY_CTRL_EXIT || key == KEY_CTRL_AC || key == KEY_CTRL_QUIT) break;
     if (key == KEY_CTRL_LEFT || key == KEY_CTRL_RIGHT || key == KEY_CTRL_UP || key == KEY_CTRL_DOWN || key == KEY_CHAR_PLUS || key == KEY_CHAR_MINUS) {
@@ -1855,7 +2075,8 @@ static NOINL void run(float a, float b, bool eqs) {
         if (key == KEY_CTRL_RIGHT && tpi < DATN_ - 1) ++tpi;
         if (key == KEY_CTRL_LEFT || key == KEY_CTRL_RIGHT) { tx = DAT_[tpi]; follow(); paint(false); continue; }
       }
-      hold();
+      stale_ = st;
+      hold(key);
       continue;
     }
     if (key == KEY_SHIFT_LEFT || key == KEY_SHIFT_RIGHT || key == KEY_CTRL_PAGEUP || key == KEY_CTRL_PAGEDOWN) {
@@ -2087,7 +2308,9 @@ int focus_graph_input(const char * in) {
   NF = NI = NGR = 0;
   F_ = new gen[NMAX]; EQ_ = new gen[NGRP]; IM_ = new gen[NGRP];
   P_ = (prog *)calloc(NMAX, sizeof(prog)); IP_ = (prog *)calloc(NGRP, sizeof(prog));
+  oom_soft = 1; // (no block that large: not drawn; malloc ended the app)
   FR = (frame *)calloc(1, sizeof(frame)); // (zeroed: a curve's domain ends (ne) are only found for functions; the last graph's were drawn again)
+  oom_soft = 0;
   bool ok = P_ && IP_ && FR, eqs = false;
   float lo = 0, hi = 0;
   if (ok && kind == 3) { Yv_ = ys; ok = field_of(a, lo, hi); }
@@ -2114,6 +2337,7 @@ int focus_graph_input(const char * in) {
     }
     if (eqs) working(false);
     if (!NF && !NI && !DATN_) ok = false; // (x^2 = -1: nothing to draw)
+    if (ok && NI && !(IW_ = (imp *)calloc(1, sizeof(imp)))) ok = false;
   }
   if (ok) {
     NK = -1; lev = 0;
@@ -2122,7 +2346,7 @@ int focus_graph_input(const char * in) {
   kpt_clear();
   free(K_); K_ = 0;
   delete[] F_; F_ = 0; delete[] EQ_; EQ_ = 0; delete[] IM_; IM_ = 0;
-  free(P_); P_ = 0; free(IP_); IP_ = 0;
+  free(P_); P_ = 0; free(IP_); IP_ = 0; free(IW_); IW_ = 0;
   free(FR); FR = 0;
   free(DP_); DP_ = 0;
   delete[] DF_; DF_ = 0;

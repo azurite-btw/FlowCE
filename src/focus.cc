@@ -244,7 +244,9 @@ static __attribute__((noinline)) void ui_text_wrapped(const char * s, int top, i
 }
 
 // ------------------------------------------------------------------ entries
-struct fent { short in, out, m0; short h, inh, outh, msgs; };
+struct model { int hist, sel, selout, col_n, col_h, scroll, hero_y, ll; };
+static model M, PM = {0, -1, 0, 0, 0, 0, 0, -1}; // the model, the one on screen (ll = -1: none)
+struct fent { short in, out, m0; short h, inh, outh, msgs; const void * pi, * po; char est; }; // est: h is a guess (1: also in the last model, 2: new)
 static fent * E; // heap (see FC)
 static int NE;
 #ifdef FLOWCE_STEPS
@@ -343,7 +345,7 @@ static void thumb_draw(const unsigned char * u, int x0, int y0, int ink) {
   }
 }
 #endif
-static void scan() {
+static void scan_lines() { // the entries' lines; their heights: scan
   NE = 0;
   if (!E) E = (fent *)calloc(MAXE, sizeof(fent));
   for (int l = 0; l < Last_Line; ++l) {
@@ -359,8 +361,19 @@ static void scan() {
     if (e.m0 < 0) e.m0 = l;
     e.out = l;
   }
-  for (int k = 0; k < NE; ++k) { // geometry
+  for (int k = 0; k < NE; ++k) {
     fent & e = E[k];
+    const void * pi = e.in >= 0 ? Line[e.in].str : 0, * po = e.out >= 0 ? Line[e.out].str : 0;
+    if (k + 1 < MAXE && e.pi != pi && E[k + 1].pi == pi && E[k + 1].po == po) { // (a full history: its oldest entry dropped, the others moved up)
+      const fent & n = E[k + 1];
+      e.h = n.h; e.inh = n.inh; e.outh = n.outh; e.msgs = n.msgs; e.pi = pi; e.po = po; e.est = n.est;
+    }
+    if (!e.h || e.pi != pi || e.po != po) { e.pi = pi; e.po = po; e.h = 52; e.est = 2; }
+  }
+}
+static __attribute__((noinline)) void entry_size(fent & e) {
+    const int h0 = e.h, est = e.est;
+    e.est = 0;
     e.inh = 0; e.outh = 0; e.msgs = 0;
     if (e.in >= 0 && !HIST2D) e.inh = 16; // (a text line)
     else if (e.in >= 0) { fitc c = fitted(Line[e.in].str, IN_LV, W_IN, IN_MAXH, MI_F_TIDY); e.inh = c.a + c.d; }
@@ -390,8 +403,37 @@ static void scan() {
 #else
     e.h = 7 + e.inh + 5 + e.msgs * 11 + e.outh + 8;
 #endif
+    // an entry above the screen, its height a guess until now: what is under it stays where it is
+    if (est == 1) { const int d = e.h - h0; hscroll += d; M.scroll += d; M.col_h += d; PM.scroll += d; PM.col_h += d; }
+}
+// the heights: those of the entries that can be seen (sel: the one selected, or -1), the others' as
+// they were last, or a guess (measuring all of a long history took 1.4 s at the start, 50 ms a key)
+static void scan(int sel) {
+  int sum = 0;
+#ifdef FOCUS_CONSOLE
+  const int need = SH + 40;
+#else
+  const int need = sel >= 0 ? SH + 40 : 0; // (else the last one shows, under the edit line's part)
+#endif
+  for (int k = NE - 1; k >= 0; --k) {
+    fent & e = E[k];
+    if (k >= NE - 2 || k == sel || (e.est && (sum < need || (sel >= 0 && k == sel - 1) || (sel >= 0 && k > sel)))) entry_size(e);
+    else if (e.est) e.est = 1;
+    sum += e.h;
   }
 }
+int focus_hist_warm() { // one more entry measured ahead; 0: none left
+  for (int k = NE - 1; k >= 0; --k)
+    if (E[k].est) {
+      const int n = lcn;
+      entry_size(E[k]);
+      if (k < NE - 4) lcn = n; // (its layout: in the next slot, the screen's kept)
+      key_latch(); // (a key pressed meanwhile is kept)
+      return 1;
+    }
+  return 0;
+}
+void focus_hist_load() { scan_lines(); scan(-1); } // (the start screen still shown)
 static int entry_of_line(int l) {
   while (l > 0 && Line[l].type == LINE_TYPE_CONT) --l;
   for (int k = NE - 1; k >= 0; --k)
@@ -1050,7 +1092,8 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     // (its entry is in the history: painting it there cost 70 ms a calculation). (DeltaCE's tip
     // under it is gone: "2nd then down, on the steps: jump to the answer" puzzled the user.)
     if (NE) return;
-    ui_text(&ui_tr12, "Type a calculation", UI_W / 2, m, UC_SUB, UC_BG, 1);
+    if (in_band(m - 16, m + 8)) ui_text(&ui_tr12, "Type a calculation", UI_W / 2, m, UC_SUB, UC_BG, 1);
+    if (!in_band(b - 12, b + 8)) return;
     int x = UI_W / 2 - 110; // the prototype's three hints: math templates, up history, down search
     x = key_hint(x, b, "math", "templates") + 12;
     x = key_hint(x, b, "^", "history") + 12;
@@ -1280,6 +1323,7 @@ extern "C" void focus_status_msg(const char * msg) {
 void focus_icon(int ic, int x, int cy, int bank, int c, int bg) {
   const unsigned char * r = ui_ramp(bank, c, bg);
   int X = (x - 8) * 16, Y = (cy - 8) * 16, th = 22;
+  if (ui_shape(UI_SH_ICON, ic, 0, 0, x - 10, cy - 10, 20, 20, r)) return;
   switch (ic) {
   case IC_X2: {
     mi_layout L;
@@ -1316,6 +1360,7 @@ void focus_icon(int ic, int x, int cy, int bank, int c, int bg) {
     ui_poly16(h, 2, th + 4, r);
   } break;
   }
+  ui_shape_end();
 }
 #undef P16
 
@@ -1515,8 +1560,6 @@ void focus_bar_editor(const char * const * labels, int keyflag) {
 // Repaints go through the RAM strip (ui_band_*), so the screen never shows a blank frame:
 // typing repaints the expression's rows, a move in the history the entries whose selection
 // changed, and a scroll moves the pixels (memmove, gliding in steps) and paints the rows uncovered.
-struct model { int hist, sel, selout, col_n, col_h, scroll, hero_y, ll; };
-static model M, PM = {0, -1, 0, 0, 0, 0, 0, -1}; // the model, the one on screen (ll = -1: none)
 
 static void stage_paint(int y0, int y1) { // rows [y0, y1) of the stage, in the current band
   ui_clip(0, y0, UI_W, y1);
@@ -1635,10 +1678,11 @@ static int kh_y; // (compute_model) the editor panel's top, 0: no panel (an empt
 #endif
 static __attribute__((noinline)) void compute_model() {
   focus_phase = 20;
-  scan();
-  focus_phase = 6;
+  scan_lines();
   int cl = console_caret() < 0 ? Start_Line + Cursor.y : -1; // a history line, or -1
   M.hist = cl >= 0 && cl < Last_Line && NE > 0;
+  scan(M.hist ? entry_of_line(cl) : -1);
+  focus_phase = 6;
   const char * s = (const char *)Console_GetEditLine();
   if (s && *s) hero_last = 0;
   int show_last = !TOP && !M.hist && hero_last && NE && (!s || !*s); // (TI look: never)
@@ -1861,7 +1905,7 @@ const char * focus_steps_input(const char ** ans) {
 // part (input or result) that is selected.
 int focus_hist_line(int dir) {
   focus_status_msg(0); // clears "Oldest calculation"
-  scan();
+  scan_lines();
   if (!NE) return Last_Line;
   int cl = console_caret() < 0 ? Start_Line + Cursor.y : Last_Line, k = cl < Last_Line ? entry_of_line(cl) : NE;
   int in = k < NE && cl == E[k].in;
@@ -1885,7 +1929,7 @@ int focus_screen() { return screen_is_ours(); }
 int focus_view;
 // a full-screen view (the command search) drew over everything with entries >= 128, so
 // screen_is_ours() cannot tell: forget what is on screen
-void focus_invalidate() { PM.ll = -1; }
+void focus_invalidate() { PM.ll = -1; for (int k = 0; k < NE; ++k) E[k].est = 2; }
 
 #ifdef FLOWCE_KHICAS
 bool focus_text_arrows; // Config: left and right by character in the text line (off: through the 2D, as KhiCAS)
