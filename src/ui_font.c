@@ -1,12 +1,4 @@
 // ui_font.c - draws the 4-shade fonts of ui_fontdata.c (see ui_font.h, tools/fonts/mkfonts.py).
-#ifdef FLOWCE_TILOOK // (the TI-84 look: these draw the start screen's own fonts, ui_font_ti.c the rest)
-#define ui_utf8 ui_fx_utf8
-#define ui_glyph_of ui_fx_glyph_of
-#define ui_text_width ui_fx_text_width
-#define ui_draw_text ui_fx_draw_text
-#define ui_draw_glyph ui_fx_draw_glyph
-#define ui_draw_glyph_v ui_fx_draw_glyph_v
-#endif
 #include <stdlib.h>
 #include "ui_font.h"
 #include "ui_gfx.h"

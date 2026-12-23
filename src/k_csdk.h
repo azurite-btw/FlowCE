@@ -60,13 +60,9 @@ extern "C" {
   extern short exam_mode,nspire_exam_mode;
   extern unsigned exam_start;
   extern int exam_duration;
-  int ext_main();
   int waitforvblank();
   int back_key_pressed() ;
   // next 3 functions may be void if not inside a window class hierarchy
-  void os_show_graph(); // show graph inside Python shell (Numworks), not used
-  void os_hide_graph(); // hide graph, not used anymore
-  void os_redraw(); // force redraw of window class hierarchy
 
   void os_wait_1ms(int ms);
   int os_set_angle_unit(int mode);
@@ -76,7 +72,6 @@ extern "C" {
   void set_time(int h,int m);
   
   int file_exists(const char * filename);
-  int erase_file(const char * filename);
   const char * read_file(const char * filename);
 #ifdef __cplusplus
   int write_file(const char * filename,const char * s,int len=0);
@@ -99,13 +94,11 @@ extern "C" {
 #else
   int os_draw_string(int x,int y,int c,int bg,const char * s,int fake);
 #endif
-  inline int os_draw_string_(int x,int y,const char * s){ return os_draw_string(x,y,SDK_BLACK,SDK_WHITE,s,0);}
 #ifdef __cplusplus
   int os_draw_string_small(int x,int y,int c,int bg,const char * s,int fake=0);
 #else
   int os_draw_string_small(int x,int y,int c,int bg,const char * s,int fake);
 #endif
-  inline int os_draw_string_small_(int x,int y,const char * s){ return os_draw_string_small(x,y,SDK_BLACK,SDK_WHITE,s,0);}
   
 #ifdef __cplusplus
   int os_draw_string_medium(int x,int y,int c,int bg,const char * s,int fake=0);
@@ -133,8 +126,6 @@ extern "C" {
   inline void set_abort(){  enable_back_interrupt(); }
   void disable_back_interrupt();
   inline void clear_abort(){  disable_back_interrupt(); }
-  int isalphaactive();
-  int alphawasactive(int * key);
   void lock_alpha();
   void reset_kbd();
   int handle_f5();

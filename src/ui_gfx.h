@@ -66,7 +66,6 @@ int ui_fading(void);                         // a fade holds (below 256)
 unsigned short ui_mix16(unsigned short a, unsigned short b, int t); // LCD colors (1555): t/256 of the way from a to b
 unsigned short ui_slot16(int s);             // the scene's color s (1555; s: a UC_* or a ramp's entry - 128)
 void ui_lend16(int i, unsigned short c);     // entry i (32-127) lent, color c (1555); back at ui_borrow_end
-void ui_restore_os_palette(void);            // not needed today: KhiCAS uses 0-127 only
 
 void ui_fill(int x, int y, int w, int h, unsigned char idx);
 // rounded rectangle filled with color c over background bg (anti-aliased corners)

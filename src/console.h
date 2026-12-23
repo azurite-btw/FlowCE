@@ -16,23 +16,10 @@
 typedef char Char;
 // Python syntax (giac's python2xcas): in the build without units and without steps (the makefile's
 // FEATURE_DEFS)
-#if defined WITH_UNITS || defined FLOWCE_STEPS
 #define FLOWCE_PYTHON 0
-#else
-#define FLOWCE_PYTHON 1
-#endif
 
 #define LARGEDOUBLE 3e38
-
-#ifdef XLIGHT
-#ifdef FRANCAIS
-#define lang 1
-#else
-#define lang 0
-#endif
-#else
-extern int lang; // menufr.cc
-#endif
+#define lang 0 // English, for giac
 
   extern int xthetat;
 extern Char* original_cfg;
@@ -43,7 +30,6 @@ const char * paste_clipboard();
 const char * select_var();
   void copy_clipboard(const std::string & s,bool status=true);
   void delete_clipboard();
-void get_current_console_menu(std::string & menu,std::string & shiftmenu,std::string & alphamenu,int &menucolorbg,int app);
 void set_xcas_status();
 void console_disp_status(int keyflag);
   int confirm(const char * msg1,const char * msg2,bool acexit=false);
@@ -51,11 +37,6 @@ void console_disp_status(int keyflag);
   void invalid_varname();
   const char * keytostring(int key,int keyflag,bool py);
   int chartab();
-void text_disp_menu(int keyflag);
-bool tooltip(int x,int y,int pos,const char * editline);
-  
-int print_color(int print_x,int print_y,const char *s,int color,bool invert,bool minimini);
-  void print_alpha_shift(int keyflag);
 int print_msg12(const char * msg1,const char * msg2,int textY=40);
 void PrintMini(int x,int y,const char * s,int mode);
 void insert(std::string & s,int pos,const char * add);
@@ -74,8 +55,6 @@ void draw_filled_polygon(std::vector< std::vector<int> > & L,int xmin=0,int xmax
 
 void printCentered(const char* text, int y) ;
 const char * input_matrix(bool list);
-std::string help_insert(const char * cmdline,int & back,bool warn);
-std::string printint(int );
 int giacmin(int a,int b);
 int giacmax(int a,int b);
 
@@ -102,7 +81,6 @@ struct location{
   int x;
   int y;
 };
-
 
 enum CONSOLE_RETURN_VAL{
   CONSOLE_NEW_LINE_SET = 1,
@@ -178,10 +156,8 @@ const char * console_menu(int key,Char* cfg,int active_app);
 const char * console_menu(int key,int active_app);
 void Console_FMenu_Init(void);
 const char * Console_Draw_FMenu(int key, struct FMenu* menu,Char * cfg_,int active_app);
-char *Console_Make_Entry(const Char* str);
 const Char *Console_GetLine(void);
 Char* Console_GetEditLine();
-void Console_Draw_TeX_Popup(Char* str, int width, int height);
 void dConsolePut(const char *);
 void dConsolePutChar(const char );
 void dConsoleRedraw(void);

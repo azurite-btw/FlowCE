@@ -7,34 +7,19 @@
 #define std ustl
 #endif
 #define GEN_PRINT_BUFSIZE 1024
-#ifdef XLIGHT
-#ifdef FRANCAIS
-#define lang 1
-#else
-#define lang 0
-#endif
-#else
-extern int lang; // menufr.cc
-#endif
+#define lang 0 // English, for giac
 
-#ifdef WITH_SHEET
-void sheet();
-#endif
 extern bool freeze,freezeturtle;
 void load_khicas_vars(const char * BUF);
 int get_free_memory();
 bool eqws(char * s,bool eval); // from main.cc, s must be at least 512 char
 bool save_script(const char * filename,const std::string & s);
 int run_script(const char* filename) ;
-void erase_script();
 void save(const char * fname); // save session
 int restore_session(const char * fname);
 void displaylogo();
 std::string remove_path(const std::string & st);
-void edit_script(const char * fname);
-int find_color(const char * s); 
 std::string khicas_state();
-bool textedit(char * s);
 void run(const char * s,int do_logo_graph_eqw=7);
 void flowce_angle_from_os(); // (the Config menu's Degrees: giac takes the OS's angle unit)
 bool stringtodouble(const std::string & s1,double & d);
@@ -78,7 +63,6 @@ extern "C" {
   int do_confirm(const char * s);
   const char * read_file(const char * filename);
   int load_script(const char * filename,std::string & s);
-  int do_file(const char *file);
   char * micropy_init(int stack_size,int heap_size);
   int micropy_eval(const char * line);
   void  mp_deinit();
@@ -91,16 +75,9 @@ extern "C" {
   int python_init(int stack_size,int heap_size);
 
   int select_item(const char ** ptr,const char * title,bool askfor1=true);
-  void turtle_freeze();
-  void console_freeze();
-  void console_output(const char * s,int l);
-  const char * console_input(const char * msg1,const char * msg2,bool numeric,int ypos);
   int micropy_ck_eval(const char *line);
   const char * caseval(const char * s);
-  int kbd_convert(int r,int c);
-  int kbd_filter(int key); // replace up/down/right/left/exe/exit with Nuumworks keycode
   bool console_python_mode(); // console evaluates Python (or Python-compatible syntax)
-  bool console_draw2d(const char * s,int top,int height,int ymin); // 2D history results (main.cc)
   void console_cycle_form(int l); // F4 on a history result: its next form (main.cc)
   bool console_replace_result(int l,const char * text,int rows); // (console.cc)
   bool khicas_implicit_mult(char * line,int maxlen); // paper notation + TI implicit multiplication (tiinput_glue.cc)

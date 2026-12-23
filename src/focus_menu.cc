@@ -42,7 +42,6 @@ static const fm_item m_calc[] = {
   {"sum(,k,,)", 5, 0, "Sum", 0, 0},
   {"series(,x,0,5)", 7, 0, "Taylor series", 0, 0},
   {"implicitdiff(,x,y)", 5, "(dy)/(dx)", "Implicit dy/dx", 0, 0}, // (DeltaCE: kmisc.cc, steps.cc)
-#ifdef FLOWCE_STEPS // (the steps build: three by three, then Applications across the card: the 0 key)
   {"analyze()", 1, "f(x)", "Analyze f(x)", 0, 0}, // (DeltaCE: analyze.cc, the report on the steps' page)
 #ifdef WITH_DESOLVE // (the differential equations' pack)
   {"desolve(diff(y,x)=,x,y)", 5, "diff(y,x)=f", "Diff. equation", 0, 0},
@@ -52,7 +51,6 @@ static const fm_item m_calc[] = {
   {"limit(,n,inf)", 7, 0, "Limit n\xe2\x86\x92\xe2\x88\x9e", 0, 0},
 #endif
   {0, 0, "integrate(f-g,x,a,b)", "Applications", "area, volume, arc length, more", FA_APPS},
-#endif
 };
 #ifdef FLOWCE_VECTORS
 // the vectors' card (3.0's vectors pack, opened from "more"): r(t) in t, u x v, u.v, |u|, proj, scal, the
@@ -70,7 +68,6 @@ static const fm_item m_vec[] = {
   {0, 0, "u=P+N", "Vectors, lines, curves", "u = P + N, lines, tangent lines, arc length", FA_VAPPS},
 };
 #endif
-#ifdef FLOWCE_STEPS
 // the calculus card's applications (steps.cc): each card shows its integral; a, b left empty: where
 // the curves meet
 #ifdef FLOWCE_VECTORS // (the vectors' word problems, each its form; the steps' calls, steps_m3.inc)
@@ -96,7 +93,6 @@ static const fm_item m_apps[] = { // (each opens its form: app_form)
   {0, 0, "integrate(2*pi*r,s)", "Surface area", 0, 0},
   {0, 0, "1/(b-a)*integrate(f,x,a,b)", "Average value", 0, 0},
 };
-#endif
 static const fm_item m_trig[] = {
   {"sin()", 1, 0, 0, 0, 0}, {"cos()", 1, 0, 0, 0, 0}, {"tan()", 1, 0, 0, 0, 0},
   {"asin()", 1, 0, 0, 0, 0}, {"acos()", 1, 0, 0, 0, 0}, {"atan()", 1, 0, 0, 0, 0},
@@ -113,14 +109,12 @@ static const fm_item m_sym[] = { // what the keypad has no key for, or hides beh
 static const fm_item m_more[] = {
   {0, 0, 0, "Graph", "line or answer", FA_GRAPH},
   {0, 0, 0, "All commands", "search", FA_CATALOG},
-#ifndef FLOWCE_TILOOK // (the TI-84 look has the OS's colors only)
   {0, 0, 0, "Themes", "colors", FA_THEME},
-#endif
   {0, 0, 0, "Other plots", "kinds", FA_PLOT},
 #ifdef FLOWCE_VECTORS
   {0, 0, 0, "Vectors", "dot, cross, lines, curves", FA_VEC},
 #endif
-#if defined FLOWCE_STEPS && defined WITH_STATS // (the statistics pack)
+#if defined WITH_STATS // (the statistics pack)
   {0, 0, 0, "Statistics", "data, fits", FA_STATS}, // (DeltaCE: focus_stats.cc)
   {0, 0, 0, "Probability", "curves, tests", FA_PROB}, // (DeltaCE: focus_stats.cc)
 #endif
@@ -128,14 +122,6 @@ static const fm_item m_more[] = {
   {0, 0, 0, "Clear history", 0, FA_CLEAR},
   {0, 0, 0, "Quit", "or 2nd mode", FA_QUIT},
 };
-#ifdef FLOWCE_TILOOK // (a list as the OS's: named, the template small at the right when it fits)
-static const fm_item m_math[] = {
-  {"()/()", 4, 0, "Fraction", 0, 0}, {"sqrt()", 1, 0, "Square root", 0, 0}, {"abs()", 1, 0, "Absolute value", 0, 0},
-  {"integrate(,x)", 3, 0, "Antiderivative", 0, 0}, {"integrate(,x,,)", 5, 0, "Definite integral", 0, 0}, {"diff(,x)", 3, 0, "Derivative", 0, 0},
-  {"limit(,x,)", 4, 0, "Limit", 0, 0}, {"sum(,k,,)", 5, 0, "Sum", 0, 0}, {"^()", 1, 0, "Power", 0, 0},
-  {"logb(,)", 1, 0, "Log base", 0, 0},
-};
-#else
 static const fm_item m_math[] = {
   {"()/()", 4, 0, 0, 0, 0}, {"sqrt()", 1, 0, 0, 0, 0}, {"abs()", 1, 0, 0, 0, 0},
   {"integrate(,x)", 3, 0, 0, 0, 0}, {"integrate(,x,,)", 5, 0, 0, 0, 0}, {"diff(,x)", 3, 0, 0, 0, 0},
@@ -143,35 +129,17 @@ static const fm_item m_math[] = {
   // the 0 key: log with a base, the caret in the base first (the TI's logBASE); the n-th root, e^
   {"logb(,)", 1, 0, 0, 0, 0}, {"surd(,)", 2, 0, 0, 0, 0}, {"exp()", 1, 0, 0, 0, 0},
 };
-#endif
 #define N(a) (char)(sizeof(a) / sizeof(a[0]))
-#ifdef FLOWCE_STEPS
-#ifdef FLOWCE_TILOOK
-static const fm_menu M_APPS = {0, 1, N(m_apps), m_apps}; // (a list, as the OS's menus)
-#else
 static const fm_menu M_APPS = {2, 2, N(m_apps), m_apps};
-#endif
 #ifdef FLOWCE_VECTORS
 static const fm_menu M_VEC = {2, 3, N(m_vec), m_vec, 1}; // (three by three, its forms across: the 0 key)
 static const fm_menu M_VAPPS = {0, 1, N(m_vapps), m_vapps}; // (a list, each its form)
 #endif
 #define CALC_MENU {2, 3, N(m_calc), m_calc, 1}
-#else
-#define CALC_MENU {2, 2, N(m_calc), m_calc}
-#endif
-#ifdef FLOWCE_TILOOK // the TI-84 look: every menu a list, as the OS's
-#undef CALC_MENU
-#define CALC_MENU {0, 1, N(m_calc), m_calc}
-static const fm_menu MENUS[6] = { // F1 F2 F3 F4 F5 math
-  {0, 1, N(m_alg), m_alg}, CALC_MENU, {0, 1, N(m_trig), m_trig},
-  {0, 1, N(m_sym), m_sym}, {0, 1, N(m_more), m_more}, {0, 1, N(m_math), m_math},
-};
-#else
 static const fm_menu MENUS[6] = { // F1 F2 F3 F4 F5 math
   {0, 1, N(m_alg), m_alg}, CALC_MENU, {1, 3, N(m_trig), m_trig},
   {1, 4, N(m_sym), m_sym}, {0, 1, N(m_more), m_more}, {1, 3, N(m_math), m_math},
 };
-#endif
 #undef N
 
 enum { RH = 30, LW = 252, CH = 40, CH2 = 60, BH = 36, ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB }; // BH: a wide item's bar
@@ -191,21 +159,9 @@ static int formulas(const fm_menu & m) { for (int k = 0; k < m.n; ++k) if (m.ite
 static int hdr;                // focus_list: the title's height at the top of the card
 static const char * title;
 static int top, vis = 99, rh = RH; // focus_list: the first row shown, the rows shown, their height
-static char up_list; // (KhiCAS + Flow) a key's list as KhiCAS's: item 0 at the bottom, by the key
 static int rh_need; // (prepare) the rows a list's formulas need, at one size
 // rmin: a list's rows at least so tall (its formulas'), fewer of them shown when it scrolls
 static void geometry(int id, const fm_menu & m, int rmin = 0) {
-#ifdef FLOWCE_TILOOK
-  if (!m.grid) { // as the OS's menus: rows of 20 (taller for a formula), 9 at most shown, in a box
-    // from column 34 to 302 over the F-key labels (a key's menu) or in the middle
-    const int r0 = rmin > 20 ? rmin : 20, room = (SBOT - ST - 4 - hdr) / r0;
-    int rows = m.n < vis ? m.n : vis;
-    if (rows > room) rows = vis = room;
-    rh = r0; pw = 268; ph = rows * rh + 4 + hdr; px = 34;
-    py = id == 5 ? ST + (SBOT - ST - ph) / 2 : SBOT - ph;
-    return;
-  }
-#endif
   if (m.grid) {
     cw = m.grid == 2 ? (m.cols == 3 ? 100 : 150) : m.cols == 3 ? 76 : 60;
     ch = cellh(m);
@@ -235,7 +191,7 @@ static void item_box(const fm_menu & m, int k, int & x, int & y, int & w, int & 
     for (; k > 0; --k) x += w;
   }
   else if (IN == 2) { x = px + 2; y = py + 2 + hdr + (k - top) * rh; w = pw - 4; h = rh; }
-  else { x = px + 5; y = up_list ? py + ph - 5 - (k - top + 1) * rh : py + 5 + hdr + (k - top) * rh; w = pw - (m.n > vis ? 18 : 10); h = rh; }
+  else { x = px + 5; y = py + 5 + hdr + (k - top) * rh; w = pw - (m.n > vis ? 18 : 10); h = rh; }
 }
 
 // a list row's width for its formula: from after the keycap to its label (at the right), apart
@@ -258,16 +214,12 @@ static void drop_pl() { // PL let go (kept ones stay)
   delete[] PL;
   PL = 0;
 }
-#ifdef FLOWCE_STEPS
 int steps_release(); // steps.cc: the steps' templates kept parsed
-#endif
 extern "C" int focus_menu_release(void) { // (allocator_custom.c) the kept previews not in use
   int r = 0;
   for (int c = 0; c < NKEPT; ++c)
     if (KP[c] && KP[c]->L != PL) { delete[] KP[c]->L; delete KP[c]; KP[c] = 0; r = 1; }
-#ifdef FLOWCE_STEPS
   r |= steps_release();
-#endif
   return r;
 }
 static void prepare(const fm_menu & m);
@@ -289,12 +241,6 @@ static void prepare(const fm_menu & m) {
     const char * t = it.pv ? it.pv : it.text;
     PLV[k] = -1;
     if (!t || (!m.grid && !it.text)) continue; // (a list's symbol column is text)
-#ifdef FLOWCE_TILOOK
-    if (!m.grid) { // (the OS's menus: a named item's formula small, at the right; else the name, large)
-      PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, it.label ? 5 : 3, it.label ? 110 : 220, 60, it.pv ? MI_F_IMPLDOT : MI_F_CALLBOX, PL[k]);
-      continue;
-    }
-#endif
     // (a card's formula, its pv: products without dots, 2 pi r h; a template: boxes in its calls;
     // the bar's preview at its left)
     const int fl = it.pv ? MI_F_IMPLDOT : MI_F_CALLBOX;
@@ -305,11 +251,6 @@ static void prepare(const fm_menu & m) {
     else PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 4, lroom(m, k), 200, fl, PL[k]); // (its width)
   }
   if (m.grid) return;
-#ifdef FLOWCE_TILOOK
-  rh_need = 0; // (rows as tall as the tallest formula, 20 at least)
-  for (int k = 0; k < m.n; ++k) if (PLV[k] >= 0 && PL[k].asc + PL[k].desc + 4 > rh_need) rh_need = PL[k].asc + PL[k].desc + 4;
-  return;
-#endif
   // a list's formulas one size: the smallest any needs for its width (12 px at least: smaller
   // ones alone); rh_need: the rows as tall as the tallest at that size (focus_card_list makes
   // them so); in shorter rows, the tall ones smaller
@@ -331,16 +272,11 @@ static void prepare(const fm_menu & m) {
       ++lv;
     }
 }
-#ifndef FLOWCE_TILOOK
 // then their signs made of lines (ui_shape), a preview a time: drawn in the strip, not shown, they are kept
 static void warm_shapes(int nw) {
   static unsigned char c, k; // the next preview
   for (; c < nw; ++c, k = 0) {
-#ifdef FLOWCE_STEPS
     const fm_menu & m = c < 6 ? MENUS[c] : M_APPS;
-#else
-    const fm_menu & m = MENUS[c];
-#endif
     const kept * q = KP[c];
     if (!q) continue;
     for (; k < m.n; ++k) {
@@ -360,29 +296,18 @@ static void warm_shapes(int nw) {
     }
   }
 }
-#endif
 // getkey at the console, idle (no card open): the next fixed menu's previews laid out and kept, so
 // even its first opening is quick (laying them out was a third of the calculus card's 0.46 s); a key
 // pressed meanwhile is kept (prepare latches keys) and read right after
 extern "C" void focus_warm(void) {
   static signed char next;
   if (focus_hist_warm()) return;
-#ifdef FLOWCE_STEPS
   enum { NW = 7 };
-#else
-  enum { NW = 6 };
-#endif
   while (next < NW && KP[next]) ++next;
-#ifndef FLOWCE_TILOOK
   if (next >= NW) { warm_shapes(NW); return; }
-#endif
   if (next >= NW || (int)(size_t)malloc(0xffffff) < 40 * 1024) return; // (the heap short: the screen's strip would go)
   const int c = next++;
-#ifdef FLOWCE_STEPS
   const fm_menu & m = c < 6 ? MENUS[c] : M_APPS;
-#else
-  const fm_menu & m = MENUS[c];
-#endif
   geometry(c < 6 ? c : 1, m);
   prepare_kept(m, c);
   drop_pl();
@@ -486,11 +411,6 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
 
 // the card: a shadow (dimmed, bank 0), the white card, a hairline inside its edge
 static void card_bg() {
-#ifdef FLOWCE_TILOOK
-  ui_fill(px, py, pw, ph, ui_col(1, UC_INK)); // as the OS's menus: a 2 px black frame, the gray card
-  ui_fill(px + 2, py + 2, pw - 4, ph - 4, ui_col(1, UC_CARD));
-  return;
-#endif
   // the shadow where the card leaves it showing, along its right and bottom edges (all of it was
   // filled, then covered by the card)
   const int c0 = ui_cx0, r0 = ui_cy0, c1 = ui_cx1, r1 = ui_cy1;
@@ -526,13 +446,11 @@ static int paint_rows(const fm_menu & m, int y0, int y1, int sel, int all) {
     e = rows && b + rows < y1 ? snap(m, b, b + rows) : y1;
     if (rows) {
       ui_band_begin(b, e);
-#ifndef FLOWCE_TILOOK
       if (all && b >= py + 8 && e <= py + ph - 8) { // between the card's corners: only its edges are not painted whole
         ui_band_cols(px - 2, px); ui_band_load();
         ui_band_cols(px + pw, px + pw + 4); ui_band_load();
         ui_band_cols(px - 2, px + pw + 4);
       } else
-#endif
       ui_band_load();
     }
     else ui_clip(0, b, UI_W, e);
@@ -574,52 +492,29 @@ static void tab_text(int i, const char * w, int fg);
 // opens card m (its geometry set): the scene dims at once, tab col of the bar is drawn open
 // (layer 0: its icon and word; 2nd, alpha: its text label), the card is painted
 static const char * tab_word_; // (DeltaCE) the open tab's word instead of the console's (the graph's menus)
-const char * focus_fmenu_word;
 // (DeltaCE) tab col drawn open, joined to the card: the card rises out of its key
 static void card_tab(int col, int layer) {
   int band = ui_band_open(32) >= 32;
   if (band) { ui_band_begin(SBOT - 8, UI_H); ui_band_load(); }
   focus_tab_card(px, px + pw);
   if (tab_word_) tab_text(col, tab_word_, UC_ACC);
-#ifdef FLOWCE_KHICAS
-  else tab_text(col, console_fkey_label(layer, col), layer == 1 ? UC_BLUE : layer ? UC_GREEN : UC_ACC); // (KhiCAS: words)
-#else
   else if (!layer) focus_tab(col, 1, 1);
   else tab_text(col, console_fkey_label(layer, col), layer == 1 ? UC_BLUE : UC_GREEN);
-#endif
   focus_tab_card(0, 0);
   ui_noclip();
   if (band) ui_band_end();
 }
 static void open_card(const fm_menu & m, int col, int layer, int sel) {
-#ifdef FLOWCE_TILOOK
-  if (!m.grid) { // the OS's 20-row items; a formula alone (no name) as tall as it needs, a named
-    // item's only when it fits (its name says it); the chosen one shown
-    int r = 20;
-    for (int k = 0; k < m.n && k < 60; ++k)
-      if (PLV[k] >= 0) {
-        const int hk = PL[k].asc + PL[k].desc + 2;
-        if (!m.items[k].label) { if (hk > r) r = hk; }
-        else if (hk > 18) PLV[k] = -1;
-      }
-    geometry(col, m, r);
-    top = sel >= vis ? sel - vis + 1 : 0;
-  }
-#endif
   ui_dim(1);
   if (paint_rows(m, py, col < 5 ? SBOT : py + ph + 4, sel, 1) && col < 5) card_tab(col, layer);
   ui_band_close();
 }
 // closes the card: the scene comes back; under it, the stage is repainted (repaint) unless a
 // view owns the screen (the graph redraws itself); bar0: the bar's plain layer
-#ifdef FLOWCE_STEPS
 static char af_nest; // a card opened from an application's form: it repaints what the card covered
-#endif
 static void close_card(int bar0, int repaint) {
   drop_pl();
-#ifdef FLOWCE_STEPS
   if (af_nest) return;
-#endif
   ui_dim(0);
   if (focus_view || !repaint) return;
   focus_repaint(py - 2, py + ph + 6);
@@ -665,9 +560,8 @@ static int run_keys(const fm_menu & m, int sel, int (*fk)(int)) {
       if (k == KEY_CTRL_DOWN) ns = sel + c < gn ? sel + c : m.wide ? n - 1 : sel % c;
       if (ns == n - 1 && m.wide) wcol = sel % c;
     } else {
-      const int kk = up_list && (k == KEY_CTRL_UP || k == KEY_CTRL_DOWN) ? KEY_CTRL_UP + KEY_CTRL_DOWN - k : k; // (upward: up goes up)
-      if (kk == KEY_CTRL_UP) ns = sel > 0 ? sel - 1 : n - 1;
-      if (kk == KEY_CTRL_DOWN) ns = sel < n - 1 ? sel + 1 : 0;
+      if (k == KEY_CTRL_UP) ns = sel > 0 ? sel - 1 : n - 1;
+      if (k == KEY_CTRL_DOWN) ns = sel < n - 1 ? sel + 1 : 0;
     }
     if (k >= KEY_CHAR_1 && k <= KEY_CHAR_9 && k < KEY_CHAR_1 + n) return k - KEY_CHAR_1; // not = < > (past 9)
     if (k == KEY_CHAR_0 && m.wide) return n - 1; // (the bar: the steps build's Applications)
@@ -697,20 +591,6 @@ static int list_card(const char * t, const char * const * labels, int n, int sel
 int focus_list(const char * t, const char * const * labels, int n, int sel, const char * const * hints, const char * const * syms) {
   return list_card(t, labels, n, sel, hints, syms, 0);
 }
-// KhiCAS's catalog keys over a list: F1-F5 of any layer end it with -10 - (0..4)
-static int fk_cat(int k) {
-  static const int fk[15] = {KEY_CTRL_F1, KEY_CTRL_F2, KEY_CTRL_F3, KEY_CTRL_F4, KEY_CTRL_F5, KEY_CTRL_F6, KEY_CTRL_F7, KEY_CTRL_F8,
-                             KEY_CTRL_F9, KEY_CTRL_F10, KEY_CTRL_F11, KEY_CTRL_F12, KEY_CTRL_F13, KEY_CTRL_F14, KEY_CTRL_F15};
-  for (int i = 0; i < 15; ++i) if (k == fk[i]) return -10 - i % 5;
-  return 1;
-}
-int focus_list_keys(const char * t, const char * const * labels, int n, int sel, const char * const * keys, int * at) {
-  if (keys) focus_bar_tabs(keys, -1);
-  run_sel = sel;
-  const int r = list_card(t, labels, n, sel, 0, 0, fk_cat);
-  *at = r >= 0 ? r : run_sel;
-  return r;
-}
 static int list_card(const char * t, const char * const * labels, int n, int sel, const char * const * hints, const char * const * syms, int (*fk)(int)) {
   if (n < 1) return -1;
   if (n > 60) n = 60;
@@ -736,16 +616,6 @@ static int list_card(const char * t, const char * const * labels, int n, int sel
 
 int focus_choose(const char * t, const char * const * labels, int n) { return focus_list(t, labels, n, 0, 0); }
 static int choose_yk;
-static int fk_yes(int k) { return k == choose_yk ? 0 : k == KEY_CTRL_F1 || k == KEY_CTRL_F5 ? -1 : 1; }
-int focus_choose_keys(const char * t, const char * const * labels, int n, int yk) {
-  choose_yk = yk;
-  return list_card(t, labels, n, 0, 0, 0, fk_yes);
-}
-static int fk_f1f5(int k) { return k == KEY_CTRL_F1 ? 0 : k == KEY_CTRL_F5 ? -3 : 1; } // (run_keys: 1 is "not a key of mine")
-int focus_confirm_card(const char * t, const char * const * labels, int n) {
-  const int r = list_card(t, labels, n, 0, 0, 0, fk_f1f5);
-  return r == -3 ? n - 1 : r;
-}
 
 // a message card (KhiCAS's print_msg12): title t, text s (cut to the card), over the screen as
 // it is; the caller reads the key, the next focus_disp repaints everything
@@ -766,40 +636,6 @@ void focus_note(const char * t, const char * s) {
   if (s && *s) ui_draw_text(&ui_tr12, s, fit(&ui_tr12, s, w - 24), x + 12, y + 50, ui_ramp(1, UC_SUB, UC_CARD), 0);
   focus_invalidate();
 }
-
-#ifdef FLOWCE_KHICAS
-// KhiCAS's debugger in the Focus look: the program's lines (their numbers at the left) around the
-// current one, on the accent; the watched variables under a hairline; next, step in, continue, kill
-// on the bar. Drawn in bands; the console is repainted whole once the program is done.
-void focus_debug(const char * const * lines, int n, int cur, const char * const * watch, int nw) {
-  static const char * const keys[5] = {"next", "step in", "continue", "kill", ""};
-  enum { LY = ST + 4, LH = 19, WH = 17 };
-  const int wy = LY + n * LH + 10;
-  focus_bar_tabs(keys, -1);
-  int rows = ui_band_open(48);
-  for (int b = ST; b < SBOT; b += rows ? rows : SBOT - ST) {
-    int e = rows && b + rows < SBOT ? b + rows : SBOT;
-    if (rows) ui_band_begin(b, e);
-    else ui_clip(0, b, UI_W, e);
-    ui_fill(0, ST, UI_W, SBOT - ST, ui_col(0, UC_BG));
-    for (int k = 0; k < n; ++k) {
-      const int y = LY + k * LH, on = k == cur, bg = on ? UC_ACC : UC_BG;
-      const char * l = lines[k], * c = strchr(l, ':');
-      const int nl = c ? c - l : 0;
-      if (on) ui_rrect(0, 4, y, UI_W - 8, LH - 1, 6, UC_ACC, UC_BG);
-      if (nl) ui_draw_text(&ui_tr12, l, nl, 30 - ui_text_width(&ui_tr12, l, nl), y + 14, ui_ramp(0, on ? UC_ONACC : UC_SUB, bg), 0);
-      const char * t = c ? c + 1 : l;
-      ui_draw_text(&ui_tr12, t, fit(&ui_tr12, t, UI_W - 46), 38, y + 14, ui_ramp(0, on ? UC_ONACC : UC_INK, bg), 0);
-    }
-    ui_fill(12, wy - 6, UI_W - 24, 1, ui_col(0, UC_LINE));
-    for (int k = 0; k < nw && wy + (k + 1) * WH <= SBOT; ++k)
-      ui_draw_text(&ui_tr12, watch[k], fit(&ui_tr12, watch[k], UI_W - 24), 12, wy + 13 + k * WH, ui_ramp(0, UC_INK, UC_BG), 0);
-    if (rows) ui_band_end();
-  }
-  ui_noclip();
-  focus_invalidate();
-}
-#endif
 
 // the graph's table of values in the Focus look: a header row (head[ncol]), nrow rows of cells
 // (row by row), alternate rows shaded, the keys on the last line. Drawn in bands (no flicker).
@@ -899,20 +735,13 @@ int focus_text(const char * t, const char * s, int fk) {
   return key;
 }
 
-// the start screen goes before the console is painted (in strips, top down: the rest of the start
-// screen showed under it for a moment)
-void focus_splash_clear() {
-  ui_noclip();
-  ui_fill(0, 0, UI_W, UI_H, ui_col(0, UC_BG));
-}
 // The start screen's way out into the app (the user's design, 2026-10-22): the name and its line rise,
 // faster and faster, while every color fades into the background ("press any key" goes at once: it
 // was pressed); the wave undraws from its ends to one period, which shrinks and glides down into the
 // trig tab's icon (words on the bar: to the middle word). Then the console is drawn at the
 // background's color, its bar in entries lent by tab (focus_reveal_bar), and it fades in from the
 // icon: the trig tab, the two beside it, the two at the ends, the rest of the screen with them
-// (focus_fade_in; a word: the wave fades into it). KhiCAS + Flow (the user's "option A"): the name,
-// its line, the wave and "press any key" rise together, fading, then the console fades in. The block
+// (focus_fade_in; a word: the wave fades into it). The block
 // moves through the screen's rows (memmove), the wave in a band (drawn whole at each step), the
 // colors through the palette: no flicker. A key ends it at once, and is kept: the console takes it.
 static const signed char exit_wave[16] = {0, 43, 79, 103, 112, 103, 79, 43, 0, -43, -79, -103, -112, -103, -79, -43}; // (the splash's)
@@ -937,11 +766,7 @@ static int smooth(int u) { u = u < 0 ? 0 : u > 256 ? 256 : u; return u * u / 256
 static int ease_out(int u) { u = u < 0 ? 0 : u > 256 ? 256 : u; return u * (512 - u) / 256; }
 static long splash_until; // the start screen is held until then (0: not held)
 void focus_splash_exit() {
-#ifdef FLOWCE_KHICAS
-  enum { Y = 100, TOP = 64, BOT = 194, WY = Y + 46, T = 340, TT = 340, WAVE = 0 }; // (the splash's rows: all of it rises; ms)
-#else
   enum { Y = 100, TOP = 64, BOT = Y + 34, WY = Y + 46, T = 520, TT = 340, WAVE = 1 }; // (the splash's rows: the name and its line, the wave; ms)
-#endif
   if (splash_until) {
     focus_hist_load();
     while ((long)(clock)() < splash_until && !key_waiting())
@@ -1030,7 +855,7 @@ void focus_reveal_bar(int icons) {
 }
 // the console, drawn at the background's color after focus_splash_exit, faded in from the trig tab:
 // that tab 0-160 ms, the two beside it 70-230, the two at the ends 140-300 (lent entries), the rest of
-// the screen 60-360 (ui_fade), each fast, then settling (KhiCAS + Flow: the screen, 0-260). The bar is
+// the screen 60-360 (ui_fade), each fast, then settling. The bar is
 // drawn again in its own entries (the same colors), the lent ones given back.
 void focus_fade_in() {
   const unsigned short bg = ui_slot16(UC_BG), bar = ui_slot16(UC_BAR), acc = ui_slot16(UC_ACC);
@@ -1068,14 +893,6 @@ static void splash_shade(int e, const unsigned char * fg, const unsigned char * 
 // reads it); 2: played again (turned on). The text is drawn once, in palette entries lent by
 // KhiCAS's screens (32-52) that go from the background to its colors: a frame writes those and
 // the curve's new segments only.
-#ifdef FLOWCE_TILOOK // the start screen keeps FlowCE's own look: its fonts (ui_fontdata.c's, renamed), blue
-extern "C" const ui_face ui_fx_mi34, ui_fx_tr12, ui_fx_tb12, ui_fx_tr10;
-#define ui_mi34 ui_fx_mi34
-#define ui_tr12 ui_fx_tr12
-#define ui_tb12 ui_fx_tb12
-#define ui_tr10 ui_fx_tr10
-#define UC_ACC UC_BLUE
-#endif
 void focus_splash(int first) {
   static bool animated;
   const int y = 100;
@@ -1088,33 +905,17 @@ void focus_splash(int first) {
     return;
   }
   ui_fill(0, 0, UI_W, UI_H, ui_col(0, UC_BG));
-#ifdef FLOWCE_KHICAS
-  static const char * const cr[] = {"UI by Tommy Bell",
-                                    "version " FLOWCE_VERSION " \xc2\xb7 free software, GNU GPL v3"};
-#else
   static const char * const cr[] = {"by Tommy Bell, based on KhiCAS by Bernard Parisse",
                                     "version " FLOWCE_VERSION " \xc2\xb7 free software, GNU GPL v3"};
-#endif
   for (int k = 0; k < 2; ++k)
     ui_draw_text(&ui_tr10, cr[k], -1, (UI_W - ui_text_width(&ui_tr10, cr[k], -1)) / 2, UI_H - 24 + 16 * k, ui_ramp(0, UC_SUB, UC_BG), 0);
   // the name's letters: their face and color (the upright math faces have no capitals; the italic
   // ones no +)
-#ifdef FLOWCE_KHICAS
-  static const char name[] = "KhiCAS + Flow"; // KhiCAS in ink, + gray, Flow in the accent
-  enum { NL = 13 };
-  static const unsigned char lcol[NL] = {UC_INK, UC_INK, UC_INK, UC_INK, UC_INK, UC_INK, UC_SUB, UC_SUB, UC_SUB, UC_ACC, UC_ACC, UC_ACC, UC_ACC};
-#else
   static const char name[] = "FlowCE";
   enum { NL = 6 };
   static const unsigned char lcol[NL] = {UC_INK, UC_INK, UC_INK, UC_INK, UC_ACC, UC_ACC};
-#endif
-#ifdef FLOWCE_KHICAS
-  const char * tag = "computer algebra system by Bernard Parisse"; // (what KhiCAS is, and its author)
-  enum { NT = 6 }; // KhiCAS: typed behind a cursor, before + Flow flows in
-#else
   enum { NT = 0 };
   const char * tag = "calculus on your TI-84 Plus CE";
-#endif
   const ui_face * lf[NL];
   int w = 0;
   for (int i = 0; i < NL; ++i) { lf[i] = name[i] == '+' ? &ui_mu34 : &ui_mi34; w += ui_text_width(lf[i], name + i, 1) + (name[i] == ' ' ? 9 : 0); }
@@ -1189,13 +990,6 @@ void focus_splash(int first) {
   else if (!skip) splash_until = (long)(clock)() + 9830; // held 300 ms (it flashed by), the session loading meanwhile
   focus_invalidate();
 }
-#ifdef FLOWCE_TILOOK
-#undef ui_mi34
-#undef ui_tr12
-#undef ui_tb12
-#undef ui_tr10
-#undef UC_ACC
-#endif
 
 // a value prompt (KhiCAS's inputline): title t, label sub over an edit field. Keys as inputline:
 // characters, DEL, AC/CLEAR (clears, then cancels), arrows, EXE. Returns KEY_CTRL_EXE or
@@ -1290,7 +1084,6 @@ static void tab_text(int i, const char * w, int fg) {
   ui_draw_text(&ui_tb10, b, -1, cx - tw / 2, SBOT + 15, ui_ramp(1, fg, UC_CARD), 0);
   ui_noclip();
 }
-void focus_tab_open(int i, const char * label) { tab_text(i, label, UC_ACC); }
 // (DeltaCE) a list on F-key col's tab (word: the tab's), its items' math (or 0) and words, 6 rows
 // shown at most (scrolled): the item picked, -1 if none
 int focus_card_list(int col, const char * word, const char * const * maths, const char * const * labels, const char * const * hints, int n, int sel) {
@@ -1320,107 +1113,9 @@ int focus_card_list(int col, const char * word, const char * const * maths, cons
 }
 // idx: the menu, numbered as console_menu does (key - F1: 0-4 plain, 5-9 2nd, 10-14 alpha, 15+
 // others). Returns the entry chosen, -1 if cancelled, -2 - j to open menu j instead.
-#ifdef FLOWCE_KHICAS
-// KhiCAS's character table (F4), in the Focus look: the 96 characters from 32 in 6 rows of 16, the one
-// chosen on the accent, its code under the table (KhiCAS's "Current"); arrows move (around), enter
-// types it, clear leaves. *r, *c: where it was left (KhiCAS keeps it)
-enum { CT_W = 19, CT_H = 26, CT_X = (UI_W - 16 * CT_W) / 2, CT_Y = ST + 14 };
-static void ct_cell(int r, int c, int on) {
-  const int ch = 32 + 16 * r + c, x = CT_X + c * CT_W, y = CT_Y + r * CT_H, bg = on ? UC_ACC : UC_BG;
-  ui_fill(x, y, CT_W, CT_H, ui_col(0, UC_BG));
-  if (on) ui_rrect(0, x + 1, y + 1, CT_W - 2, CT_H - 2, 5, UC_ACC, UC_BG);
-  const unsigned char * rp = ui_ramp(0, on ? UC_ONACC : UC_INK, bg);
-  if (ch == 127) { ui_draw_text(&ui_tr9, "del", 3, x + (CT_W - ui_text_width(&ui_tr9, "del", 3)) / 2, y + 17, ui_ramp(0, on ? UC_ONACC : UC_SUB, bg), 0); return; }
-  const char t[2] = {(char)ch, 0};
-  ui_draw_text(&ui_tr12, t, 1, x + (CT_W - ui_text_width(&ui_tr12, t, 1)) / 2, y + 18, rp, 0);
-}
-static void ct_code(int r, int c) {
-  const int ch = 32 + 16 * r + c, y = CT_Y + 6 * CT_H + 22;
-  char t[32];
-  if (ch == 127) strcpy(t, "Current  del  127  0x7f");
-  else { // (Current  A  65  0x41)
-    strcpy(t, "Current  ");
-    int k = strlen(t);
-    t[k++] = (char)ch; t[k++] = ' '; t[k++] = ' ';
-    if (ch >= 100) t[k++] = (char)('0' + ch / 100);
-    t[k++] = (char)('0' + ch / 10 % 10); t[k++] = (char)('0' + ch % 10);
-    strcpy(t + k, "  0x");
-    k += 4;
-    const char hx[] = "0123456789abcdef";
-    t[k++] = hx[ch >> 4]; t[k++] = hx[ch & 15]; t[k] = 0;
-  }
-  ui_fill(0, y - 14, UI_W, 20, ui_col(0, UC_BG));
-  ui_draw_text(&ui_tr12, t, -1, CT_X + 2, y, ui_ramp(0, UC_SUB, UC_BG), 0);
-}
-int focus_chartab(int * rp, int * cp) {
-  int r = *rp, c = *cp;
-  focus_status_label("CHARACTERS");
-  ui_noclip();
-  ui_fill(0, ST, UI_W, SBOT - ST, ui_col(0, UC_BG));
-  for (int i = 0; i < 6; ++i)
-    for (int j = 0; j < 16; ++j) ct_cell(i, j, i == r && j == c);
-  ct_code(r, c);
-  int res = -1;
-  for (;;) {
-    int k;
-    GetKey(&k);
-    if (k == KEY_CTRL_EXIT || k == KEY_CTRL_AC || k == KEY_CTRL_QUIT) break;
-    if (k == KEY_CTRL_EXE || k == KEY_CTRL_OK) { res = 32 + 16 * r + c; break; }
-    const int r0 = r, c0 = c;
-    if (k == KEY_CTRL_LEFT) c = (c + 15) & 15;
-    else if (k == KEY_CTRL_RIGHT) c = (c + 1) & 15;
-    else if (k == KEY_CTRL_UP) r = (r + 5) % 6;
-    else if (k == KEY_CTRL_DOWN) r = (r + 1) % 6;
-    else continue;
-    ct_cell(r0, c0, 0);
-    ct_cell(r, c, 1);
-    ct_code(r, c);
-  }
-  *rp = r; *cp = c;
-  focus_status_label(0);
-  focus_invalidate();
-  return res;
-}
-#endif
 int focus_fmenu(int idx, const char * const * e, int n) {
   if (n > 9) n = 9;
   if (n < 1) return -1;
-#ifdef FLOWCE_KHICAS
-  { // KhiCAS's: the commands as it lists them, rising from the key (1 at the bottom, by the key)
-    fm_item it[9];
-    char tx[9][24];
-    int wm = 0;
-    for (int k = 0; k < n; ++k) {
-      const char * s = e[k];
-      while (*s == ' ') ++s; // ( mod : mod)
-      int L = strlen(s);
-      while (L > 0 && s[L - 1] == ' ') --L;
-      if (L > 22) L = 22;
-      memcpy(tx[k], s, L); tx[k][L] = 0;
-      it[k].text = 0; it[k].back = 0; it[k].pv = 0; it[k].label = tx[k]; it[k].hint = 0; it[k].act = 0;
-      const int w = ui_text_width(&ui_tb12, tx[k], -1);
-      if (w > wm) wm = w;
-    }
-    fm_menu m = {0, 1, (char)n, it};
-    const int col = idx < 15 ? idx % 5 : 5;
-    up_list = 1;
-    geometry(col, m);
-    if (rh > 24) { rh = 24; ph = n * rh + 10; }
-    pw = wm + 52; // (the keycap, the name, a margin)
-    px = 32 + 64 * col - pw / 2;
-    if (px < 1) px = 1;
-    if (px > UI_W - pw - 1) px = UI_W - pw - 1;
-    py = SBOT - ph;
-    prepare(m);
-    tab_word_ = focus_fmenu_word; // (an application's menu: its own name)
-    open_card(m, col, idx / 5, 0);
-    cur = idx;
-    const int res = run_keys(m, 0, fk_kh);
-    close_card(1, 1);
-    up_list = 0; rh = RH; tab_word_ = focus_fmenu_word = 0;
-    return res;
-  }
-#endif
   fm_item it[9];
   char pv[9][24];
   for (int k = 0; k < n; ++k) {
@@ -1447,11 +1142,7 @@ int focus_fmenu(int idx, const char * const * e, int n) {
     }
   }
   fm_menu m = {2, 3, (char)n, it};
-#ifdef FLOWCE_KHICAS
-  int col = idx < 15 ? idx % 5 : 5; // (KhiCAS: the plain F-keys open these menus too)
-#else
   int col = idx < 5 ? 4 : idx < 15 ? idx % 5 : 5;
-#endif
   geometry(col, m);
   prepare(m);
   open_card(m, col, idx / 5, 0);
@@ -1461,63 +1152,6 @@ int focus_fmenu(int idx, const char * const * e, int n) {
   return res;
 }
 
-#ifdef WITH_UNITS
-// DeltaCE's units menu (alpha F4, where KhiCAS's draw menu was; its commands stay in the search):
-// nine categories, then up to nine units of one (as typed: giac's unit names, with an SI prefix
-// where giac has none: _cm, _km, _kWh), each over its name. Not in giac: degrees Celsius; its
-// _degreeF converts to nothing, and _grad reads as the gradient (_gon is the same unit). EXIT in a category goes back to the
-// categories; Convert types => (5_mi=>_km)
-static const char * const un_cat[9] = {"Convert", "Length", "Area, volume", "Mass", "Time, speed",
-                                       "Force, energy", "Pressure, electric", "Temp., angle", "Constants"};
-static const char * const un_tab[8][18] = {
-  {"_m", "meter", "_cm", "centimeter", "_mm", "millimeter", "_km", "kilometer", "_inch", "inch",
-   "_ft", "foot", "_yd", "yard", "_mi", "mile", "_nmi", "nautical mile"},
-  {"_m^2", "square meter", "_ha", "hectare", "_acre", "acre", "_m^3", "cubic meter", "_l", "liter",
-   "_ml", "milliliter", "_galUS", "gallon (US)", "_qt", "quart", "_cu", "cup (US)"},
-  {"_kg", "kilogram", "_g", "gram", "_mg", "milligram", "_t", "metric ton", "_lb", "pound",
-   "_oz", "ounce", "_ton", "short ton", "_u", "atomic mass", "_mol", "mole"},
-  {"_s", "second", "_min", "minute", "_h", "hour", "_d", "day", "_yr", "year",
-   "_m/_s", "meter/second", "_kph", "km/hour", "_mph", "mile/hour", "_knot", "knot"},
-  {"_N", "newton", "_lbf", "pound-force", "_J", "joule", "_cal", "calorie", "_kcal", "kilocalorie",
-   "_eV", "electron-volt", "_W", "watt", "_hp", "horsepower", "_kWh", "kilowatt-hour"},
-  {"_Pa", "pascal", "_kPa", "kilopascal", "_bar", "bar", "_atm", "atmosphere", "_psi", "psi",
-   "_mmHg", "mm of mercury", "_V", "volt", "_A", "ampere", "_Ohm", "ohm"},
-  // \x01: a temperature conversion, applied to the line (console.cc: giac has no degrees Celsius)
-  {"\x01" "CF", "Celsius to F", "\x01" "FC", "F to Celsius", "\x01" "CK", "Celsius to K", "\x01" "KC", "K to Celsius",
-   "_K", "kelvin", "_deg", "degree", "_rad", "radian", "_arcmin", "arc minute", "_rev", "revolution"},
-  {"_c_", "light speed", "_g_", "gravity (Earth)", "_G_", "gravitation", "_h_", "Planck", "_k_", "Boltzmann",
-   "_NA_", "Avogadro", "_R_", "gas constant", "_qe_", "electron charge", "_me_", "electron mass"},
-};
-// a card grid of n items, from menu idx's F-key; the item chosen, -1 cancelled, -2 another F-key
-static int un_cards(int idx, fm_item * it, int n) {
-  fm_menu m = {2, 3, (char)n, it};
-  const int col = idx % 5;
-  geometry(col, m);
-  prepare(m);
-  open_card(m, col, idx / 5, 0);
-  cur = idx;
-  const int r = run_keys(m, 0, fk_kh);
-  close_card(1, 1);
-  return r < -1 ? -2 : r;
-}
-const char * focus_units(int idx) {
-  for (;;) {
-    fm_item it[9];
-    for (int k = 0; k < 9; ++k) { it[k].text = 0; it[k].back = 0; it[k].pv = 0; it[k].label = un_cat[k]; it[k].hint = 0; it[k].act = 0; }
-    const int c = un_cards(idx, it, 9);
-    if (c < 0) return 0;
-    if (c == 0) return "=>";
-    for (int k = 0; k < 9; ++k) { // (a temperature conversion: its name alone)
-      it[k].text = un_tab[c - 1][2 * k][0] == 1 ? 0 : un_tab[c - 1][2 * k]; it[k].label = un_tab[c - 1][2 * k + 1];
-    }
-    const int u = un_cards(idx, it, 9);
-    if (u >= 0) return un_tab[c - 1][2 * u];
-    if (u == -2) return 0;
-  }
-}
-#endif
-
-#ifdef FLOWCE_STEPS
 // ------------------------------------------------------------------ the applications' forms
 // An application picked on the calculus card's Applications opens its form in the card's place:
 // a field per input, typed and drawn as on the edit line (mathedit.h, mathinput.h), its label on
@@ -1814,7 +1448,6 @@ static const char * app_form(int k, int oy) {
     if (os != sel || oe || af_err) af_paint(hy, hy + AF_BOT, 0);
   }
 }
-#endif
 
 // ------------------------------------------------------------------ the themes
 // more > Themes: the themes as a grid in the more card's place, each tile in its own colors
@@ -1932,7 +1565,6 @@ int focus_popover(int key, const char ** text, int * back) {
       if (it.act) res = it.act;
       else { *text = it.text; *back = it.back; res = FA_INSERT; }
     }
-#ifdef FLOWCE_STEPS
     if ((sub == &M_APPS || ss == 2) && r >= 0) { // an application: its form in the card's place; closed, the
       drop_pl();                  // applications' card again
       af_tab = (signed char)id;
@@ -1957,12 +1589,9 @@ int focus_popover(int key, const char ** text, int * back) {
       if (py > oy) focus_repaint(oy - 2, py);
       continue;
     }
-#endif
     if (res == FA_THEME) { // the themes' grid in the card's place (not over a form: nothing)
       res = FA_NONE;
-#ifdef FLOWCE_STEPS
       if (!af_nest)
-#endif
       {
         drop_pl();
         theme_card(id, py);
@@ -1974,9 +1603,7 @@ int focus_popover(int key, const char ** text, int * back) {
     // the card's rows are repainted from the stage (not under the command search, which covers
     // the screen at once, nor for a template: the console draws the line it went to, all of the screen)
     close_card(0, res != FA_CATALOG && res != FA_INSERT);
-#ifdef FLOWCE_STEPS
     if (!af_nest)
-#endif
     if (res == FA_INSERT) focus_invalidate();
     if (r > -2) return res;
     id = -2 - r;

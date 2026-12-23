@@ -7,10 +7,7 @@
 #endif
 typedef char Char;
 
-const Char *toksplit(const Char *src, /* Source of tokens */
-			      char tokchar, /* token delimiting char */
-			      Char *token, /* receiver of parsed token */
-			      int lgh); /* length token can receive */
+ /* length token can receive */
 
   enum color_values {
     _BLACK=0,
@@ -81,12 +78,9 @@ typedef struct textArea
   int cursorx=0,cursory=0; // position where the cursor should be displayed
 } textArea;
 
-
 #define TEXTAREA_RETURN_EXIT 0
 #define TEXTAREA_RETURN_EXE 1
 #define TEXTAREA_RETURN_F1 2
-int doTextArea(textArea* text); //returns 0 when user EXITs, 1 when allowEXE is true and user presses EXE, 2 when allowF1 is true and user presses F1.
-int focus_edit(textArea * text); // focus_edit.cc: doTextArea for editable texts, in the Focus look
 std::string merge_area(const std::vector<textElement> & v);
 bool save_script(const char * filename,const std::string & s);
 void add(textArea *edptr,const std::string & s);

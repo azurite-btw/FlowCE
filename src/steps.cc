@@ -2,7 +2,6 @@
 // Built for size: a step stores a rule number and its parts. Each rule's math line is a template
 // (giac syntax; A, B, C the parts, V the variable, dV and dA their differentials) filled only when
 // the step is shown. The methods share helpers: a rewritten integrand (via), a substitution (sub).
-#if defined FLOWCE_STEPS || defined HOSTGIAC
 #include "steps.h"
 #ifdef TICE
 extern "C" volatile unsigned char focus_phase; // focus.cc: timing probe (tools/emu/phases.py)
@@ -4285,11 +4284,7 @@ static NOINL gen one_(const gen & op){
   size_t m=mark();
   vecteur failed; fail_=&failed;
   gen okf=undef; okf_=&okf;
-#ifdef FLOWCE
   const bool none=no_formula(ev(f),x,CTX);
-#else
-  const bool none=false;
-#endif
   if (!none)
   for (maxlev_=shape(ev(f),SH_FRAC)?5:3;maxlev_<9;maxlev_+=2){
     budget_=150; nsub_=0; cutlev_=false;
@@ -7228,4 +7223,3 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   S(R_EQV,is_zero(lhs)?input0:lhs,bigp(e)?e:nrm(e));
   return true;
 }
-#endif

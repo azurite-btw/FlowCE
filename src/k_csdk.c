@@ -13,9 +13,6 @@ unsigned exam_start=0; // RTC start
 int exam_duration=0;
 // <0: indicative duration, ==0 time displayed during exam, >0 end exam_mode after
 static const int exam_bg1=0x4321,exam_bg2=0x1234;
-int exam_bg(){
-  return exam_mode?(exam_duration>0?exam_bg1:exam_bg2):0x50719;
-}
 
 void SetQuitHandler( void (*f)(void)){}
 
@@ -76,12 +73,7 @@ static const int STATUS_AREA_PX=18;
 #include <sys/rtc.h> // boot_GetTime(uint8_t *seconds, uint8_t *minutes, uint8_t *hours), boot_SetTime(uint8_t seconds, uint8_t minutes, uint8_t hours)
 #include <sys/timers.h>
 #include <sys/lcd.h>
-#ifdef STANDALONE
 // #include "graphic.h"
-#else
-#include <graphx.h>
-#include <fileioc.h>
-#endif
 #include <string.h>
 #include <debug.h>
 #define FILENAME_MAXRECORDS 32
@@ -95,35 +87,16 @@ static inline int sdk_rgb(int a, int b, int c) {
 
 void sdk_init(){
   gfx_Begin();
-#ifndef STANDALONE
-  unsigned short * addr=gfx_palette;
-  dbg_printf("SDK Init palette=%x\n",addr);
-  for (int r=0;r<4;r++){
-    for (int g=0;g<8;g++){
-      for (int b=0;b<4;b++){
-        int R=r*255/3,G=g*255/7,B=b*255/3;
-        addr[(r<<5)|(g<<2)|b]=sdk_rgb(R,G,B);//gfx_RGBTo1555(R,G,B);
-        // dbg_printf("palette %i %i %i %i\n",(r<<5)|(g<<2)|b,R,G,B);
-      }
-    }
-  }
-#endif
   // 128-254 arc-en-ciel? 255 should remain white
 }
 
 void sdk_end(){
-#ifndef WITH_QUAD
   dbg_printf("SDK End\n");
-#endif
   gfx_End();
 }
 
 void clear_screen(void){
-#ifdef STANDALONE
   vGL_setArea(0,0,VIR_LCD_PIX_W,VIR_LCD_PIX_H,GL_WHITE);
-#else
-  gfx_FillScreen(255); // gfx_ZeroScreen(void);
-#endif
 }
 
 static int alpha=0,alphalock=0,prevalpha=0,shift=0;
@@ -194,16 +167,12 @@ int key_closes_card(int n){
 // a TI-83 Premium CE (the boot code's hardware type 1; KhiCAS's 83 build: FRANCAIS): its keyboard has
 // trig, resol and frac where the TI-84 Plus CE has sin, cos and tan, pi on 2nd trig
 int sdk_ti83(void){
-#ifdef FRANCAIS
-  return 1;
-#else
   static signed char m=-1;
   if (m<0){
     const system_info_t * i=os_GetSystemInfo();
     m=i && i->hardwareType==1;
   }
   return m;
-#endif
 }
 int getkey(int allow_suspend){
   sync_screen();
@@ -211,13 +180,10 @@ int getkey(int allow_suspend){
   for (;;){
     int i=0,j=0,joff=10000;
     for (;!i;j++){
-#if 1
       if (kb_On || j==joff
           //&& allow_suspend
           ){
-#ifndef WITH_QUAD
         dbg_printf("on pressed\n");
-#endif
         if (shift || j==joff){
           boot_TurnOff();
           lcd_off=j==joff?1:2; // (else 2nd ON: kb_On reads cleared once boot_TurnOff returns)
@@ -238,7 +204,6 @@ int getkey(int allow_suspend){
         os_wait_1ms(100);
         continue;
       }
-#endif
       if (j<joff){
         if ((j&0x3ff)==0x3ff)
           display_time();
@@ -246,10 +211,6 @@ int getkey(int allow_suspend){
           focus_idle();
         else if ((j&0x1f)==0x1f && getkey_console)
           focus_warm();
-#ifdef FLOWCE_TILOOK
-        else if ((j&0x1f)==0x0f && getkey_console)
-          focus_blink(); // (the TI look's cursor)
-#endif
         i=key_n?key_pop():os_GetCSC();
         ++getkey_polls;
       }
@@ -314,7 +275,7 @@ int getkey(int allow_suspend){
       //statusline(0);
       return KEY_CTRL_SHIFT; // continue;
     case sk_Math: // 2nd MATH (TEST on the keyboard): '=' directly, for x^2-4=0 and f(x)=...
-      return Alpha?KEY_CHAR_A+decal:(Shift?KEY_CHAR_EQUAL:KEY_CTRL_SYMB); // (kept in KhiCAS + Flow: KhiCAS's 2nd MATH only repeated MATH)
+      return Alpha?KEY_CHAR_A+decal:(Shift?KEY_CHAR_EQUAL:KEY_CTRL_SYMB);
     case sk_Matrice:
       return Alpha?KEY_CHAR_B+decal:KEY_CHAR_MAT;
     case sk_Prgm:
@@ -406,12 +367,6 @@ void enable_back_interrupt(){
 void disable_back_interrupt(){
   // kb_DisableOnLatch();
 }
-int isalphaactive(){
-  return alpha;
-}
-int alphawasactive(int * key){
-  return prevalpha;
-}
 void lock_alpha(){
   alpha=2; alphalock=1;
   shift=0;
@@ -445,22 +400,12 @@ int os_get_angle_unit(){
 }
 
 int file_exists(const char * filename){
-#ifdef STANDALONE
   int archived=0;
   var_t * ptr_=os_GetAppVarData(filename,&archived);
-#ifndef WITH_QUAD
   dbg_printf("file exists name=%s ptr=%x archived=%i\n",filename,ptr_,archived);
-#endif
   if (!ptr_)
     return 0;
   return archived?2:1;
-#else
-  int h=ti_Open(filename, "r");
-  if (!h)
-    return false;
-  ti_Close(h);
-  return true;
-#endif
 }
 
 void warn_archived(const char * filename){
@@ -470,27 +415,6 @@ void warn_archived(const char * filename){
   os_fill_rect(0,115,LCD_WIDTH_PX,25,COLOR_BLACK);
   os_draw_string_medium(20,102,COLOR_RED,COLOR_WHITE,buf,0);
   getkey(1);
-}
-
-int erase_file(const char * filename){
-  const int i=file_exists(filename);
-#ifndef WITH_QUAD
-  dbg_printf("erase file=%s i=%i\n",filename,i);
-#endif
-  if (!i)
-    return 0;
-#ifdef STANDALONE
-  if (i==2){
-    warn_archived(filename);
-    // appvar in archive should be unarchived first
-    return 0;
-  }
-  os_DelAppVar(filename);
-  return 1;
-#else
-  ti_Delete(filename);
-  return true;
-#endif
 }
 
 const char * read_file(const char * filename){
@@ -506,7 +430,6 @@ const char * read_file(const char * filename){
       break;
     }
   }
-#ifdef STANDALONE
   int archived;
   //dbg_printf("read_file var=%s\n",var);
   var_t * ptr_=os_GetAppVarData(var,&archived);
@@ -546,46 +469,6 @@ const char * read_file(const char * filename){
   ptr[s]=0;
   //dbg_printf("data=%x %x %x %x | %x %x %x %x | %x %x %x %x | %x %x %x %x\n",ptr[0],ptr[1],ptr[2],ptr[3],ptr[4],ptr[5],ptr[6],ptr[7],ptr[8],ptr[9],ptr[10],ptr[11],ptr[12],ptr[13],ptr[14],ptr[15]);
   return ptr;
-#else // STANDALONE
-  // old code using fileio
-  int h=ti_Open(var, "r");
-  if (!h)
-    return 0;
-  int s=ti_GetSize(h);
-  if (s>7){
-    //unsigned short u;
-    //ti_Read(&u,1,2,h);
-    char subtype[8]={0};
-    ti_Read(subtype,1,4,h);
-    if (strncmp(subtype,"PYCD",4)==0 || strncmp(subtype,"PYSC",4)==0 || strncmp(subtype,"XCAS",4)==0 || strncmp(subtype,"TABL",4)==0){
-      unsigned char dx;
-      ti_Read(&dx,1,1,h);
-      if (dx!=0){
-        // skip desktop filename
-        char buf[256]={0};
-        ti_Read(buf,1,dx-1,h);
-        s -= 4+dx;
-        //dbg_printf("tiread subtype=%s filename=%s dx=%i effsize=%i\n",subtype,buf,dx,s);
-      }
-      else
-        s -= 4;
-    }
-    else
-      ti_Seek(0,SEEK_SET,h);
-  }
-  char * ptr=0;
-  // Code requiring a copy
-  // if it starts with 
-  // char * ptr=(char *) gfx_vram+LCD_WIDTH_PX*LCD_HEIGHT_PX; // pointer in vram buffer
-  int S=os_MemChk((void **)&ptr);
-  if (s>=S)
-    return 0;
-  S=ti_Read(ptr,1,s,h);
-  ptr[S]=0;
-  ti_Close(h);
-  //dbg_printf("data=%x %x %x %x %x | %x %x %x %x | %x %x %x %x | %x %x %x\n",ptr[0],ptr[1],ptr[2],ptr[3],ptr[4],ptr[5],ptr[6],ptr[7],ptr[8],ptr[9],ptr[10],ptr[11],ptr[12],ptr[13],ptr[14],ptr[15]);
-  return ptr;
-#endif // fileio
 }
 int write_file(const char * filename,const char * s,int len){
   if (!len)
@@ -605,7 +488,6 @@ int write_file(const char * filename,const char * s,int len){
     }
   }
   //dbg_printf("write_file var=%s fname=%s ext=%s\n",var,filename,ext);
-#ifdef STANDALONE
   // first erase filename
   const int i=file_exists(var);
   //dbg_printf("write_file exist=%i\n",i);
@@ -629,9 +511,7 @@ int write_file(const char * filename,const char * s,int len){
   //dbg_printf("write_file ext=%s\n",ext);
   var_t * ptr_=os_CreateAppVar(var, effsize);
   if (!ptr_){
-#ifndef WITH_QUAD    
     dbg_printf("Unable to write appvar %s\n",var);
-#endif
     return false;
   }
   //dbg_printf("write_file var=%s file=%s size=%i effsize=%i\n",var,filename,len,effsize);
@@ -651,27 +531,6 @@ int write_file(const char * filename,const char * s,int len){
   memcpy(ptrc,s,len);
   //dbg_printf("strlen=%i len=%i ptrc[len-1]=%x\n",strlen(s),len,ptrc[len-1]);
   return true;
-#else
-  //dbg_printf("tiwrite %s\n",filename);
-  int h=ti_Open(var,"w");
-  if (!h) return false;
-  if (ext){
-    bool ispy=strncmp(ext,"py",2)==0;
-    bool isxw=strncmp(ext,"xw",2)==0;
-    if (ispy || isxw || istab){
-      const char * subtype=istab?"TABL":(isxw?"XCAS":"PYCD");
-      //dbg_printf("type %s\n",subtype);
-      ti_Write(subtype,strlen(subtype),1,h);
-      unsigned char dx=strlen(filename)+1;
-      ti_Write(&dx,1,1,h);
-      ti_Write(filename,dx-1,1,h);
-    }
-  }
-  //dbg_printf("len=%i %x %x %x %x | %x %x %x %x | %x %x %x %x | %x %x %x %x \n",len,s[0]&0xff,s[1]&0xff,s[2]&0xff,s[3]&0xff,s[4]&0xff,s[5]&0xff,s[6]&0xff,s[7]&0xff,s[8]&0xff,s[9]&0xff,s[10]&0xff,s[11]&0xff,s[12]&0xff,s[13]&0xff,s[14]&0xff,s[15]&0xff);
-  int Len=ti_Write(s,1,len,h);
-  ti_Close(h);
-  return Len==len;
-#endif
 }
 
 static inline bool isalpha(char c) {
@@ -754,21 +613,10 @@ void sync_screen(){
   //gfx_Wait();
   // gfx_BlitBuffer(); // shoud be done if gfx_SetDrawBuffer() is active;
 }
-int c_rgb565to888(int c){
-  c &= 0xffff;
-  const int r=(c>>11)&0x1f,g=(c>>5)&0x3f,b=c&0x1f;
-  return (r<<19)|(g<<10)|(b<<3);
-}
 
 int convertcolor(int c){
   // convert 16 bits to default palette
   c &= 0xffff;
-#ifdef FLOWCE_KHICAS
-  // KhiCAS's highlights (COLOR_SELECTED, color_gris: light grays) fell on the cube's pink (255,219,255),
-  // its spreadsheet's key legend (65039) on orange: in the KhiCAS-like build, FlowCE's soft accent
-  if (c==52857 || c==57083 || c==65039)
-    return ui_col(0,UC_ACCSOFT);
-#endif
   const int r=(c>>11)&0x1f,g=(c>>5)&0x3f,b=c&0x1f;
   const int R = ((r>>3)<<5) | ((g>>3)<<2) | (b>>3);
   //dbg_printf("convertcolor rgb565=%x r=%i/32 g=%i/64 b=%i/32 to rgb232=%i palette[]=%x\n",c,r,g,b,R,lcd_Palette[R]);
@@ -785,23 +633,11 @@ int convertbackcolor(int c){
   
 }
 
-#ifdef STANDALONE
   void os_set_pixel(int x,int y,int c){
     vGL_set_pixel(x,y,convertcolor(c));
   }
-#else
-void setcolor(int c){
-  gfx_SetColor(convertcolor(c));
-  //gfx_SetTextTransparentColor(0);
-}
-void os_set_pixel(int x,int y,int c){
-  setcolor(c);
-  gfx_SetPixel(x,y);
-}
-#endif
 
 void os_fill_rect(int x,int y,int w,int h,int c){
-#ifdef STANDALONE
   if (x<0){
     w+=x;
     x=0;
@@ -811,20 +647,11 @@ void os_fill_rect(int x,int y,int w,int h,int c){
     y=0;
   }
   vGL_setArea(x,y,x+w,y+h,convertcolor(c));
-#else
-  setcolor(c);
-  gfx_FillRectangle(x,y,w,h);
-#endif
 }
 int os_get_pixel(int x,int y){
-#ifdef STANDALONE
   return convertbackcolor(vGL_get_pixel(x,y));
-#else
-  return convertbackcolor(gfx_GetPixel(x,y));
-#endif
 }
 
-#ifdef STANDALONE
 int os_draw_string(int x,int y,int c,int bg,const char * s,int fake){
   y+=STATUS_AREA_PX;
   if (!fake)
@@ -846,98 +673,12 @@ int os_draw_string_small(int x,int y,int c,int bg,const char * s,int fake){
   return x+5*strlen(s);
 }
 
-#else
-void printstringxdxy(const char * s,int x,int dx,int y){
-  if (x+dx>LCD_WIDTH_PX){
-    char buf[64];
-    int pos=sizeof(buf)-1;
-    strncpy(buf,s,pos);
-    buf[pos]=0;
-    for (;pos>=1 && x+gfx_GetStringWidth(buf)>LCD_WIDTH_PX;--pos)
-      buf[pos]=0;
-    //dbg_printf("buf printstringxdxy %s x=%i dx=%i y=%i\n",buf,x,dx,y);
-    gfx_PrintStringXY(buf,x,y);
-  }
-  else {
-    //dbg_printf("s printstringxdxy %s x=%i dx=%i y=%i\n",s,x,dx,y);
-    gfx_PrintStringXY(s,x,y);
-  }
-}
-
-static inline int minint(int a,int b){
-  return a<b?a:b;
-}
-
-// FIXME? use gfx_SetTransparentColor with a value != FG and BG instead of fill rectangle
-int os_draw_string_small(int x,int y,int c,int bg,const char * s,int fake){
-  //dbg_printf("small at %i,%i c=%i bg=%i %s\n",x,y,c,bg,s);
-  y+=STATUS_AREA_PX;
-  gfx_SetTextScale(1,1);
-  int dx=gfx_GetStringWidth(s);
-  if (x<LCD_WIDTH_PX && !fake){
-    setcolor(bg);
-    gfx_FillRectangle(x,y,minint(dx,LCD_WIDTH_PX-x),8);
-    int c_=gfx_SetTextFGColor(convertcolor(c));
-    int bg_=gfx_SetTextBGColor(convertcolor(bg));
-    printstringxdxy(s,x,dx,y);
-    gfx_SetTextFGColor(c_);
-    gfx_SetTextBGColor(bg_);
-  }
-  return x+dx; 
-}
-
-int os_draw_string_medium(int x,int y,int c,int bg,const char * s,int fake){
-  y+=STATUS_AREA_PX;
-  gfx_SetTextScale(1,2);
-  //gfx_SetFontHeight(12);
-  int dx=gfx_GetStringWidth(s);
-  if (x<LCD_WIDTH_PX && !fake){
-    setcolor(bg);
-    int effdx=minint(dx,LCD_WIDTH_PX-x);
-    //dbg_printf("draw_string_medium rect x=%i y=%i effdx=%i\n",x,y,effdx);
-    gfx_FillRectangle(x,y,effdx,16);
-    int c_=gfx_SetTextFGColor(convertcolor(c));
-    int bg_=gfx_SetTextBGColor(convertcolor(bg));
-    printstringxdxy(s,x,dx,y);
-    gfx_SetTextFGColor(c_);
-    gfx_SetTextBGColor(bg_);
-  }
-  return x+dx; 
-}
-int os_draw_string(int x,int y,int c,int bg,const char * s,int fake){
-  y+=STATUS_AREA_PX;
-  gfx_SetTextScale(2,2);
-  int dx=gfx_GetStringWidth(s);
-  if (x<LCD_WIDTH_PX && !fake){
-    setcolor(bg);
-    gfx_FillRectangle(x,y,minint(dx,LCD_WIDTH_PX-x),16);
-    int c_=gfx_SetTextFGColor(convertcolor(c));
-    int bg_=gfx_SetTextBGColor(convertcolor(bg));
-    printstringxdxy(s,x,dx,y);
-    gfx_SetTextFGColor(c_);
-    gfx_SetTextBGColor(bg_);
-  }
-  return x+dx; 
-}
-#endif
-
 int os_key_flags(void){ // for the Focus status bar: 1 2nd, 2 alpha, 4 alpha lock, 8 lowercase
   return (shift?1:0)|(alpha?2:0)|(alphalock?4:0)|(alpha==2?8:0);
 }
 static const int statuscolor=2016;
 void statuslinemsg(const char * msg,int warncolor){
-  if (focus_on){ focus_status_msg(msg); return; }
-  os_fill_rect(0,0,154,16,SDK_BLACK);
-  const int l=strlen(msg);
-  if (l<=22)
-    os_draw_string_medium(0,-STATUS_AREA_PX,warncolor?warncolor:statuscolor,SDK_BLACK,msg,false);
-  else {
-    char buf[64]={0};
-    strncpy(buf,msg,35);
-    buf[36]=buf[35]='.';
-    os_draw_string_small(0,3-STATUS_AREA_PX,warncolor?warncolor:statuscolor,SDK_BLACK,buf,false);
-  }
-  os_fill_rect(0,16,154,2,COLOR_WHITE);
+  focus_status_msg(msg);
 }
 
 void set_time(int h,int m){
@@ -958,83 +699,11 @@ void get_time(int *h,int *m){
 }
 
 void display_time(){
-  if (focus_on){
-#ifdef FLOWCE_KHICAS
-    focus_status(); // (KhiCAS + Flow: the status line's clock current, at once after a wake too)
-#endif
-    return;
-  }
-  const int h=rtc_Hours,m=rtc_Minutes;
-  char msg[10];
-  msg[0]=' ';
-  msg[1]='0'+(h/10);
-  msg[2]='0'+(h%10);
-  msg[3]= 'h';
-  msg[4]= ('0'+(m/10));
-  msg[5]= ('0'+(m%10));
-  msg[6]=0;
-  //msg[6]= 'm';
-  //msg[7] = ('0'+(s/10));
-  //msg[8] = ('0'+(s%10));
-  //msg[9]=0;
-  os_draw_string_medium(260,-STATUS_AREA_PX,statuscolor,SDK_BLACK,msg,false);
+
 }
 
-void display_flags(){
-  if (focus_on){ focus_status(); return; }
-  const char *msg=0;
-  if (alpha==2){
-    msg=alphalock?"alock ":"alpha ";
-  }
-  else if (alpha==1){
-    msg=alphalock?"ALOCK ":"ALPHA ";
-  }
-  else {
-    if (shift)
-      msg=" 2nd  ";
-    else
-      msg="      ";
-  }
-  os_draw_string_medium(220,-STATUS_AREA_PX,statuscolor,SDK_BLACK,msg,false);
-}  
-
 void statusflags(){
-  if (focus_on){ focus_status(); return; }
-  os_fill_rect(150,0,LCD_WIDTH_PX-150,16,SDK_BLACK);
-  display_flags();
-  os_draw_string_medium(150,-STATUS_AREA_PX,statuscolor,SDK_BLACK,os_get_angle_unit()?" rad CAS  ":" deg CAS  ",false);
-  display_time();
-  int x0=302,w=LCD_WIDTH_PX-x0;
-  os_fill_rect(x0,0,6,STATUS_AREA_PX-2,SDK_BLACK);
-  x0+=3; w-=6;
-  os_fill_rect(x0+w-2,0,5,STATUS_AREA_PX-2,SDK_BLACK);
-  os_fill_rect(x0,0,w,2,COLOR_RED);
-  os_fill_rect(x0,STATUS_AREA_PX-5,w,2,COLOR_RED);
-  os_fill_rect(x0,0,2,STATUS_AREA_PX-4,COLOR_RED);
-  os_fill_rect(x0+w,0,2,STATUS_AREA_PX-4,COLOR_RED);
-  const uint8_t i=boot_GetBatteryStatus(); int color=statuscolor;
-  //i=0; // emu check colors
-  switch (i){
-  case 4:
-    color=COLOR_GREEN;
-    break;
-  case 3:
-    color=COLOR_CYAN;
-    break;
-  case 2:
-    color=COLOR_YELLOW;
-    break;
-  case 1:
-    color=COLOR_RED;
-    break;
-  case 0:
-    color=COLOR_MAGENTA;
-    break;
-  }
-  os_fill_rect(x0+4,1+(4-i)*3,w-6,i?i*3:1,color);
-  os_fill_rect(0,16,LCD_WIDTH_PX,STATUS_AREA_PX-16,COLOR_WHITE);
-  // dbg_printf("Battery level=%i color=%i\n",i,color);
-  //os_draw_string_medium(302,-STATUS_AREA_PX,color,SDK_BLACK,msg,false);
+  focus_status();
 }
 void statusline(int mode){
   statusflags();

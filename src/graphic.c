@@ -21,8 +21,6 @@ static const uint8_t maxBrightness = 49; // Do NOT set lower, may damage the har
 
 // extern "C" {
 
-void vGL_FlushVScreen(){}
-
 void vGL_set_pixel(unsigned x,unsigned y,int c){
   if (x>=VIR_LCD_PIX_W || y>=VIR_LCD_PIX_H)
     return;
@@ -65,7 +63,6 @@ void vGL_putChar(unsigned int x0, unsigned int y0, char ch, unsigned char fg, un
         *ptr=bg;
     }
     else {
-#if 1 // loop unroll, at most 8 iterations (font_w<=8)
       *ptr=(val & 0x80U)?fg:bg;
       ++ptr;
       if (ptr==ptrend) continue;
@@ -88,12 +85,6 @@ void vGL_putChar(unsigned int x0, unsigned int y0, char ch, unsigned char fg, un
       ++ptr;
       if (ptr==ptrend) continue;
       *ptr=(val & 0x1U)?fg:bg;
-#else
-      for (;ptr<ptrend;++ptr){
-        *ptr=(val & 0x80U)?fg:bg;
-        val <<= 1;
-      }
-#endif
     }
   }
 }
@@ -150,10 +141,6 @@ void vGL_putString(int x0, int y0, const char *s, unsigned char fg, unsigned cha
   
 }
 
-void vGL_clearArea(unsigned int x0, unsigned int y0, unsigned int x1, unsigned int y1) {
-  vGL_setArea(x0,y0,x1,y1,GL_WHITE);
-}
-
 void vGL_setArea(unsigned int x0, unsigned int y0, unsigned int x1, unsigned int y1, unsigned int color) {
   if (x0 >= VIR_LCD_PIX_W) 
     x0 = VIR_LCD_PIX_W ;
@@ -165,14 +152,6 @@ void vGL_setArea(unsigned int x0, unsigned int y0, unsigned int x1, unsigned int
     y1 = VIR_LCD_PIX_H ;
   
   //dbg_printf("set area color=%i x0=%i,y0=%i,x1=%i,y1=%i\n", color,x0, y0, x1, y1);
-#if 0
-  for (int y = y0; y < y1; y++){
-    for (int x = x0; x < x1; x++) {
-      //vGL_set_pixel(x,y,color);
-      ti8bpp_screen[x + y * VIR_LCD_PIX_W] = color;
-    }
-  }  
-#else
   const unsigned color3=(color<<16)|(color<<8)|color;
   for (int y = y0; y < y1; y++){
     unsigned char * ptr=ti8bpp_screen+x0+y*VIR_LCD_PIX_W,*ptrend=ptr+x1-x0;
@@ -191,30 +170,7 @@ void vGL_setArea(unsigned int x0, unsigned int y0, unsigned int x1, unsigned int
       }
     }
   }
-#endif
 }
-
-
-void vGL_reverseArea(unsigned int x0, unsigned int y0, unsigned int x1, unsigned int y1) {
-    if ((x0 >= VIR_LCD_PIX_W)) {
-        x0 = VIR_LCD_PIX_W - 1;
-    }
-    if ((y0 >= VIR_LCD_PIX_H)) {
-        y0 = VIR_LCD_PIX_H - 1;
-    }
-    if ((x1 >= VIR_LCD_PIX_W)) {
-        x1 = VIR_LCD_PIX_W - 1;
-    }
-    if ((y1 >= VIR_LCD_PIX_H)) {
-        y1 = VIR_LCD_PIX_H - 1;
-    }
-    for (int y = y0; y < y1; y++){
-      for (int x = x0; x < x1; x++) {
-        ti8bpp_screen[x + y * VIR_LCD_PIX_W] = ~ti8bpp_screen[x + y * VIR_LCD_PIX_W];
-      }
-    }
-}
-
 
 void vGL_End(){
   //boot_ClearVRAM();

@@ -23,23 +23,11 @@ using namespace std;
 #include "focus.h"
 #include "mathedit.h"
 
-#ifdef XLIGHT
-//const int lang=1;
-#else
-int lang=1;
-#endif
-
-
 //#define POPUP_PRETTY 1
 #define POPUP_PRETTY_STR "Pretty print"
 
 struct line * Line;
 constexpr const int maxfmenusize=16;
-#ifdef FLOWCE_KHICAS
-constexpr const bool KHICAS_UI=true;  // KhiCAS + Flow: KhiCAS's keys where FlowCE's differ
-#else
-constexpr const bool KHICAS_UI=false;
-#endif
 
 char menu_f1[maxfmenusize]={0};
 char menu_f2[maxfmenusize]={0};
@@ -103,49 +91,11 @@ static bool console_in_block(int l); // part of a result drawn in 2D
 // with the caret inside; editing stays on the 1D text (giac syntax), structure keys insert
 // templates (/ -> /(), ^ -> ^(), sin -> sin()), arrows and Backspace follow the 2D layout.
 extern const mi_metrics mi_device_metrics;
-void mi_draw(const mi_layout & L,const char * s,int bx,int by,int x0,int y0,int x1,int y1,bool caret);
 static bool console_input2d();
 static const mi_metrics & edit_metrics();
 static void console_set_caret(int p);
-#ifdef FLOWCE_KHICAS
-// KhiCAS's accept (its 2D editor's): integrate(f,x,,) and sum(f,k,,) without their empty bounds,
-// series(f,x,,,...) at 0 and order 5, an empty cell or element of [...] 0; s edited in place
-static void khicas_accept(char * s){
-  static const char * const drop[]={"integrate(","sum("};
-  for (int d=0;d<2;++d)
-    for (char * p=strstr(s,drop[d]);p;p=strstr(p+1,drop[d])){
-      int depth=0,commas=0; char * q=p+strlen(drop[d]);
-      for (;*q && (depth || *q!=')');++q){ if (*q=='(' || *q=='[') ++depth; else if (*q==')' || *q==']') --depth; else if (!depth && *q==',') ++commas; }
-      if (*q==')' && commas==3 && q[-1]==',' && q[-2]==',') memmove(q-2,q,strlen(q)+1); // f,x,, -> f,x
-    }
-  for (char * p=strstr(s,"series(");p;p=strstr(p+1,"series(")){
-    char * q=p+7; int depth=0,commas=0;
-    for (;*q && (depth || *q!=')');++q){
-      if (*q=='(' || *q=='[') ++depth; else if (*q==')' || *q==']') --depth;
-      else if (!depth && *q==',' && (++commas==2 || commas==3) && (q[1]==',' || q[1]==')') && strlen(s)+2<EDIT_LINE_MAX){
-        memmove(q+2,q+1,strlen(q+1)+1); q[1]=commas==2?'0':'5';
-      }
-    }
-  }
-  int br=0; // [ , , ]: empty cells 0
-  for (char * q=s;*q;++q){
-    if (*q=='[') ++br; else if (*q==']') --br;
-    if (br>0 && (*q=='[' || *q==',') && (q[1]==',' || (q[1]==']' && *q==',')) && strlen(s)+1<EDIT_LINE_MAX){ // ([] stays empty)
-      memmove(q+2,q+1,strlen(q+1)+1); q[1]='0';
-    }
-  }
-}
-// KhiCAS + Flow: Bernard's selection editing on the edit line (MODE): [sel_a,sel_b) selected
-static int sel_a=-1,sel_b=-1;
-std::string console_eval_part(const char * s); // main.cc
-static const mi_metrics & edit_metrics();
-const char * console_menu(int key,int active_app);
-bool console_edit2d();
-int console_selection(int * a,int * b){ *a=sel_a; *b=sel_b; return sel_a>=0; } // (focus.cc draws it)
-#endif
 int console_caret();
 static int input2d_rows=1; // rows of the 2D edit line at the last full redraw
-static int console_rows_of(const mi_layout & L);
 
 int xthetat;
 
@@ -155,16 +105,6 @@ int xthetat;
     for (size_t i=0;i<v->size();++i){
       const int vi=(*v)[i];
       const int wi=(*w)[i];
-      if (vi!=wi)
-	return vi<wi?-1:1;
-    }
-    return 0;
-  }
-
-  int asc_sort_int_(const vector<int> & v,const vector<int> & w){
-    for (size_t i=0;i<v.size();++i){
-      const int vi=v[i];
-      const int wi=w[i];
       if (vi!=wi)
 	return vi<wi?-1:1;
     }
@@ -188,7 +128,6 @@ void raw_set_pixel(unsigned x,unsigned y,int c){
     return;
   ((unsigned char *) lcd_Ram)[x+y*LCD_WIDTH_PX] = c;
 }
-
 
   // L might be modified by closing the polygon
   void draw_filled_polygon(vector< vector<int> > &L,int xmin,int xmax,int ymin,int ymax,int color){
@@ -625,7 +564,6 @@ bool isalphanum(char c){
   return isalpha(c) || (c>='0' && c<='9');
 }
 
-
 void delete_clipboard(){}
 
 std::string * clipboard(){
@@ -645,14 +583,13 @@ const char * paste_clipboard(){
   return clipboard()->c_str();
 }
 
-
 void PrintMini(int x,int y,const char * s,int mode){
   x *=3;
   y *=3;
   x=os_draw_string_medium(x,y,COLOR_BLACK,mode?COLOR_SELECTED:COLOR_WHITE,s,false);
 }
 int print_msg12(const char * msg1,const char * msg2,int textY){
-  if (focus_on && (focus_screen() || focus_view)){ // a Focus card; the caller reads the key
+  if ((focus_screen() || focus_view)){ // a Focus card; the caller reads the key
     focus_note(msg1,msg2);
     return 0;
   }
@@ -681,34 +618,11 @@ void insert(string & s,int pos,const char * add){
   s=s.substr(0,pos)+add+s.substr(pos,s.size()-pos);
 }
 
-void print_alpha_shift(int keyflag){
-  constexpr const int x=85*3;
-  constexpr const int y=58*3;
-  // if (keyflag==0) Printmini(x,y,"| A<>a",MINI_REV);
-  if (keyflag==1){
-    Printmini(x,y," 2nd ",0);
-  }
-  if (keyflag==4)
-    Printmini(x,y,"ALPHA",0);
-  if (keyflag==8)
-    Printmini(x,y,"alpha",0);
-  if (keyflag==0x84)
-    Printmini(x,y,"ALOCK",0);
-  if (keyflag==0x88)
-    Printmini(x,y,"alock",0);
-}
-
   void printCentered(const char* text, int y) {
     const int len = strlen(text);
     int x = LCD_WIDTH_PX/2-(len*6)/2;
     x/=3;
     Printxy(x,y,text,0);
-  }
-
-  string printint(int i){
-    char s[sizeof("-8388608")];
-    boot_sprintf(s, "%d", i);
-    return s;
   }
 
 int giacmax(int a,int b){
@@ -721,7 +635,7 @@ int giacmin(int a,int b){
 
 int focus_prompt(const char * title, const char * label, std::string & s, bool numeric); // focus_menu.cc
 int inputline(const char * msg1,const char * msg2,std::string & s,bool numeric,int ypos){
-  if (focus_on && (focus_screen() || focus_view)) // a Focus card
+  if ((focus_screen() || focus_view)) // a Focus card
     return focus_prompt(msg1,msg2,s,numeric);
   // s="";
   int pos=s.size(),beg=0;
@@ -796,13 +710,6 @@ int inputline(const char * msg1,const char * msg2,std::string & s,bool numeric,i
   }
 }
 
-void cleanup(std::string & s){
-  for (size_t i=0;i<s.size();++i){
-    if (s[i]=='\n')
-      s[i]=' ';
-  }
-}
-
 // confirm() as a Focus card: the texts after "F1:" and "F5:" in msg2 are its two choices
 // (Cancel / Erase); a msg2 without them is a value under the title (graph: Root at, -3.14159)
 static __attribute__((noinline)) int focus_confirm(const char * msg1,const char * msg2,bool acexit){
@@ -828,16 +735,12 @@ static __attribute__((noinline)) int focus_confirm(const char * msg1,const char 
     if (lab[k][0]>='a' && lab[k][0]<='z')
       lab[k][0]+='A'-'a';
   }
-#ifdef FLOWCE_KHICAS
-  const int r=focus_confirm_card(msg1,L,strcmp(lab[0],lab[1])?2:1); // "F1 or F5: ok": one choice (KhiCAS's F1, F5 pick them too)
-#else
   const int r=focus_list(msg1,L,strcmp(lab[0],lab[1])?2:1,0); // "F1 or F5: ok": one choice
-#endif
   return r<0?(acexit?-1:KEY_CTRL_F5):r?KEY_CTRL_F5:KEY_CTRL_F1;
 }
 
 int confirm(const char * msg1,const char * msg2,bool acexit){
-  if (focus_on && (focus_screen() || focus_view))
+  if ((focus_screen() || focus_view))
     return focus_confirm(msg1,msg2,acexit);
   print_msg12(msg1,msg2);
   Printmini(0,C58,"    F1      |            |            |           |     F5    ",4);
@@ -860,14 +763,12 @@ int confirm(const char * msg1,const char * msg2,bool acexit){
 }
 
 bool confirm_overwrite(){
-  return do_confirm(lang?"Vraiment effacer?":"Really clear?");
+  return do_confirm("Really clear?");
 }
 
 void invalid_varname(){
-  confirm(lang?"Nom de variable incorrect":"Invalid variable name", lang?"F1 ou F5: ok":"F1 or F5: ok");
+  confirm("Invalid variable name", "F1 or F5: ok");
 }
-
-
 
 int run_session(int start=0){
   std::vector<std::string> v;
@@ -929,12 +830,7 @@ bool answer_simplify(); // answer.cc: Simplify answers (giac's autosimplify, kep
 void answer_set_simplify(bool on);
 void menu_setup(){
   //drawRectangle(0, 18, LCD_WIDTH_PX, LCD_HEIGHT_PX-18, SDK_WHITE);
-#ifdef FLOWCE_KHICAS
-  // KhiCAS's items in KhiCAS's places (B. Parisse presses 3 for "2D history"), ours after them
-  enum { TIME, CLEAR, HIST, SIMP, ARROWS, SHORT, ABOUT, QUIT, N };
-#else
   enum { SIMP, DEG, TIME, CLEAR, SHORT, ABOUT, QUIT, N }; // (DEG: the angles in degrees, the OS's setting, RAD in the status bar)
-#endif
   Menu smallmenu;
   smallmenu.numitems=N;
   MenuItem smallmenuitems[N];
@@ -947,31 +843,17 @@ void menu_setup(){
   smallmenu.title = (char*)"Config";
   // off: an answer stays as giac gives it (B. Parisse: to store a result with sto as it is)
   smallmenuitems[SIMP].type = MENUITEM_CHECKBOX;
-  smallmenuitems[SIMP].text = (char*)(lang?"Simplifier":"Simplify answers");
-#ifndef FLOWCE_KHICAS
+  smallmenuitems[SIMP].text = (char*)"Simplify answers";
   smallmenuitems[DEG].type = MENUITEM_CHECKBOX;
-  smallmenuitems[DEG].text = (char*)(lang?"Degres":"Degrees");
-#endif
-#ifdef FLOWCE_KHICAS
-  smallmenuitems[HIST].type = MENUITEM_CHECKBOX;
-  smallmenuitems[HIST].text = (char*)(lang?"Historique 2D":"2D history");
-  smallmenuitems[ARROWS].type = MENUITEM_CHECKBOX; // left and right in the text line under the 2D, a character at a time
-  smallmenuitems[ARROWS].text = (char*)"Arrows by character";
-#endif
-  smallmenuitems[TIME].text = (char*)(lang?"Mise a l'heure":"Set time");
-  smallmenuitems[CLEAR].text = (char*)(lang?"Effacer variables":"Clear variables");
-  smallmenuitems[SHORT].text = (char *) (lang?"Raccourcis":"Shortcuts");
-  smallmenuitems[ABOUT].text = (char*) (lang?"A propos":"About");
+  smallmenuitems[DEG].text = (char*)"Degrees";
+  smallmenuitems[TIME].text = (char*)"Set time";
+  smallmenuitems[CLEAR].text = (char*)"Clear variables";
+  smallmenuitems[SHORT].text = (char *) "Shortcuts";
+  smallmenuitems[ABOUT].text = (char*) "About";
   smallmenuitems[QUIT].text = (char*) "Quit";
   while(1) {
     smallmenuitems[SIMP].value = answer_simplify();
-#ifndef FLOWCE_KHICAS
     smallmenuitems[DEG].value = !os_get_angle_unit();
-#endif
-#ifdef FLOWCE_KHICAS
-    smallmenuitems[HIST].value = focus_hist2d;
-    smallmenuitems[ARROWS].value = focus_text_arrows;
-#endif
     const int sres = doMenu(&smallmenu);
     if (sres==MENU_RETURN_EXIT)
       break;
@@ -981,23 +863,11 @@ void menu_setup(){
         answer_set_simplify(!answer_simplify());
         continue;
       }
-#ifndef FLOWCE_KHICAS
       if (c==DEG){ // (four visitors asked: the angle unit without leaving for the OS's MODE)
         os_set_angle_unit(!os_get_angle_unit());
         flowce_angle_from_os();
         continue;
       }
-#endif
-#ifdef FLOWCE_KHICAS
-      if (c==HIST){ // the history drawn again, in 2D or as text (and the edit line: KhiCAS's command line)
-        focus_set_hist2d(!focus_hist2d); // (the console is drawn again when the menu closes)
-        continue;
-      }
-      if (c==ARROWS){
-        focus_set_text_arrows(!focus_text_arrows);
-        continue;
-      }
-#endif
       if (c==TIME){
 	int h,m; get_time(&h,&m);
 	double d=h+m/100.;
@@ -1016,27 +886,14 @@ void menu_setup(){
       }
       if (c==QUIT)
 	break;
-      if ((c==SHORT || c==ABOUT) && focus_on){
+      if ((c==SHORT || c==ABOUT)){
         focus_text(smallmenuitems[c].text,c==SHORT?shortcuts_string:apropos_string);
         Console_Disp(1);
         continue;
       }
-#if !focus_on
-      if (c==SHORT || c==ABOUT) {
-	textArea text;
-	text.editable=false;
-	text.clipline=-1;
-	text.title = smallmenuitems[c].text;
-	add(&text,c==SHORT?shortcuts_string:apropos_string);
-        text.minimini=false;
-	doTextArea(&text);
-	continue;
-      }
-#endif
     }
   }
 }
-
 
 /*
 
@@ -1129,7 +986,6 @@ int Console_InsStr(Char *dest, const Char *src, int disp_pos)
 
   ¿ÉÒÔ·¢ÏÖ£¬µÚ4¸ö×Ö·û¡®Îå¡¯Êµ¼ÊÉÏ´æ´¢ÓÚµÚ8µÄÎ»ÖÃ¡£
   Òò´Ë£¬µ±µ÷ÓÃConsole_GetActualPos(str, 4)Ê±£¬½«·µ»Ø8¡£
-
 
   The following function is used to determine the true position of the string corresponding to the printing position.
   For example, in the following this string str contains wide characters, the location of the print is as follows:
@@ -1521,21 +1377,8 @@ int Console_NewLine(int pre_line_type, int pre_line_readonly)
       //½«Edit_LineµÄÄÚÈÝ¿½±´¸ø×îºóÒ»ÐÐ¡£
       //Edit_Line copy the contents to the last line.
 
-#ifdef POPUP_PRETTY
-      if(Line[Last_Line].tex_flag) {
-	if ((Line[Last_Line].str = (Char *)malloc(strlen(POPUP_PRETTY_STR) + 1)) == NULL) return CONSOLE_MEM_ERR;
-	strcpy((char*)Line[Last_Line].str, (const char*)POPUP_PRETTY_STR);
-	if ((Line[Last_Line].tex_str = (Char *)malloc(strlen((const char *)Edit_Line) + 1)) == NULL) return CONSOLE_MEM_ERR;
-	strcpy((char *)Line[Last_Line].tex_str, (const char *)Edit_Line);
-      }
-      else {
-	if ((Line[Last_Line].str = (Char *)malloc(strlen((const char *)Edit_Line) + 1)) == NULL) return CONSOLE_MEM_ERR;
-	strcpy((char *)Line[Last_Line].str, (const char *)Edit_Line);
-      }
-#else
       if ((Line[Last_Line].str = (Char *)malloc(strlen((const char *)Edit_Line) + 1)) == nullptr) return CONSOLE_MEM_ERR;
       strcpy((char *)Line[Last_Line].str, (const char *)Edit_Line);
-#endif
 
       if ((Line[Last_Line].disp_len = Console_GetDispLen(Line[Last_Line].str)) == CONSOLE_ARG_ERR) return CONSOLE_ARG_ERR;
       Line[Last_Line].type = pre_line_type;
@@ -1569,23 +1412,6 @@ int Console_NewLine(int pre_line_type, int pre_line_readonly)
     {
       return CONSOLE_NO_EVENT;
     }
-}
-
-void Console_Insert_Line(){
-  if (Last_Line>=LINE_MAX-1)
-    return;
-  for (int i=Last_Line;i>=Current_Line;--i){
-    Line[i+1]=Line[i];
-  }
-  ++Last_Line;
-  const int i=Current_Line;
-  line & l=Line[i];
-  l.str=(Char *)malloc(2);
-  strcpy((char *)l.str,"0");
-  l.type=Line[i+1].type==LINE_TYPE_INPUT?LINE_TYPE_OUTPUT:LINE_TYPE_INPUT;
-  l.start_col=0;
-  l.readonly=1;
-  l.disp_len=Console_GetDispLen(l.str);
 }
 
 /*
@@ -1676,7 +1502,6 @@ int Console_Backspace()
       if (Cursor.y>0)
 	--Cursor.y;
     }
-#if 1
     if (Last_Line==0 && Current_Line==0){ // workaround
       char buf[strlen((const char*)Edit_Line)+1];
       strcpy(buf,(const char*)Edit_Line);
@@ -1688,7 +1513,6 @@ int Console_Backspace()
       //DefineStatusMessage(status.c_str(),1,0,0);
       //DisplayStatusArea();
     }
-#endif
     Console_Disp(1);
     return CONSOLE_SUCCEEDED;
   }
@@ -1712,21 +1536,9 @@ unsigned translate_fkey(unsigned input_key){
 }
 
 void chk_clearscreen(){
-  if (focus_on){ // 2nd clear on an empty line: the card clear asks with (KhiCAS's full screen was shown)
-    static const char * const yesno[]={"Clear history","Cancel"};
-#ifdef FLOWCE_KHICAS
-    if (focus_choose_keys("Clear the history?",yesno,2,KEY_CTRL_F5)==0){ // (KhiCAS: F5 erases, F1 cancels)
-#else
-    if (focus_choose("Clear the history?",yesno,2)==0){
-#endif
-      Console_Init();
-      Console_Clear_EditLine();
-    }
-    Console_Disp(1);
-    return;
-  }
-  drawRectangle(0, 18, LCD_WIDTH_PX, LCD_HEIGHT_PX-18, _WHITE);
-  if (confirm(lang?"Effacer l'historique?":"Clear history?",lang?"F1: annuler,   F5: effacer":"F1: cancel,   F5: erase",true)==KEY_CTRL_F5){
+  // 2nd clear on an empty line: the card clear asks with (KhiCAS's full screen was shown)
+  static const char * const yesno[]={"Clear history","Cancel"};
+  if (focus_choose("Clear the history?",yesno,2)==0){
     Console_Init();
     Console_Clear_EditLine();
   }
@@ -1756,53 +1568,12 @@ void reload_edptr(const char * filename,textArea *r_edptr){
   }
 }
 
-int Console_Eval(const char * buf){
-  const int start=Current_Line;
-  free(Line[start].str);
-  Line[start].str=(Char *)malloc(strlen(buf)+1);
-  strcpy((char *)Line[start].str,buf);
-  run_session(start);
-  const int move_line = Last_Line - start;
-  for (int i = 0; i < move_line; i++)
-    Console_MoveCursor(CURSOR_UP);
-  return CONSOLE_SUCCEEDED;
-}
-
 bool inputdouble(const char * msg1,double & d){
   std::string s1;
-  if (inputline(msg1,lang?"Nouvelle valeur?":"New value?",s1,false)==KEY_CTRL_EXIT)
+  if (inputline(msg1,"New value?",s1,false)==KEY_CTRL_EXIT)
     return false;
   return stringtodouble(s1,d);
 }
-
-  // back is the number of char that should be deleted before inserting
-  string help_insert(const char * cmdline,int & back,bool warn){
-    back=0;
-    int l=strlen(cmdline);
-    char buf[l+128];
-    strcpy(buf,cmdline);
-    const bool openpar=l && buf[l-1]=='(';
-    if (openpar){
-      buf[l-1]=0;
-      --l;
-      ++back;
-    }
-    for (;l>0;--l){
-      if (!is_alphanum(buf[l-1]) && buf[l-1]!='_')
-	break;
-    }
-    // cmdname in buf+l
-    const string prefix(buf+l);
-    // the catalog writes the chosen entry at the start of its output buffer: use a separate one
-    // (reusing buf made "1+fac" + factor insert "1+facr("), delete the typed prefix, insert the full name
-    char out[256];
-    out[0]=0;
-    const int res=doCatalogMenu(out,(char *)"Index",0,prefix.c_str());
-    if (!res || !out[0])
-      return "";
-    back+=prefix.size();
-    return out;
-  }
 
   static string print_INT_(int i) {
     char c[sizeof("-8388608")];
@@ -1815,18 +1586,11 @@ bool inputdouble(const char * msg1,double & d){
     boot_sprintf(c, "0x%x", i);
     return c;
   }
-#ifdef FLOWCE_KHICAS
-  int focus_chartab(int * r, int * c); // focus_menu.cc: KhiCAS's table in the Focus look
-  int chartab(){
-    static int row=0,col=0;
-    return focus_chartab(&row,&col);
-  }
-#else
   int chartab(){
     // display table
     drawRectangle(0,18,LCD_WIDTH_PX,LCD_HEIGHT_PX-18,_WHITE);
-    // os_draw_string(0,0,_BLACK,_WHITE,lang==1?"Selectionner caractere":"Select char");
-    Printxy(0,0, (lang==1?"Selection caractere (zoom)":"Select char (zoom)"),TEXT_MODE_NORMAL);
+    // os_draw_string(0,0,_BLACK,_WHITE,"Select char");
+    Printxy(0,0, "Select char (zoom)",TEXT_MODE_NORMAL);
     constexpr const int dy=16;
     for (int r=0;r<6;++r){
       for (int c=0;c<16;++c){
@@ -1866,14 +1630,7 @@ bool inputdouble(const char * msg1,double & d){
 	++row;
     }
   }
-#endif
 
-extern "C" const char * const * mp_vars();
-extern "C" int gc_ramfree();
-int trialpha(const void *p1,const void * p2){
-  const int i=strcmp(* (char * const *) p1, * (char * const *) p2);
-  return i;
-}
 
 const char * trig(){
   // int w=5*18,h=8;
@@ -1921,7 +1678,7 @@ const char * trig(){
     case KEY_CHAR_MINUS:
       return "-";
     case KEY_CHAR_PMINUS: // TI's (-): a minus sign (KhiCAS: _, the unit prefix of 5_m)
-      return focus_on?"-":"_";
+      return "-";
     case KEY_CHAR_MULT:
       return "*";
     case KEY_CHAR_DIV:
@@ -1938,19 +1695,16 @@ const char * trig(){
       return xthetat?"t":"x";
       //return "x";
     case KEY_CHAR_LN: // ln( reads as the natural log; log( would read as base 10
-      return focus_on?"ln(":"log(";
+      return "ln(";
     case KEY_CHAR_LOG:
       return "log10(";
     case KEY_CHAR_EXPN10:
-      return focus_on?"10^(":"10**(";
+      return "10^(";
     case KEY_CHAR_EXPN:
       return "exp(";
     case KEY_CHAR_EXP:
       return "e";
     case KEY_CHAR_SIN:
-#ifdef FRANCAIS
-      return trig();
-#else
       return "sin(";
     case KEY_CHAR_COS:
       return "cos(";
@@ -1962,7 +1716,6 @@ const char * trig(){
       return "acos(";
     case KEY_CHAR_ATAN:
       return "atan(";
-#endif
     case KEY_CHAR_STORE:
       // if (keyflag==1) return "inf";
       return "=>";
@@ -2033,22 +1786,6 @@ const char * trig(){
   static int console_input_call(const char * s){
     char buf[64];
     const int l=strlen(s);
-#ifdef FLOWCE_KHICAS
-    { // KhiCAS's templates (its 2D editor's): the variable filled in, the caret where it puts it
-      static const char * const tpl[][2]={{"integrate(","integrate(,x,,)\015"},{"sum(","sum(,k,,)\007"},{"limit(","limit(,x,)\011"},
-                                          {"diff(","diff(,x)\005"},{"surd(","surd(,)\006"},{"series(","series(,x,,,polynom)\012"},{"matrix(","[[,],[,]]\002"}};
-      for (unsigned i=0;i<sizeof(tpl)/sizeof(tpl[0]);++i)
-        if (!strcmp(s,tpl[i][0])){
-          const char * t=tpl[i][1];
-          const int tl=strlen(t)-1; // (its last byte: the caret)
-          memcpy(buf,t,tl); buf[tl]=0;
-          const int r=Console_Input((const Char *)buf);
-          for (int b=tl-(unsigned char)t[tl];b>0;--b)
-            Console_MoveCursor(CURSOR_LEFT);
-          return r;
-        }
-    }
-#endif
     int c=l,n=focus_call_template(s,buf,sizeof(buf),&c);
     if (!n){
       if (l>60)
@@ -2093,29 +1830,19 @@ const char * trig(){
     char buf[strlen((char *)Edit_Line)+1];
     strcpy(buf,(char *)Edit_Line);
     buf[Line[Current_Line].start_col+Cursor.x]=0;
-    if (focus_on){ // the command search; the name being typed before the caret as query
-      int e=strlen(buf),w,p=0;
-      if (e && buf[e-1]=='('){ // sin(: the name and its (
-        p=1;
-        --e;
-      }
-      for (w=e;w>0 && (is_alphanum(buf[w-1]) || buf[w-1]=='_');--w) ;
-      while (w<e && buf[w]>='0' && buf[w]<='9') // 2sin: the name starts at its first letter
-        ++w;
-      if (e-w<2) // a number or a variable (x): nothing to complete, an empty search
-        return console_search("",0);
-      buf[e]=0;
-      return console_search(buf+w,e-w+p);
+    // the command search; the name being typed before the caret as query
+    int e=strlen(buf),w,p=0;
+    if (e && buf[e-1]=='('){ // sin(: the name and its (
+      p=1;
+      --e;
     }
-    int back;
-    const string s=help_insert(buf,back,warn);
-    if (s.empty())
-      return false;
-    for (int i=0;i<back;++i)
-      Console_Backspace();
-    Console_Input((const Char *)s.c_str());
-    Console_Disp(0);
-    return true;
+    for (w=e;w>0 && (is_alphanum(buf[w-1]) || buf[w-1]=='_');--w) ;
+    while (w<e && buf[w]>='0' && buf[w]<='9') // 2sin: the name starts at its first letter
+      ++w;
+    if (e-w<2) // a number or a variable (x): nothing to complete, an empty search
+      return console_search("",0);
+    buf[e]=0;
+    return console_search(buf+w,e-w+p);
   }
 
 string adjust(const char * s,int L=12){
@@ -2130,147 +1857,15 @@ string adjust(const char * s,int L=12){
   return res;
 }
 
-
 void set_xcas_status(){
   statuslinemsg(session_filename);
   statusline(0);
 }
 
-// app=0 for console, 1 for editor, 2 for eqw, 3 spreadsheet
-void get_current_console_menu(string & menu,string & shiftmenu,string & alphamenu,int &menucolorbg,int app){
-  shiftmenu = adjust(menu_f6);
-  shiftmenu += "|";
-  shiftmenu += adjust(menu_f7);
-  shiftmenu += "|";
-  shiftmenu += app==2?"   zoom   ":adjust(menu_f8);
-  shiftmenu += "|";
-  shiftmenu += app==2?"   evalf  ":adjust(menu_f9);
-  shiftmenu += "|";
-  shiftmenu += adjust(menu_f10);
-  //shiftmenu += "|";
-  //shiftmenu += app==2?"evalf ":(app==3?" prog ":adjust(menu_f12));
-  alphamenu = adjust(menu_f11);
-  alphamenu += "|";
-  alphamenu += adjust(menu_f12);
-  alphamenu += "|";
-  alphamenu += app==2?"   zoom   ":adjust(menu_f13);
-  alphamenu += "|";
-  alphamenu += app==2?"  regroup  ":adjust(menu_f14);
-  alphamenu += "|";
-  alphamenu += adjust(menu_f15);
-  //alphamenu += "|";
-  //alphamenu += app==2?"evalf ":adjust(menu_f18);
-  if (0 && app==3){
-    menu=(lang?" outil | stat | edit | cmds | A<>a | menu":" tools | stat | edit | cmds | A<>a | menu");
-#ifndef FX
-    menucolorbg=COLOR_ORANGE;
-#endif
-    return;
-  }
-  if (app==2){
-    menu += adjust(menu_f1);
-    menu += "| ";
-    menu += adjust(menu_f2);
-    menu += "|  edit sel  |";
-    menu += "  forms   |  "; // F4 cycles the selection's forms (kdisplay.cc eqw); 2nd F4: evalf
-    menu += "|  copy sel  ";
-    menucolorbg=34800;
-    return;
-  }
-  if (0 && app==5){
-    menu=" point | lines | disp | cmds | A<>a | file ";
-    shiftmenu="triangl|polyg|geo3d|solids|gdiff|measur";
-    alphamenu="tests|analyt|cursor|transf|plots|conic";
-    menucolorbg=COLOR_CYAN;
-    return;
-  }
-  if (app==1){
-    menu=lang==1?" if/else... | def/for... |  edition  |   char/io   |  Fichier    ":" if/else... | def/for... |     edit    |  char/io  |    File    ";
-  }
-  else {
-    menu += adjust(menu_f1);
-    menu += "| ";
-    menu += adjust(menu_f2);
-    menu += "| ";
-    menu += adjust(menu_f3);
-    // F4: forms of the result selected in the history, otherwise the character table
-    menu += (Current_Line<Last_Line && Line[Current_Line].type==LINE_TYPE_OUTPUT)?"|   forms  ":"|  chartab ";
-    menu += lang?"|  Fichier  ":"|    File     ";
-  }
-  //drawRectangle(0,174,LCD_WIDTH_PX,24,COLOR_BLACK);
-  int python_color=65520;
-  if (app==1){
-    python_color=65512;
-  }
-  menucolorbg=python_color;
-}
-
 void console_disp_status(int keyflag){
-  if (focus_on){
-    focus_bar(keyflag);
-    set_xcas_status();
-    return;
-  }
-  Console_FMenu_Init();
-  string menu(" "),shiftmenu=menu,alphamenu; int menucolorbg=12345;
-  get_current_console_menu(menu,shiftmenu,alphamenu,menucolorbg,0);
-  //dbg_printf("keyflag=%i menu=%s %s %s\n",keyflag,menu.c_str(),shiftmenu.c_str(),alphamenu.c_str());
-  if (keyflag==1) menu=shiftmenu;
-  if (keyflag & 0xc) menu=alphamenu;
-  Printmini(0,C58,menu.c_str(),MINI_REV);
-  // status, clock,
+  focus_bar(keyflag);
   set_xcas_status();
-  Bdisp_PutDisp_DD();
 }
-
-void text_disp_menu(int keyflag){
-  Console_FMenu_Init();
-  string menu(" "),shiftmenu=menu,alphamenu; int menucolorbg=12345;
-  get_current_console_menu(menu,shiftmenu,alphamenu,menucolorbg,1);
-  if (keyflag==1) menu=shiftmenu;
-  if (keyflag & 0xc) menu=alphamenu;
-  Printmini(0,C58,menu.c_str(),MINI_REV);
-  Bdisp_PutDisp_DD();
-}
-
-#ifdef WITH_PERIODIC
-string run_periodic_table(){
-  const char * name,*symbol;
-  char protons[32],nucleons[32],mass[32],electroneg[32];
-  string s;
-  const int res=periodic_table(name,symbol,protons,nucleons,mass,electroneg);
-  if (!res)
-    return s;
-  if (res & 1)
-    s += name;
-  if (res & 2){
-    if (res & 1)
-      s+=',';
-    s+=symbol;
-  }
-  if (res & 4){
-    if (res&3)
-      s+=',';
-    s+=protons;
-  }
-  if (res & 8){
-    if (res&7)
-      s+=',';
-    s+=nucleons;
-  }
-  if (res & 16){
-    if (res&15)
-      s+=',';
-    s+=mass+2;
-  }
-  if (res & 32){
-    if (res&31)
-      s+=',';
-    s+=electroneg+4;
-  }
-  return s;
-}
-#endif
 
 // keys that insert a value or a function name (pi, x, ans(), sin(, sqrt(...): after a value they
 // mean a product on a TI, so an explicit '*' is inserted first (plain letter/digit keys are not
@@ -2340,7 +1935,6 @@ static __attribute__((noinline)) void console_autoclose(Char * s){
 // An empty slot left in the line (a template's box: integrate(,x), sqrt(), ()/(), limit(f,x,),
 // or an operator at the end: 2+): its position, or -1. ENTER then moves there instead of
 // evaluating, like an online calculator that points at the missing box.
-#ifdef FLOWCE_STEPS
 // the call around position i is an application (area(...)): its empty boxes may stay empty (the
 // bounds left out: where the curves meet; answer.cc drops them)
 static __attribute__((noinline)) bool app_call_at(const char * s,int i){
@@ -2359,7 +1953,6 @@ static __attribute__((noinline)) bool app_call_at(const char * s,int i){
   }
   return false;
 }
-#endif
 static __attribute__((noinline)) int console_empty_slot(const char * s){
   const int n=strlen(s);
   bool str=false;
@@ -2370,9 +1963,7 @@ static __attribute__((noinline)) int console_empty_slot(const char * s){
     if (str)
       continue;
     if ((c=='(' || c==',') && i+1<n && (s[i+1]==',' || (c==',' && s[i+1]==')')))
-#ifdef FLOWCE_STEPS
       if (!app_call_at(s,i+1))
-#endif
       return i+1;
     if (c=='(' && i+1<n && s[i+1]==')'){
       int b=i;
@@ -2532,27 +2123,6 @@ static void console_action_var(const char * expr,char * var,int cap){
   }
   if (found && !many && flen<cap){ memcpy(var,found,flen); var[flen]=0; }
 }
-// (DeltaCE) a temperature conversion of the units menu (code CF, FC, CK, KC: from, to), applied as
-// F1's actions are: to the line typed (caret at its end), else to the last answer on an empty
-// line, else its template goes in with the caret in its box: 100 then Celsius to F is 9/5*(100)+32
-static void console_temperature(const char * code){
-  const char * pre=!strcmp(code,"CF")?"9/5*(":!strcmp(code,"FC")?"5/9*((":"(";
-  const char * post=!strcmp(code,"CF")?")+32":!strcmp(code,"FC")?")-32)":!strcmp(code,"CK")?")+273.15":")-273.15";
-  if (!console_input2d() || !Edit_Line) return;
-  const char * e=(const char *)Edit_Line;
-  const int len=strlen(e),caret=console_caret();
-  std::string s(pre);
-  if (len && caret==len) s+=e;
-  else if (!len && focus_result_line()>=0) s+="ans()";
-  else {
-    Console_Input((const Char *)(std::string(pre)+post).c_str());
-    for (int b=strlen(post);b>0;--b) Console_MoveCursor(CURSOR_LEFT);
-    return;
-  }
-  s+=post;
-  Console_Clear_EditLine();
-  Console_Input((const Char *)s.c_str());
-}
 static int console_apply_action(const char * text){
   static const char * const acts[]={"solve(","factor(","expand(","simplify(","partfrac(","integrate(","diff(","limit(","series(","subst(","analyze("};
   const char * open=strchr(text,'(');
@@ -2566,9 +2136,7 @@ static int console_apply_action(const char * text){
   bool at_end=len && caret>=0;
   for (int i=caret;at_end && i<len;++i)
     at_end=e[i]==')';
-#ifdef FLOWCE_STEPS // (the caret in an empty box, |[]|: the action goes in it, |d/dt(r(t))| for a speed)
   if (at_end && caret>0 && caret<len && e[caret-1]=='(') at_end=false;
-#endif
   std::string s(text,open+1-text); // factor(
   std::string expr;
   if (at_end && console_wrappable(e,text[0]=='s' && text[1]=='o'))
@@ -2610,7 +2178,6 @@ static int console_apply_action(const char * text){
   return 1;
 }
 
-#ifdef FLOWCE_STEPS
 // DeltaCE: analyze(f) typed or from the calculus menu: the analysis of f (focus_steps.cc), ans()
 // as the answer it stands for; false if f is empty
 static bool console_analyze(const char * line){
@@ -2633,8 +2200,6 @@ static bool console_analyze(const char * line){
   free(buf);
   return true;
 }
-#endif
-#ifdef FLOWCE_STEPS
 // (DeltaCE) right arrow on an answer shown large (an expression in a letter): what to do next with
 // it, done at once (Value at: its box to fill). -1: not such an answer (the key does what it did)
 // the answer shown or selected if the actions apply to it (an expression in its letter, v), else 0
@@ -2694,7 +2259,6 @@ static int console_answer_actions(int pick){
   console_prepare_input();
   return Console_NewLine(LINE_TYPE_INPUT,1);
 }
-#endif
 static const char * const console_yesno[]={"Clear history","Cancel"};
 int Console_GetKey(){
   unsigned int key, move_line, move_col;
@@ -2711,93 +2275,14 @@ int Console_GetKey(){
     ck_getkey((int *)&key);
     getkey_console=0;
     if (key==KEY_CTRL_QUIT
-#if !defined WITH_PLOT && !defined FLOWCE_STEPS && !defined FLOWCE_KHICAS // (DeltaCE, KhiCAS-like: F1 is a menu, not save and quit)
-        || key==KEY_CTRL_F1
-#endif
         )
       return -2;
     if (key==KEY_CTRL_SHIFT || key==KEY_CTRL_ALPHA)
       continue;
-#ifdef FLOWCE_KHICAS
-    { // KhiCAS's undo (alpha X,T,theta,n): the edit line before the last key that changed it, its caret
-      // there (again: redo; after enter: the line evaluated)
-      static char * cur, * und;
-      static int curc, undc;
-      const char * e=Current_Line==Last_Line && Edit_Line?(const char *)Edit_Line:0;
-      if (e && (!cur || strcmp(cur,e))){ // (the last key changed it)
-        char * t=(char *)malloc(strlen(e)+1);
-        if (t){
-          strcpy(t,e);
-          free(und); und=cur; undc=curc;
-          cur=t; curc=Current_Col;
-        }
-      }
-      if (key==KEY_CTRL_UNDO){
-        if (e && und){
-          Console_Clear_EditLine();
-          Console_Input((const Char *)und);
-          console_set_caret(undc);
-          char * t=cur; cur=und; und=t;
-          const int tc=curc; curc=undc; undc=tc;
-          Console_Disp(1);
-        }
-        continue;
-      }
-    }
-    // Bernard's selection (his 2D editor's MODE): arrows choose a part of the line, a menu's command
-    // takes it as argument, enter or F5 evaluates it in place; MODE, clear or exit leave
-    if (key==KEY_CTRL_SETUP && sel_a<0 && Current_Line==Last_Line && Edit_Line && Edit_Line[0] && console_edit2d()){
-      int a=Current_Col,b=Current_Col;
-      if (mi_select((const char *)Edit_Line,strlen((const char *)Edit_Line),&a,&b,-1,edit_metrics())){ sel_a=a; sel_b=b; }
-      Console_Disp(1);
-      continue;
-    }
-    if (sel_a>=0){
-      const char * s=(const char *)Edit_Line;
-      const int l=s?strlen(s):0;
-      if (!s || sel_b>l){ sel_a=sel_b=-1; Console_Disp(1); continue; }
-      if (key==KEY_CTRL_UP || key==KEY_CTRL_DOWN || key==KEY_CTRL_LEFT || key==KEY_CTRL_RIGHT){
-        int a=sel_a,b=sel_b;
-        if (mi_select(s,l,&a,&b,key==KEY_CTRL_UP?0:key==KEY_CTRL_DOWN?1:key==KEY_CTRL_LEFT?2:3,edit_metrics())){ sel_a=a; sel_b=b; }
-        Console_Disp(1);
-        continue;
-      }
-      const int a=sel_a,b=sel_b;
-      std::string part(s+a,b-a),put;
-      bool replace=false;
-      if (key==KEY_CTRL_EXE || key==KEY_CTRL_F5){ put=console_eval_part(part.c_str()); replace=true; }
-      else if ((key>=KEY_CTRL_F1 && key<=KEY_CTRL_F4) || key==KEY_CTRL_F6 || (key>=KEY_CTRL_F7 && key<=KEY_CTRL_F15)){
-        sel_a=sel_b=-1; // (the menu drawn over the line as it is)
-        const char * m=console_menu(key,0);
-        if (m && *m){
-          const int ml=strlen(m);
-          put=m[ml-1]=='('?std::string(m)+part+")":std::string(m)+part;
-          replace=true;
-        }
-      }
-      sel_a=sel_b=-1;
-      if (replace){ // the part replaced: the caret after it, as typed
-        console_set_caret(b);
-        for (int k=b-a;k>0 && Current_Col>0;--k){
-          Console_DelStr(Edit_Line,Current_Col,1);
-          Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
-          Console_MoveCursor(CURSOR_LEFT);
-        }
-        Console_Input((const Char *)put.c_str());
-        Console_Disp(1);
-        continue;
-      }
-      console_set_caret(b);
-      Console_Disp(1);
-      if (key==KEY_CTRL_SETUP || key==KEY_CTRL_EXIT || key==KEY_CTRL_AC)
-        continue;
-    }
-#endif
-#ifdef FLOWCE_STEPS
     // (DeltaCE) the action row under an answer has the keys once the right arrow selected an
     // action: left and right move (left of the first: out), enter does it ("more": the list of
     // all); any other key leaves the row, then does what it does (clear: only that)
-    if (focus_on && focus_act()>=0){
+    if (focus_act()>=0){
       const int sel=focus_act();
       const char * lab[3];
       signed char idx[3];
@@ -2812,34 +2297,18 @@ int Console_GetKey(){
       }
       if (key==KEY_CTRL_EXIT || key==KEY_CTRL_AC) continue;
     }
-#endif
     // Focus: F1-F3, F5 and the math key open popovers (focus_menu.cc); F4 cycles the forms of a
     // result (selected, or shown large), else opens the symbols
-#ifdef FLOWCE_KHICAS
-    // KhiCAS: F1-F3 its command menus, F4 the character table, F5 its File menu (below, as the
-    // other F-keys: Console_FMenu); MATH its catalog by category, with help and examples
-    if (key==KEY_CTRL_SYMB){
-      char buf[512];
-      if (!showCatalog(buf,0,0))
-        buf[0]=0;
-      return Console_Input((const Char*)buf);
-    }
-#else
-    if (focus_on && key==KEY_CTRL_F4 && Current_Line==Last_Line && focus_result_line()>=0){
-#ifdef WITH_EQW
+    if (key==KEY_CTRL_F4 && Current_Line==Last_Line && focus_result_line()>=0){
       console_cycle_form(focus_result_line());
-#endif
       Console_Disp(1);
       continue;
     }
-    if (focus_on && (key==KEY_CTRL_F1 || key==KEY_CTRL_F2 || key==KEY_CTRL_F3 || key==KEY_CTRL_F5 || key==KEY_CTRL_SYMB
+    if ((key==KEY_CTRL_F1 || key==KEY_CTRL_F2 || key==KEY_CTRL_F3 || key==KEY_CTRL_F5 || key==KEY_CTRL_SYMB
                      || (key==KEY_CTRL_F4 && focus_result_line()<0))){
       const char * text=0; int back=0;
-#ifdef FLOWCE_STEPS
       focus_form_line=Current_Line==Last_Line && Edit_Line?(const char *)Edit_Line:0;
-#endif
       int a=focus_popover(key,&text,&back);
-#ifdef FLOWCE_STEPS
       focus_form_line=0;
       if (a==FA_RUN){ // an application's form: its call on the edit line, run
         for (int g=0;Current_Line<Last_Line && g<1000;++g)
@@ -2849,7 +2318,6 @@ int Console_GetKey(){
         console_prepare_input();
         return Console_NewLine(LINE_TYPE_INPUT,1);
       }
-#endif
       if (a==FA_INSERT){
         for (int g=0;Current_Line<Last_Line && g<1000;++g) // a template goes to the edit line
           Console_MoveCursor(CURSOR_DOWN);
@@ -2866,7 +2334,6 @@ int Console_GetKey(){
         return Console_FMenu(KEY_CTRL_F3);
       if (a==FA_QUIT) // ("more"'s Quit: as 2nd mode)
         return -2;
-#ifdef FLOWCE_STEPS
       if (a==FA_STATS || a==FA_PROB){ // (DeltaCE) statistics, probability (focus_stats.cc)
 #ifdef WITH_STATS // (the statistics pack)
         if (a==FA_STATS) focus_stats(); else focus_prob();
@@ -2874,7 +2341,6 @@ int Console_GetKey(){
         Console_Disp(1);
         continue;
       }
-#endif
       if (a==FA_GRAPH){ // graph the line, else the selected or shown answer: plot(...) not typed
         string g;
         if (Current_Line==Last_Line && Edit_Line && Edit_Line[0])
@@ -2926,28 +2392,20 @@ int Console_GetKey(){
       }
       key=KEY_CTRL_F5; // File: KhiCAS's menu, below
     }
-#endif
     // the CATALOG key (2nd 0): the command search. Handled here rather than in keytostring,
     // which the script editor and inputline share (their screens are not Focus ones)
-    if (focus_on && key==KEY_CTRL_CATALOG){
+    if (key==KEY_CTRL_CATALOG){
       console_search("",0);
       return CONSOLE_SUCCEEDED;
     }
-#ifndef FLOWCE_KHICAS
-    if (focus_on && key==KEY_CTRL_SOLVE){ // (a TI-83 Premium CE's resol key: the solve commands, in the search)
+    if (key==KEY_CTRL_SOLVE){ // (a TI-83 Premium CE's resol key: the solve commands, in the search)
       console_search("solve",0);
       return CONSOLE_SUCCEEDED;
     }
-#endif
     //if (1){ char buf1[32],buf2[32]; sprint_double(buf1,key),sprint_double(buf2,KEY_CTRL_F7); confirm(buf1,buf2); }
     if (key==KEY_CHAR_MAT) key=KEY_CTRL_F10;
     if (key==KEY_CTRL_STATS) {
-#ifdef WITH_SHEET
-      sheet();
-      return 0;
-#else
       key=KEY_CTRL_F16;
-#endif
     }
     if (key==KEY_CHAR_LIST)
       return Console_FMenu(KEY_CTRL_F12);
@@ -2964,48 +2422,14 @@ int Console_GetKey(){
     // steps out of a group or wraps what is left of it, ] } step over theirs; , = < > leave a
     // denominator or an exponent first; x² and x⁻¹ insert ^(2) and ^(-1) (an exponent that can
     // be extended).
-#ifndef FLOWCE_KHICAS // (KhiCAS: the x^-1 key completes the name before the cursor)
-    if (focus_on && key=='\t') // the TI-84 CE's x^-1 key (the French model's exact/decimal key: a tab)
+    if (key=='\t') // the TI-84 CE's x^-1 key (the French model's exact/decimal key: a tab)
       key=KEY_CHAR_RECIP;
-#endif
     // TI: an operator first on an empty line works on the last answer (*2: Ans*2; the (-) key is
     // a minus sign)
-#ifndef FLOWCE_KHICAS // (KhiCAS: an operator first is just typed)
-    if (focus_on && Current_Line==Last_Line && Edit_Line && !Edit_Line[0] && focus_result_line()>=0 &&
+    if (Current_Line==Last_Line && Edit_Line && !Edit_Line[0] && focus_result_line()>=0 &&
         (key==KEY_CHAR_PLUS || key==KEY_CHAR_MINUS || key==KEY_CHAR_MULT || key==KEY_CHAR_DIV || key==KEY_CHAR_POW ||
          key==KEY_CHAR_SQUARE || key==KEY_CHAR_RECIP || key==KEY_CHAR_STORE))
       Console_Input((const Char *)"ans()");
-#endif
-#ifdef FLOWCE_KHICAS
-    if ((key==KEY_CHAR_COMMA || key==KEY_CHAR_CR) && console_input2d() && Current_Line==Last_Line && Edit_Line){
-      // KhiCAS's editor in a matrix: a comma adds a column after the caret's cell, in every row; 2nd
-      // enter a row after the caret's, its cells empty
-      int row,col,nr,nc,at[8],rend;
-      const int l=strlen((const char *)Edit_Line);
-      if (mi_grid_cell((const char *)Edit_Line,l,Current_Col,&row,&col,&nr,&nc,at,&rend,edit_metrics())){
-        if (key==KEY_CHAR_COMMA && nc<8 && l+nr<EDIT_LINE_MAX-1){
-          for (int i=nr-1;i>=0;--i){
-            console_set_caret(at[i]);
-            Console_Input((const Char *)",");
-          }
-          console_set_caret(at[row]+row+1);
-          Console_Disp(0);
-          continue;
-        }
-        if (key==KEY_CHAR_CR && nr<8 && l+nc+3<EDIT_LINE_MAX-1){
-          char buf[24]=",[";
-          for (int j=1;j<nc;++j)
-            strcat(buf,",");
-          strcat(buf,"]");
-          console_set_caret(rend);
-          Console_Input((const Char *)buf);
-          console_set_caret(rend+2);
-          Console_Disp(0);
-          continue;
-        }
-      }
-    }
-#endif
     if (console_input2d()){
       int mk=0;
       if (key==KEY_CHAR_DIV || key==KEY_CHAR_LPAR || key==KEY_CHAR_RPAR || key==KEY_CHAR_COMMA ||
@@ -3047,11 +2471,8 @@ int Console_GetKey(){
       if (key_string)
         return Console_Input((const Char *)key_string);
     }
-    if (KHICAS_UI && Current_Line<Last_Line && (key==KEY_CTRL_LEFT || key==KEY_CTRL_RIGHT))
-      key=KEY_CTRL_EXE; // KhiCAS: left or right edits a history line: to the edit line (2D), as enter
-    if (focus_on && !KHICAS_UI && Current_Line<Last_Line && (key==KEY_CTRL_UP || key==KEY_CTRL_DOWN || key==KEY_CTRL_LEFT || key==KEY_CTRL_RIGHT)){
+    if (Current_Line<Last_Line && (key==KEY_CTRL_UP || key==KEY_CTRL_DOWN || key==KEY_CTRL_LEFT || key==KEY_CTRL_RIGHT)){
       // history by calculations (focus.cc): up/down one entry, left/right its input or result
-      // (KhiCAS + Flow: line by line, as KhiCAS)
       const int t=focus_hist_line(key==KEY_CTRL_UP?0:key==KEY_CTRL_DOWN?1:key==KEY_CTRL_LEFT?2:3);
       for (int g=0;Current_Line>t && g<4000;++g)
         Console_MoveCursor(CURSOR_UP);
@@ -3060,13 +2481,11 @@ int Console_GetKey(){
       Console_Disp(1);
       continue;
     }
-#ifdef WITH_EQW
-    if (!KHICAS_UI && key == KEY_CTRL_F4 && Current_Line<Last_Line && Line[Current_Line].type==LINE_TYPE_OUTPUT){
+    if (key == KEY_CTRL_F4 && Current_Line<Last_Line && Line[Current_Line].type==LINE_TYPE_OUTPUT){
       console_cycle_form(Current_Line); // a result selected in the history: its next form (KhiCAS: chartab)
       Console_Disp(1);
       continue;
     }
-#endif
     if (key == KEY_CTRL_F4){
       int chartab_key = chartab();
       if (chartab_key > 0) {
@@ -3075,7 +2494,7 @@ int Console_GetKey(){
       }
       return CONSOLE_SUCCEEDED;
     }
-    if (focus_on && key==KEY_EQW_TEMPLATE) // the old equation editor: Focus edits in 2D inline
+    if (key==KEY_EQW_TEMPLATE) // the old equation editor: Focus edits in 2D inline
       continue;
     if (key==KEY_CHAR_NDFRAC){ // a TI-83 Premium CE's frac key: a fraction, the caret in its numerator
       if (Current_Line==Last_Line && Edit_Line && !Line[Last_Line].readonly){
@@ -3086,62 +2505,6 @@ int Console_GetKey(){
       }
       continue;
     }
-#if defined WITH_EQW && !focus_on
-    if (key==KEY_EQW_TEMPLATE && Current_Line==Last_Line){
-      char buf[std::max<size_t>(GEN_PRINT_BUFSIZE,strlen(Edit_Line)+1)];
-      strcpy(buf,(const char *)Edit_Line);
-      if (buf[0]==0){
-        buf[0]='0';
-        buf[1]=0;
-      }
-      if (xcas::eqws(buf,false /* eval */)){
-        Console_Clear_EditLine();
-        return Console_Input((const Char *)buf);
-      }
-      Console_Disp(1);
-      continue;
-    }
-#endif
-#if !focus_on
-    if ((key==KEY_CTRL_RIGHT || key==KEY_CTRL_LEFT || key==KEY_EQW_TEMPLATE) && Current_Line<Last_Line){
-      int l=Current_Line;
-      bool graph=strcmp((const char *)Line[l].str,"Graphic object")==0;
-      if (graph && l>0) --l;
-      char buf[std::max<size_t>(GEN_PRINT_BUFSIZE,strlen((const char *)Line[l].str)+1)];
-      strcpy(buf,(const char *)Line[l].str);
-#if defined WITH_EQW && !focus_on
-      if ( (alph || key==KEY_CTRL_RIGHT) ?textedit(buf):xcas::eqws(buf,graph /* eval */))
-#else
-      if (alph || textedit(buf))
-#endif
-      {
-	if (Current_Line==Last_Line){
-	  Console_Clear_EditLine();
-	  return Console_Input((const Char *)buf);
-	}
-	else {
-#if 1
-	  if (Line[l].type==LINE_TYPE_INPUT && l<Last_Line-1 && Line[l+1].type==LINE_TYPE_OUTPUT)
-	    return Console_Eval(buf);
-	  else {
-	    free(Line[l].str);
-	    Line[l].str=(Char*)malloc(strlen(buf)+1);
-	    Line[l].disp_len = Console_GetDispLen(Line[l].str);
-	    strcpy((char *)Line[l].str,buf);
-	  }
-#else
-	  int x=editline_cursor;
- 	  move_line = Last_Line - Current_Line;
-	  for (i = 0; i <=move_line; i++) Console_MoveCursor(CURSOR_DOWN);
-	  Cursor.x=x;
-	  return Console_Input((const Char *)buf);
-#endif
-	}
-      }
-      Console_Disp(1);
-      continue;
-    }
-#endif
     if (key==KEY_CTRL_SYMB){
       const int nmath=sizeof(math_items)/sizeof(math_items[0]);
       int k=quick_menu("math",math_items,nmath);
@@ -3161,28 +2524,9 @@ int Console_GetKey(){
       Console_Disp(1);
       continue;
     }
-#ifdef FLOWCE_KHICAS
-    if (key==KEY_CTRL_F5 && Current_Line==Last_Line && Edit_Line && Edit_Line[0] && !console_python_mode()){
-      // KhiCAS's 2D editor: F5 (eval) evaluates the line in place
-      const std::string put=console_eval_part((const char *)Edit_Line);
-      Console_Clear_EditLine();
-      Console_Input((const Char *)put.c_str());
-      Console_Disp(1);
-      continue;
-    }
-#endif
     if (key==KEY_CTRL_F5){
-#if 1
       Menu smallmenu;
-#ifdef WITH_PERIODIC
-#ifdef WITH_SHEET
-      smallmenu.numitems=18;
-#else
-      smallmenu.numitems=17;
-#endif
-#else
       smallmenu.numitems=16;
-#endif
       MenuItem smallmenuitems[smallmenu.numitems];
 
       smallmenu.items=smallmenuitems;
@@ -3190,36 +2534,22 @@ int Console_GetKey(){
       smallmenu.scrollbar=1;
       smallmenu.scrollout=1;
       //smallmenu.title = "KhiCAS";
-      smallmenuitems[0].text = (char *) (lang?"Enregistrer session":"Save session ");
-      smallmenuitems[1].text = (char *) (lang?"Enregistrer sous":"Save session as");
-      smallmenuitems[2].text = (char*) (lang?"Charger session":"Load session");
-      smallmenuitems[3].text = (char*)(lang?"Nouvelle session":"New session");
-      smallmenuitems[4].text = (char*)(lang?"Executer session":"Run session");
-      smallmenuitems[5].text = (char*)(lang?"Editeur script":"Script editor");
-      smallmenuitems[6].text = (char*)(lang?"Ouvrir script":"Open script");
-      smallmenuitems[7].text = (char*)(lang?"Exec script (->)":"Run script (->)");
-      smallmenuitems[8].text = (char*)(lang?"Effacer historique":"Clear history");
-      smallmenuitems[9].text = (char*)(lang?"Effacer script":"Clear script");
-#if defined WITH_EQW && !focus_on // (Focus: the old equation editor is not built; imports instead)
-      smallmenuitems[10].text = (char*)(lang?"Editer expression [X,T...]":"Expression edit");
-      smallmenuitems[11].text = (char*)(lang?"Editer matrice [matr]":"Matrix edit");
-#elif defined FLOWCE_KHICAS // (KhiCAS + Flow: KhiCAS's matrix editor, on the edit line)
-      smallmenuitems[10].text = (char*)"Expression Y0-Y9 [X,T...]";
-      smallmenuitems[11].text = (char*)"Matrix edit [matr]";
-#else
+      smallmenuitems[0].text = (char *) "Save session ";
+      smallmenuitems[1].text = (char *) "Save session as";
+      smallmenuitems[2].text = (char*) "Load session";
+      smallmenuitems[3].text = (char*)"New session";
+      smallmenuitems[4].text = (char*)"Run session";
+      smallmenuitems[5].text = (char*)"Script editor";
+      smallmenuitems[6].text = (char*)"Open script";
+      smallmenuitems[7].text = (char*)"Run script (->)";
+      smallmenuitems[8].text = (char*)"Clear history";
+      smallmenuitems[9].text = (char*)"Clear script";
       smallmenuitems[10].text = (char*)"Expression Y0-Y9 [X,T...]";
       smallmenuitems[11].text = (char*)"Matrices [A]-[I] [matr]";
-#endif
       smallmenuitems[12].text = (char*)"Config [mode]";
-      smallmenuitems[13].text = (char *) (lang?"Raccourcis":"Shortcuts");
-      smallmenuitems[14].text = (char*) (lang?"A propos":"About");
-#ifdef WITH_PERIODIC
-      smallmenuitems[15].text = (char*) (lang?"Tableau periodique":"Periodic table");
-#ifdef WITH_SHEET
-      smallmenuitems[16].text = (char*) (lang?"Tableur":"Spreadsheet");
-#endif
-#endif
-      smallmenuitems[smallmenu.numitems-1].text = (char*) (lang?"Quitter":"Quit");
+      smallmenuitems[13].text = (char *) "Shortcuts";
+      smallmenuitems[14].text = (char*) "About";
+      smallmenuitems[smallmenu.numitems-1].text = (char*) "Quit";
       // the entries by their number in the full list (sel); DeltaCE has no script editor (2026-10-17,
       // 17 KB): Script editor, Open script and Clear script are not shown
       const int nall=smallmenu.numitems;
@@ -3228,9 +2558,7 @@ int Console_GetKey(){
       int nshown=0;
       for (int i=0;i<nall;++i){
         full[i]=smallmenuitems[i].text;
-#ifndef WITH_EDITOR
         if (i==5 || i==6 || i==9) continue;
-#endif
         smallmenuitems[nshown]=smallmenuitems[i];
         sel_of[nshown++]=i+1;
       }
@@ -3263,7 +2591,7 @@ int Console_GetKey(){
           if (sel==3){
             char filename[MAX_FILENAME_SIZE+1];
             if (fileBrowser(filename, (char*)"*.xw", (char *)"Sessions")){
-              if (console_changed==0 || strcmp(session_filename,"session")==0 || confirm(lang?"Session courante perdue?":"Current session will be lost",lang?"F1: annul, F5: ok":"F1: cancel, F5: ok")==KEY_CTRL_F5){
+              if (console_changed==0 || strcmp(session_filename,"session")==0 || confirm("Current session will be lost","F1: cancel, F5: ok")==KEY_CTRL_F5){
                 restore_session(filename);
                 strcpy(session_filename,remove_path(remove_extension(filename)).c_str());
                 // reload_edptr(session_filename,edptr);
@@ -3281,10 +2609,8 @@ int Console_GetKey(){
           }
           if (sel==4) {
             char filename[MAX_FILENAME_SIZE+1];
-            if (!focus_on) // (Focus: the prompt card over the console)
-              drawRectangle(0, 16, LCD_WIDTH_PX, LCD_HEIGHT_PX-24, _WHITE);
             if (get_filename(filename,".xw","New session")){
-              if (console_changed==0 || strcmp(session_filename,"session")==0 || confirm(lang?"Session courante perdue?":"Current session will be lost",lang?"F1: annul, F5: ok":"F1: cancel, F5: ok")==KEY_CTRL_F5){
+              if (console_changed==0 || strcmp(session_filename,"session")==0 || confirm("Current session will be lost","F1: cancel, F5: ok")==KEY_CTRL_F5){
                 Console_Init();
                 Console_Clear_EditLine();
                 std::string s(remove_path(remove_extension(filename)));
@@ -3298,22 +2624,6 @@ int Console_GetKey(){
             run_session();
             break;
           }
-#ifdef WITH_EDITOR
-          if (sel==6) {
-            if (!edptr || merge_area(edptr->elements).size()<2)
-              edit_script((remove_extension(session_filename)+".py").c_str());
-            else
-              doTextArea(edptr);
-            break;
-          }
-          if (sel==7) {
-            char filename[MAX_FILENAME_SIZE+1];
-            drawRectangle(0, 16, LCD_WIDTH_PX, LCD_HEIGHT_PX-24, _WHITE);
-            if (fileBrowser(filename, (char*)"*.py", (char *)"Scripts"))
-              edit_script(filename);
-            break;
-          }
-#endif
           if (sel==8) {
             select_script_and_run();
             break;
@@ -3324,21 +2634,8 @@ int Console_GetKey(){
             Console_Clear_EditLine();
             break;
           }
-#ifdef WITH_EDITOR
-          if (sel==10){
-            erase_script();
-            break;
-          }
-#endif
           if (sel==12){
-#if (defined WITH_EQW && !focus_on) || defined FLOWCE_KHICAS
-            const char * matrix_ptr=input_matrix(false);
-            if (matrix_ptr)
-              return Console_Input(matrix_ptr);
-            else
-              break;
-#else
-            print_msg12(lang?"Importer matrice [A]-[I]:":"Import matrix [A]-[I]:",lang?"Taper une touche entre A et I":"Type key A to I");
+            print_msg12("Import matrix [A]-[I]:","Type key A to I");
             lock_alpha();
             int key;
             ck_getkey(&key);
@@ -3352,18 +2649,9 @@ int Console_GetKey(){
               }
             }
             continue;
-#endif
           }
           if (sel == 11){
-#if defined WITH_EQW && !focus_on
-            char buf[GEN_PRINT_BUFSIZE+2];
-            buf[0]='0'; buf[1]=0;
-            if (xcas::eqws(buf,false/* eval */))
-              return Console_Input(buf);
-            else
-              break;
-#else
-            print_msg12(lang?"Importer expression Y0-Y9:":"Import expression Y0-Y9:",lang?"Taper une touche entre 0 et 9":"Type key 0 to 9");
+            print_msg12("Import expression Y0-Y9:","Type key 0 to 9");
             reset_kbd();
             int key;
             ck_getkey(&key);
@@ -3378,55 +2666,24 @@ int Console_GetKey(){
               }
             }
             continue;
-#endif
           }
           if (sel == 13){
             menu_setup();
             continue;
           }
-#ifdef WITH_PERIODIC
-          if (sel == 16)
-            return Console_Input(run_periodic_table().c_str());
-#ifdef WITH_SHEET
-          if (sel == 17){
-            sheet();
-            return 0;
-          }
-#endif
-#endif
           if (sel == nall){
             return -2;
           }
-          if (sel >= 14 && focus_on){ // Shortcuts, About
+          if (sel >= 14){ // Shortcuts, About
             focus_text(full[sel-1],sel==14?shortcuts_string:apropos_string);
             Console_Disp(1);
             continue;
           }
-#if !focus_on
-          if(sel >= 14) {
-            textArea text;
-            text.editable=false;
-            text.clipline=-1;
-            text.title = smallmenuitems[sel-1].text;
-            add(&text,sel==14?shortcuts_string:apropos_string);
-            text.minimini=false;
-            doTextArea(&text);
-            continue;
-          }
-#endif
         }
         break;
       } // end while(1)
       Console_Disp(1);
       return CONSOLE_SUCCEEDED;
-#else
-      char filename[MAX_FILENAME_SIZE+1];
-      //drawRectangle(0, 18, LCD_WIDTH_PX, LCD_HEIGHT_PX-18, _WHITE);
-      if (get_filename(filename))
-	edit_script(filename);
-      //edit_script(0);
-      return CONSOLE_SUCCEEDED;
-#endif
     }
     if ( (key >= KEY_CTRL_F1 && key <= KEY_CTRL_F6) ||
 	 (key >= KEY_CTRL_F7 && key <= KEY_CTRL_F20)
@@ -3466,17 +2723,12 @@ int Console_GetKey(){
       Console_Disp(1);
       continue;
     }
-#ifdef FLOWCE_STEPS
-    if (focus_on && key==KEY_CTRL_RIGHT && Current_Line==Last_Line && Edit_Line && !Edit_Line[0]){
+    if (key==KEY_CTRL_RIGHT && Current_Line==Last_Line && Edit_Line && !Edit_Line[0]){
       if (focus_act_select(0)) continue; // (DeltaCE) on an answer: its action row (above)
       const int r=console_answer_actions(-1); // (no row on screen: the list)
       if (r!=-1) return r;
     }
-#endif
     if (console_input2d() && (key==KEY_CTRL_LEFT || key==KEY_CTRL_RIGHT || key==KEY_CTRL_UP || key==KEY_CTRL_DOWN)
-#ifdef FLOWCE_KHICAS
-        && !(focus_text_arrows && (key==KEY_CTRL_LEFT || key==KEY_CTRL_RIGHT)) // (Config: by character, below)
-#endif
         ){
       const char * s=(const char *)Edit_Line;
       const int dir=key==KEY_CTRL_LEFT?0:key==KEY_CTRL_RIGHT?1:key==KEY_CTRL_UP?2:3;
@@ -3487,7 +2739,7 @@ int Console_GetKey(){
         continue;
       }
     }
-    if (focus_on && !KHICAS_UI && key==KEY_CTRL_UP && Current_Line==Last_Line){ // into the history: the last calculation (KhiCAS: its last line)
+    if (key==KEY_CTRL_UP && Current_Line==Last_Line){ // into the history: the last calculation (KhiCAS: its last line)
       const int t=focus_hist_line(0);
       for (int g=0;Current_Line>t && g<4000;++g)
         Console_MoveCursor(CURSOR_UP);
@@ -3512,7 +2764,7 @@ int Console_GetKey(){
     }
     if ( (key == KEY_CTRL_DOWN || key=='\t' || key==KEY_CTRL_F10
 	  || key==KEY_CHAR_FRAC || key==KEY_CTRL_MIXEDFRAC
-	  ) && Current_Line==Last_Line && !Line[Current_Line].readonly && (focus_on || Current_Col>0)){ // Focus: down on an empty line opens the search too
+	  ) && Current_Line==Last_Line && !Line[Current_Line].readonly) { // Focus: down on an empty line opens the search too
       // find cmdname
       console_help_insert(false);
       Console_Disp(1); oldkeyflag=-1;
@@ -3546,26 +2798,13 @@ int Console_GetKey(){
     }
     if (key == KEY_SHIFT_LEFT)	return Console_MoveCursor(CURSOR_SHIFT_LEFT);
     if (key == KEY_SHIFT_RIGHT)	return Console_MoveCursor(CURSOR_SHIFT_RIGHT);
-#ifdef WITH_EDITOR
-    if (key==KEY_CTRL_PRGM){
-      if (!edptr)
-        edit_script((remove_extension(session_filename)+".py").c_str());
-      else
-        doTextArea(edptr);
-      Console_Disp(1);
-    }
-#endif
     if (key == KEY_CTRL_EXIT){
       if (Last_Line==Current_Line){
         if (strlen(Edit_Line))
           Console_Clear_EditLine();
-        else if (focus_on && focus_clear_hero()) // (DeltaCE) an answer shown large: first it goes up into the history
+        else if (focus_clear_hero()) // (DeltaCE) an answer shown large: first it goes up into the history
           ;
-#ifdef FLOWCE_KHICAS
-        else if (focus_on?focus_choose_keys("Clear the history?",console_yesno,2,KEY_CTRL_F1)==0:do_confirm(lang?"F1: Effacer historique, F5: annuler":"F1: Clear history, F5: Cancel")){ // (KhiCAS: F1 clears, F5 cancels)
-#else
-        else if (focus_on?focus_choose("Clear the history?",console_yesno,2)==0:do_confirm(lang?"F1: Effacer historique, F5: annuler":"F1: Clear history, F5: Cancel")){
-#endif
+        else if (focus_choose("Clear the history?",console_yesno,2)==0){
           Console_Init();
           Console_Clear_EditLine();
           Console_Disp(1);
@@ -3585,7 +2824,7 @@ int Console_GetKey(){
       }
       if (Edit_Line[0]=='\0'){
         //return Console_Input((const Char *)"restart");
-        if (focus_on && focus_clear_hero()) // first the large result goes up into the history
+        if (focus_clear_hero()) // first the large result goes up into the history
           continue;
         chk_clearscreen();
         continue;
@@ -3605,7 +2844,6 @@ int Console_GetKey(){
 
     if (key == KEY_CTRL_EXE){
       if (Current_Line == Last_Line){
-#ifdef FLOWCE_STEPS
         if (Edit_Line && !strncmp((const char *)Edit_Line,"analyze(",8) && console_analyze((const char *)Edit_Line)){
           Console_Disp(1); // (DeltaCE: the analysis screen; the line stays, to edit or open again)
           continue;
@@ -3616,50 +2854,24 @@ int Console_GetKey(){
           Console_Disp(1);
           continue;
         }
-        if (focus_on && Edit_Line && !Edit_Line[0] && focus_result_line()>=0){ // after an answer with no steps: said, as when
+        if (Edit_Line && !Edit_Line[0] && focus_result_line()>=0){ // after an answer with no steps: said, as when
           focus_status_msg("No steps for this one");                         // they fail (it did nothing: 6 people wrote
           continue;                                                          // "enter does nothing", 2026-11)
         }
-#endif
-#ifdef FLOWCE_KHICAS
-        if (Edit_Line && !console_python_mode()) khicas_accept((char *)Edit_Line);
-        const int slot=-1; // (KhiCAS evaluates what is left: giac says what is wrong)
-#else
         const int slot=Edit_Line?console_empty_slot((const char *)Edit_Line):-1;
-#endif
         if (slot>=0 && !console_python_mode()){
           const int sc=slot>COL_DISP_MAX-1?slot-(COL_DISP_MAX-1):0;
           Line[Current_Line].start_col=sc;
           Cursor.x=slot-sc;
           Console_Disp(1);
           console_disp_status(0); // F-key bar
-          statuslinemsg(lang?"remplir la case vide":"fill in the empty box",COLOR_RED);
+          statuslinemsg("fill in the empty box",COLOR_RED);
           continue;
         }
         console_prepare_input();
-        int rows=1;
-        if (!console_python_mode() && !focus_on){ // rows of the input drawn in 2D in the history
-          mi_layout L;
-          mi_build((const char *)Edit_Line,strlen((const char *)Edit_Line),-1,mi_device_metrics,L);
-          rows=console_rows_of(L);
-        }
-        const int r=Console_NewLine(LINE_TYPE_INPUT, 1);
-        for (int k=1;k<rows && r==CONSOLE_NEW_LINE_SET;++k){
-          Console_Output((const Char *)"\x01");
-          Console_NewLine(LINE_TYPE_CONT,1);
-        }
-        return r;
+        return Console_NewLine(LINE_TYPE_INPUT, 1);
       }
       tmp = Line[Current_Line].str;
-#ifdef FLOWCE_KHICAS
-      if (Line[Current_Line].type==LINE_TYPE_OUTPUT && (!strcmp((const char *)tmp,"Graph") || !strcmp((const char *)tmp,"Graphic object"))){
-        int l=Current_Line-1; // (KhiCAS: a graph's line gives its command)
-        while (l>0 && Line[l].type!=LINE_TYPE_INPUT)
-          --l;
-        if (l>=0 && Line[l].type==LINE_TYPE_INPUT)
-          tmp=Line[l].str;
-      }
-#endif
 
       int x=editline_cursor;
       move_line = Last_Line - Current_Line;
@@ -3673,7 +2885,7 @@ int Console_GetKey(){
     if (key == KEY_CTRL_DEL && console_input2d()){
       char * s=(char *)Edit_Line;
       int p=Current_Col;
-      if (focus_on && p>=5 && !strncmp(s+p-5,"ans()",5)){ // Ans goes as a whole
+      if (p>=5 && !strncmp(s+p-5,"ans()",5)){ // Ans goes as a whole
         memmove(s+p-5,s+p,strlen(s+p)+1);
         Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
         console_changed=1;
@@ -3690,7 +2902,6 @@ int Console_GetKey(){
         Console_Disp(0);
         continue;
       }
-#ifndef FLOWCE_KHICAS
       if (p>0 && s[p-1]==','){ // after a comma of an empty 2D template (the log base's box, logb(,|)): it goes
         int from,to;           // as a whole, as from its first box (me_backspace moved the caret into the other)
         const int q=mi_backspace(s,strlen(s),p,from,to,edit_metrics());
@@ -3703,7 +2914,6 @@ int Console_GetKey(){
           continue;
         }
       }
-#endif
       if (me_backspace(s,&p)){ // at the start of a slot: unwraps a call, a fraction, an exponent
         Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
         console_changed=1;
@@ -3745,7 +2955,7 @@ int Console_GetKey(){
       //if (ret!=CONSOLE_SUCCEEDED) return ret;
       continue;
     }
-    if (focus_on && !KHICAS_UI && key==KEY_CHAR_CR){ // (KhiCAS + Flow: KhiCAS's, below)
+    if (key==KEY_CHAR_CR){
       // TI's ENTRY (2nd enter): the last input on the edit line, the one before at the next
       // press (KhiCAS ran the whole session again)
       static int entry=-1; // the input line copied last
@@ -3779,16 +2989,9 @@ int Console_GetKey(){
                                             // typed letter by letter take it (exp, max); the pre-pass in do_run
                                             // does the rest and the input keeps reading 2pi
 #ifdef FLOWCE_SERIES
-        if (key==KEY_CHAR_PMINUS && focus_on && !Line[Current_Line].readonly){ // (-) right after one letter: a subscript's _ (a_n, s_n, a_(n+1): a sequence, answer.cc)
+        if (key==KEY_CHAR_PMINUS && !Line[Current_Line].readonly){ // (-) right after one letter: a subscript's _ (a_n, s_n, a_(n+1): a sequence, answer.cc)
           const int pos=Console_GetActualPos(Edit_Line,Current_Col);
           if (pos>0 && isalpha(Edit_Line[pos-1]) && (pos<2 || (!isalpha(Edit_Line[pos-2]) && Edit_Line[pos-2]!='_'))) // (2a_n too)
-            ptr="_";
-        }
-#endif
-#ifdef FLOWCE_KHICAS
-        if (key==KEY_CHAR_PMINUS && focus_on && !Line[Current_Line].readonly){ // (-) right after a number: KhiCAS's _ (a unit: 5_m)
-          const int pos=Console_GetActualPos(Edit_Line,Current_Col);
-          if (pos>0 && ((Edit_Line[pos-1]>='0' && Edit_Line[pos-1]<='9') || Edit_Line[pos-1]=='.'))
             ptr="_";
         }
 #endif
@@ -3816,30 +3019,11 @@ int Console_GetKey(){
 Char* original_cfg=nullptr;
 
 int Console_FMenu(int key){
-  const char * s=console_menu(key,original_cfg,0),*ptr=nullptr;
+  const char * s=console_menu(key,original_cfg,0);
   if (!s){
     //cout << "console " << unsigned(s) << endl;
     return CONSOLE_NO_EVENT;
   }
-  const bool ed=!focus_on || (KHICAS_UI && Current_Line==Last_Line && Edit_Line && !Edit_Line[0]); // (KhiCAS + Flow: on an empty line)
-  if (ed && strcmp("matrix(",s)==0 && (ptr=input_matrix(false)) ) // (its editor is the old
-    s=ptr;                                                        // equation editor)
-  if (ed && strcmp("makelist(",s)==0 && (ptr=input_matrix(true)) )
-    s=ptr;
-#ifdef FLOWCE_KHICAS
-  if (ptr){ // its first cell or element (a new one: empty) at the caret
-    const int r=Console_Input((const Char *)ptr);
-    const char * e=strchr(ptr,'=');
-    if (e){
-      int k=e+1-ptr;
-      while (ptr[k]=='[')
-        ++k;
-      console_set_caret(k);
-      Console_Disp(1);
-    }
-    return r;
-  }
-#endif
   const int l=strlen(s);
   if (console_input2d() && l>1 && l<60 && s[l-1]=='(') // 2D: irem( goes in as irem(|,□)
     return console_input_call(s);
@@ -3877,13 +3061,6 @@ const char * console_menu(int key,Char* cfg_,int active_app){
     //If starting by 'F' followed by the right number, start filling the structure.
     if (temp[0] == 'F' && temp[1]==(key-KEY_CTRL_F1)+'1'){
       matched = 1;
-#ifdef FLOWCE_KHICAS
-      if (cfg_!=original_cfg){ // an application's menu (the sheet's): its name on the open tab
-        static char word[12];
-        strncpy(word,temp[2]==' '?temp+3:temp+2,sizeof(word)-1);
-        focus_fmenu_word=word;
-      }
-#endif
       continue;
     }
     if (temp[0] == 'F' && temp[1]!=(key-KEY_CTRL_F1)+'0'){
@@ -3911,59 +3088,12 @@ const char * console_menu(int key,Char* cfg_,int active_app){
       const char buf[] = {(char)chartab_key, '\0'};
       strcpy(console_buf,buf);
     }
-#ifdef WITH_PERIODIC
-    else if (!strcmp("periodic_table",ret)){
-      const char * name,*symbol;
-      char protons[32],nucleons[32],mass[32],electroneg[32];
-      char * ptr=console_buf;
-      const int res=periodic_table(name,symbol,protons,nucleons,mass,electroneg);
-      if (!res)
-        return nullptr;
-      if (res & 1)
-        ptr=strcpy(ptr,name)+strlen(ptr);
-      if (res & 2){
-        if (res & 1)
-          ptr=strcpy(ptr,",")+strlen(ptr);
-        ptr=strcpy(ptr,symbol)+strlen(ptr);
-      }
-      if (res & 4){
-        if (res&3)
-          ptr=strcpy(ptr,",")+strlen(ptr);
-        ptr=strcpy(ptr,protons)+strlen(ptr);
-      }
-      if (res & 8){
-        if (res&7)
-          ptr=strcpy(ptr,",")+strlen(ptr);
-        ptr=strcpy(ptr,nucleons)+strlen(ptr);
-      }
-      if (res & 16){
-        if (res&15)
-          ptr=strcpy(ptr,",")+strlen(ptr);
-        ptr=strcpy(ptr,mass+2)+strlen(ptr);
-      }
-      if (res & 32){
-        if (res&31)
-          ptr=strcpy(ptr,",")+strlen(ptr);
-        ptr=strcpy(ptr,electroneg+4)+strlen(ptr);
-      }
-    }
-#endif
     else
       strcpy(console_buf,ret);
     return console_buf;
   }
   return nullptr;
 }
-
-char *Console_Make_Entry(const Char* str)
-{
-  char* entry = nullptr;
-  const size_t entry_count = strlen((const char*)str) + 1;
-  entry = (char*)calloc(entry_count, sizeof(char));
-  if (entry) memcpy(entry, (const char *)str, entry_count);
-  return entry;
-}
-
 
 //Draws and runs the asked for menu.
 const char * Console_Draw_FMenu(int key, struct FMenu* menu,Char * cfg,int active_app)
@@ -3980,14 +3110,7 @@ const char * Console_Draw_FMenu(int key, struct FMenu* menu,Char * cfg,int activ
 
   char ** entries = menu->str;
   nb_entries = menu->count;
-  if (focus_on && ((active_app==0 && focus_screen()) || (active_app==2 && focus_view))){ // the console or the program editor: a Focus card of the entries
-#if defined WITH_UNITS && !defined FLOWCE_KHICAS
-    if (key-KEY_CTRL_F1==13){ // alpha F4: DeltaCE's units menu (KhiCAS's draw menu was there)
-      const char * u=focus_units(13);
-      if (u && u[0]==1){ console_temperature(u+1); return nullptr; }
-      return u;
-    }
-#endif
+  if (((active_app==0 && focus_screen()) || (active_app==2 && focus_view))){ // the console or the program editor: a Focus card of the entries
     const int r=focus_fmenu(key-KEY_CTRL_F1,(const char * const *)entries,nb_entries);
     if (r>=0)
       return entries[r];
@@ -4022,9 +3145,6 @@ const char * Console_Draw_FMenu(int key, struct FMenu* menu,Char * cfg,int activ
   draw_line(box3.left, box3.top, box3.right, box3.top,COLOR_BLACK);
   draw_line(box3.left, box3.bottom, box3.left, box3.top,COLOR_BLACK);
   draw_line(box3.right, box3.bottom, box3.right, box3.top,COLOR_BLACK);
-#ifdef CURSOR
-  Cursor_SetFlashOff();
-#endif
   for (;;){
     for(i=0; i<nb_entries; i++) {
       quick[0] = '0'+(i+1);
@@ -4055,7 +3175,6 @@ const char * Console_Draw_FMenu(int key, struct FMenu* menu,Char * cfg,int activ
 
   return nullptr; // never reached
 }
-
 
 int Console_Init()
 {
@@ -4102,29 +3221,9 @@ int Console_Init()
   return CONSOLE_SUCCEEDED;
 }
 
-#if defined FLOWCE_KHICAS && !defined FRANCAIS // KhiCAS's menus (alpha F1 misc with the periodic table, alpha F4 draw;
-  // F3 KhiCAS's plots: FlowCE's graph draws plot, plotparam, plotpolar, plotfield; KhiCAS's viewer the rest)
-  constexpr const char conf_standard[] = "F1 algebra\nsimplify(\nfactor(\npartfrac(\ntcollect(\ntexpand(\nsum(\noo\nproduct(\nF2 calculus\n'\ndiff(\nintegrate(\nlimit(\nseries(\nsolve(\ndesolve(\n=\nF3  plot  \nplot(\nplotseq(\nplotlist(\nplotparam(\nplotpolar(\nplotfield(\nhistogram(\nbarplot(\nF5 menu\nreserved\nF6  arithm. \n mod \nirem(\nifactor(\ngcd(\nisprime(\nnextprime(\npowmod(\niegcd(\nF7   reals\nexact(\napprox(\nfloor(\nceil(\nround(\nsign(\nmax(\nmin(\nF8 complexes\nabs(\narg(\nre(\nim(\nconj(\ncsolve(\ncfactor(\ncpartfrac(\nF9   polynomials\nproot(\npcoeff(\nquo(\nrem(\ngcd(\negcd(\nresultant(\nF:   lin. alg.\nmatrix(\ndet(\nmatpow(\nranm(\nrref(\ntran(\negvl(\negv(\nF;  misc\n_\nperiodic_table\n!\nrand()\nrandint(\nbinomial(\n and \n or \nF>   draw\ndraw_pixel(\ndraw_line(\ndraw_rectangle(\ndraw_polygon(\ndraw_circle(\ndraw_string(\nget_pixel(\nclearscreen();\nF?   colors\nred\ngreen\nblue\nmagenta\ncyan\nyellow\nwhite\nfilled\nF<   lists\nmakelist(\nrange(\nseq(\nlen(\nappend(\nranv(\nsort(\napply(\n\nF=   program\n:\n&\n#\nhex(\nbin(\nf(x):=\ndebug(\npython(\nF@ mat\n[A]\n[B]\n[C]\n[D]\n[E]\n[F]\n[G]\n[H]";
-#elif defined WITH_PLOT || defined FLOWCE_STEPS || defined FLOWCE_KHICAS // (DeltaCE: F3's plots, its graph screen's)
-
-#ifdef FRANCAIS
-  constexpr const char conf_standard[] = "F1 algebre\nsimplify(\nfactor(\npartfrac(\ntcollect(\ntexpand(\nsum(\noo\nproduct(\nF2  calcul\n'\ndiff(\nintegrate(\nlimit(\ntabvar(\nseries(\nsolve(\ndesolve(\n=\nF3   graphes  \nplot(\nplotparam(\nplotpolar(\nplotfield(\nplotode(\nF5 menu\nreserved\nF6  arithm. \nirem(\n mod \nifactor(\ngcd(\nisprime(\nnextprime(\npowmod(\niegcd(\nF7   reels\nexact(\napprox(\nfloor(\nceil(\nround(\nsign(\nmax(\nmin(\nF8 complexes\nabs(\narg(\nre(\nim(\nconj(\ncsolve(\ncfactor(\ncpartfrac(\nF9   polynomes\nproot(\npcoeff(\nquo(\nrem(\ngcd(\negcd(\nresultant(\nF:   alg. lin.\nmatrix(\ndet(\nmatpow(\nranm(\nrref(\ntran(\negvl(\negv(\nF;  misc\n()/()\n_\n!\nrand()\nrandint(\nbinomial(\n and \n or \nF>   units\n=>\nF?   colors\nred\ngreen\nblue\nmagenta\ncyan\nyellow\nwhite\nfilled\nF<   lists\nmakelist(\nrange(\nseq(\nlen(\nappend(\nranv(\nsort(\napply(\n\nF=   program\n:\n&\n#\nhex(\nbin(\nf(x):=\ndebug(\npython(\nF@ mat\n[A]\n[B]\n[C]\n[D]\n[E]\n[F]\n[G]\n[H]";
-#else
   constexpr const char conf_standard[] = "F1 algebra\nsimplify(\nfactor(\npartfrac(\ntcollect(\ntexpand(\nsum(\noo\nproduct(\nF2 calculus\n'\ndiff(\nintegrate(\nlimit(\nseries(\nsolve(\ndesolve(\n=\nF3  plot  \nplot(\nplotparam(\nplotpolar(\nplotfield(\nplotode(\nF5 menu\nreserved\nF6  arithm. \n mod \nirem(\nifactor(\ngcd(\nisprime(\nnextprime(\npowmod(\niegcd(\nF7   reals\nexact(\napprox(\nfloor(\nceil(\nround(\nsign(\nmax(\nmin(\nF8 complexes\nabs(\narg(\nre(\nim(\nconj(\ncsolve(\ncfactor(\ncpartfrac(\nF9   polynomials\nproot(\npcoeff(\nquo(\nrem(\ngcd(\negcd(\nresultant(\nF:   lin. alg.\nmatrix(\ndet(\nmatpow(\nranm(\nrref(\ntran(\negvl(\negv(\nF;  misc\n()/()\n_\n!\nrand()\nrandint(\nbinomial(\n and \n or \nF>   units\n=>\nF?   colors\nred\ngreen\nblue\nmagenta\ncyan\nyellow\nwhite\nfilled\nF<   lists\nmakelist(\nrange(\nseq(\nlen(\nappend(\nranv(\nsort(\napply(\n\nF=   program\n:\n&\n#\nhex(\nbin(\nf(x):=\ndebug(\npython(\nF@ mat\n[A]\n[B]\n[C]\n[D]\n[E]\n[F]\n[G]\n[H]";
-#endif
-
-#else // WITH_PLOT
-
-#ifdef FRANCAIS
-  constexpr const char conf_standard[] = "F1 save,quit\nreserved\nF2 algebre\nsimplify(\nfactor(\npartfrac(\ntcollect(\ntexpand(\nsum(\noo\nproduct(\nF4 calcul\n'\ndiff(\nintegrate(\nlimit(\nseries(\nsolve(\ndesolve(\n=\nF5 menu\nreserved\nF6  arithm. \nirem(\n mod \nifactor(\ngcd(\nisprime(\nnextprime(\npowmod(\niegcd(\nF7   reels\nexact(\napprox(\nfloor(\nceil(\nround(\nsign(\nmax(\nmin(\nF8 complexes\nabs(\narg(\nre(\nim(\nconj(\ncsolve(\ncfactor(\ncpartfrac(\nF9   polynomes\nproot(\npcoeff(\nquo(\nrem(\ngcd(\negcd(\nresultant(\nF:   alg. lin.\nmatrix(\ndet(\nmatpow(\nranm(\nrref(\ntran(\negvl(\negv(\nF;  misc\n()/()\n_\n!\nrand()\nrandint(\nbinomial(\n and \n or \nF>   units\n=>\nF?   colors\nred\ngreen\nblue\nmagenta\ncyan\nyellow\nwhite\nfilled\nF<   lists\nmakelist(\nrange(\nseq(\nlen(\nappend(\nranv(\nsort(\napply(\n\nF=   program\n:\n&\n#\nhex(\nbin(\nf(x):=\ndebug(\npython(\nF@ mat\n[A]\n[B]\n[C]\n[D]\n[E]\n[F]\n[G]\n[H]";
-#else
-  constexpr const char conf_standard[] = "F1 save,quit\nreserved\nF2 algebra\nsimplify(\nfactor(\npartfrac(\ntcollect(\ntexpand(\nsum(\noo\nproduct(\nF4 calculus\n'\ndiff(\nintegrate(\nlimit(\nseries(\nsolve(\ndesolve(\n=\nF5 menu\nreserved\nF6  arithm. \n mod \nirem(\nifactor(\ngcd(\nisprime(\nnextprime(\npowmod(\niegcd(\nF7   reals\nexact(\napprox(\nfloor(\nceil(\nround(\nsign(\nmax(\nmin(\nF8 complexes\nabs(\narg(\nre(\nim(\nconj(\ncsolve(\ncfactor(\ncpartfrac(\nF9   polynomials\nproot(\npcoeff(\nquo(\nrem(\ngcd(\negcd(\nresultant(\nF:   lin. alg.\nmatrix(\ndet(\nmatpow(\nranm(\nrref(\ntran(\negvl(\negv(\nF;  misc\n()/()\n_\n!\nrand()\nrandint(\nbinomial(\n and \n or \nF>   units\n=>\nF?   colors\nred\ngreen\nblue\nmagenta\ncyan\nyellow\nwhite\nfilled\nF<   lists\nmakelist(\nrange(\nseq(\nlen(\nappend(\nranv(\nsort(\napply(\n\nF=   program\n:\n&\n#\nhex(\nbin(\nf(x):=\ndebug(\npython(\nF@ mat\n[A]\n[B]\n[C]\n[D]\n[E]\n[F]\n[G]\n[H]";
-#endif
-
-#endif
 
 // constexpr const char conf_standard[] = "F1 arit\ngcd(\nlcm(\niegcd(\npowmod(\nisprime(\nnextprime(\nifactor(\nfrom arit import *\nF2 math\nfloor(\nceil(\nround(\nmin(\nmax(\nabs(\ndef f(x): return \nfrom math import *\nF3 char\nchar table\n:\n;\n_\n<\n>\n%\nimport \nF4 menu\nreserved\nF5 A<>a\nreserved\nF6 none\nF7 arit\ngcd(\nlcm(\niegcd(\npowmod(\nisprime(\nnextprime(\nifactor(\nfrom arit import *\nF8 math\nfloor(\nceil(\nround(\nmin(\nmax(\nabs(\ndef f(x): return \nfrom math import *\nF9 cmath\n.real\n.imag\nphase(\nfrom cmath import *;i=1j\nrandint(\nrandom()\nchoice(\nfrom random import *\nF: plot\naxis(\nplot(\ntext(\narrow(\nscatter(\nboxplot(\nshow()\nfrom matplotl import *\nF; draw\nclear_screen();\ndraw_pixel(\ndraw_line(\ndraw_rectangle(\ndraw_arc(\ndraw_circle(\ndraw_string(\nfrom graphic import *\nF< logo\nforward(\nbackward(\nleft(\nright(\npencolor(\ncircle(\nreset()\nfrom turtle import *\nF= numpy\narray(\nreshape(\narange(\nlinspace(\nsolve(\neig(\ninv(\nfrom numpy import *;i=1j\nF> linalg\nmatrix(\nadd(\nsub(\nmul(\ninv(\nrref(\ntranspose(\nfrom linalg import *\nF? char\nchar table\n:\n;\n_\n<\n>\n%\nimport \nF@ fill\ndraw_filled_rectangle\ndraw_filled_circle(\ndraw_filled_polygon(\ndraw_filled_arc\nfrom graphic import *\nFA color\nred\nblue\nmagenta\ncyan\ngreen\nyellow\nwhite\nblack\nFB prog\nprint(\ninput(\nhex(\nbin(\ngetkey()\nsleep()\nmonotonic()\nfrom ion import *\nFC list\nlist(\nrange(\nlen(\nappend(\nzip(\nsorted(\nmap(\nreversed(\n";
-
 
 // Loads the FMenus' data into memory, from a cfg file
 void update_fmenu(const Char * cfg){
@@ -4153,22 +3252,7 @@ void update_fmenu(const Char * cfg){
 
 #ifndef FX
 
-#ifndef CURSOR
 static int cur_print_x=0,cur_print_y=0,vfontsize=15,hfontsize=8;
-#endif
-
-void locate(int x,int y){
-#ifdef CURSOR
-  return locate_OS(x,y);
-#else
-  cur_print_x=(x-1)*hfontsize;
-  cur_print_y=(y-1)*vfontsize;
-#endif
-}
-
-void Cursor_SetPosition(int x,int y){
-  return locate(x+1,y+1);
-}
 
 void print(int &X,int&Y,const char * buf,int color,bool revert,bool fake,bool minimini){
   if(minimini)
@@ -4176,204 +3260,6 @@ void print(int &X,int&Y,const char * buf,int color,bool revert,bool fake,bool mi
   else
     X=os_draw_string_medium(X,Y+1,color,revert?COLOR_SELECTED:COLOR_WHITE,buf,fake);
 }
-
-void PrintRev(const Char * s,int color=TEXT_COLOR_BLACK){
-#ifdef CURSOR
-  Print_OS((Char *)s,TEXT_MODE_INVERT,0);
-#else
-  print(cur_print_x,cur_print_y,(const char *)s,color,true/* revert*/,false,false);
-#endif
-}
-
-  bool tooltip(int x,int y,int pos,const char * editline){
-    char cmdline[strlen(editline)+1];
-    strcpy(cmdline,editline);
-    cmdline[pos]=0;
-    int l=strlen(cmdline);
-    char buf[l+1];
-    strcpy(buf,cmdline);
-    const bool openpar=l && buf[l-1]=='(';
-    if (openpar){
-      buf[l-1]=0;
-      --l;
-    }
-    for (;l>0;--l){
-      if (!isalphanum(buf[l-1]) && buf[l-1]!='_')
-	break;
-    }
-    // cmdname in buf+l
-    const char * cmdname=buf+l,*cmdnameorig=cmdname;
-    const int l1=strlen(cmdname);
-    if (l1<2)
-      return false;
-    const char *examples=nullptr;
-    if (l1>0
-#if 1 //def BW
-        && 0
-#else
-        && has_static_help(cmdname,lang | 0x100,howto,syntax,related,examples)
-#endif
-        && examples){
-      const char * howto=nullptr;
-      const char *related=nullptr;
-      // display tooltip
-      if (x<0)
-	x=os_draw_string(0,y,_BLACK,1234,editline,true); // fake print -> x position // replaced cmdline by editline so that tooltip is at end
-      x+=2;
-      y+=4;
-      drawRectangle(x,y,6,10,65529);
-      draw_line(x,y,x+6,y,SDK_BLACK);
-      draw_line(x,y,x+3,y+3,SDK_BLACK);
-      draw_line(x+6,y,x+3,y+3,SDK_BLACK);
-      y-=4;
-      x+=7;
-      int bg=65529; // background
-      x=os_draw_string_small(x,y,_BLACK,bg,": ",false);
-      if (howto && strlen(howto)){
-	os_draw_string_small(x,y,_BLACK,bg,
-			     howto,
-			     false);
-	y+=11;
-      }
-      string toolt;
-      if (related && strlen(related)){
-        const char *syntax=nullptr;
-        toolt += cmdname;
-	toolt += '(';
-	if (syntax && strlen(syntax))
-	  toolt += syntax;
-	else
-	  toolt += "arg";
-	toolt += ')';
-	toolt += ' ';
-	if (related)
-	  toolt += related;
-      }
-      else
-	toolt+=examples;
-      os_draw_string_small(x,y,_BLACK,bg,toolt.c_str(),false);
-      return true;
-    }
-    return false;
-  }
-
-  int print_color(int print_x,int print_y,const char *s,int color,bool invert,bool minimini){
-    constexpr const int python=4;
-    const char * src=s;
-    // char * singleword=(char *) malloc(256); if (!singleword) return print_x;
-    char singleword[256];
-    bool linecomment=false;
-    int couleur=color;
-    while (*src && print_y<LCD_WIDTH_PX){
-      singleword[0]=0;
-      const char * oldsrc=src;
-      if ( (python && *src=='#') ||
-	   (!python && *src=='/' && *(src+1)=='/')){
-	linecomment=true;
-	couleur=4;
-      }
-      //dbg_printf("print_color loop1 %s\n",src);
-      if (linecomment){
-	src = (char*)toksplit((Char*)src, ' ', (Char*)singleword, minimini?50:35); //break into words; next word
-        //dbg_printf("print_color comment %s single=%s\n",src,singleword);
-      }
-      else { // skip string (only with delimiters " ")
-	if (*src=='"'){
-	  for (++src;*src;++src){
-	    if (*src=='"' && *(src-1)!='\\')
-	      break;
-	  }
-	  if (*src=='"')
-	    ++src;
-	  const int i=src-oldsrc;
-	  strncpy(singleword,oldsrc,i);
-	  singleword[i]=0;
-          //dbg_printf("print_color loop1a %s single=%s\n",src,singleword);
-	}
-	else {
-	  size_t i=0;
-	  for (;*src==' ';++src){ // skip initial whitespaces
-	    ++i;
-	  }
-	  if (i==0){
-	    if (isalpha(*src)){ // skip keyword
-	      for (;isalphanum(*src) || *src=='_';++src){
-		++i;
-	      }
-	    }
-	    // go to next space or alphabetic char
-	    for (;*src;++i,++src){
-	      if (*src==' ' || (i && *src>=' ' && *src<='/') || (python && *src=='#') || (!python && *src=='/' && *(src+1)=='/')|| *src=='"' || isalpha(*src))
-		break;
-	    }
-	  }
-	  strncpy(singleword,oldsrc,i);
-	  singleword[i]=0;
-          //dbg_printf("print_color loop2a %i %s single=%s\n",i,src,singleword);
-	  if (i==0){
-            //dbg_printf("print_color loop2b %i %s\n",i,src);
-            print(print_x,print_y,src,color,invert,/*fake*/false,minimini);
-            //dbg_printf("print_color loop2c %i %s\n",i,src);
-	    return print_x; // FIXME KEY_CTRL_F2;
-	  }
-	} // end normal case
-      } // end else linecomment case
-      couleur=linecomment?5:find_color(singleword);
-      //dbg_printf("print_color loop3 singleworld=%s couleur=%i\n",couleur);
-      if (couleur==1) couleur=COLOR_BLUE;
-      if (couleur==2) couleur=49432; //was COLOR_YELLOWDARK;
-      if (couleur==3) couleur=51712;//33024;
-      if (couleur==4) couleur=COLOR_MAGENTA;
-      if (couleur==5) couleur=COLOR_GREEN;
-      if (linecomment || singleword[0]=='"'){
-        //dbg_printf("print_color loop4 couleur=%i\n",couleur);
-	print(print_x,print_y,singleword,couleur,invert,/*fake*/false,minimini);
-      }
-      else { // print two parts, commandname in color and remain in black
-	char * ptr=singleword;
-	if (isalpha(*ptr)){
-	  while (isalphanum(*ptr) || *ptr=='_')
-	    ++ptr;
-	}
-	const char ch=*ptr;
-	*ptr=0;
-        //dbg_printf("print_color loop5 couleur=%i\n",couleur);
-        print(print_x,print_y,singleword,couleur,invert,/*fake*/false,minimini);
-	*ptr=ch;
-        //dbg_printf("print_color loop6 couleur=%i\n",couleur);
-	print(print_x,print_y,ptr,COLOR_BLACK,invert,/*fake*/false,minimini);
-      }
-      // ?add a space removed from token
-      if( linecomment?*src:*src==' ' ){
-	if (*src==' ')
-	  ++src;
-        //dbg_printf("print_color loop7\n");
-	print(print_x,print_y," ",COLOR_BLACK,invert,false,minimini);
-      }
-    }
-    //dbg_printf("print_color return\n");
-    return print_x;
-  }
-
-  void print_color(const char *s,int color,bool invert,bool minimini){
-    cur_print_x=print_color(cur_print_x,cur_print_y,s,color,invert,minimini);
-  }
-
-void Print(const Char * s,int color,bool colorsyntax){
-#ifdef CURSOR
-  Print_OS((Char *)s,TEXT_MODE_NORMAL,0);
-#else
-  if (//1 ||
-    !colorsyntax ||
-    (strlen((const char *)s)==1 && (s[0]=='>' || s[0]=='<'))
-  ) {
-    print(cur_print_x,cur_print_y,(const char *)s,color,false,false,false);
-  } else {
-    print_color((const char *)s,color,false,false);
-  }
-#endif
-}
-
 
 // a line that belongs to a result drawn in 2D: its first line and LINE_TYPE_CONT rows
 static bool console_in_block(int l){
@@ -4384,55 +3270,33 @@ static bool console_in_block(int l){
   return Line[l].type==LINE_TYPE_INPUT && Line[l].readonly && !console_python_mode(); // inputs: 2D
 }
 
-// rows a 2D input takes in the console
-static int console_rows_of(const mi_layout & L){
-  int k=(L.asc+L.desc+1+vfontsize-1)/vfontsize; // 1 px margin: a plain line takes one row
-  return k<1?1:(k>LINE_DISP_MAX-2?LINE_DISP_MAX-2:k);
-}
 // The edit box has at least 3 rows (NumWorks-like input field, the expression vertically
 // centered): fractions, powers, roots, integrals with bounds fit, so typing them does not
 // change its height. A height change redraws the whole history, which is slow enough to lose
 // keys typed meanwhile (os_GetCSC keeps no key typed during a redraw).
 static const int INPUT2D_MIN_ROWS=3;
-static int console_edit_rows(const mi_layout & L){
-  const int k=console_rows_of(L);
-  return k<INPUT2D_MIN_ROWS?INPUT2D_MIN_ROWS:k;
-}
 
 static bool console_input2d(){
-#ifdef FLOWCE_KHICAS
-  if (focus_line1d()) return false; // (2D history off: KhiCAS's command line, keys as typed)
-#endif
   return Edit_Line && Current_Line==Last_Line && !Line[Last_Line].readonly && !console_python_mode();
 }
 // for focus.cc: label of F-key k (0-4) in layer 0 (plain), 1 (2nd) or 2 (alpha), unpadded
 const char * console_fkey_label(int layer,int k){
   char * const t[15]={menu_f1,menu_f2,menu_f3,menu_f4,menu_f5,menu_f6,menu_f7,menu_f8,menu_f9,menu_f10,
                       menu_f11,menu_f12,menu_f13,menu_f14,menu_f15}; // not static (see LOG: startup hang)
-#ifdef FLOWCE_KHICAS
-  if (layer==0 && k==3) return "chartab"; // (KhiCAS: F4 is the character table)
-#else
   if (layer==0 && k==3) return (Current_Line<Last_Line && Line[Current_Line].type==LINE_TYPE_OUTPUT)?"forms":"chartab";
-#endif
-#ifdef FLOWCE_KHICAS
-  if (layer==0 && k==4 && Current_Line==Last_Line && Edit_Line && Edit_Line[0] && !console_python_mode()) return "eval"; // (KhiCAS's 2D editor: F5 evaluates)
-#endif
-  if (layer==0 && k==4) return lang?"Fichier":"File";
+  if (layer==0 && k==4) return "File";
   return t[(layer<0?0:layer>2?2:layer)*5+(k<0?0:k>4?4:k)];
 }
 // for focus.cc: the edit line is math (not Python); the caret in it (-1: the cursor is in the history)
 bool console_edit2d(){
-#ifdef FLOWCE_KHICAS
-  if (focus_line1d()) return false;
-#endif
   return Edit_Line && !console_python_mode();
 }
 int console_caret(){ return Edit_Line && Current_Line==Last_Line && !Line[Last_Line].readonly ? Current_Col : -1; }
 // metrics of the edit line as drawn: the caret moves in 2D on the drawn geometry
-static const mi_metrics & edit_metrics(){ return focus_on ? focus_metrics() : mi_device_metrics; }
+static const mi_metrics & edit_metrics(){ return focus_metrics(); }
 
 static void console_set_caret(int p){
-  if (focus_on && Edit_Line){ // ans() is one piece (drawn Ans, its () hidden): the caret steps
+  if (Edit_Line){ // ans() is one piece (drawn Ans, its () hidden): the caret steps
     const char * s=(const char *)Edit_Line; // over it, in the direction it moves
     for (const char * q=strstr(s,"ans()");q;q=strstr(q+5,"ans()"))
       if (p>q-s && p<q-s+5){ // to its start only from just after it
@@ -4445,298 +3309,15 @@ static void console_set_caret(int p){
   Cursor.x=p-sc;
 }
 
-// the edit line in 2D on rows i.. (input2d_rows of them), left-aligned, caret kept visible
-static void console_draw_input2d(int i){
-  mi_layout L;
-  const char * s=(const char *)Edit_Line;
-  mi_build(s,strlen(s),Current_Col,mi_device_metrics,L);
-  const int top=STATUS_AREA_PX+i*vfontsize,height=input2d_rows*vfontsize;
-  drawRectangle(0,top,LCD_WIDTH_PX,height,_WHITE);
-  int bx=4;
-  if (L.cx+bx>LCD_WIDTH_PX-8)
-    bx=LCD_WIDTH_PX-8-L.cx; // horizontal scroll to the caret
-  const int by=top+(height-(L.asc+L.desc))/2+L.asc; // vertically centered in the box
-  mi_draw(L,s,bx,by,0,top+1,LCD_WIDTH_PX,top+height,true);
-  if (i>0) // a light line between the history and the input
-    draw_line(0,top,LCD_WIDTH_PX-1,top,0xC618);
-}
-
 void console_displine(int i,int redraw_mode){
-  if (focus_on){ // the Focus interface redraws the history as a whole (selection, scroll)
-    if (i==Cursor.y)
-      focus_disp(0);
-    return;
-  }
-  if (i==Cursor.y && console_input2d()){
-    console_draw_input2d(i);
-    return;
-  }
-#ifdef WITH_EQW
-  const int l=i+Start_Line;
-  if (console_in_block(l)){ // a 2D result: drawn once, from its first visible row
-    int head=l;
-    while (head>0 && Line[head].type==LINE_TYPE_CONT)
-      --head;
-    if (Line[head].type==LINE_TYPE_CONT || head!=l || (redraw_mode==0 && Current_Line!=head)){
-      // orphan rows (first line scrolled out of the history), rows drawn with their head, a
-      // block whose first row is scrolled off the top (left blank rather than sliced), or a
-      // minimal redraw (typing) that leaves the history as it is
-      if (head<Start_Line && (redraw_mode & 1)==0) // rows of a block cut at the top: blank
-        drawRectangle(0,STATUS_AREA_PX+i*vfontsize,LCD_WIDTH_PX,vfontsize,_WHITE);
-      return;
-    }
-    int k=1;
-    while (head+k<=Last_Line && Line[head+k].type==LINE_TYPE_CONT)
-      ++k;
-    const int top=STATUS_AREA_PX+(i-(l-head))*vfontsize,height=k*vfontsize,ymax=STATUS_AREA_PX+LINE_DISP_MAX*vfontsize;
-    const int ymin=top<STATUS_AREA_PX?STATUS_AREA_PX:top;
-    drawRectangle(0,ymin,LCD_WIDTH_PX,(top+height<ymax?top+height:ymax)-ymin,_WHITE);
-    bool drawn=false;
-    if (top+height<=ymax && Line[head].type==LINE_TYPE_INPUT){ // an input, as it was typed in 2D
-      mi_layout L;
-      const char * s=(const char *)Line[head].str;
-      mi_build(s,strlen(s),-1,mi_device_metrics,L);
-      if (L.asc+L.desc+1<=height && L.width<=LCD_WIDTH_PX-4){
-        mi_draw(L,s,2,top+1+L.asc,0,ymin,LCD_WIDTH_PX,top+height,false);
-        drawn=true;
-      }
-      else if (top>=STATUS_AREA_PX){ // too big for its rows (older session): the text
-        locate(1,i+1);
-        Print(Line[head].str,TEXT_COLOR_BLACK,true);
-        drawn=true;
-      }
-    }
-    if (!drawn && (top+height>ymax || Line[head].type==LINE_TYPE_INPUT || !console_draw2d((const char *)Line[head].str,top,height,ymin))){
-      if (top>=STATUS_AREA_PX){ // cut at the bottom: the text in the first row
-        locate(COL_DISP_MAX-Line[head].disp_len+1,i+1);
-        Print(Line[head].str,TEXT_COLOR_BLACK,false);
-      }
-    }
-    if (Current_Line==head){ // selected: a frame
-      const int y1=top+height-1<ymax?top+height-1:ymax-1;
-      if (top>=STATUS_AREA_PX)
-        draw_line(0,top,LCD_WIDTH_PX-1,top,COLOR_BLUE);
-      draw_line(0,y1,LCD_WIDTH_PX-1,y1,COLOR_BLUE);
-      draw_line(0,ymin,0,y1,COLOR_BLUE);
-      draw_line(LCD_WIDTH_PX-1,ymin,LCD_WIDTH_PX-1,y1,COLOR_BLUE);
-    }
-    return;
-  }
-#endif
-  int print_y=i*vfontsize;
-  //dbg_printf("ConsoleDisp loop i=%i\n",i);
-  const line & curline=Line[i+Start_Line];
-  const bool colorsyntax=curline.type == LINE_TYPE_INPUT;
-  if (i == Cursor.y){
-    //dbg_printf("ConsoleDisp loop i=Cursor.y %i\n",i);
-    // cursor line
-    if ((redraw_mode & 1)==0)
-      drawRectangle(0,i*vfontsize+STATUS_AREA_PX,LCD_WIDTH_PX,vfontsize,_WHITE);
-    if (curline.type == LINE_TYPE_INPUT || (curline.type == LINE_TYPE_OUTPUT && curline.disp_len >= COL_DISP_MAX)){
-      locate(1, i + 1);
-      if (curline.readonly){
-        PrintRev(curline.str + curline.start_col);
-      }
-      else
-        Print(curline.str+curline.start_col+(Cursor.x>COL_DISP_MAX-1?1:0),TEXT_COLOR_BLACK,colorsyntax);
-    }
-    else {
-      locate(COL_DISP_MAX - curline.disp_len + 1, i + 1);
-      if (curline.readonly){
-#ifdef CURSOR
-        Cursor_SetFlashOff();
-#endif
-        PrintRev(curline.str);
-      }
-      else
-        Print(curline.str,TEXT_COLOR_BLACK,colorsyntax);
-    }
-    //dbg_printf("ConsoleDisp loop1 i=Cursor.y %i\n",i);
-
-    if (curline.disp_len - curline.start_col > COL_DISP_MAX-1){
-      // draw arrow indicating there is more
-      cur_print_x=LCD_WIDTH_PX-hfontsize;
-      if (curline.readonly){
-        if(curline.disp_len - curline.start_col != COL_DISP_MAX) {
-          PrintRev((Char *)">",COLOR_MAGENTA);
-        }
-      } // if cur.readonly
-      else if (Cursor.x < COL_DISP_MAX-1){
-        Print((Char *)">",COLOR_MAGENTA,colorsyntax);
-      }
-    }
-    //dbg_printf("ConsoleDisp loop2 i=Cursor.y %i\n",i);
-
-    if (curline.start_col > 0){
-      locate(1, i + 1);
-      if (curline.readonly){
-#ifdef CURSOR
-        Cursor_SetFlashOff();
-#endif
-        PrintRev((Char *)"<",COLOR_MAGENTA);
-      }
-      else {
-        Print((Char *)"<",COLOR_MAGENTA,colorsyntax);
-      }
-    }
-    //dbg_printf("ConsoleDisp loop3 i=Cursor.y %i\n",i);
-
-    if (!curline.readonly){
-      const int fakestart=curline.start_col+(Cursor.x > COL_DISP_MAX-1?1:0);
-      int fakex,fakey=Cursor.y*vfontsize;
-      string fakes;
-      // parenthese match
-      const char * str=(const char *) curline.str;
-      int pos=Cursor.x+fakestart,pos2;
-      const int l=strlen(str);
-      char ch=0;
-      if (pos<l)
-        ch=str[pos];
-      int matchdirection=0;
-      if (ch=='(' || ch=='[' || ch=='{')
-        matchdirection=1;
-      if (ch=='}' || ch==']' || ch==')')
-        matchdirection=-1;
-      if (!matchdirection && pos){
-        --pos;
-        ch=str[pos];
-        if (ch=='(' || ch=='[' || ch=='{')
-          matchdirection=1;
-        if (ch=='}' || ch==']' || ch==')')
-          matchdirection=-1;
-      }
-      if (matchdirection){
-        int paren=0;
-        int crochet=0;
-        int accolade=0;
-        constexpr const bool minimini=false;
-        char buf[2]={0,0};
-        bool ok=true;
-        for (pos2=pos;ok && (pos2>=0 && pos2<l);pos2+=matchdirection){
-          ch=str[pos2];
-          if (ch=='(') ++paren;
-          if (ch==')') --paren;
-          if (ch=='[') ++crochet;
-          if (ch==']') --crochet;
-          if (ch=='{') ++accolade;
-          if (ch=='}') --accolade;
-          if (matchdirection>0 && (paren<0 || crochet<0 || accolade<0) )
-            ok=false;
-          if (matchdirection<0 && (paren>0 || crochet>0 || accolade>0) )
-            ok=false;
-          if (paren==0 && crochet==0 && accolade==0)
-            break;
-        }
-        ok = paren==0 && crochet==0 && accolade==0;
-        if (pos>=fakestart){
-          fakex=0;
-          buf[0]=str[pos];
-          fakes=string((const char *)curline.str).substr(fakestart,pos-fakestart);
-          print(fakex,fakey,fakes.c_str(),TEXT_COLOR_BLACK,false,true/* fake*/,minimini); // fake print
-          print(fakex,fakey,buf,ok?COLOR_GREEN:COLOR_RED,true/* revert*/,false,minimini);
-        }
-        if (ok){
-          fakex=0;
-          if (pos2>fakestart){
-            fakes=string((const char *)curline.str).substr(fakestart,pos2-fakestart);
-            print(fakex,fakey,fakes.c_str(),TEXT_COLOR_BLACK,false,true/* fake*/,false); // fake print
-            buf[0]=str[pos2];
-            print(fakex,fakey,buf,COLOR_GREEN,true/* revert*/,false,minimini);
-          }
-        } // end if ok
-      } // end if matchdirection
-      //dbg_printf("ConsoleDisp loop4 i=Cursor.y %i\n",i);
-      //locate(Cursor.x+1,Cursor.y+1);
-      //DefineStatusMessage((giac::print_DOUBLE_(Cursor.y,6)+","+giac::print_DOUBLE_(print_y,6)).c_str(),1,0,0);
-      //DisplayStatusArea();
-      fakes=string((const char *)curline.str).substr(fakestart,Cursor.x);
-      fakex=0;fakey=Cursor.y*vfontsize;
-      print(fakex,fakey,fakes.c_str(),TEXT_COLOR_BLACK,false,true/* fake*/,false);
-      drawRectangle(fakex,STATUS_AREA_PX+fakey,2,vfontsize,COLOR_BLACK);
-      //drawRectangle(Cursor.x*hfontsize,24+Cursor.y*vfontsize,2,vfontsize,COLOR_BLACK);
-    }
-  } // end cursor line
-  else {
-    //dbg_printf("ConsoleDisp loop i!=Cursor.y %i\n",i);
-    if (redraw_mode==0)
-      return;
-    else
-      if ((redraw_mode & 1)==0)
-        drawRectangle(0,i*vfontsize+STATUS_AREA_PX,LCD_WIDTH_PX,vfontsize,_WHITE);
-    const bool bigoutput = curline.type==LINE_TYPE_OUTPUT && curline.disp_len>=COL_DISP_MAX-3;
-    locate(bigoutput?3:1,i+1);
-    if (curline.type==LINE_TYPE_INPUT || bigoutput){
-      //dbg_printf("ConsoleDisp loop1 i!=Cursor.y %i\n",i);
-      Print(curline.str + curline.start_col,TEXT_COLOR_BLACK,colorsyntax);
-    }
-    else {
-#ifdef CURSOR
-      locate(COL_DISP_MAX - Line[i + Start_Line].disp_len + 1, i + 1);
-#else
-      //dbg_printf("ConsoleDisp loopa i!=Cursor.y %i\n",i);
-      print(cur_print_x,print_y,(const char *)curline.str,TEXT_COLOR_BLACK,false,true/*fake*/,false);
-      //dbg_printf("ConsoleDisp loopb i!=Cursor.y %i\n",i);
-      cur_print_x=LCD_WIDTH_PX-cur_print_x;
-#endif
-      //dbg_printf("ConsoleDisp loopc i!=Cursor.y %i\n",i);
-      Print(curline.str,TEXT_COLOR_BLACK,colorsyntax);
-    }
-    //dbg_printf("ConsoleDisp loop2 i!=Cursor.y %i\n",i);
-    if (curline.disp_len - curline.start_col > COL_DISP_MAX){
-#ifdef CURSOR
-      locate(COL_DISP_MAX, i + 1);
-#else
-      cur_print_x=LCD_WIDTH_PX-hfontsize;
-#endif
-      Print((Char *)">",COLOR_BLUE,colorsyntax);
-    }
-    //dbg_printf("ConsoleDisp loop3 i!=Cursor.y %i\n",i);
-    if (curline.start_col > 0){
-#ifdef CURSOR
-      locate(1, i + 1);
-#else
-      cur_print_x=0;
-#endif
-      Print((Char *)">",COLOR_BLUE,colorsyntax);
-    }
-    //dbg_printf("ConsoleDisp loop4 i!=Cursor.y %i\n",i);
-  } // end non cursor line
+  // the Focus interface redraws the history as a whole (selection, scroll)
+  if (i==Cursor.y)
+    focus_disp(0);
 }
 
 // redraw_mode bit0=1 means redraw all
 int Console_Disp(int redraw_mode){
-  if (focus_on){
-    focus_disp(redraw_mode);
-    return CONSOLE_SUCCEEDED;
-  }
-  if (console_input2d()){
-    mi_layout L;
-    const char * s=(const char *)Edit_Line;
-    mi_build(s,strlen(s),-1,mi_device_metrics,L);
-    const int k=console_edit_rows(L);
-    const int start=Last_Line-(LINE_DISP_MAX-k)>0?Last_Line-(LINE_DISP_MAX-k):0;
-    if (k!=input2d_rows || start!=Start_Line){ // the input grew or shrank: scroll the history
-      input2d_rows=k;
-      Start_Line=start;
-      Cursor.y=Last_Line-Start_Line;
-      if (!(redraw_mode & 1)){
-        // every row redraws itself (no full clear: it would erase the F-key bar, and redrawing
-        // that is slow enough to lose the next key), then the rows below the input are cleared
-        redraw_mode=2;
-        const int below=Cursor.y+k;
-        if (below<LINE_DISP_MAX)
-          drawRectangle(0,STATUS_AREA_PX+below*vfontsize,LCD_WIDTH_PX,(LINE_DISP_MAX-below)*vfontsize,_WHITE);
-      }
-    }
-  }
-  if (redraw_mode & 1)
-    os_fill_rect(0,STATUS_AREA_PX,LCD_WIDTH_PX,LCD_HEIGHT_PX-STATUS_AREA_PX,SDK_WHITE); // Bdisp_AllClr_VRAM();
-  //dbg_printf("ConsoleDisp\n");
-  //Reading each "line" that will be printed
-  for (int i = 0; (i < LINE_DISP_MAX) && (i + Start_Line <= Last_Line); i++){
-    console_displine(i,redraw_mode);
-  } // end loop on all lines
-
+  focus_disp(redraw_mode);
   return CONSOLE_SUCCEEDED;
 }
 
@@ -4751,7 +3332,6 @@ void Console_FMenu_Init()
   const Char* cfg=original_cfg;
   update_fmenu(cfg);
 }
-
 
 void dConsoleRedraw(){
   Console_Disp(1);

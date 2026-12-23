@@ -38,8 +38,6 @@ typedef struct
 #define GETFILES_SUCCESS 0
 #define GETFILES_MAX_FILES_REACHED 1
 
-int GetFiles(File* files, MenuItem* menuitems, char* basepath, int* count, char* filter);
-void nameFromFilename(char* filename, char* name);
 
 #define FILE_ICON_FOLDER 0
 #define FILE_ICON_G3M 1
@@ -51,16 +49,9 @@ void nameFromFilename(char* filename, char* name);
 #define FILE_ICON_TXT 7
 #define FILE_ICON_CSV 8
 #define FILE_ICON_OTHER 9
-int fileIconFromName(char* name);
 
-int casio_fileBrowser(char* filename, const char* filter, const char* title);
-int fileBrowserSub(char* browserbasepath, char* filename, const char* filter, const char* title);
-void shortenDisplayPath(char* longpath, char* shortpath, int jump=1);
 //void buildIconTable(MenuItemIcon* icontable);
 void save_console_state_smem(const char * filename,bool xwaspy=false);
 bool load_console_state_smem(const char * filename);
-#ifdef WITH_PERIODIC
-int periodic_table(const char * & name,const char * & symbol,char * protons,char * nucleons,char * mass,char * electroneg);
-#endif
 
 #endif

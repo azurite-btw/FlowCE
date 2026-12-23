@@ -13,7 +13,6 @@
 // Fast: each function is compiled to a small program over floats (giac's evalf took 0.4-0.8 s a
 // redraw on the calculator). A frame is about 0.5 s; while a key is held, 0.1 to 0.2 s (every 4th
 // column, lines without anti-aliasing; a view moved by whole pixels reuses the rows it had).
-#if defined FLOWCE_STEPS || defined FLOWCE_KHICAS // (the KhiCAS-like build: its graph screen too)
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
@@ -66,11 +65,7 @@ static gen * EQ_;          // each typed one as F(x, y) = 0 (y-f(x) for a functi
 static float * DAT_;       // (DeltaCE) data points drawn with the curves (focus_stats.cc: the points
 static int DATN_;          // a curve was fitted to): their x, then their y (by x); how many
 static int tpi;            // the point traced (tf == NF: the points)
-#ifdef FLOWCE_TILOOK // (the OS's: Y1 blue, Y2 red, then magenta, orange)
-static const unsigned char COLS[NGRP] = {UC_BLUE, UC_RED, UC_PURPLE, UC_ORANGE};
-#else
 static const unsigned char COLS[NGRP] = {UC_ACC, UC_RED, UC_PURPLE, UC_ORANGE};
-#endif
 static inline unsigned char col(int i) { return COLS[GRP[i] & 3]; }
 
 static NOINL bool emit(prog & p, int op, float c, int fn, int d) {
@@ -227,12 +222,7 @@ static bool coords, grid = true;          // dots' coordinates shown; the grid
 static bool klabels;                      // the key points' coordinates on the graph
 static bool tang, nrm, osc;               // the tangent line, the normal line, the osculating circle at the trace point
 static char feat;                         // the one of them turned on last (1, 2, 3): its equation in the readout
-#ifdef FLOWCE_KHICAS
-static bool showeq;                       // the readout: that equation (X,T,θ,n); off: the slope m and the radius R
-                                          // after x and y (B. Parisse: enough, and less of the graph hidden)
-#else
 static bool showeq = true;                // (FlowCE: the equation first, X,T,θ,n: m and R)
-#endif
 static float area_a, area_b;              // the area under the curve shaded (a < b), else a = b
 static float fan_a, fan_b;                // a polar curve's area shaded: θ from a to b (a < b)
 static char note[64];                     // the readout's own line (a key point, the area, the tangent)
@@ -912,9 +902,6 @@ static float tslope();
 static NOINL void line_text(char * t, const char * w, float m, float b);
 static NOINL bool line16(float x, float y, float m, int * tl);
 static NOINL bool tvel(float & dx, float & dy);
-#ifdef FLOWCE_KHICAS
-static NOINL bool arrow16(float x, float y, float dx, float dy, int * vl);
-#endif
 static NOINL float circle16(float x, float y, bool note);
 enum { NCIR = 96 };
 static int CIR_[2 * (NCIR + 1)], ncir; // the osculating circle's points (1/16 px; ncir: their number, 0: none)
@@ -1252,10 +1239,6 @@ static NOINL void paint(bool fast) {
         strcpy(tnote, w); strcat(tnote, "\x01x="); fmtg(u, x); strcat(tnote, u);
       } else line_text(tnote, w, s, y - s * x);
     }
-#ifdef FLOWCE_KHICAS
-    float dx, dy; // a curve's tangent: also its velocity, a vector as long as the speed (as KhiCAS)
-    if (tg && (KIND_ == 1 || KIND_ == 2) && tvel(dx, dy)) vg = arrow16(x, y, dx, dy, vl);
-#endif
     if (tg) tg = line16(x, y, m, tl);
     if (ng) ng = line16(x, y, mn, nl);
     const float R = og ? circle16(x, y, showeq && f == 3) : NAN;
@@ -1781,23 +1764,6 @@ static NOINL float tslope() {
   tvel(dx, dy);
   return fabsf(dx) <= 1e-6f * (1 + fabsf(dy)) ? NAN : dy / dx;
 }
-#ifdef FLOWCE_KHICAS
-// the vector from (x, y) to (x + dx, y + dy), its head two strokes back from the tip at 25 degrees
-// (1/16 px; far ends kept in range); false: too short to draw (under 3 px)
-static NOINL bool arrow16(float x, float y, float dx, float dy, int * vl) {
-  const float kx = 16 * (UI_W - 1) / (vx1 - vx0), ky = 16 * (GH - 1) / (vy1 - vy0);
-  float p[4] = {(x - vx0) * kx + 8, GT * 16 + (vy1 - y) * ky, (x + dx - vx0) * kx + 8, GT * 16 + (vy1 - y - dy) * ky};
-  const float ux = p[2] - p[0], uy = p[3] - p[1], L = sqrtf(ux * ux + uy * uy);
-  if (!fin(L) || L < 48) return false;
-  const float bx = -ux / L * 112, by = -uy / L * 112, c = 0.9063f, s = 0.4226f; // (the head: 7 px)
-  const float h[4] = {p[2] + bx * c - by * s, p[3] + bx * s + by * c, p[2] + bx * c + by * s, p[3] - bx * s + by * c};
-  for (int k = 0; k < 8; ++k) {
-    const float v = k < 4 ? p[k] : h[k - 4];
-    vl[k] = v < -16000 ? -16000 : v > 32000 ? 32000 : (int)v;
-  }
-  return true;
-}
-#endif
 // the line through (x, y) of slope m (not finite: vertical), cut to the plot (1/16 px): false, it misses it
 static NOINL bool line16(float x, float y, float m, int * tl) {
   if (!fin(m)) {
@@ -1950,14 +1916,7 @@ static NOINL void pmore_menu() {
 static NOINL void more_menu(int & nfun) {
   static const char * const lab[] = {"Tangent line here", "Normal line here", "Osculating circle", "Area under the curve", "Graph f' too", "Analyze f(x)", "Point coordinates", "Grid"};
   const char * hint[8] = {onoff(tang), onoff(nrm), onoff(osc), 0, 0, "the report", onoff(coords), onoff(grid)};
-#ifdef FLOWCE_STEPS
   int c = focus_card_list(4, "more", 0, lab, hint, 8, 0);
-#else // (the KhiCAS-like build has no analysis page: its item is left out)
-  static const char * const lab7[] = {"Tangent line here", "Normal line here", "Osculating circle", "Area under the curve", "Graph f' too", "Point coordinates", "Grid"};
-  const char * hint7[7] = {hint[0], hint[1], hint[2], hint[3], hint[4], hint[6], hint[7]};
-  int c = focus_card_list(4, "more", 0, lab7, hint7, 7, 0);
-  if (c >= 5) ++c;
-#endif
   if (c >= 0 && c <= 2) { feature(c == 0 ? tang : c == 1 ? nrm : osc, c + 1, (vx0 + vx1) / 2); return; } // (drawn at the trace point, the equation in the readout: paint)
   if (c > 2) c -= 2; // (then as before the two)
   if (c == 1) { // from a to b: shaded, its value (giac: exact when it can)
@@ -1980,12 +1939,10 @@ static NOINL void more_menu(int & nfun) {
     lev = 0;
     kpt_clear();
   }
-#ifdef FLOWCE_STEPS
   if (c == 3) { // the analysis' report (its screen), then the graph again
     std::string s = F_[tf].print(contextptr);
     focus_analyze(s.c_str());
   }
-#endif
   if (c == 4) coords = !coords;
   if (c == 5) grid = !grid;
 }
@@ -2356,4 +2313,3 @@ int focus_graph_input(const char * in) {
   giac::ctrl_c = giac::interrupted = false; // (DeltaCE: clear, the key that left, read as a stop: what evaluates next would fail)
   return ok ? 1 : -1;
 }
-#endif

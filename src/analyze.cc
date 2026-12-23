@@ -7,7 +7,6 @@
 // periodic (the families of solutions, all_trig_solutions, listed there), else -2 pi to 2 pi. On a
 // window, a factor mixing x with sin(x), or sin with cos, is solved numerically (numroots: giac took
 // 14 to 100 s on the calculator), its zeros written k pi/12 when they are exactly.
-#if defined FLOWCE_STEPS || defined HOSTGIAC || defined FLOWCE_KHICAS // (the graph's key points)
 #include "analyze.h"
 #include <string.h>
 using namespace giac;
@@ -615,7 +614,6 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     for (unsigned i=0;i<Z.size();++i) if (real(at(f,Z[i].v),y) && mag(y)<=1000*TOL){ item(m,point(Z[i].v,0)); kp(0,Z[i].v,0); }
     rown("x-intercepts",m); m.clear();
   }
-#ifndef FLOWCE_KHICAS // (key points only there: no report)
   // symmetry
   if (!kp_){
     static const double ts[]={0.37,1.29,2.13,0.61,3.7};
@@ -722,7 +720,6 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     if (!k) lone(AN_ROW,"None");
   }
   if (stop()) goto done;
-#endif
   // the first and the second derivative: their sign charts
   for (int o=1;o<=2 && !stop();++o){
     gen d=ev(derive(o==1?f:rat?d1n:d1,x,CTX)), dn=nice(d,false);
@@ -806,4 +803,3 @@ const char * analyze_points(const gen & f,std::vector<an_pt> & pts,gen & per,GIA
   for (unsigned i=0;i<pts.size();++i) pts[i].y=nice(pts[i].y); // (3/4, as the report)
   return r;
 }
-#endif

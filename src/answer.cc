@@ -968,10 +968,6 @@ static __attribute__((noinline)) giac::gen auto_simplify(const giac::gen & g){
     return g;
   if (g.type==_SYMB && g._SYMBptr->sommet==at_program)
     return g;
-#ifdef WITH_PLOT
-  if (xcas::ispnt(g))
-    return g;
-#endif
   if (!simplify_candidate(g))
     return g;
   const gen kf=keep_factored(g);
@@ -1775,7 +1771,6 @@ static __attribute__((noinline)) giac::gen less_terms(giac::gen s,const giac::ge
     s=s-sbs(f,n,k);
   return s;
 }
-#if defined FLOWCE_STEPS || defined HOSTGIAC
 // a power series' closed form by the known patterns (c r^n, c/n, c n, c/n!), factored as the console wrote it;
 // 0 if none (steps.cc: the power series' last line)
 giac::gen steps_power_closed(const giac::gen & f,const giac::gen & n,int a){
@@ -1785,7 +1780,6 @@ giac::gen steps_power_closed(const giac::gen & f,const giac::gen & n,int a){
   const gen fa=_factor(normal(r,contextptr),contextptr);
   return fa.print(contextptr).find("sqrt")==std::string::npos?fa:normal(r,contextptr); // (20x^2/(4x(1+4x^2)^2): 5x/(4x^2+1)^2; x^3/(1-2x^2) not over sqrt(2))
 }
-#endif
 static giac::gen known_sum(const giac::gen & g,std::string & msg){
   using namespace giac;
   if (!isv(g,at_sum,4))
@@ -2127,12 +2121,6 @@ giac::gen numeric_hard_integrals(const giac::gen & g){
   }
   return sym1(&g._SYMBptr->sommet,numeric_hard_integrals(a));
 }
-#ifdef FLOWCE_KHICAS
-// (KhiCAS + Flow) that alone, for an algebraic input (+ - * / powers and roots of numbers and
-// letters, integrals): giac does trig ones exactly (sqrt(1+cos(x)) from 0 to pi: 2*sqrt(2)), and
-// computes the elliptic ones for minutes without an answer
-giac::gen answer_numeric_integrals(const giac::gen & g){ return algebraic(g)?numeric_hard_integrals(g):g; }
-#endif
 
 // An equation typed alone (x^2-4=0, 2x+1=5, sin(x)=1/2) is solved for its only unknown, as an
 // online calculator does; x=5 or f(x)=... never get here (equaltosto stores, the input pre-pass
@@ -2176,7 +2164,6 @@ void set_approx_for(const std::string & s){
   *approx_for=s;
   console_approx_for=approx_for->c_str();
 }
-#if defined FLOWCE_STEPS || defined HOSTGIAC
 // p/q to sig significant digits, exactly by integer division (the calculator's floats keep 7: s_50 of
 // sum((k+1)2^k/3^k) was 8.0, 7.99999983 on paper); "" when too long
 static __attribute__((noinline)) std::string exact_dec(const giac::gen & f,int sig,const giac::context * contextptr){
@@ -2202,7 +2189,6 @@ static __attribute__((noinline)) std::string exact_dec(const giac::gen & f,int s
   buf[k]=0;
   return buf;
 }
-#endif
 void result_approx(const giac::gen & g){
   using namespace giac;
   if (!approx_text)
@@ -2217,9 +2203,7 @@ void result_approx(const giac::gen & g){
     return; // 5+5i: nothing to add
   if (fn_tree(g) && free_name(g)) // (no number: x^3-3x, atan(x))
     return;
-#if defined FLOWCE_STEPS || defined HOSTGIAC
   if (g.type==_FRAC){ *approx_text=exact_dec(g,10,contextptr); if (!approx_text->empty()) return; } // (10 digits, exact, as the TI-84)
-#endif
   const gen a=evf(g);
   if ((a.type!=_DOUBLE_ && a.type!=_CPLX) || (a.type==_CPLX && (is_undef(*a._CPLXptr) || is_undef(*(a._CPLXptr+1)))))
     return; // (DeltaCE: atan(i) in an antiderivative gave "undef-undefi")
@@ -2543,7 +2527,6 @@ static __attribute__((noinline)) void chain_inequalities(std::string & str){
   str=out;
   free(out);
 }
-
 
 // ---- F4's forms: helpers ----
 // a sin, cos or tan below a fraction bar: 1/cos(x), sin(x)/(1+cos(x)), cos(x)^-2. tlin and
@@ -3717,7 +3700,6 @@ static __attribute__((noinline)) giac::gen drop_constants(const giac::gen & g,co
 }
 
 // ---- do_run's steps ----
-#if defined FLOWCE_STEPS || defined HOSTGIAC
 // the menu's applications leave their empty boxes as empty arguments (area(x^2,x+2,,): no
 // bounds): dropped
 static __attribute__((noinline)) void app_empties(char * buf){
@@ -3738,36 +3720,7 @@ static __attribute__((noinline)) void app_empties(char * buf){
       memmove(o,r,strlen(r)+1);
     }
 }
-#endif
 
-#ifdef WITH_UNITS
-// (DeltaCE) X=>_m/_s: convert(X,_m/_s). giac's => converts to one unit name (5_mi=>_km), and
-// stored into the compound one: "Some units could not be converted to MKSA"
-static __attribute__((noinline)) void unit_convert(char * buf,int cap){
-  char * p=0;
-  int depth=0;
-  for (char * q=buf;*q;++q){
-    if (*q=='(' || *q=='[') ++depth;
-    else if (*q==')' || *q==']') --depth;
-    else if (!depth && q[0]=='=' && q[1]=='>') p=q;
-  }
-  if (!p) return;
-  const char * r=p+2;
-  while (*r==' ') ++r;
-  if (*r!='_') return;
-  bool op=false;
-  for (const char * t=r;*t;++t){
-    if (*t=='*' || *t=='/' || *t=='^') op=true;
-    else if (!isalnum((unsigned char)*t) && !strchr("_()-. ",*t)) return; // (a unit's text only)
-  }
-  const int L=p-buf,R=strlen(r);
-  if (!op || L+R+11>cap) return;
-  std::string s("convert(");
-  s.append(buf,L); s+=","; s+=r; s+=")";
-  strcpy(buf,s.c_str());
-}
-#endif
-#if defined FLOWCE_STEPS || defined HOSTGIAC
 // f^(n)(a) for a function the user defined (f(x)=...), as on paper: its n-th derivative at a,
 // subst(diff(f(x),x,n),x=a) (the course's f^(95)(0); giac read it as f to the power 95*0). The
 // editor writes both power keys' powers as f^(n); sin^(2)(x) (no user function) stays a power
@@ -3831,7 +3784,6 @@ void deriv_notation(char * buf,int cap){
     memcpy(e-1,r?",1":",-1",r?2:3);
   }
 }
-#endif
 #if defined FLOWCE_SERIES || defined HOSTGIAC
 extern char ti_seq_names[4]; // (tiinput_glue.cc, steps.cc: the sequences' names)
 // a_n, a_(n+1), a_12 (a subscript after one letter: the (-) key) as a(n), a(n+1), a(12); a line of a
@@ -3978,7 +3930,6 @@ static __attribute__((noinline)) void m3_subs(char * b,int cap){
   }
 }
 #endif
-#if defined FLOWCE_STEPS || defined HOSTGIAC
 static bool sci_in; // (sci_exact) the line's numbers read exactly: the answer in E notation (answer_after)
 // a line of numbers only (digits, ., E notation, + - * / ^ by whole powers, parentheses), one of them
 // in E notation: each number written exactly (5.97E24: (597*10^22), 6.67E-11: (667/10^13), 0.5: (5/10)),
@@ -4049,16 +4000,13 @@ static __attribute__((noinline)) std::string exact_sci(const giac::gen & f,int s
   e10=e;
   return r;
 }
-#endif
 void answer_prepass(char * buf,int cap,bool focus){
   // paper notation and TI implicit multiplication (2sinx -> 2*sin(x), f(x)=... -> f(x):=...)
   // here and not in the console, so that the history keeps what the user typed
-#if defined FLOWCE_STEPS || defined HOSTGIAC
   sci_in=false;
   if (focus) sci_exact(buf,cap); // (5.97E24*7.35E22: worked out exactly, past the floats)
   app_empties(buf);
   if (focus) deriv_notation(buf,cap); // (before the implicit products: f^(95)*(0))
-#endif
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   m3_subs(buf,cap); // (before the subscripts of sequences: proj_v u)
 #endif
@@ -4069,9 +4017,6 @@ void answer_prepass(char * buf,int cap,bool focus){
   if (focus){ // TI and textbooks: log is base 10 (giac's log is ln): log(100) is 2
     ti_log10(buf,cap);
     sum_index_i(buf);
-#ifdef WITH_UNITS
-    unit_convert(buf,cap);
-#endif
   }
 }
 
@@ -4212,7 +4157,6 @@ __attribute__((noinline)) giac::gen limit_simp(const giac::gen & g){ // (one cop
   v[0]=ab?sym1(at_abs,s):s;
   return seq(v,at_limit);
 }
-#if defined FLOWCE_STEPS || defined HOSTGIAC
 giac::gen steps_app(const giac::gen & g,const char ** msg,const giac::context * contextptr); // steps.cc
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
 bool steps_m3_answer(giac::gen & g,const char ** msg,const giac::context * contextptr); // steps.cc (steps_m3.inc)
@@ -4225,7 +4169,6 @@ giac::gen steps_epow(const giac::gen & g,const giac::context * contextptr); // s
 bool steps_seqdef(const giac::gen & g,const giac::context * contextptr); // steps.cc
 giac::gen steps_seqval(const giac::gen & g,const giac::context * contextptr); // steps.cc
 extern const char * steps_divmsg; // steps.cc: why the series diverges (steps_series_answer)
-#endif
 // (DeltaCE) solve(eq,x) with sin, cos or tan of x, in radians: the solutions in [0, 2pi), as
 // textbooks ask (giac gives one period around 0: -2pi/3, 2pi/3; tan(x) = 1 only pi/4). One angle u =
 // m x + c in all of them: giac's solutions (one of each class, the period of u's functions) and
@@ -4324,7 +4267,6 @@ static __attribute__((noinline)) giac::gen trig_interval(const giac::gen & g){
   }
   return out.empty()?g:gen(out,0); // (none in [0, 2pi): sin(x/4) = 1, giac's)
 }
-#if defined FLOWCE_STEPS || defined HOSTGIAC
 // integrate(c*t^E,t,0,U), E with another name in it (a series' term, 4k+2): c U^(E+1)/(E+1), the
 // course's term by term integration (giac had no value: "diverges" was said); 0 if not that
 static giac::gen term_integral(const giac::gen & g){
@@ -4351,7 +4293,6 @@ static giac::gen term_integral(const giac::gen & g){
   const gen E1=normal(E+1,contextptr);
   return c*sym2(at_pow,v[3],E1)/E1;
 }
-#endif
 #if defined FLOWCE_SERIES || defined HOSTGIAC
 // p_n about a != 0 written in powers of x-a, as on paper: c_0 + c_1 (x-a) + ..., -(x-1) kept whole
 // (giac's sum made it 1-x+1); P itself if not a polynomial
@@ -4390,13 +4331,10 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   using namespace giac;
   normal_in=0; // (a calculation stopped by ON)
   giac::int_failed.clear();
-#if defined FLOWCE_STEPS || defined HOSTGIAC
   steps_forget();
-#endif
   a.taylor=(g.is_symb_of_sommet(at_series) || g.is_symb_of_sommet(at_taylor)) && g._SYMBptr->feuille.type==_VECT && g._SYMBptr->feuille._VECTptr->size()>=3
     && !is_inf(eval(g._SYMBptr->feuille._VECTptr->back(),1,contextptr));
   if (a.taylor) a.tin=g;
-#if defined FLOWCE_STEPS || defined HOSTGIAC
   trace_time("before answer_before");
   const gen app=steps_app(g,&a.appmsg,contextptr); // area(...) and the other applications: their integral
   trace_time("steps_app");
@@ -4451,7 +4389,6 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
     }
   }
 #endif
-#endif
   if (strstr(buf,"perm(") || strstr(buf,"nPr("))
     g=map_nodes(g,perms,0);
   if (focus && strstr(buf,"logb("))
@@ -4505,7 +4442,6 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   if ((g.is_symb_of_sommet(at_integrate) || g.is_symb_of_sommet(at_int)) && g._SYMBptr->feuille.type==_VECT && g._SYMBptr->feuille._VECTptr->size()==2 && g._SYMBptr->feuille._VECTptr->back().type==_IDNT)
     a.ivar=g._SYMBptr->feuille._VECTptr->back();
   a.gin=g;
-#if defined FLOWCE_STEPS || defined HOSTGIAC
   if (!is_zero(app)){ // pi*integrate(...): undef or infinity, it diverges (not an area in pieces)
     const gen in=app.is_symb_of_sommet(at_prod)?app._SYMBptr->feuille[1]:app;
     if (isv(in,at_integrate,4)){
@@ -4513,7 +4449,6 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
       a.gin=in;
     }
   }
-#endif
   trace_time("to ftc");
   g=ftc(g);
   g=numeric_hard_integrals(g);
@@ -4567,26 +4502,7 @@ const char * answer_diverges(const giac::gen & g,const answer_ctx & a){
   return g==plus_inf?"diverges (to +infinity)":"diverges (to -infinity)";
 }
 
-#if defined FLOWCE_STEPS || defined HOSTGIAC
 giac::gen steps_derivative(const giac::gen & f,const giac::gen & x,const giac::context * contextptr); // steps.cc
-#endif
-#ifdef WITH_UNITS
-// (DeltaCE) what a quantity measures, from its SI units as giac's mksa prints them ("" unknown)
-static __attribute__((noinline)) const char * unit_kind(const giac::gen & q){
-  using namespace giac;
-  static const char * const kinds[]={"m","length","(m^2)","area","(m^3)","volume","kg","mass","s","time",
-    "(m*s^-1)","speed","(m*s^-2)","acceleration","(kg*m*s^-2)","force","(kg*m^2*s^-2)","energy",
-    "(kg*m^2*s^-3)","power","(kg*m^-1*s^-2)","pressure","(s^-1)","frequency","(s*A)","charge",
-    "(kg*m^2*s^-3*A^-1)","voltage","A","current","(kg*m^2*s^-3*A^-2)","resistance","K","temperature","mol","amount"};
-  const std::string t=(*at_mksa)(q,contextptr).print(contextptr);
-  const size_t u=t.find('_');
-  if (u==std::string::npos) return t.find_first_of("\"/")==std::string::npos?"an angle or a number":"";
-  for (unsigned k=0;k<sizeof(kinds)/sizeof(kinds[0]);k+=2)
-    if (t.compare(u+1,t.size()-u-1,kinds[k])==0) return kinds[k+1];
-  return "";
-}
-#endif
-#if defined FLOWCE_STEPS || defined HOSTGIAC
 // the complex solutions of eq in x when it has no real one: csolve's, kept only as numbers with an i
 // (a polynomial's: e^x = -1 has n_1 in its, more than six is not a polynomial the course solves); 0 if none
 static __attribute__((noinline)) giac::gen complex_solutions(const giac::gen & eq,const giac::gen & x,const giac::context * contextptr){
@@ -4607,30 +4523,15 @@ static __attribute__((noinline)) giac::gen complex_solutions(const giac::gen & e
   }
   return c;
 }
-#endif
 void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen & graw){
   using namespace giac;
 #if defined FLOWCE_SERIES || defined HOSTGIAC
   if (ti_seq_names[0] && !a.tabled) g=steps_seqval(g,contextptr); // (s(3), s(n) = sum(a(k),k,1,n): a's terms)
 #endif
-#if defined FLOWCE_STEPS || defined HOSTGIAC
   if (a.appmsg){ // area(x^2): how to call it
     msg=a.appmsg;
     return;
   }
-#endif
-#ifdef WITH_UNITS
-  // a conversion between units of different kinds (5_m=>_kg): says so, not giac's "Some units
-  // could not be converted to MKSA Error: Bad Argument Value"
-  if (g.type==_STRNG && g._STRNGptr->find("MKSA")!=std::string::npos && (a.gin.is_symb_of_sommet(at_sto) || a.gin.is_symb_of_sommet(at_convert))
-      && a.gin._SYMBptr->feuille.type==_VECT && a.gin._SYMBptr->feuille._VECTptr->size()==2){
-    const char * k1=unit_kind(evl(a.gin._SYMBptr->feuille[0])),* k2=unit_kind(evl(a.gin._SYMBptr->feuille[1]));
-    msg="Can't convert";
-    if (*k1 && *k2 && strcmp(k1,k2)){ msg+=" "; msg+=k1; msg+=" to "; msg+=k2; }
-    msg+=": different kinds of units";
-    return;
-  }
-#endif
 #if defined FLOWCE_SERIES || defined HOSTGIAC
   // the Taylor polynomial p_n (series(f,x,a,n)): its terms as on paper, no O(x^5); p_4 of 4x^5/5+... is 0
   if (a.taylor && contains(g,at_order_size)){
@@ -4643,7 +4544,6 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   if (a.taylor) g=taylor_form(g,a.tin); // (1-(x-1)-(x-1)^2/2: giac's sum distributed -(x-1) as 1-x+1)
 #endif
   answer_simplify(); // autosimplify(0) typed: the status bar shows it with this answer
-#if defined FLOWCE_STEPS || defined HOSTGIAC
   if (sci_in && (g.type==_INT_ || g.type==_ZINT || g.type==_FRAC)){ // (numbers in E notation, worked out exactly)
     int e10=0;
     const std::string m=exact_sci(g,6,e10,contextptr);
@@ -4653,7 +4553,6 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
       g=e10>-30 && e10<30?gen(m+"e"+e,contextptr):gen(identificateur((m=="1"?std::string():m=="-1"?std::string("-"):m+"*")+"10^("+e+")")); // (in the floats' range: a decimal, as before; past it: as on paper, 1.4576*10^(-49))
   }
   sci_in=false;
-#endif
   if (a.definite && a.real_in && has_i(g) && !has_inf_or_undef(g))
     g=real_ftc(a.gin,g); // x^(-1/3) from -1 to 8: 9/2
   if (interrupted) // ON (main.cc says Interrupted): none of the steps below on giac's errors
@@ -4699,11 +4598,9 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     const vecteur & v=*a.gin._SYMBptr->feuille._VECTptr;
     const gen lo=evl(v[2]),hi=evl(v[3]),f=evl(v[0]);
     if (g.type==_FRAC){
-#if defined FLOWCE_STEPS || defined HOSTGIAC
       msg=exact_dec(g,10,contextptr); // (its digits exact: 7.999999829, not the floats' 8.0)
       if (!msg.empty())
         return;
-#endif
       g=evf(g);
     }
     else if (lo.type==_INT_ && hi.type==_INT_ && hi.val-lo.val<1000000 && v[1].type==_IDNT){
@@ -4732,12 +4629,10 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   // a derivative of tan, cot, sec or csc: the steps' form (sec(x)^2, not 1/cos(x)^2), unless giac's
   // simplified one is shorter (sec(x) for ln(sec(x)+tan(x)))
   gen rs=undef;
-#if defined FLOWCE_STEPS || defined HOSTGIAC
   if (isv(a.gin,at_derive,2)
       && a.gin._SYMBptr->feuille._VECTptr->back().type==_IDNT && (a.typed_sec || contains(a.gin,at_tan))
       && !contains(a.gin._SYMBptr->feuille._VECTptr->front(),at_derive))
     rs=steps_derivative(a.gin._SYMBptr->feuille._VECTptr->front(),a.gin._SYMBptr->feuille._VECTptr->back(),contextptr); // (as typed: cot stays cot)
-#endif
   gen nin=0,nout=0;
   normal_in=&nin; normal_out=&nout; // (safe_normal's memory, to drop_constants)
   if (a.autosimp && !a.tabled){
@@ -4820,10 +4715,8 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   if (a.var.type==_IDNT){
     if (g.type==_VECT && g._VECTptr->empty()){
       msg="no solution";
-#if defined FLOWCE_STEPS || defined HOSTGIAC
       const gen c=complex_solutions(a.sol_eq,a.var,contextptr); // (x^2+9=0: x=3i, x=-3i, not "no solution": issue #3)
       if (c.type==_VECT && !c._VECTptr->empty()){ msg.clear(); g=solutions_as_equations(c,a.var); }
-#endif
     }
     else
       g=solutions_as_equations(g,a.var);
@@ -4836,57 +4729,6 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   }
 }
 
-#ifdef WITH_UNITS
-// (DeltaCE) a result's units as textbooks write them, still giac's syntax (the history is typed
-// again): 120.0_mn is 120_min, 200.0_(cm) 200_cm, 0.555556_(m*s^-1) 0.555556_(m/s), 2.0e-5_km 2e-5_km
-static __attribute__((noinline)) void units_text(std::string & s){
-  std::string o;
-  for (size_t i=0;i<s.size();){
-    const char c=s[i];
-    if (c=='.' && i+1<s.size() && s[i+1]=='0' && i && isdigit((unsigned char)s[i-1]) && i+2<=s.size() && (i+2==s.size() || s[i+2]=='_' || s[i+2]=='e')){ i+=2; continue; } // 120.0_: 120_
-    if ((c=='e') && i && isdigit((unsigned char)s[i-1]) && i+1<s.size() && s[i+1]>='1' && s[i+1]<='6' && (i+2==s.size() || !isdigit((unsigned char)s[i+2]))){
-      // 2e5_cm (the calculator's floats): 200000_cm, up to a million
-      size_t m=o.size();
-      while (m && (isdigit((unsigned char)o[m-1]) || o[m-1]=='.')) --m;
-      std::string d=o.substr(m,o.size()-m);
-      const size_t dot=d.find('.');
-      int ex=s[i+1]-'0';
-      if (dot!=std::string::npos){ ex-=d.size()-dot-1; d.erase(d.begin()+dot); }
-      if (ex>=0 && (m==0 || !isalpha((unsigned char)o[m-1]))){ o.erase(o.begin()+m,o.end()); o+=d; while (ex--) o+='0'; i+=2; continue; }
-    }
-    if (c=='_' && s.compare(i,3,"_mn")==0 && (i+3==s.size() || !isalnum((unsigned char)s[i+3]))){ o+="_min"; i+=3; continue; } // giac's minute
-    if (c=='_' && i+1<s.size() && s[i+1]=='('){ // _(cm): _cm; _(m*s^-1): _(m/s)
-      const size_t e=s.find(')',i);
-      if (e==std::string::npos){ o+=c; ++i; continue; }
-      const std::string in=s.substr(i+2,e-i-2);
-      bool word=true;
-      for (size_t k=0;k<in.size();++k) word=word && isalpha((unsigned char)in[k]);
-      if (word){ o+="_"; o+=in; i=e+1; continue; }
-      std::string num,den;
-      int nd=0;
-      for (size_t k=0;k<=in.size();){ // its factors: x^-n under the bar
-        size_t f=in.find('*',k);
-        if (f==std::string::npos) f=in.size();
-        const std::string t=in.substr(k,f-k);
-        const size_t m=t.find("^-");
-        if (m==std::string::npos){ if (!num.empty()) num+="*"; num+=t; }
-        else { if (!den.empty()) den+="*"; den+=t.substr(0,m); if (t.compare(m+2,t.size()-m-2,"1")) { den+="^"; den+=t.substr(m+2,t.size()-m-2); } ++nd; }
-        k=f+1;
-      }
-      if (num.empty() || !nd){ o.append(s,i,e+1-i); i=e+1; continue; }
-      o+="_("; o+=num; o+="/";
-      if (nd>1) o+="(";
-      o+=den;
-      if (nd>1) o+=")";
-      o+=")";
-      i=e+1;
-      continue;
-    }
-    o+=c; ++i;
-  }
-  s=o;
-}
-#endif
 std::string answer_print(const giac::gen & g,const giac::gen & graw,const answer_ctx & a){
   using namespace giac;
   std::string printed=g.print(contextptr);
@@ -4926,10 +4768,6 @@ std::string answer_print(const giac::gen & g,const giac::gen & graw,const answer
     }
     printed=o;
   }
-#endif
-#ifdef WITH_UNITS
-  if (printed.find('_')!=std::string::npos)
-    units_text(printed);
 #endif
   return printed;
 }

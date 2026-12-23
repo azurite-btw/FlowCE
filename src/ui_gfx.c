@@ -103,19 +103,6 @@ void ui_band_drop(void) {
   band_busy = 0;
 }
 
-#ifdef FLOWCE_TILOOK
-// the TI-84 look's only theme: the calculator's own colors (white screen, black text and
-// selections, its gray status bar with white text, quiet gray F-key labels), no dimming
-static const ui_theme T_ti = {{
-  {255, 255, 255}, {0, 0, 0}, {81, 85, 81}, {160, 160, 160}, {0, 0, 0}, {222, 222, 222},
-  {255, 255, 255}, {231, 227, 231}, {255, 255, 255}, {81, 85, 81}, {0, 158, 0}, {180, 180, 180},
-  {255, 255, 255}, {255, 0, 0}, {255, 0, 255}, {255, 128, 0}, {0, 0, 255}, {255, 255, 255},
-  {81, 85, 81}, {255, 255, 255}, {199, 195, 199}, {255, 255, 255}, {255, 255, 255}, {255, 255, 255}},
-  {255, 255, 255}, 0};
-#define TH0 &T_ti // (the starting theme)
-const ui_theme * const ui_themes[UI_NTHEMES] = {TH0, TH0, TH0, TH0, TH0, TH0, TH0, TH0, TH0};
-const char * const ui_theme_names[UI_NTHEMES] = {"TI-84", "TI-84", "TI-84", "TI-84", "TI-84", "TI-84", "TI-84", "TI-84", "TI-84"};
-#else
 // Paper: the prototype's light theme, FlowCE's blue accent; the status bar is the background (its
 // slots UC_HEAD...: DeltaCE's colored bar), the F-key bar white
 const ui_theme ui_theme_paper = {{
@@ -183,7 +170,6 @@ static const ui_theme T_forest = {{
 const ui_theme * const ui_themes[UI_NTHEMES] = {&ui_theme_paper, &ui_theme_night, &T_sand, &T_mint, &T_arctic, &T_ember, &T_rose, &T_grape, &T_forest};
 const char * const ui_theme_names[UI_NTHEMES] = {"Paper", "Night", "Sand", "Mint", "Arctic", "Ember", "Rose", "Grape", "Forest"};
 #define TH0 &ui_theme_paper // (the starting theme)
-#endif
 
 // bank 0 (the scene) is entries 128 to 128 + BANK0 - 1, bank 1 (popovers) the rest. Ramps shown at
 // once (2.0, counted on the emulator): the scene's screens 14 at most (the action row; history and
@@ -198,11 +184,7 @@ static unsigned char ridx[2][MAXR][4];
 // (graphic.c writes 565 values for KhiCAS's own 0-127: fine for its saturated cube colors,
 // visibly wrong for the mid grays of anti-aliasing.)
 static unsigned short rgb565(int r, int g, int b) {
-#ifdef FLOWCE_TILOOK // the x bit is green's 6th bit: the OS's white and grays exactly
-  return (unsigned short)(((g & 4) << 13) | ((r & 0xf8) << 7) | ((g & 0xf8) << 2) | (b >> 3));
-#else
   return (unsigned short)(((r & 0xf8) << 7) | ((g & 0xf8) << 2) | (b >> 3));
-#endif
 }
 // slot s of bank: base color s < UC_COUNT, else mid (s - UC_COUNT) & 1 of ramp (s - UC_COUNT) / 2
 static void base_rgb(int s, int * c) { // a theme color; UC_DIM, UC_DIMBAR: the background, the bar dimmed
@@ -290,7 +272,6 @@ void ui_dim(int on) {
   dimmed = on;
   memcpy((void *)&PALETTE[128], pal0[on], 2 * (UC_COUNT + 2 * nr[0]));
 }
-void ui_restore_os_palette(void) {}
 unsigned char ui_col(int bank, int c) { return (unsigned char)(128 + bank * BANK0 + c); }
 
 // (DeltaCE) Ramps are not freed: a session's screens used 28 of the 30. A full table reuses a ramp

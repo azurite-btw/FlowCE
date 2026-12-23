@@ -22,9 +22,7 @@ struct answer_ctx {
   bool taylor;       // series(f,x,a,n), taylor(f,x=a,n): the polynomial p_n as on paper (no O, its terms in order)
   giac::gen tin;     // (taylor) that input: p_n written in powers of x-a
   giac::gen sol_eq;  // solve(eq,x)'s eq: no real solution, its complex ones (x^2+9=0: x=3i, x=-3i)
-#if defined FLOWCE_STEPS || defined HOSTGIAC
   const char * appmsg; // an application called wrongly (area(x^2)): how to call it, shown instead
-#endif
 };
 
 // Simplify answers (the mode key's menu, kept with the session): giac's autosimplify, off as
@@ -93,9 +91,8 @@ int answer_forms_next(answer_forms & F,int k,const std::string & cur,void (*busy
 
 // a definite integral giac must not search (a root of more than a quadratic: minutes, all the memory) made numeric, else g
 giac::gen numeric_hard_integrals(const giac::gen & g);
-// (KhiCAS + Flow) a definite integral of a hard radicand (sqrt(1+x^4), arc lengths) made numeric,
+// a definite integral of a hard radicand (sqrt(1+x^4), arc lengths) made numeric,
 // as FlowCE does before eval, in an algebraic input; g itself otherwise
-giac::gen answer_numeric_integrals(const giac::gen & g);
 
 // F4's forms are printed the same way
 giac::gen positive_first(const giac::gen & g);

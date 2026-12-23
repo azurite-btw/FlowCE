@@ -16,7 +16,7 @@
 #include "ui_math.h"
 #ifdef TICE
 #include <sys/power.h>
-#include <sys/lcd.h>             // (KhiCAS + Flow's thumbnails: the palette)
+#include <sys/lcd.h>             // (the palette)
 #include <sys/rtc.h>
 #endif
 
@@ -24,7 +24,6 @@ extern "C" int os_get_angle_unit();
 extern "C" int os_key_flags();      // k_csdk.c: 1 2nd, 2 alpha, 4 alpha lock, 8 lowercase
 bool console_edit2d();              // console.cc: the edit line is math (not Python)
 extern "C" bool console_python_mode(); // main.cc: Python syntax (KhiCAS build's status bar)
-int console_selection(int * a, int * b); // console.cc: KhiCAS + Flow's selected part of the edit line
 int console_caret();                // console.cc: caret index in the edit line, -1 if in the history
 extern const char * console_form_name; // main.cc: the form F4 last gave (console_form_of)
 bool console_form_check(const char * s); // main.cc: s shows the check of an antiderivative (no + C)
@@ -36,50 +35,18 @@ const char * console_approx();
 int console_answer_row(const char ** lab, signed char * idx); // console.cc: the answer's likeliest actions (the row under it)
 
 // what a result line shows: giac prints the lists of solve as list[a,b], shown [a,b]
-#ifdef FLOWCE_KHICAS
-static const char * shown(const char * s) { return s; } // (KhiCAS shows giac's print: list[...])
-#else
 static const char * shown(const char * s) { return s && !strncmp(s, "list[", 5) ? s + 4 : s; }
-#endif
 const char * console_fkey_label(int layer, int k); // console.cc: F-key label (layer 0, 2nd, alpha)
 
 // timing probe for tools/emu (sampled with peek): the step of the drawing in progress, 0 when done
 extern "C" { volatile unsigned char focus_phase; }
 static int theme_i; // the theme, of ui_themes (more > Themes: focus_set_theme)
-bool focus_hist2d = true; // (KhiCAS's Config: off, inputs and results are text lines)
 static int matrix_grid(const char * r, int top, int maxh, int maxw, int lv0, int right, int draw);
-#ifdef FLOWCE_KHICAS
-static int wrap_h(const char * s);
-static int wrap_draw(const char * s, int top, int right, int ink, int bg);
-#endif
-#ifdef FLOWCE_KHICAS
-enum { TOP_KH = 1, GT = 13, NMSG = 6 }; // KhiCAS + Flow: results as giac prints them (no "+ C"); GT: the edit line's text row; NMSG: notes shown
-#else
 enum { TOP_KH = 0, GT = 0, NMSG = 2 };
-#endif
-#ifdef FLOWCE_KHICAS
-#define HIST2D focus_hist2d
-#else
 #define HIST2D 1
-#endif
-#ifdef FLOWCE_KHICAS
-bool focus_line1d() { return !focus_hist2d; }
-#endif
 
-#ifdef FLOWCE_TILOOK
-// the TI-84 look: the OS's status bar (30 rows), quiet F-key labels (13); one text size, the large
-// font (MathPrint's scripts and fractions: the small one); the history from TOP rows under the bar
-enum { SB = 30, MB = 13, ST = SB, SBOT = UI_H - MB, SH = SBOT - ST, PEEK = 30, MAXE = 64,
-       IN_LV = 3, OUT_LV = 3, HERO_LV = 3, W_IN = 310, W_OUT = 311, IN_MAXH = 64, TOP = 5, HX = 2 };
-#elif defined(FLOWCE_KHICAS)
-// KhiCAS's console in FlowCE's look: the history from the top (inputs left, results right, one
-// size), the edit line under it (HX: its left edge)
-enum { SB = 16, MB = 22, ST = SB, SBOT = UI_H - MB, SH = SBOT - ST, PEEK = 30, MAXE = 64,
-       IN_LV = 4, OUT_LV = 4, HERO_LV = 3, W_IN = 296, W_OUT = 296, IN_MAXH = 64, TOP = 2, HX = 12 };
-#else
 enum { SB = 16, MB = 22, ST = SB, SBOT = UI_H - MB, SH = SBOT - ST, PEEK = 30, MAXE = 64,
        IN_LV = 5, OUT_LV = 3, HERO_LV = 0, W_IN = 286, W_OUT = 292, IN_MAXH = 34, TOP = 0, HX = 12 };
-#endif
 
 static int hero_last;      // the last result is shown large (until edited or cleared)
 static int hero_lv = HERO_LV;
@@ -88,46 +55,6 @@ static char smsg[40];      // status bar message
 
 static unsigned char col(int c) { return ui_col(0, c); }
 static const unsigned char * ramp(int fg, int bg) { return ui_ramp(0, fg, bg); }
-#ifdef FLOWCE_KHICAS
-// KhiCAS's command line (Config, 2D history off, as KhiCAS's plain command-line entry): the text in
-// KhiCAS's colors (focus_edit.cc's: keywords in the accent, commands purple, numbers orange, strings
-// green), a pixel between the letters (as the text line under the 2D), wrapped at the screen's width
-enum { L1X = 12, L1W = UI_W - 2 * L1X, L1H = 16, L1MAX = 12, L1C = 400 };
-static unsigned char l1c[L1C]; // the colors of a line's bytes (the first L1C)
-static int l1_rows(const char * s, int n, unsigned short * at) { // the rows' first bytes; their number
-  int k = 1, x = 0;
-  at[0] = 0;
-  for (const char * p = s, * e = s + n; p < e;) {
-    const char * q = p;
-    const int w = ui_glyph_of(&ui_tr12, ui_utf8(&q, e)) ? ui_text_width(&ui_tr12, p, q - p) + 1 : 0;
-    if (x + w > L1W && x && k < L1MAX) { at[k++] = (unsigned short)(p - s); x = 0; }
-    x += w; p = q;
-  }
-  return k;
-}
-static int line1d_h(const char * s) { unsigned short at[L1MAX]; return l1_rows(s, strlen(s), at) * L1H + 8; }
-// bytes [a, b) of s from x on baseline base, colored (c: s's colors); the caret before byte caret
-// (-1: none); returns x after them
-static int l1_draw(const char * s, int a, int b, int x, int base, int bg, int caret) {
-  for (const char * p = s + a, * e = s + b; p < e;) {
-    const int i = p - s;
-    if (i == caret) ui_fill(x - 1, base - 11, 2, 14, col(UC_ACC));
-    const unsigned cp = ui_utf8(&p, e);
-    x += ui_draw_glyph(&ui_tr12, cp, x, base, ramp(i < L1C ? l1c[i] : UC_INK, bg), 0) + 1;
-  }
-  if (caret == b) ui_fill(x - 1, base - 11, 2, 14, col(UC_ACC));
-  return x;
-}
-// a history input as text (2D history off): colored as the command line, on one row
-static void line1d_text(const char * s, int base, int bg) {
-  const int n = strlen(s);
-  focus_colorize(s, n < L1C ? n : L1C, l1c, false);
-  ui_clip(0, ui_cy0, UI_W - L1X, ui_cy1);
-  l1_draw(s, 0, n, L1X, base, bg, -1);
-  ui_clip(0, ui_cy0, UI_W, ui_cy1);
-}
-static int l1_shown = -1; // (compute_model) the command line's height laid out
-#endif
 
 // ------------------------------------------------------------------ fitted layouts (cached)
 struct fitc { const char * p; unsigned hash; signed char maxlv, lv; short maxw, maxh, flags, w, a, d; };
@@ -249,7 +176,6 @@ static model M, PM = {0, -1, 0, 0, 0, 0, 0, -1}; // the model, the one on screen
 struct fent { short in, out, m0; short h, inh, outh, msgs; const void * pi, * po; char est; }; // est: h is a guess (1: also in the last model, 2: new)
 static fent * E; // heap (see FC)
 static int NE;
-#ifdef FLOWCE_STEPS
 // the input of an entry the steps screen explains (a derivative or an integral with a math
 // answer), else 0
 static const char * steps_input(const fent & e) {
@@ -265,86 +191,6 @@ static const char * steps_input(const fent & e) {
   const char * s = (const char *)Line[e.in].str;
   return focus_steps_able(s, r) ? s : 0;
 }
-#endif
-#ifdef FLOWCE_KHICAS
-// KhiCAS + Flow: KhiCAS's graph thumbnails in the history: the graph as it was left (rows TH_Y0 on),
-// half size (a pixel dark when one of its 4 is), coded as KhiCAS codes them: 0x80|b, 7 pixels (b's
-// bits); 7+w (w 0..120), w light pixels then a dark one; c (1..6), c*128 light pixels; 0 ends. The
-// last NTH kept beside the history, for the output line just made (its pointer, its input's hash)
-enum { TH_W = 160, TH_H = 100, TH_Y0 = 18, NTH = 4 };
-static struct { const void * key; unsigned inh; unsigned char * px; } THB[NTH];
-static int thn;
-static unsigned char th_dark[256];
-static const unsigned char * th_row; // the screen rows of thumbnail pixels [th_ry, th_ry + TH_W)
-static int th_ry;
-static int th_px(int p) {
-  while (p >= th_ry + TH_W) { th_ry += TH_W; th_row += 2 * UI_W; }
-  while (p < th_ry) { th_ry -= TH_W; th_row -= 2 * UI_W; }
-  const unsigned char * r = th_row + 2 * (p - th_ry);
-  return th_dark[r[0]] | th_dark[r[1]] | th_dark[r[UI_W]] | th_dark[r[UI_W + 1]];
-}
-unsigned char * focus_thumb_capture() {
-  const unsigned short * pal = (const unsigned short *)lcd_Palette; // (1555: dark under 2/3 of white)
-  for (int i = 0; i < 256; ++i) { const int v = pal[i]; th_dark[i] = 2 * ((v >> 10) & 31) + 5 * ((v >> 5) & 31) + (v & 31) < 168; }
-  const int n = TH_W * TH_H;
-  unsigned char * o = (unsigned char *)malloc(n / 7 + 2);
-  if (!o) return 0;
-  th_row = (const unsigned char *)lcd_Ram + TH_Y0 * UI_W; th_ry = 0;
-  int k = 0;
-  for (int p = 0; p < n;) {
-    int w = 0;
-    while (p + w < n && !th_px(p + w)) ++w;
-    if (p + w >= n) break; // (the last light pixels)
-    if (w >= 128) { const int c = w / 128 > 6 ? 6 : w / 128; o[k++] = (unsigned char)c; p += c * 128; continue; }
-    if (w >= 6 && w <= 120) { o[k++] = (unsigned char)(7 + w); p += w + 1; continue; }
-    int v = 0x80;
-    for (int j = 0; j < 7; ++j) if (p + j < n && th_px(p + j)) v |= 0x40 >> j;
-    o[k++] = (unsigned char)v; p += 7;
-  }
-  o[k] = 0;
-  if (!k) { free(o); return 0; }
-  unsigned char * r = (unsigned char *)realloc(o, k + 1); // (the heap back)
-  return r ? r : o;
-}
-void focus_thumb_keep(unsigned char * px) {
-  const int l = Last_Line - 1;
-  int in = l - 1;
-  while (in > 0 && Line[in].type != LINE_TYPE_INPUT) --in;
-  if (!px || in < 0 || Line[in].type != LINE_TYPE_INPUT || !Line[l].str || !Line[in].str) { free(px); return; }
-  free(THB[thn].px);
-  THB[thn].key = Line[l].str; THB[thn].inh = shash((const char *)Line[in].str); THB[thn].px = px;
-  thn = (thn + 1) % NTH;
-}
-static const unsigned char * thumb_of(const fent & e) {
-  if (e.out < 0 || e.in < 0) return 0;
-  const char * s = (const char *)Line[e.out].str;
-  if (strcmp(s, "Graph") && strcmp(s, "Graphic object")) return 0;
-  const unsigned h = shash((const char *)Line[e.in].str);
-  for (int i = 0; i < NTH; ++i)
-    if (THB[i].px && THB[i].key == s && THB[i].inh == h) return THB[i].px;
-  return 0;
-}
-// drawn in ink with its top left corner at (x0, y0), the rows of the band being painted
-static void thumb_draw(const unsigned char * u, int x0, int y0, int ink) {
-  const unsigned char c = col(ink);
-  int x = 0, y = 0;
-  for (; *u && y < TH_H; ++u) {
-    const int v = *u;
-    if (v >= 0x80) {
-      for (int j = 0; j < 7; ++j) {
-        if ((v & (0x40 >> j)) && y < TH_H && y0 + y >= ui_cy0 && y0 + y < ui_cy1) ui_fb[(y0 + y) * UI_W + x0 + x] = c;
-        if (++x == TH_W) { x = 0; ++y; }
-      }
-      continue;
-    }
-    for (x += v >= 7 ? v - 7 : v * 128; x >= TH_W; x -= TH_W) ++y;
-    if (v >= 7) {
-      if (y < TH_H && y0 + y >= ui_cy0 && y0 + y < ui_cy1) ui_fb[(y0 + y) * UI_W + x0 + x] = c;
-      if (++x == TH_W) { x = 0; ++y; }
-    }
-  }
-}
-#endif
 static void scan_lines() { // the entries' lines; their heights: scan
   NE = 0;
   if (!E) E = (fent *)calloc(MAXE, sizeof(fent));
@@ -384,25 +230,13 @@ static __attribute__((noinline)) void entry_size(fent & e) {
       int mh = 0;
       if (!HIST2D) e.outh = 16;
       else if (TOP_KH && (mh = matrix_grid(s, 0, 120, W_OUT, OUT_LV, 0, 0))) e.outh = mh; // (KhiCAS: a matrix as a grid)
-#ifdef FLOWCE_KHICAS
-      else if (thumb_of(e)) e.outh = TH_H + 4; // (KhiCAS: a graph's thumbnail)
-#endif
       else if (is_text(s)) e.outh = SB == 30 ? 16 : 13; // (TI look: the large font)
       else {
         fitc c = fitted(s, OUT_LV, W_OUT, 64, MI_F_IMPLDOT);
         e.outh = c.a + c.d;
-#ifdef FLOWCE_KHICAS
-        if (c.w > W_OUT && (mh = wrap_h(s))) e.outh = mh; // (too wide even small: on several lines)
-#endif
       }
     }
-#ifdef FLOWCE_TILOOK
-    // as the OS: the input, 4 rows, the answer, 2 rows, its dotted line (2 rows); the next input's
-    // own 2 blank rows above its letters part them
-    e.h = e.inh + 4 + e.msgs * 12 + e.outh + 4;
-#else
     e.h = 7 + e.inh + 5 + e.msgs * 11 + e.outh + 8;
-#endif
     // an entry above the screen, its height a guess until now: what is under it stays where it is
     if (est == 1) { const int d = e.h - h0; hscroll += d; M.scroll += d; M.col_h += d; PM.scroll += d; PM.col_h += d; }
 }
@@ -410,11 +244,7 @@ static __attribute__((noinline)) void entry_size(fent & e) {
 // they were last, or a guess (measuring all of a long history took 1.4 s at the start, 50 ms a key)
 static void scan(int sel) {
   int sum = 0;
-#ifdef FOCUS_CONSOLE
-  const int need = SH + 40;
-#else
   const int need = sel >= 0 ? SH + 40 : 0; // (else the last one shows, under the edit line's part)
-#endif
   for (int k = NE - 1; k >= 0; --k) {
     fent & e = E[k];
     if (k >= NE - 2 || k == sel || (e.est && (sum < need || (sel >= 0 && k == sel - 1) || (sel >= 0 && k > sel)))) entry_size(e);
@@ -448,13 +278,8 @@ static __attribute__((noinline)) void draw_result(const fent & e, int right, int
     if (s[0] == '/' && s[1] == '/') for (s += 2; *s == ' '; ++s) ;
     int n = strlen(s), cut = 0;
     if (n && s[n - 1] == '"') --n;
-#ifdef FLOWCE_TILOOK
-    const ui_face * tf = &ui_mu20; // (the OS's large font, black: its "Done")
-    const int tc = UC_INK;
-#else
     const ui_face * tf = &ui_tr10;
     const int tc = UC_SUB;
-#endif
     while (n > 1 && ui_text_width(tf, s, n) > 280) { --n; cut = 1; }
     int w = ui_text_width(tf, s, n) + (cut ? ui_text_width(tf, "...", 3) : 0);
     int x = ui_draw_text(tf, s, n, right - w, base, ramp(tc, bg), 0);
@@ -482,53 +307,12 @@ static __attribute__((noinline)) void draw_result(const fent & e, int right, int
   draw_math(s, c, right - cw - c.w, base, ink, bg, MI_F_IMPLDOT);
 }
 
-#ifdef FLOWCE_TILOOK
-// as the OS's home screen: the input at the left, the answer at the right under it, a dotted line
-// (2 rows, 2 columns on, 4 off) under them; the history's selection: a gray bar under its rows
 static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel, int selout) {
-  int b = y;
-  if (e.in >= 0) {
-    fitc c = fitted(Line[e.in].str, IN_LV, W_IN, IN_MAXH, MI_F_TIDY);
-    int on = sel && !selout;
-    if (on) ui_fill(0, b, UI_W, e.inh, col(UC_ACCSOFT));
-    draw_math(Line[e.in].str, c, 2, b + c.a, UC_INK, on ? UC_ACCSOFT : UC_BG, MI_F_TIDY);
-    b += e.inh;
-  }
-  b += 4;
-  for (int l = e.m0, n = 0; l >= 0 && l < e.out && n < 2; ++l)
-    if (Line[l].type != LINE_TYPE_CONT) {
-      b += 12;
-      ui_text(&ui_tr9, Line[l].str, 2, b, UC_SUB, UC_BG, 0);
-      ++n;
-    }
-  if (e.out >= 0) {
-    const char * s = shown(Line[e.out].str);
-    int a = is_text(s) ? 16 : fitted(s, OUT_LV, W_OUT, 64, MI_F_IMPLDOT).a, on = sel && selout;
-    if (on) ui_fill(0, b, UI_W, e.outh, col(UC_ACCSOFT));
-    draw_result(e, 313, b + a, UC_INK, on ? UC_ACCSOFT : UC_BG);
-    b += e.outh + 2;
-    for (int x = 2; x < 316; x += 6) ui_fill(x, b, 2, 2, col(UC_INK));
-  }
-}
-#else
-static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel, int selout) {
-#ifdef FLOWCE_KHICAS
-  // as KhiCAS: the inputs in ink as the answers, nothing between the entries; the selected line (the
-  // input or the answer) alone on a soft box in the accent's frame (sy, sh)
-  const int bg = UC_BG, ibg = sel && !selout ? UC_ACCSOFT : bg, obg = sel && selout ? UC_ACCSOFT : bg, ic = UC_INK, oc = UC_INK;
-  const int sy = selout ? y + 7 + e.inh + 5 + e.msgs * 11 - 4 : y + 3, sh = (selout ? e.outh : e.inh) + 8;
-  if (sel) ui_rrect(0, 5, sy, UI_W - 10, sh, 7, UC_ACCSOFT, UC_BG);
-#else
   const int bg = sel ? UC_ACCSOFT : UC_BG, ibg = bg, obg = bg, ic = sel && !selout ? UC_ACC : UC_SUB, oc = sel && selout ? UC_ACC : UC_INK;
   if (sel) ui_rrect(0, 5, y + 2, UI_W - 10, e.h - 4, 7, UC_ACCSOFT, UC_BG);
-#endif
   int b = y + 7;
   if (e.in >= 0 && !HIST2D) { // KhiCAS's text history: the line as typed, in its colors
-#ifdef FLOWCE_KHICAS
-    line1d_text(Line[e.in].str, b + 12, ibg); (void)ic;
-#else
     ui_text(&ui_tr12, Line[e.in].str, 12, b + 12, ic, ibg, 0);
-#endif
     b += e.inh;
   } else if (e.in >= 0) {
     fitc c = fitted(Line[e.in].str, IN_LV, W_IN, IN_MAXH, MI_F_TIDY);
@@ -547,24 +331,14 @@ static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel,
     const char * s = shown(Line[e.out].str);
     if (!HIST2D) ui_text(&ui_tr12, s, UI_W - 12, b + 12, oc, obg, 2); // (as giac prints it)
     else if (TOP_KH && matrix_grid(s, b, 120, W_OUT, OUT_LV, UI_W - 12, 1)) ;
-#ifdef FLOWCE_KHICAS
-    else if (const unsigned char * tp = thumb_of(e)) thumb_draw(tp, UI_W - 12 - TH_W, b + 2, oc);
-    else if (!is_text(s) && fitted(s, OUT_LV, W_OUT, 64, MI_F_IMPLDOT).w > W_OUT && wrap_draw(s, b, UI_W - 12, oc, obg)) ;
-#endif
     else {
       int a = is_text(s) ? 11 : fitted(s, OUT_LV, W_OUT, 64, MI_F_IMPLDOT).a;
       draw_result(e, UI_W - 12, b + a, oc, obg);
     }
   }
-#ifdef FLOWCE_KHICAS
-  if (sel) ui_rframe(0, 5, sy, UI_W - 10, sh, 7, UC_ACC, UC_BG);
-#else
   if (sel) ui_rframe(0, 5, y + 2, UI_W - 10, e.h - 4, 7, UC_ACC, UC_BG);
   else ui_fill(12, y + e.h - 1, UI_W - 24, 1, col(UC_LINE));
-#endif
 }
-#endif
-
 
 // ------------------------------------------------------------------ hero (the edit line)
 // a small up or down triangle centered at x, cy (the arrow keys)
@@ -595,50 +369,6 @@ static int hb_y0, hb_y1; // HM_MATH: the rows it covers (ink overhang included)
 static int help_e = -1;  // HM_MATH: the command the caret is in (catalog entry), for the help lines
 enum { HELP_H = 32 };    // ... at the bottom of the hero
 
-#ifdef FOCUS_CONSOLE
-#ifdef FLOWCE_KHICAS
-// KhiCAS's 2D editor, as KhiCAS + Flow shows the edit line while it has text: a panel at the bottom,
-// KPT over the expression (its hairline), KPB under it (the line's text); the panel's top for layout
-// L (kh_moved: not where it was laid out, the history moves)
-enum { KPT = 8, KPB = 26 };
-static char kh_moved;
-static int kh_top(const mi_layout & L) { const int t = SBOT - (L.asc + L.desc + KPT + KPB); return t < ST ? ST : t; }
-#endif
-// as the OS's home screen and KhiCAS's console: the edit line at the left, its top on the row
-// under the history; empty arguments are boxes; no help lines, no answer shown large (the answers
-// stay in the history)
-static void hero_prepare(int y0, int h) {
-  hy0 = y0; hh = h;
-  act_y = 0; act_sel = -1; act_n = 0; help_e = -1;
-  const char * s = (const char *)Console_GetEditLine();
-  hcaret = console_caret();
-  if (s && *s && console_edit2d()) {
-    if (!HL) HL = new mi_layout;
-    mi_layout & L = *HL;
-    focus_phase = 2;
-#ifdef FLOWCE_KHICAS
-    hero_lv = ui_math_refit(s, strlen(s), hcaret, HERO_LV, hero_lv, W_IN, SH - KPT - KPB, MI_F_CALLBOX, L); // (the panel's room)
-#else
-    hero_lv = ui_math_refit(s, strlen(s), hcaret, HERO_LV, hero_lv, W_IN, SH, MI_F_CALLBOX, L);
-#endif
-    focus_phase = 3;
-    hx = HX; hbase = y0 + L.asc;
-    if (L.width > W_IN) { // caret kept in view
-      hx = UI_W / 2 - L.cx;
-      if (hx > HX) hx = HX;
-      if (hx + L.width < UI_W - 8) hx = UI_W - 8 - L.width;
-    }
-    hb_y0 = y0; hb_y1 = hbase + L.desc + 2 + GT;
-#ifdef FLOWCE_KHICAS
-    kh_moved = y0 != kh_top(L); // (KhiCAS's editor: a panel at the bottom, the expression centered)
-    if (L.width <= W_IN) hx = (UI_W - L.width) / 2;
-    hbase = y0 + KPT + L.asc;
-    hb_y1 = SBOT;
-#endif
-    hm = HM_MATH;
-  } else hm = s && *s ? HM_TEXT : HM_HINT;
-}
-#else
 static void hero_prepare(int y0, int h) {
   hy0 = y0; hh = h;
   act_y = 0;
@@ -667,15 +397,12 @@ static void hero_prepare(int y0, int h) {
   else hm = HM_HINT;
   if (hm != HM_RESULT) act_sel = -1;
   act_n = 0;
-#ifdef FLOWCE_STEPS
   if (hm == HM_RESULT && !is_text(shown(Line[E[NE - 1].out].str))) {
     signed char idx[3];
     act_n = console_answer_row(act_lab, idx);
     for (int k = 0; k < act_n; ++k) act_w[k] = (short)(ui_text_width(&ui_tb9, act_lab[k], -1) + 12);
   }
-#endif
 }
-#endif
 // rows [y0, y1) meet the band (the clip) being painted: what is outside is not drawn (a full
 // repaint paints the hero once per band)
 static bool in_band(int y0, int y1) { return y1 > ui_cy0 && y0 < ui_cy1; }
@@ -743,44 +470,6 @@ __attribute__((noinline)) static int wrapped(const char * r, int maxw, int maxh,
   }
   return 0;
 }
-#ifdef FLOWCE_KHICAS
-// KhiCAS + Flow: a result too wide even small, on several lines in the history (KhiCAS opens it in its
-// editor): the lines of the last NWC such results kept (wrapped() keeps one)
-enum { NWC = 4 };
-struct wcache { const char * p; unsigned h; char * b; short n, lv, w, lh, a, at[WL]; };
-static wcache * WC;
-static int wcn;
-static const wcache * wraps(const char * s) {
-  if (!WC && !(WC = (wcache *)calloc(NWC, sizeof(wcache)))) return 0;
-  const unsigned h = shash(s);
-  for (int i = 0; i < NWC; ++i)
-    if (WC[i].p == s && WC[i].h == h) return WC[i].n ? WC + i : 0;
-  wcache & c = WC[wcn];
-  wcn = (wcn + 1) % NWC;
-  free(c.b);
-  c.b = 0; c.p = s; c.h = h; c.n = 0;
-  wl_src = 0;
-  if (wrapped(s, W_OUT - 10, 160, UI_NSIZES, OUT_LV)) { // (its lines: this slot's)
-    c.n = wl_n; c.lv = wl_lv; c.w = wl_w; c.lh = wl_h; c.a = wl_a;
-    memcpy(c.at, wl_at, sizeof c.at);
-    c.b = WB; WB = 0;
-  }
-  return c.n ? &c : 0;
-}
-static int wrap_h(const char * s) { const wcache * w = wraps(s); return w ? w->n * w->lh : 0; }
-// drawn from row top, the block ending at column right, the lines after the first 10 px in
-static int wrap_draw(const char * s, int top, int right, int ink, int bg) {
-  const wcache * w = wraps(s);
-  if (!w) return 0;
-  const int x0 = right - w->w - 10;
-  for (int k = 0; k < w->n; ++k) {
-    const char * t = w->b + w->at[k];
-    fitc lc = fitted(t, w->lv, 600, 200, MI_F_IMPLDOT);
-    draw_math(t, lc, x0 + (k ? 10 : 0), top + w->a + 2 + k * w->lh, ink, bg, MI_F_IMPLDOT);
-  }
-  return 1;
-}
-#endif
 
 // a line of help under the edit line: pre (gray) then t in color fg, centered, cut with an
 // ellipsis when wider than the screen (one pass over t)
@@ -799,7 +488,6 @@ static void help_line(const ui_face * f, const char * t, int base, int fg, const
   x += ui_draw_text(f, t, n, x, base, ramp(fg, UC_BG), 0);
   if (cut) ui_draw_text(f, ell, -1, x, base, ramp(fg, UC_BG), 0);
 }
-
 
 // A matrix answer ([[1,0],[0,1]]: rref, an inverse...): its rows one under the other, the columns
 // aligned, in brackets, as large as fits in maxw by [top, bot) (one line, it was a small row of
@@ -878,93 +566,18 @@ static __attribute__((noinline)) int matrix_grid(const char * r, int top, int ma
 }
 static int hero_matrix(const char * r, int top, int bot, int maxw) { return matrix_grid(r, top, bot - top - 6, maxw, 2, -1, 1) != 0; }
 
-#ifdef FLOWCE_TILOOK
-static int cur_on = 1;      // the cursor's blink phase (focus_blink); on after each key
-static int cur_y0, cur_y1;  // its rows on the screen
-// the OS's cursor: its block glyph (2nd: an arrow in it, alpha: A or a) over the cell at x, on the
-// caret's rows [top, top + h) (a script's: a small block)
-static void ti_cursor(int x, int top, int h) {
-  cur_y0 = top; cur_y1 = top + h;
-  if (!cur_on) return;
-  if (h < 16) { ui_fill(x, top + 2, 8, h - 2, col(UC_INK)); return; }
-  int fl = os_key_flags() & 15;
-  unsigned cp = 0xE000 + ((fl & 1) ? 0xE1 : (fl & 2) ? ((fl & 8) ? 0xE3 : 0xE2) : 0xE0);
-  ui_draw_glyph(&ui_mu20, cp, x, top + h, ramp(UC_INK, UC_BG), 1);
-}
-#endif
-#ifdef FLOWCE_KHICAS
-// the edit line on KhiCAS's command line (2D history off): its rows from y0, the caret in its row
-static void line1d_paint(const char * s, int y0) {
-  const int n = strlen(s);
-  unsigned short at[L1MAX];
-  const int nr = l1_rows(s, n, at);
-  focus_colorize(s, n < L1C ? n : L1C, l1c, false);
-  for (int r = 0; r < nr; ++r) {
-    const int base = y0 + 16 + r * L1H, e = r + 1 < nr ? at[r + 1] : n;
-    if (in_band(base - 14, base + 5)) l1_draw(s, at[r], e, L1X, base, UC_BG, hcaret >= at[r] && (hcaret < e || r == nr - 1) ? hcaret : -1);
-  }
-}
-#endif
 __attribute__((noinline)) static void hero_paint() { // in the current clip
   const char * s = (const char *)Console_GetEditLine();
   int y0 = hy0, h = hh;
   if (hm == HM_MATH) {
     focus_phase = 4;
-#ifdef FLOWCE_KHICAS
-    { // Bernard's selection: a soft box round the selected part's pieces
-      int sa, sb;
-      if (console_selection(&sa, &sb)) {
-        int x0 = 9999, y0 = 9999, x1 = -9999, y1 = -9999;
-        for (unsigned k = 0; k < HL->ops.size(); ++k) {
-          const mi_op & o = HL->ops[k];
-          if (o.pos < sa || o.pos >= sb) continue;
-          // (a text's y is its baseline, h its ascent and descent: the faces' descent is about a quarter)
-          const int t = o.code == MI_TEXT ? o.y - (o.h * 3 + 2) / 4 : o.y, b = o.code == MI_TEXT ? o.y + o.h / 4 : o.y + o.h;
-          if (o.x < x0) x0 = o.x;
-          if (t < y0) y0 = t;
-          if (o.x + o.w > x1) x1 = o.x + o.w;
-          if (b > y1) y1 = b;
-        }
-        if (x0 < x1) ui_rrect(0, hx + x0 - 2, hbase + y0 - 2, x1 - x0 + 4, y1 - y0 + 4, 4, UC_ACCSOFT, UC_BG);
-      }
-    }
-#endif
     ui_math_draw(*HL, s, hero_lv, hx, hbase, 0, UC_INK, UC_BG, UC_ACC);
     focus_phase = 5;
-#ifdef FLOWCE_TILOOK
-    if (hcaret >= 0) ti_cursor(hx + HL->cx, hbase + HL->cy, HL->ch);
-#else
     if (hcaret >= 0) ui_math_caret(*HL, hx, hbase, 0, UC_ACC);
-#ifdef FLOWCE_KHICAS
-    { // KhiCAS's 2D editor's panel: a hairline over it (as between the history's entries), the line's
-      // text along its bottom as typed, with its parentheses, the caret and the selection: either one
-      // can be read to edit. 12 px, a pixel between the letters (smaller, they touched); a long line
-      // scrolled to keep the caret in view
-      ui_fill(12, y0, UI_W - 24, 1, col(UC_LINE));
-      const int n = strlen(s), w = ui_text_width(&ui_tr12, s, n) + n, b = SBOT - 8;
-      const int c = hcaret >= 0 && hcaret <= n ? hcaret : n, cx = ui_text_width(&ui_tr12, s, c) + c;
-      int x = HX, sa, sb;
-      if (w > UI_W - 2 * HX) {
-        x = UI_W / 2 - cx;
-        if (x > HX) x = HX;
-        if (x + w < UI_W - HX) x = UI_W - HX - w;
-      }
-      if (!console_selection(&sa, &sb) || sb > n) sa = sb = -1;
-      if (sa < sb) {
-        const int xa = x + ui_text_width(&ui_tr12, s, sa) + sa, xb = x + ui_text_width(&ui_tr12, s, sb) + sb;
-        ui_rrect(0, xa - 2, b - 12, xb - xa + 3, 16, 3, UC_ACCSOFT, UC_BG);
-      }
-      for (int k = 0, xx = x; k < n; ++k)
-        xx += ui_draw_glyph(&ui_tr12, (unsigned char)s[k], xx, b, ramp(UC_INK, k >= sa && k < sb ? UC_ACCSOFT : UC_BG), 0) + 1;
-      if (hcaret >= 0) ui_fill(x + cx - 1, b - 11, 1, 14, col(UC_ACC));
-    }
-#else
     if (GT) { // as KhiCAS's 2D editor: the line's giac text under it, small (its end when too long)
       const int n = strlen(s), w = ui_text_width(&ui_tr9, s, n);
       ui_draw_text(&ui_tr9, s, n, w > UI_W - 2 * HX ? UI_W - HX - w : HX, hbase + HL->desc + GT - 2, ramp(UC_SUB, UC_BG), 0);
     }
-#endif
-#endif
     if (help_e >= 0) { // the command's description (it names the arguments as the boxes do), an example
       char d[72], ex[72];
       focus_entry_help(help_e, d, sizeof(d), ex, sizeof(ex));
@@ -973,12 +586,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       if (*ex) help_line(&ui_tr10, ex, b + 14, UC_INK, "e.g.  ");
     }
   } else if (hm == HM_TEXT) {
-#ifdef FLOWCE_KHICAS
-    line1d_paint(s, y0);
-#else
     ui_text(&ui_tr12, s, 12, y0 + h / 2 + 4, UC_INK, UC_BG, 0);
-#endif
-#ifndef FOCUS_CONSOLE // (the console's layout shows no answer large)
   } else if (hm == HM_RESULT) {
     const fent & e = E[NE - 1];
     const char * r = shown(Line[e.out].str);
@@ -1037,19 +645,14 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       if (*ap) { strcpy(abuf, "\xe2\x89\x88 "); strncat(abuf, ap, sizeof(abuf) - 5); } // ≈ value
       int aw = *abuf ? ui_text_width(&ui_tr10, abuf, -1) + 12 : 0;
       const int cw2 = focus_chip(0, -1, cy, fn, "F4", 0, UC_BG);
-#ifdef FLOWCE_STEPS
       // the steps of a derivative or an integral: a filled chip, the action of Enter (console.cc)
       const int sw = steps_input(e) ? focus_chip(0, -1, cy, "steps", "enter", 1, UC_BG) + 8 : 0;
       if (aw + cw2 + sw > UI_W - 16) { aw = 0; *abuf = 0; }
-#else
-      const int sw = 0;
-#endif
       int x0 = (UI_W - aw - cw2 - sw) / 2, cx = x0 + aw;
       if (*abuf) ui_draw_text(&ui_tr10, abuf, -1, x0, cy, ramp(UC_SUB, UC_BG), 0);
       focus_chip(0, cx, cy, fn, "F4", 0, UC_BG);
       if (sw) focus_chip(0, cx + cw2 + 8, cy, "steps", "enter", act_sel < 0, UC_BG); // (soft while the action row has the keys: enter does the action selected)
     }
-#ifdef FLOWCE_STEPS
     else if (steps_input(e)) { // a text answer with steps (no solution, does not exist): their chip alone
       const int sw = focus_chip(0, -1, cy, "steps", "enter", 1, UC_BG);
       focus_chip(0, (UI_W - sw) / 2, cy, "steps", "enter", 1, UC_BG);
@@ -1076,17 +679,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
         x += bw + 6;
       }
     }
-#endif
-#endif
   } else {
-#ifdef FLOWCE_TILOOK
-    ti_cursor(2, y0, 16); // as the OS's empty home screen: the cursor alone
-    return;
-#elif defined(FLOWCE_KHICAS)
-    ui_fill(HX, y0 + 3, 2, 20, col(UC_ACC)); // KhiCAS's empty edit line: the caret alone
-    (void)h;
-    return;
-#endif
     int m = y0 + h / 2 - 2, b = m + 20;
     // the prompt on the empty console only: not under the history, nor when a calculation starts
     // (its entry is in the history: painting it there cost 70 ms a calculation). (DeltaCE's tip
@@ -1102,13 +695,6 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
 }
 
 static void hero_peek_paint(int y) { // history mode: the edit line, small, at the bottom
-#ifdef FOCUS_CONSOLE
-  { // (under the history, no key hints)
-    const char * s = (const char *)Console_GetEditLine();
-    if (s && *s && console_edit2d()) { fitc c = fitted(s, HERO_LV, W_IN, 40, MI_F_CALLBOX); draw_math(s, c, HX, y + 6 + c.a, UC_INK, UC_BG, MI_F_CALLBOX); }
-    return;
-  }
-#endif
   ui_fill(10, y + 2, UI_W - 20, 1, col(UC_LINE));
   const char * s = (const char *)Console_GetEditLine();
   int b = y + 20;
@@ -1151,37 +737,9 @@ static void read_battery() {
 #endif
 }
 
-#ifdef FLOWCE_TILOOK
-// the OS's battery icon (x 303-316, rows 2-23), green from the bottom, red when low
-static void ti_battery(int lv) {
-  ui_fill(307, 2, 6, 2, col(UC_HEADSUB)); ui_fill(304, 4, 12, 1, col(UC_HEADSUB));
-  ui_fill(303, 5, 14, 19, col(UC_HEADSUB)); ui_fill(305, 6, 10, 16, col(UC_WHITE));
-  int h = lv >= 4 ? 15 : lv > 0 ? lv * 15 / 4 : 2;
-  ui_fill(307, 22 - h, 6, h, col(lv <= 1 ? UC_RED : UC_GREEN));
-}
-// words of s in the small font from x = 2 on baseline b, gap columns apart (its space is 2 wide)
-static void ti_words(const char * s, int b, int gap, const unsigned char * rp) {
-  int x = 2;
-  for (const char * p = s, * q; *p; p = q) {
-    while (*p == ' ') ++p;
-    for (q = p; *q && *q != ' '; ++q) ;
-    if (q > p) x += ui_draw_text(&ui_tr9, p, q - p, x, b, rp, 0) + gap;
-  }
-}
-// as the OS's: its words in the small font, white on gray, 8 columns apart; a message on the
-// second row; the battery (the 2nd/alpha state shows in the cursor, as on the OS)
-static void ti_status(const char * buf, const char * mid, int lv) {
-  ui_clip(0, 0, UI_W, SB);
-  ui_fill(0, 0, UI_W, SB, col(UC_HEAD));
-  ti_words(buf, 12, 8, ramp(UC_HEADINK, UC_HEAD));
-  if (mid[0]) ti_words(mid + (mid[0] == 1), 26, 5, ramp(mid[0] == 1 ? UC_HEADSUB : UC_HEADINK, UC_HEAD));
-  ti_battery(lv);
-  ui_noclip();
-}
-#endif
 static int fresh();
 static void status_draw(int force) {
-  if (!focus_on || focus_hold) return; // (the start screen: no status line over it, the idle redraw included)
+  if (focus_hold) return; // (the start screen: no status line over it, the idle redraw included)
   unsigned char ph = focus_phase;
   focus_phase = 12;
   char buf[sizeof(stat_l)];
@@ -1193,41 +751,13 @@ static void status_draw(int force) {
     buf[k++] = '0' + n % 10; buf[k++] = ' '; buf[k++] = '/'; buf[k++] = ' ';
     if (t >= 10) buf[k++] = '0' + t / 10;
     buf[k++] = '0' + t % 10; buf[k] = 0;
-#ifdef FLOWCE_TILOOK
-  } else strcpy(buf, os_get_angle_unit() ? "NORMAL EXACT RADIAN MP" : "NORMAL EXACT DEGREE MP");
-#elif defined(FLOWCE_KHICAS)
-  } else { // KhiCAS's: the session's name, the angle, the syntax
-    strncpy(buf, session_filename, 9); buf[9] = 0;
-    strcat(buf, os_get_angle_unit() ? "  RAD  " : "  DEG  ");
-    strcat(buf, console_python_mode() ? "PY" : "CAS");
-  }
-#else
   } else strcpy(buf, os_get_angle_unit() ? "RAD    EXACT" : "DEG    EXACT");
-#endif
   // a view types letters directly (the command search locks alpha): no 2nd/alpha chip there
   int fl = stat_view && !stat_chip ? 0 : os_key_flags() & 15, lv = battery_lv, r = fl | lv << 4;
   // the middle: a message, else the modes go on as on a TI ("SIMPLIFY OFF", mode's setting)
   const char * mid = smsg[0] || stat_view || answer_simplify_on ? smsg : "\1SIMPLIFY OFF";
-#ifdef FLOWCE_KHICAS
-  char clk[8]; // KhiCAS's clock (14h05), when nothing else is said there
-  if (!mid[0]) {
-    const int h = rtc_Hours, m = rtc_Minutes;
-    clk[0] = 2; clk[1] = '0' + h / 10; clk[2] = '0' + h % 10; clk[3] = 'h'; clk[4] = '0' + m / 10; clk[5] = '0' + m % 10; clk[6] = 0;
-    mid = clk;
-  }
-#endif
-#if defined(FLOWCE_TILOOK) && defined(FLOWCE_STEPS)
-  // the answer has steps: said on the bar's second row, as the OS's hints ("PRESS + FOR ...")
-  if (!mid[0] && !stat_view && hist_sel < 0 && fresh() && steps_input(E[NE - 1])) mid = "\1PRESS ENTER FOR STEPS";
-#endif
   int dl = force || strcmp(buf, stat_l), dm = force || strcmp(mid, stat_m), dr = force || r != stat_r;
   if (!dl && !dm && !dr) { focus_phase = ph; return; }
-#ifdef FLOWCE_TILOOK
-  strcpy(stat_l, buf); strcpy(stat_m, mid); stat_r = r;
-  ti_status(buf, mid, lv);
-  focus_phase = ph;
-  return;
-#endif
   focus_phase = 13;
   if (dl) {
     strcpy(stat_l, buf);
@@ -1254,17 +784,11 @@ static void status_draw(int force) {
       ui_text(&ui_tb9, t, x + w / 2, 11, UC_WHITE, c, 1);
     }
     else { // the app's name and version by the battery (the 2nd/alpha chip takes its place)
-#ifdef FLOWCE_KHICAS // (KhiCAS + Flow: the name alone, its version on the start screen)
-      int x = UI_W - 30 - ui_text_width(&ui_tb9, "KhiCAS+Flow", -1);
-      x += ui_text(&ui_tb9, "KhiCAS+", x, 12, UC_HEADSUB, UC_HEAD, 0);
-      ui_text(&ui_tb9, "Flow", x, 12, UC_HEADINK, UC_HEAD, 0);
-#else
       const int vw = ui_text_width(&ui_tr9, "v" FLOWCE_VERSION, -1) + 3;
       int x = UI_W - 30 - vw - ui_text_width(&ui_tb9, "FlowCE", -1);
       x += ui_text(&ui_tb9, "Flow", x, 12, UC_HEADSUB, UC_HEAD, 0);
       x += ui_text(&ui_tb9, "CE", x, 12, UC_HEADINK, UC_HEAD, 0);
       ui_text(&ui_tr9, "v" FLOWCE_VERSION, x + 3, 12, UC_HEADSUB, UC_HEAD, 0);
-#endif
     }
     int bx = UI_W - 24; // battery
     ui_rframe(0, bx, 4, 15, 8, 2, UC_HEADSUB, UC_HEAD);
@@ -1276,7 +800,6 @@ static void status_draw(int force) {
 }
 extern "C" void focus_status(void) { status_draw(0); }
 void focus_status_label(const char * s) { stat_view = s; stat_chip = 0; status_draw(0); }
-void focus_status_view(const char * s, int chip) { stat_view = s; stat_chip = chip; status_draw(0); }
 
 // a TI-83 Premium CE's trig key (it has no cos or tan keys): the six functions on a strip over the key
 // bar, a digit picks one, enter sin, as KhiCAS's 83 build (k_csdk.c getkey; 0: none); the bar's
@@ -1426,18 +949,6 @@ void focus_tab_open_box(int i) {
 }
 // the tab of F-key i in the standard layer; on: its popover is open (drawn bright, bank 1)
 void focus_tab(int i, int on, int bank) {
-#ifdef FLOWCE_TILOOK
-  { // the label in small gray letters; its menu open: white on black
-    const char * w = i == 3 && forms_key() ? "forms" : tab_word[i];
-    int cx = 32 + 64 * i, lw = ui_text_width(&ui_tr9, w, -1);
-    ui_clip(cx - 32, SBOT, cx + 32, UI_H);
-    ui_fill(cx - 32, SBOT, 64, MB, ui_col(bank, UC_BAR));
-    if (on) ui_fill(cx - lw / 2 - 3, SBOT, lw + 6, MB, ui_col(bank, UC_INK));
-    ui_draw_text(&ui_tr9, w, -1, cx - lw / 2, SBOT + LB, ui_ramp(bank, on ? UC_WHITE : UC_BARINK, on ? UC_INK : UC_BAR), 0);
-    ui_noclip();
-    return;
-  }
-#endif
   int cx = 32 + 64 * i, by = SBOT + 15, fm = i == 3 && forms_key();
   const char * w = fm ? "forms" : tab_word[i];
   if (on) focus_tab_open_box(i);
@@ -1462,11 +973,7 @@ static void bar_draw(int keyflag, int force) {
   char lab[5][20], sig[sizeof(bar_sig)];
   int k = 0;
   sig[k++] = '0' + layer;
-#ifdef FLOWCE_KHICAS
-  const int words = 1; // KhiCAS: every layer's labels are its menus' names
-#else
   const int words = layer;
-#endif
   if (!words) sig[k++] = '0' + forms_key();
   else for (int i = 0; i < 5; ++i) { // labels without the padding of the classic bar
     const char * p = console_fkey_label(layer, i);
@@ -1503,11 +1010,7 @@ static void bar_draw(int keyflag, int force) {
   }
   ui_noclip();
   if (band) {
-#ifdef FLOWCE_TILOOK
-    if (focus_revealing()) focus_reveal_bar(0);
-#else
     if (focus_revealing()) focus_reveal_bar(!words); // (after the start screen: the bar comes in from the trig tab)
-#endif
     ui_band_end();
   }
   ui_band_close();
@@ -1517,11 +1020,7 @@ void focus_bar(int keyflag) { bar_draw(keyflag, 0); }
 // where the start screen's wave lands (focus_splash_exit): the trig tab's icon; words on the bar (KhiCAS
 // + Flow, the TI look): the middle
 void focus_wave_spot(int & x, int & y) {
-#if defined FLOWCE_KHICAS || defined FLOWCE_TILOOK
-  x = 160; y = SBOT + LB - 4;
-#else
   x = 160 - (16 + ui_text_width(&ui_tr10, tab_word[2], -1)) / 2 + 7; y = SBOT + 11; // (focus_tab's icon)
-#endif
 }
 
 // the bar as 5 text tabs (the command search's categories), tab on drawn as an open menu's tab
@@ -1532,27 +1031,14 @@ void focus_bar_tabs(const char * const * labels, int on) {
   ui_fill(0, SBOT, UI_W, MB, col(UC_BAR));
   ui_fill(0, SBOT, UI_W, 1, col(UC_BARLINE));
   for (int i = 0; i < 5; ++i) {
-#ifdef FLOWCE_TILOOK
-    int cx = 32 + 64 * i, bg = i == on ? UC_INK : UC_BAR;
-    if (i == on) ui_fill(cx - ui_text_width(&ui_tr9, labels[i], -1) / 2 - 3, SBOT, ui_text_width(&ui_tr9, labels[i], -1) + 6, MB, col(UC_INK));
-    ui_text(&ui_tr9, labels[i], cx, SBOT + LB, i == on ? UC_WHITE : UC_BARINK, bg, 1);
-#else
     int cx = 32 + 64 * i, bg = i == on ? UC_ACCSOFT : UC_BAR;
     if (i == on) ui_rrect(0, cx - 30, SBOT + 3, 60, MB - 5, 6, UC_ACCSOFT, UC_BAR);
     ui_text(i == on ? &ui_tb10 : &ui_tr10, labels[i], cx, SBOT + 15, i == on ? UC_ACC : UC_BARINK, bg, 1);
-#endif
   }
   ui_noclip();
   if (band) ui_band_end();
   ui_band_close();
   bar_sig[0] = 0; // the console's own bar is drawn again by the next bar_draw
-}
-
-// the program editor's bar (focus_edit.cc): its own words in the plain layer; 2nd and alpha show
-// KhiCAS's menus, as on the console
-void focus_bar_editor(const char * const * labels, int keyflag) {
-  if (keyflag == 1 || (keyflag & 0xc)) bar_draw(keyflag, 0);
-  else focus_bar_tabs(labels, -1);
 }
 
 // ------------------------------------------------------------------ the stage
@@ -1613,14 +1099,6 @@ static int screen_is_ours() { // a grid of 6 x 6 points: a message box over the 
       if (ui_fb[y * UI_W + x] < 128) return 0;
   return 1;
 }
-#ifdef FLOWCE_TILOOK
-// getkey, about twice a second at the console: the cursor blinks, as on the OS (its rows only)
-extern "C" void focus_blink(void) {
-  if (focus_hold || cur_y1 <= cur_y0 || M.hist || PM.ll != Last_Line || !screen_is_ours()) return;
-  cur_on = !cur_on;
-  stage_rows(cur_y0, cur_y1);
-}
-#endif
 
 // Calculating: enter on a long calculation left the prompt ("Type a calculation") on screen for
 // seconds, no sign of work (the user, 2026-10-07). While giac works, its control_c checks call
@@ -1647,35 +1125,20 @@ bool focus_busy_tick() {
   if (t < busy_next) return false;
   busy_next = t + 8192; // 4 frames a second
   int fr = busy_fr < 0 || busy_fr == 2 ? 0 : busy_fr + 1;
-#ifdef FOCUS_CONSOLE
-  // the console's layout: the three dots on the edit line, under the history (the bar untouched)
-  const int b = (busy_y ? busy_y + 9 : hy0 + 21) < SBOT ? (busy_y ? busy_y + 9 : hy0 + 21) : SBOT - 2, x0 = busy_y ? UI_W / 2 - 15 : HX + 2;
-#else
   int m = hy0 + hh / 2 - 2, b = busy_y ? busy_y + 9 : m + 20; // where hero_paint wrote the prompt
   const int x0 = UI_W / 2 - 15;
-#endif
   if (!screen_is_ours() || (busy_fr < 0 && (hm != HM_HINT || M.hist))) { busy_next = -1; return false; } // (a program draws)
-#ifdef FOCUS_CONSOLE
-  ui_clip(0, ST, UI_W, SBOT);
-#else
   if (busy_fr < 0) {
     ui_noclip();
     ui_fill(0, m - 18, UI_W, b + 10 - (m - 18), col(UC_BG)); // the prompt and its key hints
     ui_text(&ui_tr12, "Calculating", UI_W / 2, m, UC_SUB, UC_BG, 1);
   }
-#endif
   for (int k = 0; k < 3; ++k) ui_rrect(0, x0 + 12 * k, b - 9, 6, 6, 3, k == fr ? UC_ACC : UC_LINE, UC_BG);
-#ifdef FOCUS_CONSOLE
-  ui_noclip();
-#endif
   busy_fr = (signed char)fr;
 #endif
   return false;
 }
 
-#ifdef FLOWCE_KHICAS
-static int kh_y; // (compute_model) the editor panel's top, 0: no panel (an empty line)
-#endif
 static __attribute__((noinline)) void compute_model() {
   focus_phase = 20;
   scan_lines();
@@ -1698,49 +1161,19 @@ static __attribute__((noinline)) void compute_model() {
     int top = 0;
     for (int k = 0; k < M.sel; ++k) top += E[k].h;
     int bot = top + E[M.sel].h, view = SH - PEEK;
-#ifdef FOCUS_CONSOLE
-    // as the OS and KhiCAS: the screen stays as it was; it scrolls only to show the entry selected
-    if (!PM.hist) hscroll = PM.scroll;
-    if (top < hscroll) hscroll = top;
-    if (TOP + bot > hscroll + SH) hscroll = TOP + bot - SH;
-    (void)view;
-#else
     if (!PM.hist) hscroll = M.col_h + PEEK - SH;
     if (top < hscroll + 4) hscroll = top - 4;
     if (bot > hscroll + view) hscroll = bot - view;
     int lo = M.col_h + PEEK - SH < -4 ? M.col_h + PEEK - SH : -4, hi = M.col_h + PEEK - SH;
     if (hscroll > hi) hscroll = hi;
     if (hscroll < lo) hscroll = lo;
-#endif
     M.scroll = hscroll;
   } else {
-#ifdef FOCUS_CONSOLE
-    // as the OS and KhiCAS: the history, the edit line under it, scrolled up when they do not fit
-    int eh = SB == 30 ? 16 : 26;
-    if (s && *s && console_edit2d()) { fitc c = fitted(s, HERO_LV, W_IN, SH, MI_F_CALLBOX); eh = c.a + c.d + GT; }
-#ifdef FLOWCE_KHICAS
-    else if (s && *s && focus_line1d()) eh = line1d_h(s);
-    l1_shown = s && *s && focus_line1d() ? eh : -1;
-#endif
-    M.scroll = TOP + M.col_h + eh + 2 > SH ? TOP + M.col_h + eh + 2 - SH : 0;
-#ifdef FLOWCE_KHICAS
-    if (s && *s && console_edit2d()) { // KhiCAS's 2D editor: a panel at the bottom, the history above it
-      if (!HL) HL = new mi_layout;
-      hero_lv = ui_math_refit(s, strlen(s), console_caret(), HERO_LV, hero_lv, W_IN, SH - KPT - KPB, MI_F_CALLBOX, *HL);
-      kh_y = kh_top(*HL);
-      M.scroll = TOP + M.col_h > kh_y - ST ? TOP + M.col_h - (kh_y - ST) : 0;
-    } else kh_y = 0;
-#endif
-#else
     M.scroll = M.col_n ? M.col_h - (E[M.col_n - 1].outh + 12) : 0;
     if (M.col_n && E[M.col_n - 1].out < 0) M.scroll = M.col_h - (E[M.col_n - 1].inh + 12);
-#endif
   }
   M.hero_y = ST + TOP + M.col_h - M.scroll;
   if (!M.hist && M.hero_y < ST) M.hero_y = ST;
-#ifdef FLOWCE_KHICAS
-  if (!M.hist && kh_y) M.hero_y = kh_y;
-#endif
   M.ll = Last_Line;
 }
 
@@ -1769,9 +1202,6 @@ static void scroll_stage(int from, int to) {
 bool focus_hold; // the start screen stays while the session loads (it painted half a console)
 void focus_disp(int mode) {
   if (focus_hold) return;
-#ifdef FLOWCE_TILOOK
-  cur_on = 1; // (a key: the cursor shows at once)
-#endif
   focus_phase = 1;
   const char * es = (const char *)Console_GetEditLine();
   int nonempty = es && *es;
@@ -1783,13 +1213,6 @@ void focus_disp(int mode) {
     // large, the first key takes the full path: that entry goes back into the column)
     int was_math = hm == HM_MATH, oy0 = hb_y0, oy1 = hb_y1;
     hero_prepare(M.hero_y, SBOT - M.hero_y);
-#ifdef FOCUS_CONSOLE
-#ifdef FLOWCE_KHICAS
-    if (was_math && !kh_moved) // (KhiCAS's panel: it appeared, or grew: the history moves, below)
-#else
-    if (hb_y1 <= SBOT || M.hero_y <= ST) // (taller than the room left: the history scrolls up, below)
-#endif
-#endif
     {
       if (was_math) stage_rows(oy0 < hb_y0 ? oy0 : hb_y0, oy1 > hb_y1 ? oy1 : hb_y1);
       else stage_rows(M.hero_y, SBOT);
@@ -1798,16 +1221,6 @@ void focus_disp(int mode) {
       return;
     }
   }
-#ifdef FLOWCE_KHICAS
-  if (ours && !PM.hist && hm == HM_TEXT && console_caret() >= 0 && nonempty && focus_line1d() && line1d_h(es) == l1_shown) {
-    // typing on KhiCAS's command line, its rows as many: only its rows painted again
-    hero_prepare(M.hero_y, SBOT - M.hero_y);
-    stage_rows(M.hero_y, SBOT);
-    ui_band_close();
-    focus_phase = 0;
-    return;
-  }
-#endif
   if (!nonempty) hero_lv = HERO_LV; // a new expression starts large
   compute_model();
   if (ours && M.hist != PM.hist && !nonempty && M.col_n == PM.col_n && M.col_h == PM.col_h && M.scroll == PM.scroll) {
@@ -1864,12 +1277,7 @@ void focus_disp(int mode) {
 // the last answer is the current one: shown large (TI look: just computed, the edit line empty,
 // as the OS keeps it in the history), enter opens its steps, F4 cycles its forms
 static int fresh() {
-#ifdef FOCUS_CONSOLE
-  const char * s = (const char *)Console_GetEditLine();
-  return hero_last && NE && E[NE - 1].out >= 0 && (!s || !*s) && console_caret() >= 0;
-#else
   return hm == HM_RESULT;
-#endif
 }
 // F4 cycles the forms of a result: one selected in the history, or the last one shown large
 int focus_result_line() {
@@ -1878,7 +1286,6 @@ int focus_result_line() {
   return fresh() && NE ? E[NE - 1].out : -1;
 }
 static int forms_key() { return focus_result_line() >= 0; }
-#ifdef FLOWCE_STEPS
 const char * focus_steps_input(const char ** ans) {
   const char * s = fresh() && NE ? steps_input(E[NE - 1]) : 0;
   if (s) *ans = shown((const char *)Line[E[NE - 1].out].str);
@@ -1899,7 +1306,6 @@ const char * focus_steps_input(const char ** ans) {
   }
   return p ? 0 : s; // (Ans and no answer before: no steps)
 }
-#endif
 // History by calculations, as the prototype: the console line to select for dir 0 up, 1 down,
 // 2 left (the input), 3 right (the result); Last_Line for the edit line. Up and down keep the
 // part (input or result) that is selected.
@@ -1931,27 +1337,15 @@ int focus_view;
 // screen_is_ours() cannot tell: forget what is on screen
 void focus_invalidate() { PM.ll = -1; for (int k = 0; k < NE; ++k) E[k].est = 2; }
 
-#ifdef FLOWCE_KHICAS
-bool focus_text_arrows; // Config: left and right by character in the text line (off: through the 2D, as KhiCAS)
-#endif
 void focus_init() {
-  const char * t = read_file("FocusUI"); // the theme chosen last: its digit (P or N before 2.0); KhiCAS + Flow: then T, arrows by character
+  const char * t = read_file("FocusUI"); // the theme chosen last: its digit (P or N before 2.0)
   theme_i = !t ? 0 : t[0] == 'N' ? 1 : t[0] > '0' && t[0] < '0' + UI_NTHEMES ? t[0] - '0' : 0;
-#ifdef FLOWCE_KHICAS
-  focus_text_arrows = t && t[0] && t[1] == 'T';
-  focus_hist2d = !(t && t[0] && t[1] && t[2] == 'L'); // (L: 2D history off, KhiCAS's command line)
-#endif
   ui_set_theme(ui_themes[theme_i]);
   read_battery();
 }
 static void save_ui() {
-#ifdef FLOWCE_KHICAS
-  const char d[4] = {(char)('0' + theme_i), focus_text_arrows ? 'T' : '-', focus_hist2d ? '-' : 'L', 0};
-  write_file("FocusUI", d, 4);
-#else
   const char d[2] = {(char)('0' + theme_i), 0};
   write_file("FocusUI", d, 2);
-#endif
 }
 // every Focus pixel is a palette entry: the new theme shows at once, without a redraw
 int focus_theme() { return theme_i; }
@@ -1960,25 +1354,13 @@ void focus_set_theme(int i) {
   ui_set_theme(ui_themes[i]);
   save_ui();
 }
-#ifdef FLOWCE_KHICAS
-void focus_set_text_arrows(bool on) {
-  focus_text_arrows = on;
-  save_ui();
-}
-void focus_set_hist2d(bool on) {
-  focus_hist2d = on;
-  save_ui();
-}
-#endif
 extern "C" void focus_idle(void) { // getkey, after a few idle seconds
-  if (!focus_on) return;
   read_battery();
   status_draw(0);
 }
 // turned on after 2nd ON at the console's key wait (getkey; not after the idle power-off, nor in a
 // menu or a view): the start screen played again, then the console drawn whole
 extern "C" void focus_wake(void) {
-  if (!focus_on) return;
   focus_splash(2);
   focus_splash_exit();
   focus_invalidate();
@@ -1997,9 +1379,6 @@ int focus_act_select(int k) {
 int focus_clear_hero() {
   if (!hero_last) return 0;
   hero_last = 0;
-#ifdef FLOWCE_KHICAS
-  return 0; // (KhiCAS + Flow: no answer shown large: CLEAR goes on at once, as in KhiCAS)
-#endif
   focus_disp(1);
   return 1;
 }
