@@ -7,8 +7,9 @@
 #ifdef TICE
 extern "C" volatile unsigned char focus_phase; // focus.cc: timing probe (tools/emu/phases.py)
 #endif
+#include "answer.h" // numeric_hard_integrals
 #include <string.h>
-namespace giac { bool no_formula(const gen & e,const gen & x,const context * contextptr); } // (kintg.cc)
+namespace giac { bool no_formula(const gen & e,const gen & x,const context * contextptr); gen _sqrfree(const gen & args,const context * contextptr); } // (kintg.cc)
 using namespace giac;
 #define NOINL __attribute__((noinline))
 #ifdef TICE
@@ -23,7 +24,7 @@ enum {
   R_EQD, R_SUMD, R_CONSTD, R_PROD, R_QUOT, R_POWD, R_CHAIN, R_BASICD, R_EXPD, R_LOGD,
   R_EQI, R_SUMI, R_CONSTI, R_POWI, R_CONSTANT, R_LNI, R_TABLE, R_ATAN, R_ASIN, R_LNSQ, R_SUB, R_SUBEQ, R_BACK,
   R_PARTS, R_PARTSV, R_PARTS2, R_CYCLE, R_PFRAC, R_TRIGID, R_PYTH, R_EXPAND, R_SQUARE, R_SIMP, R_TSUB,
-  R_TSUBR, R_TSUBEQ, R_TRI, R_SPLIT, R_CONJ, R_WEIER, R_ABS, R_IMPROPER, R_NOELEM,
+  R_TSUBR, R_TSUBEQ, R_TRI, R_SPLIT, R_CONJ, R_WEIER, R_ABS, R_IMPROPER, R_NOELEM, R_NUMI,
   R_FTC, R_EQV, R_PART, R_ABSI, R_FTC1, R_LSUB, R_LLAW, R_LALG, R_LCONJ, R_LHOP, R_LDIV, R_LQUOT,
   R_LEXP, R_LINFV, R_LDNE, R_LSQZ, R_LCOMP, R_LFRAC, R_LDOM, R_TDER, R_TVAL, R_TAYLOR,
   R_SDIV, R_SRAT, R_SGEOM, R_PSUM, R_PSUMT, R_SLIM, R_PSER, R_LCMP, R_LFORM, R_AST, R_RATIO, R_ROOT, R_LNQ, R_ITEST, R_COSPI, R_LOSC, R_LDIVQ,
@@ -161,6 +162,7 @@ static const rule_t RULES[]={
   {ST("Split where the inside changes sign"),0,T_A_is_B},
   {ST("Improper integral: a limit"),0,T_A_is_B},
   {ST("No elementary antiderivative: the decimal value"),0,T_A_is_B},
+  {ST("No antiderivative found: the decimal value"),0,T_A_is_B},
   {ST("Evaluate from a to b"),ST("integrate(f,x,a,b)=F(b)-F(a)"),T_A_is_B},
   {ST(""),0,T_A_is_B},
   {ST("Compute"),0,T_A},
@@ -1715,7 +1717,8 @@ static NOINL gen pyth(const gen & fe,int lev,bool alone=false){
     int n=e.val;
     if (n<2 && n>-2) continue;
     vecteur r(c); EACH(jt,v) if (jt!=it) r.push_back(*jt); // the other factors
-    return via(R_PYTH,fe,fill(n>0?"expand(A*tan(B)^C*(1/cos(B)^2-1))":"expand(A*tan(B)^C*(1/sin(B)^2-1))",makevecteur(prodof(r),arg(w),n>0?n-2:n+2)),lev);
+    // (alone: the identity takes no level, or cot^5 is searched twice)
+    return via(R_PYTH,fe,fill(n>0?"expand(A*tan(B)^C*(1/cos(B)^2-1))":"expand(A*tan(B)^C*(1/sin(B)^2-1))",makevecteur(prodof(r),arg(w),n>0?n-2:n+2)),lev-alone);
   }
   return undef;
 }
@@ -1756,9 +1759,11 @@ static NOINL gen splitfrac(const gen & fe,int lev){
 }
 // a shorter integrand: tan(x)(cot(x)-cos(x)) is 1-sin(x) (f shown as typed: giac's evaluation
 // of sqrt(1-cos(2x)) is already sqrt(2)abs(sin(x)), and the step read A = A)
+static gen * simf_; // one_'s integrand and what simplify made of it
 static NOINL gen simp(const gen & f,const gen & fe,int lev){
   if (taille(fe,64)>48) return undef;
-  gen t=_simplify(fe,CTX);
+  if (!has_op(fe,*at_sin) && !has_op(fe,*at_cos) && !has_op(fe,*at_tan) && !has_op(fe,*at_exp) && !has_op(fe,*at_ln)) return undef; // (powers and roots of x: nothing shorter found in 900 problems)
+  gen t=simf_ && simf_[0]==fe?simf_[1]:_simplify(fe,CTX);
   if (t==fe || is_undef(t) || taille(t,64)>=taille(fe,64)) return undef;
   return via(R_SIMP,f,t,lev);
 }
@@ -1984,13 +1989,24 @@ static bool elementary(const gen & G){
   for (int i=0;special[i];++i) if (strstr(s.c_str(),special[i])) return false;
   return true;
 }
+static NOINL bool nosquare(const gen & g){ // seen without factoring: a sum with a constant term (no x or sin(x) common to them all, _sqrfree misses those) and no repeated factor
+  if (!g.is_plus() || arg(g).type!=_VECT) return false;
+  bool k=false; EACH(it,*arg(g)._VECTptr) k=k || !dep(*it);
+  if (!k) return false;
+  vecteur c,v; factors(_sqrfree(g,CTX),c,v);
+  EACH(jt,v) if (jt->is_pow()) return false;
+  return true;
+}
 // sqrt(p^2 r) = |p| sqrt(r) for the first square root of f with a square in its radicand, factored
 // with cos^2 = 1 - sin^2, or sin^2 = 1 - cos^2, or as it is (f itself if none)
 static NOINL gen sqout(const gen & f){
   gen q=radicand(f);
   if (is_zero(q)) return f;
-  for (int k=0;k<3;++k){
-    gen q2=_factor(k==2?q:k?_trigcos(q,CTX):_trigsin(q,CTX),CTX),out=1,in=1;
+  const bool trig=has_op(q,*at_sin) || has_op(q,*at_cos) || has_op(q,*at_tan);
+  for (int k=0;k<(trig?3:1);++k){ // (no trig function: the same three times)
+    gen q2=k==2?q:k?_trigcos(q,CTX):_trigsin(q,CTX),out=1,in=1;
+    if (nosquare(q2)) continue; // (_factor took 9 s on sin(x)^4*cos(x)^6+1)
+    q2=_factor(q2,CTX);
     vecteur c,v; factors(q2,c,v);
     EACH(it,v){
       gen b=*it; int e=1;
@@ -2085,7 +2101,18 @@ static bool lgratio_; // (lgrow decided by the ratio of consecutive terms, not t
 static bool nogiac_; // (growlim: the classes alone, no giac limit: ln(k+1)-ln(k+3) took 18 s on the calculator)
 static bool trust_; // (a sequence's limit decided by lgrow at the top: by the growth classes, exactly; no giac limit to check it against)
 static NOINL gen Lx(const gen & f){ return SYM(at_limit,ldir_?makesequence(f,X,*la_,ldir_):makesequence(f,X,*la_)); }
-static NOINL gen glim(const gen & g){ return bigp(g,true)?gen(undef):ev(Lx(g)); }
+// giac's limits already taken: the answer, its steps and lgrow's comparisons ask for the same ones again
+static vecteur * glm_;
+void steps_forget(){ if (glm_) glm_->clear(); } // (a new input: its variables may have changed)
+static NOINL gen glim(const gen & g){
+  if (bigp(g,true)) return undef;
+  const gen L=Lx(g);
+  if (!glm_) glm_=new vecteur;
+  EACH(it,*glm_) if ((*it->_VECTptr)[0]==L) return (*it->_VECTptr)[1];
+  const gen r=ev(L);
+  if (!ctrl_c && !interrupted && glm_->size()<8) glm_->push_back(makevecteur(L,r));
+  return r;
+}
 static NOINL bool finv(const gen & v){ return v.type!=_STRNG && !has_inf_or_undef(v) && !has_op(v,*at_bounded_function); }
 static NOINL gen Ls(int r,const gen & f,const gen & v0){ gen v=v0.type==_FRAC?v0._FRACptr->num/v0._FRACptr->den:v0; S(r,Lx(f),v); return v; } // lim f = v by rule r (giac's limit gave the fraction 1/-7)
 static gen lsteps(const gen & f,int lev);
@@ -4221,7 +4248,8 @@ static NOINL gen one_(const gen & op){
 #endif
     return !interrupted && same_num(ev(r),D(v[0],x),x)?r:gen(undef);
   }
-  gen a,b,F,f=v[0],lo,hi;
+  gen a,b,F,f=v[0],lo,hi,simf[2];
+  simf_=0;
   bool fin=v.size()==4;
   size_t m0=mark();
   if (fin){ // c t^E from a to b, E with k in it: c (b^(E+1) - a^(E+1))/(E+1)
@@ -4246,13 +4274,14 @@ static NOINL gen one_(const gen & op){
     bool sw=is_strictly_greater(a,b,CTX); lo=sw?b:a; hi=sw?a:b; lo_=&lo; hi_=&hi;
     gen fe=ev(f);
     gen f2=sqout(fe);
-    if (f2==fe && !is_zero(radicand(fe)) && !froot(fe,2)){ // (x^(1/3): rootof)
+    if (f2==fe && !is_zero(radicand(fe)) && !froot(fe,2) && !(polyf(radicand(fe)) && nrad(fe)==1)){ // (x^(1/3): rootof; one root of a polynomial: sqout saw it all)
       f2=_simplify(fe,CTX);
+      simf[0]=fe; simf[1]=f2; simf_=simf;
       if (!has_op(f2,*at_abs) || has_op(f2,*at_rootof) || taille(f2,200)>taille(fe,200)) f2=fe;
     }
     if (f2!=fe){ S(R_SIMP,v[0],f2); f=f2; }
   }
-  // the short solutions first: the methods are tried a few levels deep, then deeper
+  // the short solutions first: the methods are tried a few levels deep, then deeper (a rational function: partial fractions, deeper at once)
   size_t m=mark();
   vecteur failed; fail_=&failed;
   gen okf=undef; okf_=&okf;
@@ -4262,20 +4291,23 @@ static NOINL gen one_(const gen & op){
   const bool none=false;
 #endif
   if (!none)
-  for (maxlev_=3;maxlev_<9;maxlev_+=2){
+  for (maxlev_=shape(ev(f),SH_FRAC)?5:3;maxlev_<9;maxlev_+=2){
     budget_=150; nsub_=0; cutlev_=false;
     F=isteps(f,0);
     if (!is_undef(F) || interrupted || !cutlev_) break; // (nothing deeper to find)
     cut(m);
   }
-  fail_=0; okf_=0;
+  fail_=0; okf_=0; simf_=0;
   if (interrupted) return undef; // (ON, or too long: giac's state after an interruption is fragile)
   // F checked inside [a,b] too; only there if |g| was written g there
   if (is_undef(F) || (!(v.size()==2 && F==okf) && !same_num(D(F,x),ev(v[0]),x,fin?&a:0,fin?&b:0,absi_))){
     cut(m0);
-    if (v.size()!=4 || (!none && elementary(_integrate(makesequence(v[0],x),CTX)))) return undef;
-    gen val=evf(op); // no elementary antiderivative: the decimal value
-    S(R_NOELEM,op,val);
+    if (v.size()!=4) return undef;
+    const gen h=numeric_hard_integrals(op); // (as the answer: giac searched sqrt(1+sin(x)^4*cos(x)^6) for over 4 minutes)
+    const bool hard=!(h==op);
+    if (!none && !hard && elementary(_integrate(makesequence(v[0],x),CTX))) return undef;
+    gen val=evf(h); // no elementary antiderivative: the decimal value
+    S(none || !hard?R_NOELEM:R_NUMI,op,val);
     return val;
   }
   if (v.size()==2) return F;

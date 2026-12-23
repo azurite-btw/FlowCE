@@ -39,6 +39,8 @@ struct cat_state {
   char sq[QMAX + 1];
   int sn, sb, sf, stop;
   short shown[ROWS];
+  int m;                   // the first letters of the query that catalog_find looks for
+  unsigned char t3[CAT_FIND][256]; // ... and its table
 };
 static cat_state * S;
 
@@ -197,7 +199,7 @@ static int at(const char * s, const char * q, int ql) {
     if (low(s[j]) != q[j]) return 0;
   return 1;
 }
-// the query in a description: the hot loop (about 10 KB of text for a new query). Its first char
+// the query in a description that has its first CAT_FIND letters (catalog_find). Its first char
 // is found with memchr (the OS's: much faster per char than a compiled loop fetched from flash),
 // lowercase then uppercase
 static int in_text(const char * s, const char * q, int ql) {
@@ -213,7 +215,7 @@ static int in_text(const char * s, const char * q, int ql) {
 // the entry's match class: 0 its name starts with the query, 1 its name contains it, 2 its
 // description does, 3 none or not in the tab; with no query 0 names starting with a letter, 1
 // the others (symbols, units). Entries starting with a space (programming constructs) are out.
-static int classify(const catalogFunc * c) {
+static int __attribute__((noinline)) classify(const catalogFunc * c) {
   cat_state & s = *S;
   const char * nm = c->name;
   if (nm[0] == ' ') return 3;
@@ -232,13 +234,15 @@ static int classify(const catalogFunc * c) {
   if (n >= s.ql && at(nm, s.q, s.ql)) return 0;
   for (int i = 1; i + s.ql <= n; ++i)
     if (low(nm[i]) == s.q[0] && at(nm + i, s.q, s.ql)) return 1;
-  return c->desc && in_text(catalog_desc(c->desc), s.q, s.ql) ? 2 : 3;
+  return c->desc && catalog_find(c->desc, s.m, s.t3) && (s.m == s.ql || in_text(catalog_desc(c->desc), s.q, s.ql)) ? 2 : 3;
 }
 // the matches in the prototype's catList order (class, then catalog order). narrow: the query
 // only grew, so only the current matches can still match
 static void filter(int narrow) {
   cat_state & s = *S;
   focus_phase = 60;
+  s.m = s.ql < CAT_FIND ? s.ql : CAT_FIND;
+  catalog_find_set(s.q, s.m, s.t3);
   if (narrow)
     for (int j = 0; j < s.ni; ++j) s.cls[s.idx[j]] = (unsigned char)classify(s.C + s.idx[j]);
   else {

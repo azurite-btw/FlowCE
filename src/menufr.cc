@@ -759,6 +759,33 @@ static void cat_put(unsigned char c, char *& o, char * end) { // (a loop: a call
     c = st[--n];
   }
 }
+// the search in the packed texts, without expanding them (that took 0.18 s of a letter's 0.27): t[s][c] is how many
+// letters of the query are matched after the byte c when s were; a pair's is its halves' one after the other
+void catalog_find_set(const char * q, int m, unsigned char (* t)[256]) {
+  memset(t, 0, m * 256);
+  for (int s = 0; s < m; ++s)
+    for (int j = 0; j < m; ++j) { // on the letter q[j]: the longest start of q that ends there
+      const unsigned char c = q[j];
+      int n = s + 1;
+      while (n && (q[n - 1] != (char)c || memcmp(q, q + s + 1 - n, n - 1))) --n;
+      t[s][c] = (unsigned char)n;
+      if (c >= 'a' && c <= 'z') t[s][c - 32] = (unsigned char)n;
+    }
+  for (int c = 1; c < 256; ++c) // (a pair's halves are lower codes, or plain bytes)
+    if (const unsigned char k = cat_code[c]) {
+      const auto & p = cat_pair[k - 1];
+      for (int s = 0; s < m; ++s) { const unsigned char n = t[s][p[0]]; t[s][c] = n == m ? n : t[n][p[1]]; }
+    }
+}
+bool catalog_find(const char * p, int m, const unsigned char (* t)[256]) {
+  const unsigned char * r = t[0];
+  while (const unsigned char c = *p++) {
+    const unsigned char n = r[c];
+    if (n == m) return true;
+    r = t[n];
+  }
+  return false;
+}
 const char * catalog_desc(const char * p) {
   static char buf[480];
   if (!p) return p;

@@ -30,14 +30,17 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `genbench.py`, `histbench.py` | start, quit, Enter, history |
 | `uilat.py`, `uilat2.py` | busy time after each key, by page |
 | `graphbench.py`, `stepbench.py`, `anabench.py`, `bench.sh` | graphs, steps, analyze, answers |
+| `cmpsteps.py stepcorpus/*.txt` | step texts of the PC build against the reference (look at LOST STEPS and other) |
+| `steptime.py`, `lateprof.py` | time per search step, function names every 2.5 s |
 | `flowprof.py`, `pcprof.py` | time by function after a key, then by address inside one function |
 
 Function names in profiles can be wrong: the linker merges identical functions, so an unrelated giac name often stands for a UI one.
 
 ## Emulator quirks
 
-- Its clock sometimes jumps 1–2 s, turning a press into a hold: several moves or zooms from one key. Repeat before calling it a bug. `check.py` reruns a differing scene once.
+- Its clock sometimes jumps 1–2 s, turning a press into a hold: several moves or zooms from one key. Repeat before calling it a bug.
 - The battery is read at most once a minute and can swallow a very short press. This is old, deliberate behaviour.
+- `check.py` retries a differing scene from other start times. If it still fails, run the reference build with the same `SHIFT` before blaming the change.
 - A third CLEAR on an empty line opens "Clear the history?", and Enter then accepts it.
 - Emulated times are for the older hardware with parallel flash. Results still need a try on a real calculator.
 
@@ -53,7 +56,7 @@ Function names in profiles can be wrong: the linker merges identical functions, 
 
 ## Test builds
 
-Packed by hand into `flowce-bench/test-on-calculator/FlowCE-speed-<n>.b84`, with the loose files in `files/` (the previous set is renamed `files-<n-1>`): every `AppIns*.8xv` of the build plus `app_tools/INST.8xp`, using `convbin -j 8x -k b84`. Check that the bundle's contents match `files/`.
+`./pack.sh <n>` packs `flowce-bench/test-on-calculator/FlowCE-speed-<n>.b84`, with the loose files in `files/` (the previous set is renamed `files-<n-1>`): every `AppIns*.8xv` of the build plus `app_tools/INST.8xp`. It checks the bundle against `files/`.
 
 ## Reporting
 

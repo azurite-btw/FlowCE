@@ -2101,7 +2101,7 @@ static giac::gen ftc(const giac::gen & g){
   return sym1(&g._SYMBptr->sommet,ftc(a));
 }
 
-static giac::gen numeric_hard_integrals(const giac::gen & g){
+giac::gen numeric_hard_integrals(const giac::gen & g){
   using namespace giac;
   if (g.type!=_SYMB)
     return g;
@@ -4219,6 +4219,7 @@ bool steps_m3_answer(giac::gen & g,const char ** msg,const giac::context * conte
 #endif
 giac::gen steps_series_value(const giac::gen & s,const giac::context * contextptr); // steps.cc
 giac::gen steps_series_answer(const giac::gen & g,const giac::context * contextptr); // steps.cc
+void steps_forget();
 giac::gen steps_fixvar(const giac::gen & g,const giac::context * contextptr); // steps.cc
 giac::gen steps_epow(const giac::gen & g,const giac::context * contextptr); // steps.cc
 bool steps_seqdef(const giac::gen & g,const giac::context * contextptr); // steps.cc
@@ -4389,6 +4390,9 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   using namespace giac;
   normal_in=0; // (a calculation stopped by ON)
   giac::int_failed.clear();
+#if defined FLOWCE_STEPS || defined HOSTGIAC
+  steps_forget();
+#endif
   a.taylor=(g.is_symb_of_sommet(at_series) || g.is_symb_of_sommet(at_taylor)) && g._SYMBptr->feuille.type==_VECT && g._SYMBptr->feuille._VECTptr->size()>=3
     && !is_inf(eval(g._SYMBptr->feuille._VECTptr->back(),1,contextptr));
   if (a.taylor) a.tin=g;
@@ -4787,7 +4791,6 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     trace_step("drop_constants",g);
   }
   normal_in=0;
-  giac::int_failed=vecteur(0); // (its memory too)
   if (a.ivar.type==_IDNT) // (the table's too: 1/(5x) by usub)
     g=ln_split(g,a.ivar);
   focus_phase=84;

@@ -42,6 +42,7 @@ giac::gen steps_series_value(const giac::gen & s, const giac::context * contextp
 // answer.cc: series(f,x,a,inf) as f's Taylor series in summation notation (by the known series),
 // subst(diff(f,x,n),x=a) (f^(n)(a) typed, n >= 3) from the series' coefficient; undef if none
 giac::gen steps_series_answer(const giac::gen & g, const giac::context * contextptr);
+void steps_forget(); // the limits remembered for this input
 // (DeltaCE) a step drawn as a table (synthetic division): its cells, a tab between cells, a newline
 // between rows, \1 before a cell new in this step; "" for a step drawn as math
 std::string steps_table(const step_t & s, const giac::context * contextptr);

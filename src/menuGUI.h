@@ -74,6 +74,9 @@ typedef struct {
 } catalogFunc;
 // (DeltaCE) a description of the English catalog as text (they are packed: menufr.cc); valid until the next call
 const char * catalog_desc(const char * packed);
+enum { CAT_FIND = 3 }; // the letters catalog_find looks for
+void catalog_find_set(const char * q, int m, unsigned char (* t)[256]); // the table for q (lowercase), m <= CAT_FIND letters
+bool catalog_find(const char * packed, int m, const unsigned char (* t)[256]); // are they in a description?
 
 // catalogFunc::category: up to 3 of these codes, in bytes 0, 1 and 2
 #define CAT_CATEGORY_ALL 0
