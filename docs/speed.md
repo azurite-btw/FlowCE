@@ -2,7 +2,7 @@
 
 What the `speed` branch changes, what it gained, how it was checked, and what is still slow.
 
-All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 10 is the current one.
+All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 10 is the last one with a speed change; build 11 is the same app after the [pruning](pruning.md).
 
 ## Results
 
@@ -53,7 +53,7 @@ Code running from flash is slow, so the few routines a profile shows at the top 
 - **Constant checks** look at the structure of an expression first and derive only when terms may cancel.
 - **Substitutions** are tested once each, not at every node.
 - **Roots of quadratics:** a rational function times an odd power of √(Ax²+Bx+C) is integrated by a direct reduction (`sqrt_quadratic`), not the general search.
-- **No elementary antiderivative:** proved early for many roots of polynomials (`genus_rule`) and for polynomials times powers of sine and cosine (`trig_residue`). Such an integral comes back as typed. The `genus_rule` part is left out of KhiCAS + Flow for lack of room.
+- **No elementary antiderivative:** proved early for many roots of polynomials (`genus_rule`) and for polynomials times powers of sine and cosine (`trig_residue`). Such an integral comes back as typed.
 - **Double integrals** such as that of e^(y²) are done by parts when the inner one has no formula, so some are now exact.
 - **Sign checks** try a few values before the exact study.
 - **Polynomial roots** are corrected after giac's Schur iterations, which sometimes stopped too early.
@@ -104,9 +104,8 @@ Code running from flash is slow, so the few routines a profile shows at the top 
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
 - Some integrals were already wrong before this work and still are, such as `1/(1+sqrt(sin(x)))`.
-- About 3 KB of flash is free in the variant tested.
+- About 50 KB of flash is free in the variant tested, since the [pruning](pruning.md) (3 KB before).
 - The new integral rules were not checked in degree mode.
-- The KhiCAS + Flow variant builds, but was only partly tested.
 
 ## Still slow
 

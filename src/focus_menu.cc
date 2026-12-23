@@ -1054,7 +1054,7 @@ static const char * const fm_lab[] = { // command, label
   "matrix", "New matrix", "det", "Determinant", "matpow", "Power", "ranm", "Random", "rref", "Row reduce",
   "tran", "Transpose", "egvl", "Eigenvalues", "egv", "Eigenvectors", "makelist", "New list", "range", "Range",
   "seq", "Sequence", "len", "Length", "append", "Append", "ranv", "Random", "sort", "Sort", "apply", "Apply",
-  "hex", "Hexadecimal", "bin", "Binary", "debug", "Debug", "python", "Python", "f", "Function",
+  "hex", "Hexadecimal", "bin", "Binary", "python", "Python", "f", "Function",
   "plot", "Function", "plotparam", "Parametric", "plotpolar", "Polar", "plotfield", "Slope field",
   "plotode", "Solution curve",
   "draw_pixel", "Pixel", "draw_line", "Line", "draw_rectangle", "Rectangle", "draw_polygon", "Polygon",

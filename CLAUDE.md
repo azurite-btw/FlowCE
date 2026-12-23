@@ -1,6 +1,6 @@
 # FlowCE (speed fork)
 
-A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens.
+A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
@@ -16,9 +16,8 @@ Run from `~/Projects/flowce-bench`. One command builds, installs and compares wi
     python3 check.py ref <state>                                   # after a test build is accepted: compare with it from now on
 
 - **Two tiers.** Use `quick` while working and `full` once at the end. Group several changes into one build.
-- **Skip the KhiCAS variants** (`en-khicas-*`): do not build or test them unless the user asks. Say so if a change touches code under `FLOWCE_KHICAS`.
 - Before `ref`, install the build under its own name: `. ./env.sh; python3 install.py en-steps-p0000-v15-nightly <name> shots`. `dev` is overwritten by every check. `ref` also copies the PC build in `host/bin`, so run it while that matches the same sources (after `check.py full`).
-- The variant tested is `en-steps-p0000-v15-nightly`. It must fit 43 flash pages (2,818,045 B); the build prints the room left.
+- The variant tested is `en-steps-p0000-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left.
 - Apps built with the plain v15 toolchain (`*-v15`) reset at the first key in this emulator: use them for size only.
 - The PC has 7 GB of RAM and no swap: one build at a time, at most about 10 emulators at once.
 - Put temporary files in `flowce-bench/tmp`. Screenshots add up fast and `/tmp` has a small quota.
@@ -32,6 +31,8 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `graphbench.py`, `stepbench.py`, `anabench.py`, `bench.sh` | graphs, steps, analyze, answers |
 | `cmpsteps.py stepcorpus/*.txt` | step texts of the PC build against the reference (look at LOST STEPS and other) |
 | `steptime.py`, `lateprof.py` | time per search step, function names every 2.5 s |
+| `prove.sh save`, `prove.sh cmp` | removing dead code: the smallest and fullest pack sets must stay byte-identical (builds are reproducible) |
+| `mapdiff.py`, `unused.py`, `notlinked.py` | functions whose size changed, that nothing names, that the link drops |
 | `flowprof.py`, `pcprof.py` | time by function after a key, then by address inside one function |
 
 Function names in profiles can be wrong: the linker merges identical functions, so an unrelated giac name often stands for a UI one.
@@ -40,7 +41,7 @@ Function names in profiles can be wrong: the linker merges identical functions, 
 
 - Its clock sometimes jumps 1–2 s, turning a press into a hold: several moves or zooms from one key. Repeat before calling it a bug.
 - The battery is read at most once a minute and can swallow a very short press. This is old, deliberate behaviour.
-- `check.py` retries a differing scene from other start times. If it still fails, run the reference build with the same `SHIFT` before blaming the change.
+- `check.py` retries a differing scene from other start times, the reference build too. A screen caught in the middle of a redraw can still fail: look at it before blaming the change.
 - A third CLEAR on an empty line opens "Clear the history?", and Enter then accepts it.
 - Emulated times are for the older hardware with parallel flash. Results still need a try on a real calculator.
 
@@ -53,6 +54,13 @@ Function names in profiles can be wrong: the linker merges identical functions, 
 - A large `malloc` can fail with plenty of memory free, because the heap is in pieces, and then the app quits. Set `oom_soft` around it and handle null.
 - Drawing or idle work longer than a few tens of ms should call `key_latch()`, so a key pressed meanwhile is kept.
 - `shortcut:` comments mark known limits.
+
+## Pruning rules
+
+- Leave dead `#ifdef` blocks inside giac: they cost no flash, and removing them makes merges from upstream hard.
+- A typed command is left out by putting its line under `#ifdef RELEASE` in both `static_lexer.h` and `static_lexer_.h`. The two must stay in step.
+- giac still tests `focus_on`, `lang`, `WITH_EQW` and `FLOWCE_STEPS`: keep their definitions.
+- After changing a catalog text or a step title, run `tools/catpack.py` (its first lines explain it).
 
 ## Test builds
 
