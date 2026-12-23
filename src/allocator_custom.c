@@ -4,6 +4,7 @@
 #include <string.h>
 #include <sys/lcd.h>
 #include <debug.h>
+#include "ramcode.h"
 
 // This allocator uses the 2nd part of the VRAM as another area for heap allocations, providing 76KB more memory,
 // but requires you to only use the first part of the VRAM for the LCD configured in 8bpp.
@@ -58,7 +59,7 @@ static const unsigned char pool_bit[8] = {1, 2, 4, 8, 16, 32, 64, 128};
 _Static_assert(sizeof(char2_t) == 4 && sizeof(char3_t) == 10 && sizeof(char6_t) == 16, "slots of 4, 10, 16 bytes");
 
 // a free slot of the pool, taken (its number), or -1
-static int pool_take(pool_t* p)
+RAMFUNC static int pool_take(pool_t* p)
 {
     for (unsigned char i = p->hint; i < sizeof(p->used); ++i)
     {
@@ -80,7 +81,7 @@ static int pool_take(pool_t* p)
     return -1;
 }
 
-static void pool_give(pool_t* p, unsigned char pos)
+RAMFUNC static void pool_give(pool_t* p, unsigned char pos)
 {
     const unsigned char i = pos >> 3;
     p->used[i] &= ~pool_bit[pos & 7];
@@ -251,7 +252,7 @@ void* _custom_malloc(size_t alloc_size)
     return r + 1;
 }
 
-void _custom_free(void* ptr)
+RAMFUNC void _custom_free(void* ptr)
 {
     // dbg_printf("[free] %p\n", ptr);
 

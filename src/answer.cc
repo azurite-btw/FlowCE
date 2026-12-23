@@ -1026,6 +1026,22 @@ static __attribute__((noinline)) giac::gen auto_simplify(const giac::gen & g){
   return s;
 }
 
+// + - * / powers and roots of numbers and letters, integrals
+static bool algebraic(const giac::gen & e){
+  using namespace giac;
+  if (e.type==_VECT){
+    for (const_iterateur it=e._VECTptr->begin();it!=e._VECTptr->end();++it)
+      if (!algebraic(*it))
+        return false;
+    return true;
+  }
+  if (e.type!=_SYMB)
+    return true;
+  const unary_function_ptr & u=e._SYMBptr->sommet;
+  return (u==at_plus || u==at_prod || u==at_neg || u==at_inv || u==at_pow || u==at_sqrt || u==at_division || u==at_binary_minus
+          || u==at_integrate || u==at_int) && algebraic(e._SYMBptr->feuille);
+}
+
 // A definite integral over constant bounds whose integrand holds a square root (or another
 // fractional power) of something that is not a polynomial of degree <= 2 in the variable almost
 // never has an elementary antiderivative: giac then searches until memory runs out (exam day:
@@ -1036,6 +1052,20 @@ static __attribute__((noinline)) giac::gen auto_simplify(const giac::gen & g){
 // a radicand (evaluated) of degree <= 2 in x: its third derivative is 0
 static bool quadratic_radicand(const giac::gen & b,const giac::gen & x){
   using namespace giac;
+  if (algebraic(b)){ // not if its third difference is far from 0: no derivatives (a quarter of an arc length's time)
+    double d=0,m=0;
+    int k=0;
+    for (;k<4;++k){
+      const gen y=evalf(subst(b,x,gen(0.6+0.5*k),false,contextptr),1,contextptr);
+      if (y.type!=_DOUBLE_)
+        break;
+      const double c=k==0?-1:k==1?3:k==2?-3:1;
+      d+=c*y._DOUBLE_val;
+      m+=fabs(c*y._DOUBLE_val);
+    }
+    if (k==4 && fabs(d)>1e-3*m) // (7-digit floats; false for a nan)
+      return false;
+  }
   const gen d3=ratnormal(derive(derive(derive(b,x,contextptr),x,contextptr),x,contextptr),contextptr);
   if (is_zero(d3))
     return true;
@@ -2087,20 +2117,6 @@ static giac::gen numeric_hard_integrals(const giac::gen & g){
 // (KhiCAS + Flow) that alone, for an algebraic input (+ - * / powers and roots of numbers and
 // letters, integrals): giac does trig ones exactly (sqrt(1+cos(x)) from 0 to pi: 2*sqrt(2)), and
 // computes the elliptic ones for minutes without an answer
-static bool algebraic(const giac::gen & e){
-  using namespace giac;
-  if (e.type==_VECT){
-    for (const_iterateur it=e._VECTptr->begin();it!=e._VECTptr->end();++it)
-      if (!algebraic(*it))
-        return false;
-    return true;
-  }
-  if (e.type!=_SYMB)
-    return true;
-  const unary_function_ptr & u=e._SYMBptr->sommet;
-  return (u==at_plus || u==at_prod || u==at_neg || u==at_inv || u==at_pow || u==at_sqrt || u==at_division || u==at_binary_minus
-          || u==at_integrate || u==at_int) && algebraic(e._SYMBptr->feuille);
-}
 giac::gen answer_numeric_integrals(const giac::gen & g){ return algebraic(g)?numeric_hard_integrals(g):g; }
 #endif
 

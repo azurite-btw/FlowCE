@@ -50,7 +50,9 @@ public:
     inline void			reserve (size_type n, bool bExact = false);
     inline void			resize (size_type n, bool bExact = true);
     inline size_type		capacity (void) const		{ return (m_Data.capacity() / sizeof(T));	}
-    inline size_type		size (void) const		{ return (m_Data.size() / sizeof(T));		}
+    // a difference of pointers, not bytes/sizeof(T): the compiler knows it is exact, and size()==1 needs no
+    // division; the others have a fast __idivs (src/ramcode.c)
+    inline size_type		size (void) const		{ return (size_type (end() - begin()));		}
     inline size_type		max_size (void) const		{ return (m_Data.max_size() / sizeof(T));	}
     inline bool			empty (void) const		{ return (m_Data.empty());			}
     inline iterator		begin (void)			{ return (iterator (m_Data.begin()));		}

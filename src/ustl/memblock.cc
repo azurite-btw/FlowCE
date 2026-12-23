@@ -5,6 +5,7 @@
 
 #include "mistream.h"
 #include "memblock.h"
+#include "../ramcode.h"
 #include "ualgo.h"
 #include "umemory.h"
 #include "fstream.h"
@@ -21,7 +22,7 @@ memblock::memblock (const memlink& b)		: memlink (), m_Capacity (0) { assign (b)
 memblock::memblock (const memblock& b)		: memlink (), m_Capacity (0) { assign (b); }
 memblock::~memblock (void) noexcept		{ deallocate(); }
 
-void memblock::unlink (void) noexcept
+RAMFUNC void memblock::unlink (void) noexcept
 {
     m_Capacity = 0;
     memlink::unlink();
@@ -36,7 +37,7 @@ void memblock::resize (size_type newSize, bool bExact)
 }
 
 /// Frees internal data.
-void memblock::deallocate (void) noexcept
+RAMFUNC void memblock::deallocate (void) noexcept
 {
     if (m_Capacity) {
 	assert (cdata() && "Internal error: space allocated, but the pointer is NULL");
@@ -84,7 +85,7 @@ void memblock::assign (const void* p, size_type n)
 /// only one purpose, and try to get that purpose to use similar amounts
 /// of memory on each iteration.
 ///
-void memblock::reserve (size_type newSize, bool bExact)
+RAMFUNC void memblock::reserve (size_type newSize, bool bExact)
 {
   // dbg_printf("reserve block size %d\n",newSize);
     if ((newSize += minimumFreeCapacity()) <= m_Capacity)

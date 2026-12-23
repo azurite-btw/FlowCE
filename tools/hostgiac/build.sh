@@ -29,7 +29,7 @@ else
 fi
 cp "$REPO"/ustl/* "$S/ustl/"
 cp "$REPO"/src/ustl/*.cc "$S/ustlsrc/"
-for h in k_csdk.h k_defs.h dbg.h graphic.h console.h calc.h menuGUI.h main.h file.h textGUI.h ui_gfx.h ui_font.h ui_fontdata.h focus.h; do cp "$REPO/src/$h" "$S/src/"; done
+for h in k_csdk.h k_defs.h dbg.h graphic.h console.h calc.h menuGUI.h main.h file.h textGUI.h ui_gfx.h ui_font.h ui_fontdata.h focus.h ramcode.h; do cp "$REPO/src/$h" "$S/src/"; done
 # the working tree mixes CRLF and LF files: everything (sources and patches) is used with LF
 find "$S" -type f \( -name '*.cc' -o -name '*.h' -o -name '*.c' \) -exec sed -i 's/\r$//' {} +
 find "$S/ustl" -type f -exec sed -i 's/\r$//' {} +
