@@ -1,0 +1,61 @@
+# FlowCE (speed fork)
+
+A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens.
+
+- `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
+- `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
+- Commit or push only when the user asks.
+- `~/Projects/flowce-bench` (outside the repo, not under git) holds the emulator, toolchain, benchmarks and test builds.
+
+## Build and test
+
+Run from `~/Projects/flowce-bench`. One command builds, installs and compares with the accepted reference build:
+
+    python3 check.py quick [ui history graph steps analyze math]   # while working: only the areas touched (default: ui)
+    python3 check.py full                                          # once, before packing a test build
+    python3 check.py ref <state>                                   # after a test build is accepted: compare with it from now on
+
+- **Two tiers.** Use `quick` while working and `full` once at the end. Group several changes into one build.
+- **Skip the KhiCAS variants** (`en-khicas-*`): do not build or test them unless the user asks. Say so if a change touches code under `FLOWCE_KHICAS`.
+- Before `ref`, install the build under its own name: `. ./env.sh; python3 install.py en-steps-p0000-v15-nightly <name> shots`. `dev` is overwritten by every check. `ref` also copies the PC build in `host/bin`, so run it while that matches the same sources (after `check.py full`).
+- The variant tested is `en-steps-p0000-v15-nightly`. It must fit 43 flash pages (2,818,045 B); the build prints the room left.
+- Apps built with the plain v15 toolchain (`*-v15`) reset at the first key in this emulator: use them for size only.
+- The PC has 7 GB of RAM and no swap: one build at a time, at most about 10 emulators at once.
+- Put temporary files in `flowce-bench/tmp`. Screenshots add up fast and `/tmp` has a small quota.
+
+Finding what is slow (each script's first lines explain its arguments; run `. ./env.sh` first):
+
+| Script | Use |
+|---|---|
+| `genbench.py`, `histbench.py` | start, quit, Enter, history |
+| `uilat.py`, `uilat2.py` | busy time after each key, by page |
+| `graphbench.py`, `stepbench.py`, `anabench.py`, `bench.sh` | graphs, steps, analyze, answers |
+| `flowprof.py`, `pcprof.py` | time by function after a key, then by address inside one function |
+
+Function names in profiles can be wrong: the linker merges identical functions, so an unrelated giac name often stands for a UI one.
+
+## Emulator quirks
+
+- Its clock sometimes jumps 1–2 s, turning a press into a hold: several moves or zooms from one key. Repeat before calling it a bug. `check.py` reruns a differing scene once.
+- The battery is read at most once a minute and can swallow a very short press. This is old, deliberate behaviour.
+- A third CLEAR on an empty line opens "Clear the history?", and Enter then accepts it.
+- Emulated times are for the older hardware with parallel flash. Results still need a try on a real calculator.
+
+## Code that is easy to get wrong
+
+- Flash is slow: code running from it costs roughly 10 cycles a byte. Move only small, hot loops to RAM with `RAMFUNC` (`src/ramcode.h`); each byte comes out of the heap.
+- Float operations are OS calls, thousands of cycles each. Prefer integers in drawing loops.
+- Keep big menu functions `noinline`: once locals pass the 8-bit IX offsets, the code grows a lot.
+- Converting a float between -2^24 and -2^23 to an integer gives a wrong result on the CE: convert the absolute value.
+- A large `malloc` can fail with plenty of memory free, because the heap is in pieces, and then the app quits. Set `oom_soft` around it and handle null.
+- Drawing or idle work longer than a few tens of ms should call `key_latch()`, so a key pressed meanwhile is kept.
+- `shortcut:` comments mark known limits.
+
+## Test builds
+
+Packed by hand into `flowce-bench/test-on-calculator/FlowCE-speed-<n>.b84`, with the loose files in `files/` (the previous set is renamed `files-<n-1>`): every `AppIns*.8xv` of the build plus `app_tools/INST.8xp`, using `convbin -j 8x -k b84`. Check that the bundle's contents match `files/`.
+
+## Reporting
+
+- Lead with before and after times for things the user does, and say what was not tested.
+- The user likes test problems shown as textbook-style math.
