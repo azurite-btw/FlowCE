@@ -9,6 +9,16 @@
 // parts its math line shows, in the variable v.
 struct step_t { unsigned short rule; unsigned char depth, rel; giac::gen a, b, c, v; }; // (rel: an inequality's relation, steps.cc; over 255 rules)
 
+// While one lives, only the letters g uses keep the values stored in them (5=>x): the ones it works in (diff's
+// x, an equation's unknown) and the ones the steps bring in (u, t, k) are free. giac's table of values is set
+// aside and put back at the end, whatever giac does to it meanwhile (assume, purge).
+struct steps_free {
+  giac::sym_tab * t; giac::context * c;
+  bool both; // a letter with a value worked in and outside too: diff(x^2,x)+x
+  steps_free(const giac::gen & g, const giac::context * contextptr, bool alone = true); // alone: also the unknown of an equation typed alone (false: x=7 stores)
+  ~steps_free();
+};
+
 // The steps of input (parsed, not evaluated): diff, integrate, limit, sum or series, or an
 // expression containing them. false: none (the chain could not be explained, or did not check).
 bool steps_of(const giac::gen & input, std::vector<step_t> & out, const giac::context * contextptr);

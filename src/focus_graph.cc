@@ -33,18 +33,22 @@ extern int dconsole_mode; // console.cc: 0, giac's notes go nowhere
 int focus_prompt(const char * title, const char * label, std::string & s, bool numeric); // focus_menu.cc
 
 // ---------------------------------------------------------------- the functions, compiled
-enum { O_X, O_C, O_ADD, O_MUL, O_NEG, O_INV, O_IPOW, O_POW, O_ROOT, O_F1, O_Y, O_T, O_IF, O_GOTO }; // (O_IF: skips fn operations unless the value it takes is > 0, or = 0 with c = 1)
+enum { O_X, O_C, O_ADD, O_MUL, O_NEG, O_INV, O_IPOW, O_POW, O_ROOT, O_F1, O_Y, O_T, O_IF, O_GOTO, O_WAVE }; // (O_IF: skips fn operations unless the value it takes is > 0, or = 0 with c = 1; O_WAVE: stepped(), below)
 enum { F_SIN, F_COS, F_TAN, F_EXP, F_LN, F_SQRT, F_ABS, F_ASIN, F_ACOS, F_ATAN, F_SINH, F_COSH, F_TANH, F_LOG10, F_FLOOR, F_CEIL };
 enum { NMAX = 6, NGRP = 4, PMAX = 80, SMAX = 20, NT = 4, NC = 56 };
 struct prog { unsigned char op[PMAX], fn[PMAX]; float c[PMAX]; unsigned char n, depth, ok, pole, jump; }; // (pole: 1/x, tan, a sign change through infinity; jump: floor, ceil)
 // Drawing the equations not solved for y (implicit(), below)
+struct wav { int p, d, n; short i0, i1; unsigned char k; }; // sin, cos or tan (k) of what is linear along a row: its phase at column 0, its step; the operations it stands for; not for i0..i1
 struct imp {
   prog t, q[2];                    // the equation with its parts in x alone as tables (O_T), then with y's put in, for two rows
   float x[NC], T[NT][NC], V[2][NC]; // the columns' x, those parts there, the two rows' values
   signed char S[2][NC];            // their signs (-1, 1; 0: none; 2: not evaluated)
+  unsigned char Z[2][NC];          // where F is 0 between a corner and the next (zero_at; 255: not worked out)
   int L[12][17]; unsigned char E[12][17]; // F at the corners of the 24 px blocks, one more around: 16 bits, its exponent (255: none)
   unsigned short skip[NGRP][10];   // the blocks no curve enters (a bit per column of blocks)
   int nt, g, i; bool lat;          // tables used; the cells' size they are for (0: none); the column evaluated; skip is this view's
+  wav R[4];                        // the two rows' (two each)
+  int rn[2];                       // which rows of corners V, S and q are for (-1: none)
 };
 static imp * IW_;
 static prog * P_;          // the functions' programs
@@ -67,6 +71,25 @@ static float * DAT_;       // (DeltaCE) data points drawn with the curves (focus
 static int DATN_;          // a curve was fitted to): their x, then their y (by x); how many
 static int tpi;            // the point traced (tf == NF: the points)
 static const unsigned char COLS[NGRP] = {UC_ACC, UC_RED, UC_PURPLE, UC_ORANGE};
+static float ang_ = 1;      // an angle's unit in radians: with Degrees set, pi/180 (sin(x)'s first window: -360 to 360)
+static unsigned char trig_; // what is drawn has a sin, cos or tan of what is linear in x and y (1); of another argument, an asin, acos or atan (2)
+static bool wide() { return ang_ != 1 && (trig_ & 1); }
+static NOINL float fl(const gen & g);
+static bool fin(float v);
+static NOINL void see_trig(const gen & g) {
+  if (g.type == _VECT) { for (unsigned i = 0; i < g._VECTptr->size(); ++i) see_trig((*g._VECTptr)[i]); return; }
+  static const unary_function_ptr * const fs[] = {at_sin, at_cos, at_tan, at_asin, at_acos, at_atan};
+  for (int k = 0; k < 6; ++k) {
+    const vecteur w = lop(g, fs[k]);
+    for (unsigned i = 0; i < w.size(); ++i) {
+      const gen & a = w[i]._SYMBptr->feuille;
+      const vecteur ids = lidnt(a);
+      bool lin = k < 3;
+      for (unsigned j = 0; j < ids.size(); ++j) if (evalf(ids[j], 1, contextptr).type != _DOUBLE_ && !fin(fl(derive(a, ids[j], contextptr)))) lin = false;
+      trig_ |= lin ? 1 : 2;
+    }
+  }
+}
 static inline unsigned char col(int i) { return COLS[GRP[i] & 3]; }
 
 static NOINL bool emit(prog & p, int op, float c, int fn, int d) {
@@ -154,7 +177,12 @@ static bool comp(prog & p, const gen & g, int d) {
   static const unary_function_ptr * const * const fs[] = {&at_sin, &at_cos, &at_tan, &at_exp, &at_ln, &at_sqrt, &at_abs,
     &at_asin, &at_acos, &at_atan, &at_sinh, &at_cosh, &at_tanh, &at_log10, &at_floor, &at_ceil};
   for (int k = 0; k < (int)(sizeof(fs) / sizeof(fs[0])); ++k)
-    if (s == **fs[k]) return comp(p, a, d) && emit(p, O_F1, 0, k, d + 1);
+    if (s == **fs[k]) {
+      if (!comp(p, a, d)) return false;
+      if (ang_ != 1 && k <= F_TAN && (!emit(p, O_C, ang_, 0, d + 2) || !emit(p, O_MUL, 0, 0, d + 2))) return false;
+      if (!emit(p, O_F1, 0, k, d + 1)) return false;
+      return ang_ == 1 || k < F_ASIN || k > F_ATAN || (emit(p, O_C, 1 / ang_, 0, d + 2) && emit(p, O_MUL, 0, 0, d + 2));
+    }
   return false;
 }
 // sin and cos for the curves' pixels (quick_): a table, 3e-5; sinf takes 20 float operations, each a
@@ -170,26 +198,35 @@ static const unsigned short QS[129] = {
   64276, 64428, 64570, 64703, 64826, 64939, 65042, 65136, 65219, 65293, 65357, 65412, 65456, 65491, 65515, 65530,
   65535};
 static bool quick_;
-static float qsin(float u, unsigned long shift) {
-  const float p = u * 667544.214f;
-  if (!(p > -2.1e9f && p < 2.1e9f)) return shift ? cosf(u) : sinf(u);
-  const unsigned long m = (unsigned long)fabsf(p);
-  if (m < 667544UL) return shift ? cosf(u) : sinf(u); // (|u| < 1: x - sin(x) over x^3 there, the table's error was a spike)
-  const unsigned long t = (p < 0 ? -m : m) + shift; // (from |p|: the CE's conversion is wrong from -2^24 to -2^23, sin x from -25 to -12.6)
-  const int q = (int)(t >> 20) & 3;
-  int r = (int)(t & 0xFFFFF);
+// a float's bits (s.m: the 16 highest of its value's 24, the first not kept: always 1; s.e: its sign, its exponent / 2)
+union fbits { float f; unsigned long u; struct __attribute__((packed)) { unsigned char l; unsigned short m; unsigned char e; } s; };
+static inline int expo2(const volatile fbits & b) { // (volatile: read by bytes. As a long shifted by 23, a loop, it took 0.3 s a frame)
+  return (b.s.e & 0x7f) << 1 | b.s.m >> 15; }
+// u's phase, a period 2^24 (in whole numbers: the CE's conversion is wrong from -2^24 to -2^23, sin x from -25 to -12.6)
+static NOINL int turn(float u) {
+  volatile fbits p;
+  p.f = u * 2670176.86f;
+  const int e = expo2(p) - 150;
+  unsigned m = (unsigned)(p.u & 0x7fffffUL) | 0x800000;
+  m = e < -23 ? 0 : e < 0 ? m >> -e : m << e;
+  return (int)(p.s.e & 128 ? 0 - m : m) & 0xFFFFFF;
+}
+static NOINL int qs(int t) { // sin at phase t, x 65535
+  const int q = t >> 20 & 3;
+  int r = t & 0xFFFFF;
   if (q & 1) r = 0x100000 - r;
   const int i = r >> 13, f = r & 0x1FFF; // (128 steps a quarter)
   const int v = i == 128 ? QS[128] : QS[i] + (((int)QS[i + 1] - (int)QS[i]) * f >> 13);
-  const float s = v * (1.0f / 65535);
-  return q & 2 ? -s : s;
+  return q & 2 ? -v : v;
 }
+static NOINL float wave(int k, int t) { // k (sin, cos, tan) at turn t
+  t >>= 2;
+  const int s = k == F_COS ? 0 : qs(t), c = k == F_SIN ? 0 : qs(t + 0x100000);
+  return k == F_TAN ? (float)s / (float)c : (k == F_SIN ? s : c) * (1.0f / 65535);
+}
+static bool wider(float a, float b);
 static float fun1(int k, float u) {
-  if (quick_ && k <= F_TAN) {
-    if (k == F_SIN) return qsin(u, 0);
-    if (k == F_COS) return qsin(u, 0x100000);
-    return qsin(u, 0) / qsin(u, 0x100000);
-  }
+  if (quick_ && k <= F_TAN && wider(u, 1) && wider(3000, u)) return wave(k, turn(u)); // (|u| < 1: x - sin(x) over x^3 there, the table's error was a spike)
   switch (k) {
   case F_SIN: return sinf(u); case F_COS: return cosf(u); case F_TAN: return tanf(u);
   case F_EXP: return expf(u); case F_LN: return u > 0 ? logf(u) : NAN;
@@ -212,7 +249,7 @@ static NOINL bool fin(float v) {
 static const float BIG = 1.6e38f;
 #define LARGE(b) (((b) & 0x7f) >= 0x7d) // (a float's top byte: its sign, its exponent / 2; from 1e37)
 static NOINL int bigop(int op, int fn, float * sp) {
-  if (op == O_X || op == O_Y || op == O_C || op == O_T || op == O_NEG) return 0;
+  if (op == O_X || op == O_Y || op == O_C || op == O_T || op == O_NEG || op == O_WAVE) return 0;
   unsigned char * const a = (unsigned char *)sp + 3, * const b = a - 4;
   const bool two = op == O_ADD || op == O_MUL || op == O_POW, lb = two && LARGE(*b);
   if (!LARGE(*a)) { if (!lb) return 0; }
@@ -256,6 +293,14 @@ static NOINL float exec(const prog & p, int s, int e, float x, float yv) { // (i
     case O_MUL: sp[-1] *= *sp; --sp; break;
     case O_NEG: *sp = -*sp; break;
     case O_IF: { const float u = *sp--; if (u > 0 || (u == 0 && *cc != 0)) break; } // (else as O_GOTO)
+    case O_WAVE: {
+      const wav & w = IW_->R[*fn];
+      const int i = IW_->i, k = w.n;
+      if (i >= w.i0 && i <= w.i1) break;
+      *++sp = wave(w.k, (w.p + i * w.d) & 0xFFFFFF);
+      if (!fin(*sp)) return NAN;
+      j -= k; op += k; fn += k; cc += k;
+    } break;
     case O_GOTO: { const int k = *fn; j -= k; op += k; fn += k; cc += k; } break;
     case O_INV: *sp = 1 / *sp; if (!fin(*sp)) return NAN; break;
     case O_IPOW: { // (x^2: one multiplication)
@@ -317,6 +362,13 @@ static NOINL float step_of(float range, int pixels, int minpx) {
   for (int k = 0; m > raw && k < 40; ++k) m /= 10;
   const float r = raw / m;
   return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * m;
+}
+// the x grid's and the table's: with degrees 15, 30, 45, 90...
+static NOINL float xstep_of(float range, int pixels, int minpx) {
+  const float raw = range * minpx / pixels;
+  static const short st[] = {15, 30, 45, 90, 180, 360};
+  if (wide() && raw > 10) for (int k = 0; k < 6; ++k) if (raw < 1.15f * st[k]) return st[k];
+  return step_of(range, pixels, minpx);
 }
 // v with dec decimals (at most 5); from a million: 1.23e7
 static void fmtd(char * b, float v, int dec);
@@ -550,7 +602,7 @@ static float sol_y(int c, float x);
 static NOINL bool pt_at(int c, float t, float & x, float & y) { // curve c at t (false: none; a solution: at x = t)
   if (KIND_ == 3) { x = t; y = sol_y(c, t); }
   else if (KIND_ == 1) { x = run_prog(P_[2 * c], F_[2 * c], t); y = fin(x) ? run_prog(P_[2 * c + 1], F_[2 * c + 1], t) : NAN; }
-  else { const float r = run_prog(P_[c], F_[c], t); x = r * cosf(t); y = r * sinf(t); }
+  else { const float r = run_prog(P_[c], F_[c], t); x = r * cosf(t * ang_); y = r * sinf(t * ang_); }
   if (fin(x) && fin(y)) return true;
   x = y = NAN;
   return false;
@@ -1122,6 +1174,34 @@ static NOINL void fold(const prog & p, prog & q, float y, int n) {
     q.op[s] = O_C; q.c[s] = v; q.n = (unsigned char)(s + 1);
   }
 }
+// Row s's program q: a sin, cos or tan of what is linear in x (sin(x*y): y a number now) by its phase, a
+// step at each of the n columns; its operations stay after the O_WAVE, for |u| < 1
+static NOINL void stepped(prog & q, int s, int n) {
+  imp & W = *IW_;
+  unsigned char at[SMAX], lin[SMAX]; // the values on the stack: where they start; 2: a number, 1: linear in x, 0: neither
+  int d = 0, r = 2 * s;
+  for (int j = 0; j < q.n; ++j) {
+    const int op = q.op[j];
+    if (op == O_X || op == O_C || op == O_T) { at[d] = j; lin[d++] = op == O_C ? 2 : op == O_X; continue; }
+    if (op == O_ADD || op == O_MUL || op == O_POW) {
+      const int a = lin[--d], b = lin[d - 1];
+      lin[d - 1] = op == O_POW || !a || !b || (op == O_MUL && a + b < 3) ? 0 : a < b ? a : b;
+      continue;
+    }
+    if (op == O_NEG) continue;
+    const int a = at[d - 1], was = lin[d - 1];
+    lin[d - 1] = 0;
+    if (op != O_F1 || q.fn[j] > F_TAN || was != 1 || r == 2 * s + 2 || q.n == PMAX) continue;
+    const float u = exec(q, a, j, W.x[0], 0), v = exec(q, a, j, W.x[n - 1], 0), st = (v - u) / (n - 1);
+    if (!fin(u) || !fin(v) || !wider(st, 1e-3f) || wider(u, 3000) || wider(v, 3000)) continue;
+    wav & w = W.R[r];
+    const int e = clampi((-1 - u) / st), f = clampi((1 - u) / st);
+    w.i0 = (short)((e < f ? e : f) - 1); w.i1 = (short)((e < f ? f : e) + 1);
+    w.p = turn(u); w.d = turn(st); w.n = j - a + 1; w.k = q.fn[j];
+    memmove(q.op + a + 1, q.op + a, q.n - a); memmove(q.fn + a + 1, q.fn + a, q.n - a); memmove(q.c + a + 1, q.c + a, (q.n - a) * sizeof(float));
+    q.op[a] = O_WAVE; q.fn[a] = (unsigned char)r++; ++q.n; ++j;
+  }
+}
 // The 24 px blocks the curves do not enter: F of one sign at their corners, the least of them more
 // than what it bends by between them (4 times over), by the second differences with the corners
 // around; in integers, the block's values to one exponent. Not for the periodic functions (a wave
@@ -1142,11 +1222,11 @@ static NOINL void lattice() {
       key_latch();
       fold(p, W.q[0], vy1 - (j - 1) * by, 0);
       for (int i = 0; i < 17; ++i) {
-        union { float f; struct __attribute__((packed)) { unsigned char l; unsigned short m; unsigned char e; } s; } u;
+        fbits u;
         u.f = W.q[0].ok ? exec(W.q[0], 0, W.q[0].n, vx0 + (i - 1) * bx, 0) : NAN;
         const int v = u.s.m | 0x8000;
         *l++ = u.s.e & 128 ? -v : v;
-        *x++ = fin(u.f) ? (unsigned char)(u.s.e << 1 | u.s.m >> 15) : 255;
+        *x++ = fin(u.f) ? (unsigned char)expo2(u) : 255;
       }
     }
     for (int j = 0; j < 9; ++j)
@@ -1163,19 +1243,29 @@ static NOINL void lattice() {
       }
   }
 }
-// F at corner i of row k (its program, its values), unless it is known
+// F at corner i of row k (its program, its values)
 static NOINL void corner(int m, int k, int i, float y) {
   imp & W = *IW_;
-  if (W.S[k][i] != 2) return;
   const prog & q = W.q[k];
   W.i = i;
-  const float v = W.V[k][i] = !IP_[m].ok ? run_prog(IP_[m], IM_[m], W.x[i], y) : q.ok ? exec(q, 0, q.n, W.x[i], y) : NAN;
-  W.S[k][i] = !fin(v) ? 0 : v < 0 ? -1 : 1;
+  fbits v;
+  v.f = W.V[k][i] = !IP_[m].ok ? run_prog(IP_[m], IM_[m], W.x[i], y) : q.ok ? exec(q, 0, q.n, W.x[i], y) : NAN;
+  W.S[k][i] = !fin(v.f) ? 0 : v.u > 0x80000000UL ? -1 : 1;
 }
-// F at the crossing found at px, py (1/16 px) between corners where it is a and b: a zero's is nearer 0
-// than the corner's of its sign, further off at a pole
-static NOINL bool pole_at(int m, int px, int py, float a, float b) {
-  const float u = run_prog(IP_[m], IM_[m], col_x((px - 8) * 0.0625f), vy1 - (py - GT * 16) * 0.0625f * (vy1 - vy0) / (GH - 1));
+// where between two corners len apart F, there a and b of opposite signs, is 0: by their 16 highest bits, whole
+// numbers (by floats, 3.8 s of the 10 s of sin(xy) = 1/2)
+static NOINL int zero_at(float a, float b, unsigned len) {
+  volatile fbits p, q;
+  p.f = a; q.f = b;
+  unsigned u = p.s.m | 0x8000, v = q.s.m | 0x8000;
+  const int d = expo2(p) - expo2(q);
+  if (d > 0) v = d > 15 ? 0 : v >> d; else u = d < -15 ? 0 : u >> -d;
+  return (int)(u * len / (u + v)); // (len <= 224: 24 bits)
+}
+// F at the crossing found at x, y between corners where it is a and b: a zero's is nearer 0 than the
+// corner's of its sign, further off at a pole
+static NOINL bool pole_at(int m, float x, float y, float a, float b) {
+  const float u = run_prog(IP_[m], IM_[m], x, y);
   return wider(u, under(u, 0) == under(a, 0) ? a : b); // (NaN: the widest)
 }
 // The equations F(x, y) = 0 not solved for y, in the band b..e: F at the corners of G x G pixel
@@ -1183,39 +1273,55 @@ static NOINL bool pole_at(int m, int px, int py, float a, float b) {
 // true: stopped for a key
 static NOINL bool implicit(int b, int e, int G) { // (G >= 6)
   imp & W = *IW_;
-  const int nx = (UI_W - 1) / G + 1, lo = (b - 2) * 16, hi = (e + 2) * 16;
-  const float pw = (vx1 - vx0) / (UI_W - 1), ph = (vy1 - vy0) / (GH - 1);
+  const int nx = (UI_W - 1) / G + 1, lo = (b - 2) * 16, hi = (e + 2) * 16, L = G * 16;
+  const float pw = (vx1 - vx0) / (UI_W - 1), ph = (vy1 - vy0) / (GH - 1), pw16 = pw * 0.0625f, ph16 = ph * 0.0625f;
   { float x = vx0; for (int i = 0; i < nx; ++i, x += G * pw) W.x[i] = x; } // (the columns' x once)
   for (int m = 0; m < NI; ++m) {
     const unsigned char * rp = ui_ramp(0, COLS[IG_[m] & 3], UC_BG);
-    int n = (b - GT) / G, r = GT + n * G, k = 0; // (n: the row of cells; k: which of the two rows is its top)
-    float y = vy1 - (r - GT) * ph;
-    if (IP_[m].ok && (NI > 1 || W.g != G)) { W.nt = 0; fold(IP_[m], W.t, 0, nx); W.g = G; }
-    if (IP_[m].ok) fold(W.t, W.q[0], y, 0);
-    memset(W.S[0], 2, NC);
-    for (; r < e; r += G, ++n, k = !k) {
+    int n = (b - GT) / G, r = GT + n * G; // (n: the row of cells, its corners' in W's row n & 1, those below in the other)
+    if (NI > 1 || W.g != G) {
+      W.rn[0] = W.rn[1] = -1; W.g = G;
+      if (IP_[m].ok) { W.nt = 0; fold(IP_[m], W.t, 0, nx); }
+    }
+    float y = 0;
+    for (bool first = true; r < e; first = false, r += G, ++n) {
       if (G < 14 && key_waiting()) return true; // (a key: the frame stops, the key is read next)
-      const float ya = y;
+      const float ya = first ? vy1 - (r - GT) * ph : y;
       const unsigned skip = G == 6 ? W.skip[m][n >> 2] : 0;
-      const float * A = W.V[k], * B = W.V[!k];
-      const signed char * SA = W.S[k], * SB = W.S[!k];
-      y -= G * ph;
-      if (IP_[m].ok) fold(W.t, W.q[!k], y, 0);
-      memset(W.S[!k], 2, NC);
+      const int kr = n & 1;
+      const float * A = W.V[kr], * B = W.V[!kr];
+      const signed char * SA = W.S[kr], * SB = W.S[!kr];
+      y = ya - G * ph;
+      for (int j = !first; j < 2; ++j) { // (the rows of the band above that this one starts with: known)
+        const int s = kr ^ j;
+        if (W.rn[s] == n + j) continue;
+        W.rn[s] = n + j;
+        if (IP_[m].ok) { fold(W.t, W.q[s], j ? y : ya, 0); if (quick_ && W.q[s].ok) stepped(W.q[s], s, nx); }
+        memset(W.S[s], 2, NC); memset(W.Z[s], 255, NC);
+      }
+      int zr = 255, ir = 0; // the last cell's right edge: its crossing, the cell after it
       for (int i = 0; i + 1 < nx; ++i) {
         if (skip && (skip >> (i >> 2) & 1)) { i |= 3; continue; }
-        corner(m, k, i, ya); corner(m, k, i + 1, ya); corner(m, !k, i, y); corner(m, !k, i + 1, y);
+        if (SA[i] == 2) corner(m, kr, i, ya);
+        if (SA[i + 1] == 2) corner(m, kr, i + 1, ya);
+        if (SB[i] == 2) corner(m, !kr, i, y);
+        if (SB[i + 1] == 2) corner(m, !kr, i + 1, y);
         const signed char sg4[4] = {SA[i], SA[i + 1], SB[i + 1], SB[i]}; // the corners, clockwise from the top left
         if (!sg4[0] || !sg4[1] || !sg4[2] || !sg4[3] || (sg4[0] == sg4[1] && sg4[1] == sg4[2] && sg4[2] == sg4[3])) continue;
         const float v[4] = {A[i], A[i + 1], B[i + 1], B[i]};
         int px[4], py[4], n = 0, bad = 0;
-        static const signed char cx[5] = {0, 1, 1, 0, 0}, cy[5] = {0, 0, 1, 1, 0};
-        for (int k = 0; k < 4; ++k) { // the edges where the sign changes, the crossing by interpolation
+        const int X = i * L + 8, Y = r * 16;
+        for (int k = 0; k < 4; ++k) { // the edges (top, right, bottom, left) where the sign changes, the crossing by interpolation
           if (sg4[k] == sg4[(k + 1) & 3]) continue;
-          const float t = v[k] / (v[k] - v[(k + 1) & 3]);
-          px[n] = (int)(((i + cx[k] + (cx[k + 1] - cx[k]) * t) * G) * 16) + 8;
-          py[n] = (int)((r + (cy[k] + (cy[k + 1] - cy[k]) * t) * G) * 16);
-          if (IP_[m].pole && !(n & 1) && pole_at(m, px[n], py[n], v[k], v[(k + 1) & 3])) bad |= 1 << n;
+          static const unsigned char c0[4] = {0, 1, 3, 0}, c1[4] = {1, 2, 2, 3}; // (its corners: the left one, the upper one first)
+          const float a = v[c0[k]], c = v[c1[k]];
+          unsigned char * z = k & 1 ? 0 : W.Z[k ? !kr : kr] + i; // (each is an edge of two cells)
+          int t = z ? *z : k == 3 && ir == i ? zr : 255;
+          if (t == 255) { t = zero_at(a, c, L); if (z) *z = (unsigned char)t; }
+          if (k == 1) { zr = t; ir = i + 1; }
+          px[n] = X + (k & 1 ? 0 : t) + (k == 1 ? L : 0);
+          py[n] = Y + (k & 1 ? t : 0) + (k == 2 ? L : 0);
+          if (IP_[m].pole && !(n & 1) && (k & 1 ? pole_at(m, W.x[i + (k == 1)], ya - t * ph16, a, c) : pole_at(m, W.x[i] + t * pw16, k ? y : ya, a, c))) bad |= 1 << n;
           ++n;
         }
         for (int k = 0; k + 1 < n; k += 2) if (!(bad >> k & 1)) seg16(px[k], py[k], px[k + 1], py[k + 1], lo, hi, 26, rp);
@@ -1318,7 +1424,7 @@ static NOINL void paint(bool fast) {
     if (!psw || (!fast && resample(vx1 - vx0))) { psample(); fresh = true; }
     pmap(fresh);
   }
-  const float sx = step_of(vx1 - vx0, UI_W, 44), sy = step_of(vy1 - vy0, GH, 32);
+  const float sx = xstep_of(vx1 - vx0, UI_W, 44), sy = step_of(vy1 - vy0, GH, 32);
   const int ax = px_of(0), ay = py_of(0);
   F.ngx = lines_of(F.gx, vx0, vx1, sx, true);
   F.ngy = lines_of(F.gy, vy0, vy1, sy, false);
@@ -1654,7 +1760,7 @@ static void redraw() { bar(); paint(false); } // (a menu closed: gone before a p
 static void square_view() { const float m = (vy0 + vy1) / 2, h = (vx1 - vx0) * GH / UI_W; vy0 = m - h / 2; vy1 = m + h / 2; } // (equal units)
 static NOINL void zoom_menu() {
   static const char * const lab[] = {"Zoom in", "Zoom out", "Fit the curve", "Standard", "Trig", "Square", "Window..."};
-  static const char * const hint[] = {"+", "-", 0, "-10 to 10", "x: -2pi to 2pi", "equal units", 0};
+  const char * hint[] = {"+", "-", 0, "-10 to 10", ang_ == 1 ? "x: -2pi to 2pi" : "x: -360 to 360", "equal units", 0};
   const int c = focus_card_list(1, "zoom", 0, lab, hint, 7, 0);
   float cx, cy;
   zcenter(cx, cy);
@@ -1663,7 +1769,7 @@ static NOINL void zoom_menu() {
   case 1: zoom_at(cx, cy, 2); break;
   case 2: if (KIND_ == 1 || KIND_ == 2) pfit(); else if (!KIND_) fit_y(); break;
   case 3: vx0 = vy0 = -10; vx1 = vy1 = 10; break;
-  case 4: vx0 = -6.2832f; vx1 = 6.2832f; vy0 = -4; vy1 = 4; break;
+  case 4: vx1 = ang_ == 1 ? 6.2832f : 360; vx0 = -vx1; vy0 = -4; vy1 = 4; break;
   case 5: square_view(); break;
   case 6: {
     redraw();
@@ -1736,6 +1842,7 @@ static NOINL void solve_for() {
   float c;
   gen gc;
   if (!ask("Solve  f(x) =", "y", c, &gc)) return;
+  if (gc.type == _DOUBLE_) gc = exact(gc, contextptr); // (giac finds no x for sin(x) = 0.5)
   const std::string fs = F_[tf].print(contextptr);
   const bool t = fs.find("sin") != std::string::npos || fs.find("cos") != std::string::npos || fs.find("tan") != std::string::npos;
   const float w = vx1 - vx0;
@@ -1882,7 +1989,7 @@ static NOINL void next_point(int dir) { // 2nd left/right: the key point before/
 static NOINL void table() { // x around the trace point (the middle) by steps of 1, 2 or 5 x 10^k; up/down: more
   // (a curve: t from its start, or around the trace point, each curve's x and y; polar: θ and r)
   const bool cv = KIND_ == 1 || KIND_ == 2; // (a field's solutions: by x)
-  const float st = cv ? step_of(PT1[tf] - PT0[tf], 32, 1) : step_of(vx1 - vx0, UI_W, 14);
+  const float st = cv ? step_of(PT1[tf] - PT0[tf], 32, 1) : xstep_of(vx1 - vx0, UI_W, 14);
   float x0 = cv && !mode ? ceilf(PT0[tf] / st - 1e-3f) * st : floorf((mode ? tx : (vx0 + vx1) / 2) / st + 0.5f) * st - 4 * st;
   if (cv && x0 < PT0[tf]) x0 = ceilf(PT0[tf] / st - 1e-3f) * st; // (a curve: its t from its start)
   static char cells[9 * 5][16];
@@ -1928,8 +2035,8 @@ static NOINL float slope(int i, float x) {
 static NOINL bool tvel(float & dx, float & dy) {
   if (KIND_ == 1) { dx = slope(2 * tf, tx); dy = slope(2 * tf + 1, tx); }
   else {
-    const float r = run_prog(P_[tf], F_[tf], tx), dr = slope(tf, tx), c = cosf(tx), s = sinf(tx);
-    dx = dr * c - r * s; dy = dr * s + r * c;
+    const float r = run_prog(P_[tf], F_[tf], tx), dr = slope(tf, tx), c = cosf(tx * ang_), s = sinf(tx * ang_), q = r * ang_;
+    dx = dr * c - q * s; dy = dr * s + q * c;
   }
   return fin(dx) && fin(dy);
 }
@@ -2036,10 +2143,17 @@ static NOINL bool add_curve(const gen & f, int g, float vx);
 // what = the integral of f from a to b, into the note: exact when giac finds it (short), else in decimals
 static NOINL void int_note(const char * what, const gen & f, const gen & a, const gen & b) {
   working(true);
-  gen I = _integrate(makesequence(f, *X_, a, b), contextptr);
+  // (Degrees: worked out in radians, giac's integrals are wrong in degrees)
+  const gen F = ang_ == 1 ? f : radians_of(f, *X_, contextptr);
+  angle_radian(true, contextptr);
+  gen I = _integrate(makesequence(F, *X_, a, b), contextptr);
   const float v = fl(I); // (not found exactly: numerically)
   working(false);
   std::string ex = I.print(contextptr);
+  if (ang_ != 1) {
+    angle_radian(false, contextptr);
+    if (ex.find("sin(") != std::string::npos || ex.find("cos(") != std::string::npos || ex.find("tan(") != std::string::npos) I = undef; // (their angles: radians)
+  }
   strcpy(note, what);
   if (!is_undef(I) && I.type != _DOUBLE_ && ex.size() < 30 && ex.find('.') == std::string::npos && ex.find("int") == std::string::npos) {
     strcat(note, " = \x01"); strcat(note, ex.c_str()); // exact: 8/3
@@ -2093,7 +2207,7 @@ static NOINL void pmore_menu() {
   if (!ask(t1, w, a, &ga) || !ask(t2, w, b, &gb) || a == b) return;
   const gen & t = *X_;
   if (c == 2) { // (1/2 r^2 dθ), the region swept shaded
-    int_note("Area", F_[tf] * F_[tf] / 2, ga, gb);
+    int_note("Area", F_[tf] * F_[tf] / 2 * (ang_ == 1 ? gen(1) : cst_pi / 180), ga, gb);
     fan_a = a < b ? a : b; fan_b = a < b ? b : a; area_f = tf;
     return;
   }
@@ -2162,7 +2276,7 @@ static NOINL void fit_points() { // the view's y range: the points' (an eighth m
 // ---------------------------------------------------------------- the screen
 static NOINL void run(float a, float b, bool eqs, const char * msg) { // (msg: until a key)
   const bool given = under(a, b);
-  if (!given) { a = -10; b = 10; }
+  if (!given) { b = wide() ? 360 : 10; a = -b; }
   vx0 = a; vx1 = b; vy0 = -10; vy1 = 10;
   if (KIND_ == 3) { vy0 = fy0_; vy1 = fy1_; } // (a field: the ranges given, else equal units)
   else if (KIND_) pfit(); // (parametric, polar: the curves' extent, equal units)
@@ -2171,16 +2285,17 @@ static NOINL void run(float a, float b, bool eqs, const char * msg) { // (msg: u
     // the curves with ends (a circle: defined at neither -20 nor 20) and the vertical lines; none: all
     // (y^2 = x^3-x: 89 high at 20, all of it was 200 wide: again, no higher than 10)
     float top = 1e4f;
+    const float far = wide() ? 360 : 20;
     for (int pass = 0, i = 0; pass < 3 && (x0 > x1 || (pass == 2 && y1 - y0 > 50)); ++pass, i = 0) {
      if (pass == 2) { top = 10; x0 = y0 = 1e30f; x1 = y1 = -1e30f; }
      for (; i < NF; ++i)
-      if (pass || fin(VX[i]) || (!fin(val(i, -20)) && !fin(val(i, 20))))
+      if (pass || fin(VX[i]) || (!fin(val(i, -far)) && !fin(val(i, far))))
       for (int c = 0; c <= 80; ++c) {
-        const float x = fin(VX[i]) ? VX[i] : -20 + c * 0.5f, y = fin(VX[i]) ? 0 : val(i, x);
+        const float x = fin(VX[i]) ? VX[i] : -far + c * (far / 40), y = fin(VX[i]) ? 0 : val(i, x);
         if (fin(y) && fabsf(y) < top) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       }
     }
-    if (x0 > x1) { x0 = -10; x1 = 10; y0 = y1 = 0; }
+    if (x0 > x1) { x1 = far == 20 ? 10 : far; x0 = -x1; y0 = y1 = 0; }
     if (x1 - x0 < 1e-4f && y1 - y0 < 1e-4f) { x0 -= 10; x1 += 10; } // (x = 3 alone: 20 wide around it)
     if (!given) {
       const float w = 1.3f * (x1 - x0 > (y1 - y0) * UI_W / GH ? x1 - x0 : (y1 - y0) * UI_W / GH) + 1e-3f;
@@ -2188,6 +2303,7 @@ static NOINL void run(float a, float b, bool eqs, const char * msg) { // (msg: u
     }
     const float h = (vx1 - vx0) * (GH - 1) / (UI_W - 1);
     vy0 = (y0 + y1) / 2 - h / 2; vy1 = vy0 + h;
+    if (far != 20 && !NI && NF && vx1 - vx0 > 100) fit_y(); // (y^2 = sin(x)+1, 720 wide: a flat line)
   }
   w0 = vx1 - vx0;
   int in = 0, all = 0; // y from -10 to 10, unless the curves are mostly outside, or within a quarter
@@ -2408,7 +2524,8 @@ static NOINL bool curves_of(const gen & a, gen & t, float & lo, float & hi) {
   if (v.empty() || (int)v.size() > (KIND_ == 1 ? NMAX / 2 : NGRP)) return false;
   if (!one_letter(v, t, 0)) return false;
   if (is_zero(t)) t = gen(identificateur(KIND_ == 2 ? "theta" : "t")); // (r = 2: a circle)
-  if (!(lo < hi)) { lo = 0; hi = 6.2831853f; }
+  see_trig(e);
+  if (!(lo < hi)) { lo = 0; hi = KIND_ == 2 || wide() ? 6.2831853f / ang_ : 6.2831853f; }
   *X_ = t;
   for (unsigned c = 0; c < v.size(); ++c, ++NC_) {
     PT0[c] = lo; PT1[c] = hi;
@@ -2455,7 +2572,8 @@ static NOINL bool field_of(const gen & a, float & lo, float & hi) {
   if (!one_letter(vecteur(1, f), xv, Yv_)) return false;
   if (is_zero(xv)) xv = gen(identificateur("x"));
   *X_ = xv;
-  if (!(lo < hi)) { lo = -6; hi = 6; }
+  see_trig(f);
+  if (!(lo < hi)) { hi = wide() ? 360 : 6; lo = -hi; }
   if (!(y0 < y1)) { const float h = (hi - lo) * (GH - 1) / (UI_W - 1); y0 = -h / 2; y1 = h / 2; }
   fy0_ = y0; fy1_ = y1;
   if (!add_curve(f, 0, NAN)) return false;
@@ -2475,9 +2593,8 @@ int focus_graph_input(const char * in) {
   if (kind < 0) return 0;
   static gen * xs, * ys;
   if (!xs) { xs = new gen; ys = new gen(identificateur("y")); }
-  // in radians while it is open: the compiled curves are, giac's tangents, areas and exact values with them
-  const bool radian = angle_radian(contextptr);
-  angle_radian(true, contextptr);
+  ang_ = angle_radian(contextptr) ? 1 : 0.0174532925f;
+  trig_ = 0;
   KIND_ = kind; NC_ = 0; psw = 0; nfs_ = 0; PSS_ = kind == 3 ? 2 * SOLMAX : 2 * PSMAX;
   X_ = xs; Yv_ = 0;
   NF = NI = NGR = 0; rel_ = false;
@@ -2497,6 +2614,7 @@ int focus_graph_input(const char * in) {
     ok = (!v.empty() || DATN_) && v.size() <= NGRP; // (DeltaCE: plot([]) with data points: the points alone)
     for (unsigned i = 0; i < v.size() && ok; ++i) { // a function of one letter (the same), or an equation in x and y
       v[i] = eval(v[i], 1, contextptr);
+      see_trig(v[i]);
       eqs = eqs || v[i].is_symb_of_sommet(at_equal);
       ok = v[i].type != _VECT && v[i].type != _STRNG;
     }
@@ -2519,7 +2637,7 @@ int focus_graph_input(const char * in) {
   }
   if (ok) {
     NK = -1; lev = 0;
-    run(lo, hi, rel_, radian ? "arrows move, + - zoom" : "The graph is in radians");
+    run(lo, hi, rel_, ang_ == 1 || !(trig_ || KIND_ == 2) ? "arrows move, + - zoom" : "Angles in degrees");
   }
   kpt_clear();
   free(K_); K_ = 0;
@@ -2531,7 +2649,6 @@ int focus_graph_input(const char * in) {
   free(PS_); PS_ = 0; free(PM_); PM_ = 0; free(FS_); FS_ = 0;
   if (Yv_) *ys = gen(identificateur("y")); // (a field's other letter)
   Yv_ = 0; KIND_ = 0;
-  angle_radian(radian, contextptr);
   giac::ctrl_c = giac::interrupted = false; // (DeltaCE: clear, the key that left, read as a stop: what evaluates next would fail)
   return ok ? 1 : ineq ? -2 : -1;
 }

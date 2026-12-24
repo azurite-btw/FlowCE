@@ -26,4 +26,7 @@ const char * analyze_points(const giac::gen & f, std::vector<an_pt> & pts, giac:
 // where a derivative is undefined); on [lo, hi] when lo < hi (sin, cos, tan: their families there,
 // x mixed with them numerically), else all. Sorted, at most 24. For the graph's tools.
 void analyze_zeros(const giac::gen & g, const giac::gen & x, double lo, double hi, bool edges, giac::vecteur & out, const giac::context * contextptr);
+// f of degrees, written for radians: sin(x*pi/180), 180/pi*asin(x). (With Degrees set, all the above take
+// and give x in degrees, their lines too.)
+giac::gen radians_of(const giac::gen & f, const giac::gen & x, const giac::context * contextptr);
 #endif

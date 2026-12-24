@@ -139,7 +139,7 @@ void copy_backward_fast (const void* first, const void* last, void* result) noex
     prefetch (result, 1, 0);
     size_t nBytes (distance (first, last));
     movsb_dir_down();
-    size_t nHeadBytes = uintptr_t(last) % 4;
+    const size_t nHeadBytes = min (size_t(uintptr_t(last) % 4), nBytes);
     last = advance (last, -1);
     result = advance (result, -1);
     movsb (last, nHeadBytes, result);

@@ -65,8 +65,8 @@ CXXFLAGS += -include src/toolchain_compat.h
 # (the nightly toolchain's clang 22 has not shown v15's miscompile, tools/dev/v15_biascheck.py)
 LTOFLAGS = $(CFLAGS) -Xclang -fmerge-functions -mllvm -z80-frame-bias-policy=auto -mllvm -inline-threshold=$(LTOINL)
 endif
-LTOINL ?= 0
-# (0: 19 KB more than -10 and 4% faster on answers and steps, since the pruning left room. -10, -20 or -30, variant -i10...,
+LTOINL ?= 5
+# (5: 18 KB more than 0, answers 7% and steps 3% faster; 10 is 28 KB more again and does not fit. 0, -10, -20 or -30, variant -i10...,
 # for a pack combination that does not fit: tools/dev/packs_build.sh)
 # BARRETT=1: tommath's modular powers by Barrett's reduction only (src/tommath/bn_mp_exptmod.c: 7.6 KB less,
 # prime tests of very large numbers slower), for a pack combination that fits no other way (packs_build.sh)

@@ -394,6 +394,7 @@ Reported by the user with `x^2+2x-63x=456`, after the audit.
 - A scan of the step corpora on the PC: steps are offered for 132 integrals and 2 sums that have none
   (`integrate(1/(sqrt(4x-x^2)+1),x)`, `sum((k/n)^3*(1/n),k,1,n)`). The chip looks only at the command's name, since knowing would take working them out.
 - Since build 16 the chip goes after the first failure. It is still offered the first time.
+- Build 17: the reported case is fixed. Of 134 problems, 31 have steps, 43 are no longer offered, 60 still are ([remaining.md](remaining.md)).
 - To fix: when the unknown holds a value, solve for it anyway or say so, and offer no steps for a relation without an unknown.
 
 ### The pixel at (217,217)

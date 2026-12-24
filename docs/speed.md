@@ -2,7 +2,7 @@
 
 What the `speed` branch changes, what it gained, how it was checked, and what is still slow.
 
-All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 11 is build 10 after the [pruning](pruning.md), build 12 has the faster compile and steps, and build 13, the current one, the smoother drawing.
+All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 11 is build 10 after the [pruning](pruning.md), build 12 has the faster compile and steps, build 13 the smoother drawing, and builds 14 to 17 mostly fixes. Build 17 is the current one.
 
 ## Results
 
@@ -76,7 +76,10 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 
 | Setting | Flash | Time |
 |---|---|---|
-| Link inline threshold 0, not −10 (kept) | 19 KB | −4% |
+| Link inline threshold 0, not −10 (kept until build 16) | 19 KB | −4% |
+| Threshold 5, not 0 (kept, build 17) | 18 KB | answers −7%, steps −3% |
+| Threshold 10, not 0: does not fit | 46 KB | answers −7.5%, steps −6% |
+| Threshold 15, not 0: does not fit | 62 KB | answers −8%, steps −6% |
 | `kgen.cc` at `-O2` | 46 KB | −4.5% |
 | Six busy giac files at `-Os` | 73 KB, does not fit | about −4% |
 | Float comparisons as calls (kept) | −98 KB | none measured |
@@ -146,6 +149,15 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - Answers: `abs(x)=x` is x≥0, sin(x)>x/2 has 0 as its bound, x·cos x at infinity "oscillates", limits and series work in degrees, a number too large to show says so.
   - Steps: trig inequalities, √(x²−x), x⁴√(1−x), tanh, x²/(x²+x+1)²; 41 more of the 1,339 test problems have steps, none lost any.
   - Graphs: piecewise functions open in 1.1 s instead of 2.2 s; sin(x)=0 draws all its lines; the Window prompts show the present values.
+- **Build 17:** the rest of that list, done in three parallel parts.
+  - A variable holding a value no longer spoils a problem in that variable: with 5 stored in x, x²+2x−63x=456 is solved, has its steps, and x keeps its value. The same for integrals, derivatives, limits, sums, series and inequalities.
+  - Graph and analyze follow degree mode, and the steps say "Degrees to radians".
+  - Speed: implicit graphs take about half the time (sin(xy)=1/2: 10.7 s, now 5.3 s), analyze of eˣ−x 2.2 s instead of 10.7 s.
+  - Answers: solutions over the whole period of cos(x/2) and the like, x+a<3 as x<3−a, the ends of a power series' interval tested, 1/(1+√(sin x)) given up in 0.7 s instead of 52 s.
+  - Steps: power sums, odd powers of sec and csc, |f| split at its zeros, inequalities with two trig functions such as cos(2x)<cos(x). Of 134 problems that offered steps and showed none, 31 have steps and 43 no longer offer them.
+  - Catalog: 9 more entries, and argument boxes for the list commands.
+  - Slower: the steps of (x³+x)/(x²−2x+5)² take 62 s, 49 s in build 15.
+  - Checks: 244 known answers right; of 1,448 answers 4 differ, each on purpose. Not tried on a real calculator.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -153,19 +165,20 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- About 75 KB of flash is free in the variant tested, since the float comparisons are shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`). Before that, 3 KB.
-- In degree mode the graph and analyze work in radians, and say so.
+- 20 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB; later builds used most of it.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow
 
 | What | Time |
 |---|---|
-| Steps of ∫cot⁵(2x) from π/8 to π/4 | 25 s |
-| Steps of ∫√(tan x) from 0 to 1 | 22 s |
+| Steps of (x³+x)/(x²−2x+5)² | 62 s |
+| Steps of x²/(x²+x+1)² | 51 s |
+| Steps of ∫cot⁵(2x) from π/8 to π/4 | 19 s |
+| Steps of ∫√(tan x) from 0 to 1 | 17 s |
 | ∫tan x/√(9−cos²x), then its steps | 14 s, 13 s |
-| Analyze eˣ−x | 11 s |
-| Graph of sin(xy)=1/2 | 11 s |
+| Graph of tan(xy)=1 | 7.4 s |
+| Graph of sin(xy)=1/2 | 5.3 s |
 | Opening a polar graph | 3.9 s |
 | Start, mostly the animation | 2.8 s |
 | Catalog search, per letter | about 0.3 s |

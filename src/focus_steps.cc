@@ -229,26 +229,51 @@ static int div_able(const char * s, const char * ans) {
 }
 // (DeltaCE) inequalities and absolute values (steps.cc ineq_steps, abs_steps): one name, no
 // function but abs; -1: neither (another check's)
-// 2sin(x)^2 > 1, tan(2x) <= sqrt(3): in radians, one trig function (of one letter), besides it numbers, pi and roots
+// k u of 2x, 2*x, x: k, u after it
+static int times(const char * & p) {
+  int k = 0;
+  while (isdigit((unsigned char)*p) && k < 1000) k = 10 * k + *p++ - '0';
+  if (k && *p == '*') ++p;
+  return k ? k : 1;
+}
+// two calls sin or cos an identity makes one (steps.cc tr_same): cos(2u) with cos(u) or sin(u); the same
+// angle, one of them squared everywhere (sq: bit 0 the first, bit 1 the second)
+static bool same_trig(const char * f, int fn, const char * g, int gn, int sq) {
+  if (*f == 't' || *g == 't') return false;
+  if (fn == gn && !strncmp(f + 3, g + 3, fn - 3)) return sq;
+  const char * a = f + 4, * b = g + 4;
+  const int ka = times(a), kb = times(b), n = f + fn - a;
+  return n == g + gn - b && !strncmp(a, b, n) && ((*f == 'c' && ka == 2 * kb) || (*g == 'c' && kb == 2 * ka));
+}
+// 2sin(x)^2 > 1, tan(2x) <= sqrt(3), cos(2x) < cos(x): in radians, one trig function (of one letter) or
+// two that same_trig takes, in terms of their own, besides them numbers, pi and roots
 static bool trig_ineq(const char * s) {
   if (!giac::angle_radian(contextptr) || strpbrk(s, "[|!%")) return false;
-  const char * f = 0;
-  int fn = 0;
+  const char * f[2] = {0, 0}, * end = 0; // the calls; where the last one ended
+  int fn[2], sq = 3, last = 0;
   for (const char * p = s; *p;) {
     if (!isalpha((unsigned char)*p)) { ++p; continue; }
     const char * q = p;
     while (isalnum((unsigned char)*q) || *q == '_') ++q;
     const int n = q - p;
-    if (*q == '(' && n == 3 && (starts(p, "sin") || starts(p, "cos") || starts(p, "tan"))) { // (the same call each time)
+    if (*q == '(' && n == 3 && (starts(p, "sin") || starts(p, "cos") || starts(p, "tan"))) {
       int d = 0;
       do d += *q == '(' ? 1 : *q == ')' ? -1 : 0; while (*q++ && d);
-      if (f && (q - p != fn || strncmp(f, p, fn))) return false;
-      f = p; fn = q - p;
+      int i = 0;
+      while (i < 2 && f[i] && (q - p != fn[i] || strncmp(f[i], p, fn[i]))) ++i;
+      if (i == 2) return false;
+      f[i] = p; fn[i] = q - p;
+      if (q[0] != '^' || q[1] != '2' || isdigit((unsigned char)q[2])) sq &= ~(1 << i);
+      if (end && i != last) { // (sin(x)*cos(x): no)
+        while (end < p && !strchr("+-<>", *end)) ++end;
+        if (end == p) return false;
+      }
+      end = q; last = i;
     }
     else if (*q == '(' ? !(n == 5 && starts(p, "solve")) && !(n == 4 && starts(p, "sqrt")) : !(n == 2 && starts(p, "pi")) && !(p > s && p[-1] == ',')) return false; // (",x)": solve's letter)
     p = q;
   }
-  return f != 0;
+  return f[0] && (!f[1] || same_trig(f[0], fn[0], f[1], fn[1], sq));
 }
 static int ineq_able(const char * s) {
   if (!strchr(s, '<') && !strchr(s, '>') && !strstr(s, "abs(")) return -1;
@@ -277,6 +302,25 @@ static bool relation(const char * s) {
     else if (!d && (*p == '<' || *p == '>' || (*p == '=' && p > s && !strchr(":=!<>", p[-1]) && p[1] != '=' && p[1] != '>'))) return true;
   }
   return false;
+}
+// factor(x^2-5x+6), (x^3-8)/(x-2) while x holds a value: the answer is a number, nothing to show
+static __attribute__((noinline)) bool holds(const char * s) {
+  int n = 0;
+  const char * v = names(s, n, false);
+  if (!v) return false;
+  const giac::gen id(giac::identificateur(std::string(v, n)));
+  return !(giac::eval(id, 1, contextptr) == id);
+}
+// integrate(f,x) typed: two arguments
+static __attribute__((noinline)) bool indefinite(const char * p) {
+  if (!starts(p, "integrate(") && !starts(p, "int(")) return false;
+  int c = 0, depth = 0;
+  for (p = strchr(p, '(') + 1; *p && depth >= 0; ++p) {
+    if (*p == '(' || *p == '[') ++depth;
+    else if (*p == ')' || *p == ']') --depth;
+    else if (*p == ',' && !depth) ++c;
+  }
+  return c == 1;
 }
 static int steps_able(const char * s, const char * ans);
 // the editor's powers as the checks read them: x^(2) (the ^ and x^2 keys) is x^2 (every polynomial typed
@@ -329,16 +373,18 @@ static int steps_able(const char * s, const char * ans) {
     return steps_able(b, ans);
   }
   if (starts(s, "solve(")) { int k = ineq_able(s); if (k >= 0) return k; k = more_able(s); if (k >= 0) return k; }
-  if (starts(s, "canonical_form(") || starts(s, "propfrac(") || starts(s, "partfrac(")) return one_name(s);
+  if (starts(s, "canonical_form(") || starts(s, "propfrac(") || starts(s, "partfrac(")) return one_name(s) && !holds(s);
+  // (an antiderivative giac left as an integral with a root in it, or in rootof: no method of the steps finds it)
+  if (ans && (strstr(ans, "rootof(") || (strstr(ans, "integrate(") && strstr(ans, "sqrt("))) && indefinite(s)) return 0;
   static const char * const ops[] = {"diff(", "integrate(", "int(", "derive(", "limit(", "series(", "taylor(", "sum(",
                                      "area(", "volume(", "arclength(", "surfacearea(", "average("};
   for (const char * p = s; *p; ++p)
     if (p == s || !isalnum((unsigned char)p[-1]))
       for (unsigned k = 0; k < sizeof(ops) / sizeof(ops[0]); ++k)
         if (starts(p, ops[k])) return 1;
-  if ((starts(s, "solve(") || (starts(s, "factor(") && !strchr(s, '.'))) && alg_able(s)) return 1; // (factor(0.5x^2-2): decimals)
+  if ((starts(s, "solve(") || (starts(s, "factor(") && !strchr(s, '.') && !holds(s))) && alg_able(s)) return 1; // (factor(0.5x^2-2): decimals)
   if (isalpha((unsigned char)*s) && strchr(s, '(') && steps_user_series(s, contextptr)) return 1; // (f(1) of a series f defined)
-  return div_able(s, ans);
+  return div_able(s, ans) && !holds(s);
 }
 
 // The page: items laid out once (page coordinates: y from the top of the page), drawn in bands.
@@ -903,6 +949,7 @@ static __attribute__((noinline)) const char * build(const char * in, const char 
   {
     giac::gen g(buf, contextptr);
     if (!giac::interrupted) {
+      const steps_free fr(g, contextptr);
       head = steps_problem(g, contextptr).print(contextptr);
       if (char * h = dup(head.c_str(), head.size())) { unwrap(h); head = h; free(h); } // (2(x+3)=4x-5, not =(4x-5))
       waiting(head.c_str());
@@ -923,13 +970,7 @@ static __attribute__((noinline)) const char * build(const char * in, const char 
   if (!why) {
     const char * p = in; // an antiderivative (integrate with 2 arguments): + C
     while (*p == ' ') ++p;
-    int c = 0, depth = 0;
-    if (starts(p, "integrate(") || starts(p, "int("))
-      for (p = strchr(p, '(') + 1; *p && depth >= 0; ++p) {
-        if (*p == '(' || *p == '[') ++depth;
-        else if (*p == ')' || *p == ']') --depth;
-        else if (*p == ',' && !depth) ++c;
-      }
+    const bool plus_c = indefinite(p);
     giac::gen sa;
     std::string a2; // the answer box: the steps' value for a sum left as is, a series without O(...)
     if (ans && strstr(ans, "sum(") && !v.empty() && (!*steps_title(v.back()) || !strcmp(steps_title(v.back()), "Its limit")))
@@ -945,7 +986,7 @@ static __attribute__((noinline)) const char * build(const char * in, const char 
     }
     else if (ans && steps_answer(v, sa)) // (DeltaCE: a division typed, quotient plus remainder over the divisor)
       ans = (a2 = sa.print(contextptr)).c_str();
-    lay_steps(head.c_str(), v, ans, c == 1);
+    lay_steps(head.c_str(), v, ans, plus_c);
     focus_phase = 132;
     if (oom_hit) { giac::ctrl_c = giac::interrupted = false; why = NP ? 0 : "Out of memory"; }
   }
