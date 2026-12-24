@@ -5,7 +5,7 @@ A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make i
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
 - **Now (2026-12-24):** build 18 is the last one, pushed as `4dde062`; nothing is in progress. It was sent to the user, who has not reported a try on the calculator yet.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
-- Commit or push only when the user asks.
+- Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
 
 | Read | For |
@@ -63,7 +63,7 @@ Function names in profiles can be wrong: the linker merges identical functions, 
 
 - Its clock sometimes jumps 1–2 s, turning a press into a hold: several moves or zooms from one key. Repeat before calling it a bug.
 - The battery is read at most once a minute and can swallow a very short press. This is old, deliberate behaviour.
-- `check.py` retries a differing scene from other start times, the reference build too. A screen caught in the middle of a redraw can still fail: look at it before blaming the change.
+- `check.py` retries a differing scene from other start times, the reference build too. A screen caught in the middle of a redraw can still fail: look at it before blaming the change. To repeat one history scene by hand: `SHIFT=<ms> python3 histshots.py <state> <dir> <scene>` with several shifts, on both builds.
 - A third CLEAR on an empty line opens "Clear the history?", and Enter then accepts it.
 - Emulated times are for the older hardware with parallel flash. Results still need a try on a real calculator.
 
