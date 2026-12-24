@@ -43,6 +43,7 @@ What was removed and why: [pruning.md](pruning.md).
 | `src/k_csdk.c`, `src/main.cc`, `src/file.cc` | sessions: a damaged one is kept, nothing is lost when memory is short |
 | `src/ramcode.c`, `src/ramcode.h` (new) | division, remainder and shifts from RAM; the `RAMFUNC` mark |
 | `src/fcmp.c`, `tools/dev/fcmp_ir.py` (new) | float comparisons as shared functions |
+| `tools/dev/share.py`, `tools/dev/hot.txt` (new), `makefile` | repeated machine code as shared functions, except in the functions where the time goes |
 | `tools/dev/v15_flagcheck.py` (new) | refuses a build in which the compiler dropped a guarded call |
 | `tools/hostgiac/known.txt` (new) | inputs with their right answers |
 | giac `kintg.cc` | integrals with roots of quadratics, early proofs that there is no formula, cheap constancy checks |

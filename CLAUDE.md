@@ -3,7 +3,7 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-24):** build 21 is the last one. Builds 19 to 21 are committed on `speed` but not pushed; build 18 is pushed as `4dde062`. The user goes by the emulator checks and does not try each build on the calculator.
+- **Now (2026-12-24):** build 21 is the last one packed. Builds 19 to 21 and the link step that shares repeated code (after build 21, in no packed build yet) are committed on `speed` but not pushed; build 18 is pushed as `4dde062`. Next: the last batch of fixes as build 22, then the math packs ([docs/remaining.md](docs/remaining.md), Order). The user goes by the emulator checks and does not try each build on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -30,7 +30,7 @@ Run from `~/Projects/flowce-bench`. One command builds, installs and compares wi
 - The reference is build 19 (`ref/STATE`). Everything `full` reports is new since then: look at all of it.
 - The PC build always has all four packs. A sum, series or limit can be right there and fail in the plain calculator build: try those on the emulator.
 - Before `ref`, install the build under its own name: `. ./env.sh; python3 install.py en-steps-p0000-v15-nightly <name> shots`. `dev` is overwritten by every check. `ref` also copies the PC build in `host/bin`, so run it while that matches the same sources (after `check.py full`).
-- The variant tested is `en-steps-p0000-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (1.3 KB in build 21).
+- The variant tested is `en-steps-p0000-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (190 KB since the link step shares repeated code).
 - Apps built with the plain v15 toolchain (`*-v15`) reset at the first key in this emulator: use them for size only.
 - The PC has 7 GB of RAM and no swap: one build at a time, at most about 10 emulators at once.
 - Put temporary files in `flowce-bench/tmp`. Screenshots add up fast and `/tmp` has a small quota.
@@ -53,6 +53,7 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `hotfn.py`, `exp.sh` | time by function and giac file; build, install and time an experiment |
 | `prove.sh save`, `prove.sh cmp` | removing dead code: the smallest and fullest pack sets must stay byte-identical (builds are reproducible) |
 | `mapdiff.py`, `unused.py`, `notlinked.py` | functions whose size changed, that nothing names, that the link drops |
+| `keeps.py [a+b...]` | bytes of flash that go when these commands or functions leave the app (no names: every command) |
 | `flowprof.py`, `pcprof.py` | time by function after a key, then by address inside one function |
 
 The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. Older ones: `hostgiac-v13` to `-v21`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p0000-v15-nightly dev shots`.
@@ -78,6 +79,7 @@ Function names in profiles can be wrong: the linker merges identical functions, 
 - `shortcut:` comments mark known limits.
 
 - The compiler can drop a guarded call when it zeroes a register between the test and the call (`x ? f(x) : 0`). `tools/dev/v15_flagcheck.py` refuses such a build: put the call in a small `noinline` function.
+- The link step replaces repeated instruction runs by shared functions named `__share_<n>` (`tools/dev/share.py`); `obj/lto_c.s` is the assembly before it. Functions in `tools/dev/hot.txt` are left alone: make the list again with `flowce-bench/hotlist.py` when the slow parts change. To force the link step, delete `src15n/obj/lto.*` and `src15n/obj/DEMO.o`.
 - Float comparisons become calls of `src/fcmp.c` at the link step (`tools/dev/fcmp_ir.py`): 98 KB less flash, and right answers where the compiler's own inline comparison went wrong (analyze missed critical numbers of x·sin x in every earlier build; the faulty instructions were not found).
 
 ## Pruning rules

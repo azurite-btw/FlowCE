@@ -27,7 +27,7 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 
 ## Kept on purpose
 
-- **The four packs** (series, vectors, statistics, differential equations) and `tools/dev/packs_build.sh`. Statistics with differential equations, the original's release set, was 143 KB over the limit with this toolchain before the last cuts.
+- **The four packs** (series, vectors, statistics, differential equations) and `tools/dev/packs_build.sh`. Statistics with differential equations, the original's release set, was 143 KB over the limit with this toolchain before the last cuts. All four now fit at a slower setting: [remaining.md](remaining.md), Math packs.
 - **Commands** useful in class, in no menu or not: `rank`, `kernel`, `basis`, `image`, `diag`, `horner`, `lagrange`, `l2norm`, the trig rewriting ones (`tan2cossin2`, `acos2asin`...).
 - **Loops, `try` and drawing commands:** they are in the catalog.
 - **The old text screens** still used for a few things: some name prompts, menus of over 40 entries, Load session. They need a replacement first.
