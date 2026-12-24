@@ -6970,6 +6970,20 @@ gen steps_series_value(const gen & s,GIAC_CONTEXT){
   out_=0;
   return is_undef(r) || interrupted?gen(0):r;
 }
+// answer.cc: sum(f,n,a,inf), f = u(n)-u(n+k), k up to 3: the partial sums' limit (+-infinity too); undef if f is not
+gen steps_telescope(const gen & f,const gen & n,const gen & a,GIAC_CONTEXT){
+  std::vector<step_t> out;
+  gen x=n,la_home=plus_inf,s,SN;
+  ctx_=contextptr; out_=&out; depth_=0; nsub_=0; var_=&x; in_=&f; rel_=0; la_=&la_home; ldir_=0; // (no limit point left from a call before)
+  const gen N(identificateur("N"));
+  gen r=undef;
+  if (telesc(norm(f),x,a,N,s,SN)){
+    r=ev(Linf(SN,N));
+    if (!finv(r) && !(r==plus_inf) && !(r==minus_inf)) r=undef;
+  }
+  out_=0;
+  return interrupted?gen(undef):r;
+}
 static NOINL gen useries(const gen & g); // (below)
 // subst(diff(F,x,n),x=a) (or subst(...,x,a)), n >= 3 an integer: F, x, n, a
 static NOINL bool dsubst(const gen & g,gen & F,gen & x,gen & n,gen & a){

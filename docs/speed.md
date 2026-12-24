@@ -2,7 +2,7 @@
 
 What the `speed` branch changes, what it gained, how it was checked, and what is still slow.
 
-All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 11 is build 10 after the [pruning](pruning.md), build 12 has the faster compile and steps, build 13 the smoother drawing, and builds 14 to 17 mostly fixes. Build 17 is the current one.
+All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 11 is build 10 after the [pruning](pruning.md), build 12 has the faster compile and steps, build 13 the smoother drawing, and builds 14 to 18 mostly fixes. Build 18 is the current one.
 
 ## Results
 
@@ -158,6 +158,11 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - Catalog: 9 more entries, and argument boxes for the list commands.
   - Slower: the steps of (x³+x)/(x²−2x+5)² take 62 s, 49 s in build 15.
   - Checks: 244 known answers right; of 1,448 answers 4 differ, each on purpose. Not tried on a real calculator.
+- **Build 18:** analyze finds zeros close to the edge of the domain (5x−2ln(−2x−2)−5 at −1.00334) and close to 0 (eˣ−1000x at 0.001001), which it left out. Of 1,000 functions on the PC, 143 reports changed; an independent scan for sign changes finds no x-intercept missing. It costs 0.2 to 0.6 s for functions that mix x with eˣ or ln x, 2.6 s in the worst case tried.
+  cos(x)=2 and other trig equations without a real solution answer "no solution", as their steps do, not two of their infinitely many complex ones. `csolve` still gives those.
+  `implicitdiff` works when x or y holds a value.
+  Telescoping sums of any function (cos(π/k) − cos(π/(k+1)), arctan, roots) have their value: before, only the steps and the PC build, which has the series pack, found it. √(k+1) − √k diverges to +∞; it said its terms do not go to 0.
+  Analyze sees the period of shifted functions: sin(2x+π/6) is shown on 0 to π, in 3.8 s instead of 9.0 s.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -165,7 +170,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 20 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB; later builds used most of it.
+- 15 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB; later builds used most of it.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

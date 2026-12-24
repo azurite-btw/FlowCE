@@ -2275,6 +2275,7 @@ static __attribute__((noinline)) giac::gen numpows(const giac::gen & f,const gia
   return evl(sbs(r,s,spw(-1,n)));
 }
 
+giac::gen steps_telescope(const giac::gen & f,const giac::gen & n,const giac::gen & a,const giac::context * contextptr); // steps.cc
 // sum(c*n^q,n,a,inf) for a non-integer q (1/sqrt(n), (-1)^n/n^(3/2)) before giac sees it:
 // giac gave 2.47131 for sum(1/n^(3/2),n,1,inf) (2.61238). +-infinity for p=-q<=1, else a
 // decimal (200 terms, then the tail's integral; alternating: the mean of two partial sums).
@@ -2293,6 +2294,13 @@ static __attribute__((noinline)) giac::gen power_sum(const giac::gen & g){
   // length (minutes on the calculator) for nothing; known_sum (answer_after) gets them as is
   if (n_power(f,n))
     return sym1(at_sum,makesequence(f,n,a,plus_inf));
+  if ((isv(f,at_plus,2) || f.is_symb_of_sommet(at_ln)) && !(lvar(f)==vecteur(1,n))){ // (cos(pi/n)-cos(pi/(n+1)): giac left it, or ran on; pi is a name too, below)
+    double y;
+    int k=0;
+    while (k<10 && term(f,n,a.val+k,y)) ++k;
+    const gen r=k==10?steps_telescope(f,n,a,contextptr):gen(undef);
+    if (!is_undef(r)) return r;
+  }
   const vecteur ids=lidnt(f);
   if (ids.size()!=1 || !(ids.front()==n)) // a power series in x with n!: known_sum's (giac's
     return ids.size()==2 && contains(f,at_factorial)?sym1(at_sum,makesequence(f,n,a,plus_inf)):zero; // sum hung)
@@ -2599,7 +2607,7 @@ static giac::gen hold_vars(const giac::gen & g){
   }
   if (g.type!=_SYMB || g.is_symb_of_sommet(at_program)) return g;
   gen f=g._SYMBptr->feuille;
-  const bool der=g.is_symb_of_sommet(at_derive),in=der || g.is_symb_of_sommet(at_integrate) || g.is_symb_of_sommet(at_int);
+  const bool der=g.is_symb_of_sommet(at_derive) || g.is_symb_of_sommet(at_implicitdiff),in=der || g.is_symb_of_sommet(at_integrate) || g.is_symb_of_sommet(at_int);
   const bool des=!strcmp(g._SYMBptr->sommet.ptr()->s,"desolve");
   if (in || des || g.is_symb_of_sommet(at_limit) || g.is_symb_of_sommet(at_sum) || g.is_symb_of_sommet(at_product) || g.is_symb_of_sommet(at_series)
       || g.is_symb_of_sommet(at_taylor) || g.is_symb_of_sommet(at_subst) || g.is_symb_of_sommet(at_solve) || g.is_symb_of_sommet(at_csolve) || g.is_symb_of_sommet(at_fsolve)){
@@ -2607,6 +2615,7 @@ static giac::gen hold_vars(const giac::gen & g){
     const bool one=v.size()==1;
     // (f'(x): diff(f) of a function, applied to x)
     if (one && (in || des) && !(v[0].type==_IDNT && evl(v[0]).is_symb_of_sommet(at_program))){ v.push_back(gen(identificateur("x"))); if (des) v.push_back(gen(identificateur("y"))); }
+    if (v.size()==2 && g.is_symb_of_sommet(at_implicitdiff)) v.push_back(gen(identificateur("y")));
     for (unsigned i=1;i<v.size() && (i<2 || der || des);++i){
       const vecteur c=v[i].type==_VECT?*v[i]._VECTptr:vecteur(1,v[i]);
       for (const_iterateur it=c.begin();it!=c.end();++it){
@@ -5288,6 +5297,12 @@ giac::gen steps_derivative(const giac::gen & f,const giac::gen & x,const giac::c
 static __attribute__((noinline)) giac::gen complex_solutions(const giac::gen & eq,const giac::gen & x,const giac::context * contextptr){
   using namespace giac;
   if (is_zero(eq) || x.type!=_IDNT) return 0;
+  // (cos(x)=2: 1.31696i is one of infinitely many, and the steps say "no real solution"; csolve gives it)
+  static const unary_function_ptr * const fs[]={at_sin,at_cos,at_sec,at_csc,at_tan,at_cot};
+  const vecteur k=rlvarx(eq,x);
+  for (unsigned j=0;j<k.size();++j)
+    for (int i=0;i<6;++i)
+      if (k[j].is_symb_of_sommet(fs[i])) return 0;
   gen c;
 #ifndef NO_STDEXCEPT
   try {

@@ -119,12 +119,10 @@ static bool near(double a,double b){ return mag(a-b)<=100*TOL*(1+mag(a)); }
 struct pt { gen v; double d; };
 typedef std::vector<pt> pts;
 static NOINL void add(pts & v,const gen & p0,double d){
-  gen p=p0;
-  if (p.type==_DOUBLE_ && mag(d)<100*TOL){ p=0; d=0; } // (a numeric solution: 1e-26 for 0)
   unsigned i=0;
   while (i<v.size() && v[i].d<d && !near(v[i].d,d)) ++i;
   if ((i<v.size() && near(v[i].d,d)) || v.size()>=24) return;
-  pt q; q.v=p; q.d=d;
+  pt q; q.v=p0; q.d=d;
   v.insert(v.begin()+i,q);
 }
 // a sin, cos or tan
@@ -188,6 +186,11 @@ static NOINL int kinds(const gen & u){
   EACH(it,k) n+=istrig(*it);
   return n;
 }
+// a zero of u near 0, a decimal: 0 itself (a numeric solution: 1e-26 for 0) unless u is not 0 there (exp(x)-1000x: 0.001)
+static NOINL void tozero(const gen & u,gen & p,double & d){
+  double y;
+  if (p.type==_DOUBLE_ && mag(d)<100*TOL && (realat(u,0,y)?mag(y)<=TOL:mag(d)<0.1*TOL)){ p=0; d=0; }
+}
 // r found as a zero of u: k pi/12 when it is one exactly (pi/4, not 0.785398), else the decimal
 static NOINL void found(const gen & u,double r,pts & v){
   const double q=r*12/3.14159265358979;
@@ -196,7 +199,9 @@ static NOINL void found(const gen & u,double r,pts & v){
     gen e=ratnormal(gen(k)*cst_pi/12,CTX);
     if (is_zero(nice(at(u,e)))){ add(v,e,r); return; }
   }
-  add(v,gen(r),r);
+  gen p(r);
+  tozero(u,p,r);
+  add(v,p,r);
 }
 // its zeros on the window: on its 96 test points (every multiple of pi/48), where its sign changes
 // between two (bisected), where it touches 0 (the smallest |u| near 0, by thirds)
@@ -241,6 +246,67 @@ static NOINL void numroots(const gen & u,pts & v){
       }
       double ym;
       if (realat(u,(l+h)/2,ym) && mag(ym)<=tiny) found(u,(l+h)/2,v);
+    }
+  }
+}
+static gen * f_;
+static const pts * dom_; // the domain's edges, once known
+static NOINL double test(const pts & v,int j);
+// u changes its sign between a (ya there) and b: the zero there, unless v has one
+static NOINL void cross(const gen & u,double a,double ya,double b,double yb,pts & v){
+  for (unsigned q=0;q<v.size();++q) if (v[q].d>=a && v[q].d<=b) return;
+  double m=b,y=yb;
+  const double top=mag(ya)>mag(yb)?mag(ya):mag(yb);
+  for (int q=0;q<30;++q){
+    m=(a+b)/2;
+    if (stop() || !realat(u,m,y)) return;
+    if ((y<0)==(ya<0)) a=m; else b=m;
+  }
+  if (mag(y)<=top) found(u,m,v); // (not a pole)
+}
+// u's sign at points closer and closer to each edge of the domain (to 0 when it has none) and further and further
+// out: a change with no zero in v there is bisected, and a dip toward 0 searched for one. giac's numeric solve
+// looks in a part of the domain only (5x-2ln(-2x-2)-5: 0 at -1.0034)
+// shortcut: 4 times further each time, two zeros between two points with no dip at them are not seen; 2 times shows more
+static NOINL void edgeroots(const gen & u,pts & v){
+  enum { K=9, O=5 }; // 4^-9 to 4^5
+  pts e;
+  if (dom_) e=*dom_;
+  const bool all=e.empty();
+  if (all){ pt o; o.v=0; o.d=0; e.push_back(o); }
+  const int n=e.size();
+  for (int j=0;j<=n;++j){
+    double xs[3],ys[3],y;
+    if (!all && !realat(*f_,test(e,j),y)) continue;
+    const bool in=j && j<n;
+    const double w=in?(e[j].d-e[j-1].d)*0.47:0.93; // (not on 1 or a middle: zeros are often there)
+    int c=0; // points in a row with a value
+    for (int i=in?-K:j?-K:-O;i<=(in?K:j?O:K) && !stop();++i){
+      // left of the first edge, right of the last, or from one edge to the middle and on to the next
+      const int k=in?(i<0?i:-i):j?i:-i;
+      double t=w;
+      for (int q=k;q<0;++q) t/=4;
+      for (int q=k;q>0;--q) t*=4;
+      const double x=in?(i<0?e[j-1].d+t:e[j].d-t):j?e[j-1].d+t:e[0].d-t;
+      if (!realat(u,x,y)){ c=0; continue; }
+      if (c==3){ xs[0]=xs[1]; ys[0]=ys[1]; xs[1]=xs[2]; ys[1]=ys[2]; c=2; }
+      xs[c]=x; ys[c]=y; ++c;
+      if (c>1 && (y<0)!=(ys[c-2]<0)) cross(u,xs[c-2],ys[c-2],x,y,v);
+      else if (c==3 && (ys[0]<0)==(y<0) && mag(ys[1])<mag(ys[0]) && mag(ys[1])<mag(y)){
+        double l=xs[0],h=x;
+        for (int q=0;q<14 && !stop();++q){
+          const double a=l+(h-l)/3,b=h-(h-l)/3;
+          double ya,yb;
+          if (!realat(u,a,ya) || !realat(u,b,yb)) break;
+          const bool fa=(ya<0)!=(y<0);
+          if (fa || (yb<0)!=(y<0)){ // past 0: one on each side
+            const double m=fa?a:b,ym=fa?ya:yb;
+            cross(u,xs[0],ys[0],m,ym,v); cross(u,m,ym,x,y,v);
+            break;
+          }
+          if (mag(ya)<mag(yb)) h=b; else l=a;
+        }
+      }
     }
   }
 }
@@ -353,6 +419,12 @@ static NOINL void fzeros(const gen & g0,pts & v){
       if (w.size()>z.size()) z.swap(w);
     }
   }
+  if (!win_){
+    const vecteur k=lvarx(g,X);
+    bool fn=false;
+    EACH(it,k) if (*it!=X && !isroot(*it)) fn=true;
+    if (fn && k.size()>1 && !never0(g)) edgeroots(g,z);
+  }
   if (win_ && bent(g,hi_)>0){ // (sin(x^2): solve0 leaves out the solutions that are not evenly spaced)
     pts w;
     numroots(g,w);
@@ -403,7 +475,7 @@ static NOINL void solve0(const gen & u,pts & v){
     vecteur ids=lidnt(*it);
     gen n=0; // a family's integer (all trig solutions: n_0)
     EACH(jt,ids) if (evalf(*jt,1,CTX).type!=_DOUBLE_) n=*jt;
-    if (is_zero(n)){ if (real(*it,d) && inwin(d)) add(v,*it,d); continue; }
+    if (is_zero(n)){ if (real(*it,d) && inwin(d)){ gen p=*it; tozero(u,p,d); add(v,p,d); } continue; }
     double d0,d1;
     if (!win_ || !real(subst(*it,n,0,false,CTX),d0) || !real(subst(*it,n,1,false,CTX),d1) || near(d0,d1)) continue;
     const double st=d1-d0;
@@ -455,7 +527,6 @@ static bool empty_iv(const pts & v,int j){ // a window's end on a point: nothing
   return win_ && ((!j && n && v[0].d<=lo_+TOL) || (j==n && n && v[n-1].d>=hi_-TOL));
 }
 // the sign of g on each interval (2: f undefined there); defined at the points (dp)
-static gen * f_;
 static NOINL void chart(const gen & g,const pts & v,std::vector<signed char> & s,std::vector<char> * dp=0){
   s.clear();
   const double e=lop(*f_,at_abs).size()?TOL*0.01:0; // (the slopes of |x-1|+|x+1| cancel up to rounding)
@@ -632,7 +703,7 @@ static NOINL gen period(const gen & f,bool & trig){
     if (!dep(a)) continue;
     trig=true;
     gen k=ev(derive(a,X,CTX));
-    if ((k.type!=_INT_ && k.type!=_FRAC) || is_zero(k) || dep(ev(a-k*X))) return 0;
+    if ((k.type!=_INT_ && k.type!=_FRAC) || is_zero(k)) return 0; // (a constant slope: linear, sin(2x+pi/6) too)
     gen r=ev(gen(i<nst?2:1)/abs(k,CTX)); // over pi
     gen rn=r.type==_FRAC?r._FRACptr->num:r, rd=r.type==_FRAC?r._FRACptr->den:gen(1);
     if (is_zero(num)){ num=rn; den=rd; } else { num=lcm(num,rn); den=gcd(den,rd); } // (DeltaCE: den from the first, sin(3x) had 2 pi)
@@ -666,7 +737,7 @@ static NOINL void env(Env & e,bool all){
   all_trig_sol(all,CTX);
   withsqrt(false,CTX); // factor: x^2-4x+1, not (x+sqrt(3)-2)(x-sqrt(3)-2)
 }
-static NOINL void back(const Env & e){ all_trig_sol(e.ats,CTX); withsqrt(e.ws,CTX); angle_radian(e.rad,CTX); logptr(e.log,CTX); }
+static NOINL void back(const Env & e){ dom_=0; all_trig_sol(e.ats,CTX); withsqrt(e.ws,CTX); angle_radian(e.rad,CTX); logptr(e.log,CTX); }
 
 const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   ctx_=contextptr; out_=&out;
@@ -731,6 +802,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   if (stop()) goto done;
   if (!n){ zm_=0; back(en); return win_ && !per_ && hi_<6?"Oscillates too fast":"No real values"; } // (none in the smaller window)
   if (!win_ && B.size()>1 && sd[0]==2 && sd[B.size()]==2){ ends_=true; lo_=B[0].d; hi_=B.back().d; }
+  if (!win_) dom_=&B;
   lone(AN_SECTION,"DOMAIN");
   {
     bool holes=true,all=true; // only points missing: x != a, b; none

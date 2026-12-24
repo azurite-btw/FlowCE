@@ -7,6 +7,14 @@ integrate(sqrt(sin(x)^2),x,0,2*pi)	4
 integrate(abs(x),x,0,1)	1/2
 integrate(abs(x),x,-1,0)	1/2
 integrate(abs(x^3),x,-1,1)	1/2
+sum(cos(pi/k)-cos(pi/(k+1)),k,3,inf)	-1/2
+sum(atan(k+1)-atan(k),k,1,inf)	pi/4
+sum(exp(1/k)-exp(1/(k+1)),k,1,inf)	e-1
+cos(x)=2	no solution
+solve(sin(x)=3,x)	no solution
+tan(x)^2=-1	no solution
+x^2+1=0	x=i, x=-i
+x^2+cos(1)=0	x=sqrt(cos(1))*i, x=-sqrt(cos(1))*i
 integrate(exp(x)/(x^4+1),x)	integrate(exp(x)/(x^4+1),x)
 ifactor(30)	2*3*5
 ifactor(1001)	7*11*13
@@ -238,6 +246,11 @@ desolve(y'=x*y,x,y)	C1*exp(x^2/2)
 integrate(integrate(x*t,t,0,x),x)	x^4/8
 subst(diff(x^3,x),x=2)	12
 diff(x^2,x)+x	2*x+5
+implicitdiff(x^2+y^2=1,x,y)	-x/y
+3=>y	3
+implicitdiff(x^3+y^3=6x*y,x,y)	(x^2-2*y)/(2*x-y^2)
+implicitdiff(x^2+y^2=1,x)	-x/y
+purge(y)	3
 a:=3	3
 integrate(a*x,x)	3*x^2/2
 x	5
