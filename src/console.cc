@@ -2703,6 +2703,8 @@ int Console_GetKey(){
         }
       }
       if (me_backspace(s,&p)){ // at the start of a slot: unwraps a call, a fraction, an exponent
+        if (!strcmp(s,",")) // (the group of a lone comma: it goes too, DEL could not reach it)
+          *s=p=0;
         Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
         console_changed=1;
         console_set_caret(p);
@@ -2731,6 +2733,8 @@ int Console_GetKey(){
         p=mi_backspace(s,len,p,from,to,edit_metrics());
       if (to>from){ // structure-aware: a glyph, or an empty template as a whole
         memmove(s+from,s+to,len-to+1);
+        if (!strcmp(s,",")) // (as above)
+          *s=p=0;
         Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
         console_changed=1;
       }

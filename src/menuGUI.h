@@ -100,12 +100,9 @@ bool catalog_find(const char * packed, int m, const unsigned char (* t)[256]); /
 // the catalog of the current language (menufr.cc) and its size n (the Focus command search)
 const catalogFunc * catalog_entries(int & n);
 
-int showCatalog(char* insertText,int preselect=0,int menupos=0);
 int doMenu(Menu* menu, MenuItemIcon* icontable= nullptr);
-void reset_alpha();
 // category=0 for CATALOG, 1 for OPTN
 // returns 0 on exit, 1 on success
-int doCatalogMenu(char* insertText, const char* title, int category,const char * cmdname=nullptr);
 extern const char shortcuts_string[];
 extern const char apropos_string[];
 void init_locale();

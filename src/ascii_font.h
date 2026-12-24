@@ -6,7 +6,6 @@ extern "C" {
 #endif
 
 extern const unsigned char VGA_Ascii_5x8[];
-extern const unsigned char orp_Ascii_6x12[];
 extern const unsigned char VGA_Ascii_8x16[];
 extern const unsigned char VGA_Ascii_7x14[];
 

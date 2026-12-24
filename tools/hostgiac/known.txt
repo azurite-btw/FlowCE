@@ -17,8 +17,8 @@ diff(asin(x),x)	180/(sqrt(1-x^2)*pi)
 angle_radian:=1	1
 solve(ln(x^2-3)=2,x)	x=-sqrt(exp(2)+3), x=sqrt(exp(2)+3)
 solve(ln(x)+ln(4-x)=1,x)	x=-sqrt(-e+4)+2, x=sqrt(-e+4)+2
-solve(3^(x^2-2)=4,x)	x=-sqrt(2*ln(3)^2+ln(3)*ln(4))/ln(3), x=sqrt(2*ln(3)^2+ln(3)*ln(4))/ln(3)
-solve(2^(x^2+x)=5,x)	x=(-sqrt(ln(2)^2+4*ln(2)*ln(5))-ln(2))/(2*ln(2)), x=(sqrt(ln(2)^2+4*ln(2)*ln(5))-ln(2))/(2*ln(2))
+solve(3^(x^2-2)=4,x)	x=-sqrt(ln(4)/ln(3)+2), x=sqrt(ln(4)/ln(3)+2)
+solve(2^(x^2+x)=5,x)	x=(-sqrt(4*ln(5)/ln(2)+1)-1)/2, x=(sqrt(4*ln(5)/ln(2)+1)-1)/2
 solve(e^(x^2-x)=3,x)	x=(-sqrt(4*ln(3)+1)+1)/2, x=(sqrt(4*ln(3)+1)+1)/2
 solve(log(x)+log(x+3)=1/2,x)	x=(sqrt(4*sqrt(10)+9)-3)/2
 solve(2^(x^2)=3^x,x)	x=0, x=ln(3)/ln(2)
@@ -107,14 +107,14 @@ limit((sqrt(x)-x)/(atan(x)+1),x,inf)	-infinity
 limit((sqrt(x)-sqrt(x^2+x))/(1/x+1),x,inf)	-infinity
 limit((sqrt(x)-sqrt(x^2+x))/atan(x),x,inf)	-infinity
 limit((sqrt(x+1)-sqrt(x))*sqrt(x)*atan(x),x,inf)	pi/4
-integrate(x*sec(2x),x,-2,2)	integrate(x*sec(2*x),x,-2,2)
-integrate(x/cos(x),x,-2,2)	integrate(x/cos(x),x,-2,2)
-integrate(x/cos(x)^2,x,-pi,pi)	integrate(x/cos(x)^2,x,-pi/2,pi/2)+integrate(x/cos(x)^2,x,-pi,-pi/2)+integrate(x/cos(x)^2,x,pi/2,pi)
+integrate(x*sec(2x),x,-2,2)	diverges (the integrand is unbounded on the interval)
+integrate(x/cos(x),x,-2,2)	diverges (the integrand is unbounded on the interval)
+integrate(x/cos(x)^2,x,-pi,pi)	diverges (the integrand is unbounded on the interval)
 max(3,+5)	5
 limit(((x^3+1)^(1/3)-atan(x))/(x*sin(1/x)+1),x,+inf)	+infinity
 limit(((x^3+1)^(1/3)-atan(x)),x,+inf)	+infinity
-integrate(1/(sqrt(x)*(x^4+1)),x,0,inf)	integrate(1/(sqrt(x)*(x^4+1)),x,0,+infinity)
-integrate(sqrt(x)/(x^4+4),x,0,inf)	integrate(sqrt(x)/(x^4+4),x,0,+infinity)
+integrate(1/(sqrt(x)*(x^4+1)),x,0,inf)	pi/(2*sqrt(2-sqrt(2)))
+integrate(sqrt(x)/(x^4+4),x,0,inf)	pi*(2^(1/4))^3/(8*sqrt(2+sqrt(2)))
 integrate(1/(x^8+1),x,0,inf)	integrate(1/(x^8+1),x,0,+infinity)
 integrate(x^2/(x^8+1),x,0,inf)	integrate(x^2/(x^8+1),x,0,+infinity)
 integrate(1/(x^5+1),x,0,inf)	integrate(1/(x^5+1),x,0,+infinity)
@@ -150,3 +150,30 @@ integrate(atan(x)/x,x,1,2)	37.8181
 angle_radian:=1	1
 integrate(1/(x^4+1),x,0,inf)	pi*sqrt(2)/4
 integrate(1/(x^4+exp(x)),x)	integrate(1/(x^4+exp(x)),x)
+sin(x)>1/2	pi/6<x<5*pi/6
+solve(tan(x)<=1,x)	0<=x<=pi/4, pi/2<x<=5*pi/4, 3*pi/2<x<2*pi
+solve(sin(x)^2<=0,x)	x=0, x=pi
+solve(sin(x)^2>0,x)	0<x<pi, pi<x<2*pi
+solve(sin(x)<2,x)	all x in the domain
+solve(sin(x)>2,x)	no solution
+solve(csc(x)>=2,x)	0<x<=pi/6, 5*pi/6<=x<pi
+solve(cos(x-pi/3)>=1/2,x)	0<=x<=2*pi/3
+solve(2^(x^2)=8,x)	x=-sqrt(3), x=sqrt(3)
+integrate(sin(x)^2/x^2,x,0,inf)	pi/2
+integrate((1-cos(3x))/x^2,x,-inf,inf)	3*pi
+integrate(1/(sqrt(x)*(4x+9)),x,0,inf)	pi/6
+integrate(x*tan(x),x,0,2)	diverges (the integrand is unbounded on the interval)
+integrate(x/sin(x),x,0,1)	1.05976
+integrate(1/(1+sqrt(sin(x))),x)	integrate(1/(1+sqrt(sin(x))),x)
+limit(x*cos(x),x,inf)	no limit (it oscillates)
+limit(x+sin(x),x,inf)	+infinity
+comb(2000,1000)	Too long to show
+abs(x)=x	x>=0
+sin(x)>x	x<0
+sin(x)>x/2	x<-1.89549, 0<x<1.89549
+sin(x/2)=-1/2	x=7*pi/3, x=11*pi/3
+sin(x/2)>-1/2	0<=x<2*pi
+ln(sin(x))<0	0<x<pi/2, pi/2<x<pi
+angle_radian:=0	0
+limit(sin(x)/x,x,0)	pi/180
+angle_radian:=1	1

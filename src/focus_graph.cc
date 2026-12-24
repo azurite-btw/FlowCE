@@ -33,7 +33,7 @@ extern int dconsole_mode; // console.cc: 0, giac's notes go nowhere
 int focus_prompt(const char * title, const char * label, std::string & s, bool numeric); // focus_menu.cc
 
 // ---------------------------------------------------------------- the functions, compiled
-enum { O_X, O_C, O_ADD, O_MUL, O_NEG, O_INV, O_IPOW, O_POW, O_ROOT, O_F1, O_Y, O_T };
+enum { O_X, O_C, O_ADD, O_MUL, O_NEG, O_INV, O_IPOW, O_POW, O_ROOT, O_F1, O_Y, O_T, O_IF, O_GOTO }; // (O_IF: skips fn operations unless the value it takes is > 0, or = 0 with c = 1)
 enum { F_SIN, F_COS, F_TAN, F_EXP, F_LN, F_SQRT, F_ABS, F_ASIN, F_ACOS, F_ATAN, F_SINH, F_COSH, F_TANH, F_LOG10, F_FLOOR, F_CEIL };
 enum { NMAX = 6, NGRP = 4, PMAX = 80, SMAX = 20, NT = 4, NC = 56 };
 struct prog { unsigned char op[PMAX], fn[PMAX]; float c[PMAX]; unsigned char n, depth, ok, pole, jump; }; // (pole: 1/x, tan, a sign change through infinity; jump: floor, ceil)
@@ -88,6 +88,36 @@ static NOINL bool cnum(const gen & g, float & v) { // a number (pi, 2/3, sqrt(2)
   v = fl(g);
   return fin(v);
 }
+static bool comp(prog & p, const gen & g, int d);
+// condition c (a < b, a >= b..., and): its O_IFs, to be given what to skip, are added to at[n]
+static bool cond(prog & p, const gen & c, int d, unsigned char * at, int & n) {
+  if (c.type != _SYMB || c._SYMBptr->feuille.type != _VECT) return false;
+  const unary_function_ptr & s = c._SYMBptr->sommet;
+  const vecteur & v = *c._SYMBptr->feuille._VECTptr;
+  if (s == at_and) {
+    for (unsigned i = 0; i < v.size(); ++i) if (!cond(p, v[i], d, at, n)) return false;
+    return true;
+  }
+  const bool lt = s == at_inferieur_strict || s == at_inferieur_egal, eq = s == at_inferieur_egal || s == at_superieur_egal;
+  if (v.size() != 2 || n == 4 || !(lt || eq || s == at_superieur_strict)) return false;
+  if (!comp(p, v[lt], d) || !comp(p, v[!lt], d + 1) || !emit(p, O_NEG, 0, 0, d + 2) || !emit(p, O_ADD, 0, 0, d + 2)) return false;
+  at[n++] = p.n;
+  return emit(p, O_IF, eq, 0, d + 1);
+}
+// piecewise(c1, v1, c2, v2, ..., else) from its i-th argument, when(c, a, b): only the part that holds is worked out
+static bool parts(prog & p, const vecteur & v, unsigned i, int d) {
+  if (i == v.size()) return emit(p, O_C, NAN, 0, d + 1); // (none holds, no else)
+  if (i + 1 == v.size()) return comp(p, v[i], d);
+  unsigned char at[4];
+  int n = 0;
+  if (!cond(p, v[i], d, at, n) || !comp(p, v[i + 1], d)) return false;
+  const int go = p.n;
+  if (!emit(p, O_GOTO, 0, 0, d + 1)) return false;
+  for (int k = 0; k < n; ++k) p.fn[at[k]] = (unsigned char)(p.n - 1 - at[k]);
+  if (!parts(p, v, i + 2, d)) return false;
+  p.fn[go] = (unsigned char)(p.n - 1 - go);
+  return true;
+}
 // g compiled into p, its value at stack depth d (+1)
 static bool comp(prog & p, const gen & g, int d) {
   float v;
@@ -105,6 +135,7 @@ static bool comp(prog & p, const gen & g, int d) {
       if (!comp(p, v2[i], d + 1) || !emit(p, s == at_plus ? O_ADD : O_MUL, 0, 0, d + 1)) return false;
     return true;
   }
+  if (!Yv_ && a.type == _VECT && (s == at_piecewise || s == at_when)) return parts(p, *a._VECTptr, 0, d); // (not for fold: no jumps)
   if (s == at_neg) return comp(p, a, d) && emit(p, O_NEG, 0, 0, d + 1);
   if (s == at_inv) return comp(p, a, d) && emit(p, O_INV, 0, 0, d + 1);
   if (s == at_pow && a.type == _VECT && a._VECTptr->size() == 2) {
@@ -224,6 +255,8 @@ static NOINL float exec(const prog & p, int s, int e, float x, float yv) { // (i
     case O_ADD: sp[-1] += *sp; --sp; break;
     case O_MUL: sp[-1] *= *sp; --sp; break;
     case O_NEG: *sp = -*sp; break;
+    case O_IF: { const float u = *sp--; if (u > 0 || (u == 0 && *cc != 0)) break; } // (else as O_GOTO)
+    case O_GOTO: { const int k = *fn; j -= k; op += k; fn += k; cc += k; } break;
     case O_INV: *sp = 1 / *sp; if (!fin(*sp)) return NAN; break;
     case O_IPOW: { // (x^2: one multiplication)
       int e = *fn - 64;
@@ -1605,10 +1638,11 @@ static NOINL void fit_y() { // the y range of the curves over the view
   const float m = (hi - lo) / 4; // (the lows clear the readout's box; the center stays the curves')
   vy0 = lo - m; vy1 = hi + m;
 }
-static NOINL bool ask(const char * t, const char * sub, float & v, gen * exact = 0) {
+static NOINL bool ask(const char * t, const char * sub, float & v, gen * exact = 0, bool keep = false) {
   std::string s;
   const int k = focus_prompt(t, sub, s, false);
   stale_ = 255; // (its card was drawn over the bands)
+  if (keep && k == KEY_CTRL_EXE && s.empty()) return true;
   if (k != KEY_CTRL_EXE || s.empty()) return false; // (pi/3, sqrt(2), 1/2)
   const gen e(s, contextptr);
   if (exact) *exact = eval(e, 1, contextptr);
@@ -1634,7 +1668,15 @@ static NOINL void zoom_menu() {
   case 6: {
     redraw();
     float a = vx0, b = vx1, p = vy0, q = vy1;
-    if (ask("Window", "x min", a) && ask("Window", "x max", b) && ask("Window", "y min", p) && ask("Window", "y max", q)) {
+    float * const v[] = {&a, &b, &p, &q};
+    static const char * const nm[] = {"x min", "x max", "y min", "y max"};
+    int k = 0;
+    for (; k < 4; ++k) { // (each says its present value: enter alone keeps it)
+      char l[40];
+      strcpy(l, nm[k]); strcat(l, " (now "); fmtg(l + strlen(l), *v[k]); strcat(l, ")");
+      if (!ask("Window", l, *v[k], 0, true)) break;
+    }
+    if (k == 4) {
       if (under(a, b) && under(p, q)) { vx0 = a; vx1 = b; vy0 = p; vy1 = q; }
       else focus_status_msg("Each min must be below its max");
     }
@@ -2127,13 +2169,17 @@ static NOINL void run(float a, float b, bool eqs, const char * msg) { // (msg: u
   else if (eqs) { // equations: equal units (a circle round), the curves' extent in view (x: the range given)
     float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f;
     // the curves with ends (a circle: defined at neither -20 nor 20) and the vertical lines; none: all
-    for (int pass = 0, i = 0; pass < 2 && x0 > x1; ++pass, i = 0)
+    // (y^2 = x^3-x: 89 high at 20, all of it was 200 wide: again, no higher than 10)
+    float top = 1e4f;
+    for (int pass = 0, i = 0; pass < 3 && (x0 > x1 || (pass == 2 && y1 - y0 > 50)); ++pass, i = 0) {
+     if (pass == 2) { top = 10; x0 = y0 = 1e30f; x1 = y1 = -1e30f; }
      for (; i < NF; ++i)
       if (pass || fin(VX[i]) || (!fin(val(i, -20)) && !fin(val(i, 20))))
       for (int c = 0; c <= 80; ++c) {
         const float x = fin(VX[i]) ? VX[i] : -20 + c * 0.5f, y = fin(VX[i]) ? 0 : val(i, x);
-        if (fin(y) && fabsf(y) < 1e4f) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (fin(y) && fabsf(y) < top) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       }
+    }
     if (x0 > x1) { x0 = -10; x1 = 10; y0 = y1 = 0; }
     if (x1 - x0 < 1e-4f && y1 - y0 < 1e-4f) { x0 -= 10; x1 += 10; } // (x = 3 alone: 20 wide around it)
     if (!given) {
@@ -2192,7 +2238,7 @@ static NOINL void run(float a, float b, bool eqs, const char * msg) { // (msg: u
       continue;
     }
     if (key == KEY_CTRL_F1) { // pan <-> trace
-      if (!mode && !DATN_ && (!NF || fin(VX[tf]))) { focus_status_msg("Trace follows curves y = f(x)"); continue; }
+      if (!mode && !DATN_ && (!NF || fin(VX[tf]))) { focus_status_msg("Trace: only y = f(x)"); continue; }
       if (!mode && KIND_ == 3 && !NC_) { focus_status_msg("Add a solution first"); continue; }
       mode = !mode;
       if (mode) { tx = KIND_ ? tnear(tf) : (vx0 + vx1) / 2; if (!KIND_ && tf == NF) { tpi = point_near(tx); tx = DAT_[tpi]; } follow(); }
@@ -2242,6 +2288,18 @@ static NOINL void vlines(const gen & D, int g) {
   const gen r = _solve(makesequence(symbolic(at_equal, makesequence(D, 0)), *X_), contextptr);
   for (unsigned k = 0; r.type == _VECT && k < r._VECTptr->size(); ++k) { const float c = fl(r[k]); if (fin(c)) add_curve(r[k], g, c); }
 }
+// D(x) = 0 repeats (sin(x) = 0) and D changes sign at each solution giac gives: drawn as F(x, y) = 0,
+// all its lines in any window (cos(x) = 1 only touches 0: giac's lines)
+static NOINL bool waves(const gen & D) {
+  if (!contains(D, at_sin) && !contains(D, at_cos) && !contains(D, at_tan)) return false;
+  const gen r = _solve(makesequence(symbolic(at_equal, makesequence(D, 0)), *X_), contextptr);
+  if (r.type != _VECT || r._VECTptr->empty()) return false;
+  for (unsigned k = 0; k < r._VECTptr->size(); ++k) {
+    const float c = fl(r[k]);
+    if (!fin(c) || !(fl(subst(D, *X_, gen((double)(c - 0.01f)), false, contextptr)) * fl(subst(D, *X_, gen((double)(c + 0.01f)), false, contextptr)) < 0)) return false;
+  }
+  return true;
+}
 // equation L = R (the g-th typed): y = f(x) as is; without y, its vertical lines (x = 3); a
 // polynomial of degree 1 or 2 in y, solved for it (a curve each: y = 3+sqrt(...), y = 3-sqrt(...));
 // else drawn as F(x, y) = 0 (marching squares). false: not drawn (no room, other letters)
@@ -2251,12 +2309,13 @@ static NOINL bool add_eq(const gen & L, const gen & R, int g) {
   if (L == y && !depend(R, *y._IDNTptr)) return add_curve(R, g, NAN);
   if (R == y && !depend(L, *y._IDNTptr)) return add_curve(L, g, NAN);
   rel_ = true;
-  if (!depend(D, *y._IDNTptr)) { // x = 3, x^2 = 4: vertical lines
+  if (!depend(D, *y._IDNTptr) && !waves(D)) { // x = 3, x^2 = 4: vertical lines
     vlines(D, g);
     return true;
   }
-  const vecteur ly = lvarx(D, y);
-  const gen N = _numer(D, contextptr), cf = _coeff(makesequence(N, y), contextptr); // (a y^2 + b y + c: [a, b, c])
+  const bool xonly = !depend(D, *y._IDNTptr);
+  const vecteur ly = xonly ? vecteur() : lvarx(D, y);
+  const gen N = xonly ? D : _numer(D, contextptr), cf = xonly ? D : _coeff(makesequence(N, y), contextptr); // (a y^2 + b y + c: [a, b, c])
   if (ly.size() == 1 && ly[0] == y && cf.type == _VECT && (cf._VECTptr->size() == 2 || cf._VECTptr->size() == 3)) {
     const gen f = _gcd(cf, contextptr); // (x y = x: x (y - 1), the line x = 0 too)
     if (depend(f, *X_->_IDNTptr)) vlines(f, g);
@@ -2427,7 +2486,7 @@ int focus_graph_input(const char * in) {
   oom_soft = 1; // (no block that large: not drawn; malloc ended the app)
   FR = (frame *)calloc(1, sizeof(frame)); // (zeroed: a curve's domain ends (ne) are only found for functions; the last graph's were drawn again)
   oom_soft = 0;
-  bool ok = P_ && IP_ && FR, eqs = false;
+  bool ok = P_ && IP_ && FR, eqs = false, ineq = false;
   float lo = 0, hi = 0;
   if (ok && kind == 3) { Yv_ = ys; ok = field_of(a, lo, hi); }
   else if (ok && kind) { gen t; ok = curves_of(a, t, lo, hi); }
@@ -2441,7 +2500,11 @@ int focus_graph_input(const char * in) {
       eqs = eqs || v[i].is_symb_of_sommet(at_equal);
       ok = v[i].type != _VECT && v[i].type != _STRNG;
     }
-    ok = ok && one_letter(v, x, eqs ? ys : 0);
+    if (ok && !one_letter(v, x, eqs ? ys : 0)) {
+      ok = false;
+      for (unsigned i = 0; i < v.size(); ++i)
+        ineq = ineq || v[i].is_symb_of_sommet(at_superieur_strict) || v[i].is_symb_of_sommet(at_superieur_egal) || v[i].is_symb_of_sommet(at_inferieur_strict) || v[i].is_symb_of_sommet(at_inferieur_egal);
+    }
     if (is_zero(x)) x = gen(identificateur("x"));
     ok = ok && !(eqs && x == *ys);
     *xs = x; Yv_ = eqs ? ys : 0;
@@ -2470,5 +2533,5 @@ int focus_graph_input(const char * in) {
   Yv_ = 0; KIND_ = 0;
   angle_radian(radian, contextptr);
   giac::ctrl_c = giac::interrupted = false; // (DeltaCE: clear, the key that left, read as a stop: what evaluates next would fail)
-  return ok ? 1 : -1;
+  return ok ? 1 : ineq ? -2 : -1;
 }

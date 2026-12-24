@@ -27,6 +27,7 @@ static std::vector<an_line> * out_;
 static gen * per_;          // the period (0: not periodic)
 static bool win_;           // studied on the window [lo_, hi_] only
 static double lo_, hi_;
+static bool ends_;          // no window, but the domain lies between lo_ and hi_
 static gen * wlo_, * whi_;  // the window's ends, exact
 static std::vector<an_pt> * kp_; // analyze_points: the points, no report
 static gen * kper_;
@@ -58,10 +59,7 @@ static NOINL bool real(const gen & g,double & d){
   if (z.type==_INT_){ d=z.val; return true; }
   if (z.type!=_DOUBLE_) return false;
   d=z._DOUBLE_val;
-  if (sizeof(d)>4) return d-d==0; // (the PC build)
-  unsigned long b=0; // the calculator's 32 bits: this file is compiled without tests for "not a number" (makefile)
-  memcpy(&b,&d,4);
-  return (b&0x7f800000ul)!=0x7f800000ul;
+  return d-d==0;
 }
 static NOINL bool realat(const gen & g,double t,double & d){ return real(subst(g,X,gen(t),false,CTX),d); }
 // g depends on x
@@ -269,6 +267,18 @@ static NOINL void fzeros(const gen & g0,pts & v){
   if (stop() || !dep(g) || g.is_symb_of_sommet(at_exp) || known(g,v)) return; // (exp: never 0)
   pts z;
   if (!simple0(g,z)){ if (win_ && (mixed(g) || kinds(g)>1)) numroots(g,z); else solve0(g,z); }
+  if (ends_ && !win_){ // (x*asin(x): giac's solve finds nothing for its derivative)
+    const vecteur k=rlvarx(g,X);
+    bool fn=false;
+    EACH(it,k) if (*it!=X && !isroot(*it)) fn=true;
+    if (fn){
+      pts w;
+      numroots(g,w);
+      if (w.size() && near(w.back().d,hi_)) w.pop_back(); // (the domain's ends: known, not zeros inside)
+      if (w.size() && near(w[0].d,lo_)) w.erase(w.begin());
+      if (w.size()>z.size()) z.swap(w);
+    }
+  }
   if (win_ && bent(g,hi_)>0){ // (sin(x^2): solve0 leaves out the solutions that are not evenly spaced)
     pts w;
     numroots(g,w);
@@ -599,6 +609,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   f=realroots(f);
   Env en;
   env(en,true);
+  ends_=false;
   // the window
   bool trig;
   gen per=period(f,trig), wlo=0, whi=0;
@@ -639,6 +650,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   for (unsigned j=0;j<sd.size();++j) if (sd[j]!=2) ++n;
   if (stop()) goto done;
   if (!n){ zm_=0; back(en); return win_ && !per_ && hi_<6?"Oscillates too fast":"No real values"; } // (none in the smaller window)
+  if (!win_ && B.size()>1 && sd[0]==2 && sd[B.size()]==2){ ends_=true; lo_=B[0].d; hi_=B.back().d; }
   lone(AN_SECTION,"DOMAIN");
   {
     bool holes=true,all=true; // only points missing: x != a, b; none

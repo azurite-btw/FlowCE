@@ -33,6 +33,7 @@ int console_caret();                // console.cc: caret index in the edit line,
 extern const char * console_form_name; // main.cc: the form F4 last gave (console_form_of)
 bool console_form_check(const char * s); // main.cc: s shows the check of an antiderivative (no + C)
 bool console_form_of(const char * s);
+bool console_form_none(const char * s);
 const char * console_form_steps(const char * s); // main.cc: F4's form on line s has steps: their input
 extern const char * console_approx_for; // main.cc: the decimal value of that printed result
 extern bool answer_simplify_on;     // answer.cc: Simplify answers (mode) is on, as last read
@@ -183,6 +184,9 @@ static fent * E; // heap (see FC)
 static int NE;
 // the input of an entry the steps screen explains (a derivative or an integral with a math
 // answer), else 0
+static unsigned nosteps[4]; // the last problems whose steps failed, hashed: not offered again
+static unsigned char nosn;
+void focus_steps_none(const char * s) { nosteps[nosn++ & 3] = shash(s); }
 static const char * steps_input(const fent & e) {
   const char * r = e.out < 0 ? 0 : shown((const char *)Line[e.out].str);
   if (const char * f = e.out < 0 ? 0 : console_form_steps((const char *)Line[e.out].str)) return focus_steps_able(f) ? f : 0; // (DeltaCE: F4's completed square, long division, factored)
@@ -194,6 +198,8 @@ static const char * steps_input(const fent & e) {
 #endif
                                     )) return 0; // (a limit's "does not exist" or "no limit", a series' "diverges" or "converges (by the ratio test)", an equation's "no solution" too)
   const char * s = (const char *)Line[e.in].str;
+  const unsigned h = shash(s);
+  for (int k = 0; k < 4; ++k) if (nosteps[k] == h) return 0;
   return focus_steps_able(s, r) ? s : 0;
 }
 static void scan_lines() { // the entries' lines; their heights: scan
@@ -674,13 +680,14 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       char abuf[40] = "";
       if (*ap) { strcpy(abuf, "\xe2\x89\x88 "); strncat(abuf, ap, sizeof(abuf) - 5); } // ≈ value
       int aw = *abuf ? ui_text_width(&ui_tr10, abuf, -1) + 12 : 0;
-      const int cw2 = focus_chip(0, -1, cy, fn, "F4", 0, UC_BG);
+      const bool nof = console_form_none((const char *)Line[e.out].str);
+      const int cw2 = nof ? 0 : focus_chip(0, -1, cy, fn, "F4", 0, UC_BG);
       // the steps of a derivative or an integral: a filled chip, the action of Enter (console.cc)
       const int sw = steps_input(e) ? focus_chip(0, -1, cy, "steps", "enter", 1, UC_BG) + 8 : 0;
       if (aw + cw2 + sw > UI_W - 16) { aw = 0; *abuf = 0; }
       int x0 = (UI_W - aw - cw2 - sw) / 2, cx = x0 + aw;
       if (*abuf) ui_draw_text(&ui_tr10, abuf, -1, x0, cy, ramp(UC_SUB, UC_BG), 0);
-      focus_chip(0, cx, cy, fn, "F4", 0, UC_BG);
+      if (!nof) focus_chip(0, cx, cy, fn, "F4", 0, UC_BG);
       if (sw) focus_chip(0, cx + cw2 + 8, cy, "steps", "enter", act_sel < 0, UC_BG); // (soft while the action row has the keys: enter does the action selected)
     }
     else if (steps_input(e)) { // a text answer with steps (no solution, does not exist): their chip alone

@@ -84,9 +84,6 @@ INLFILE = -mllvm -inline-threshold=-10
 # The Focus drawing code works per pixel: compiled for speed (with -Oz, shifts and multiplies
 # become helper calls). Small files: a few KB of flash.
 %ui_font.c.bc %ui_gfx.c.bc: CFLAGS := $(subst -Oz,-O2,$(CFLAGS))
-# Without a test for "not a number" at each comparison: 5 KB of flash less. Only for a file whose values are
-# all checked where they are made (analyze.cc: real(), by its bits); x==x or d-d==0 are always true there.
-%analyze.cc.bc: CXXFLAGS += -fno-honor-nans
 
 CPP_EXTENSION = cc
 APP_NAME = FlowCE
@@ -103,3 +100,10 @@ LIBLOAD_OPTIONAL = fileioc
 # ----------------------------
 
 include app_tools/makefile
+
+# The link step's code generation, with the float comparisons as calls first (tools/dev/fcmp_ir.py). It
+# replaces the toolchain's rule for this file: make's "overriding recipe" warnings are expected.
+$(LTO_SRC): $(LTO_BC) tools/dev/fcmp_ir.py
+	$(Q)$(CC) -S -emit-llvm -Xclang -disable-llvm-passes $< -o $(OBJDIR)/lto.ll
+	$(Q)python3 tools/dev/fcmp_ir.py $(OBJDIR)/lto.ll $(OBJDIR)/lto_f.ll
+	$(Q)$(CC) -S $(EZLTOFLAGS) $(OBJDIR)/lto_f.ll -o $@

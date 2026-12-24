@@ -89,10 +89,6 @@ int micropy_ck_eval(const char *line){
   return res;
 }
 
-const char * input_matrix(bool list){
-  return 0;
-}
-
 int select_item(const char ** ptr,const char * title,bool askfor1){
   int nitems=0;
   for (const char ** p=ptr;*p;++p)
@@ -470,12 +466,14 @@ static int h2d_next;
 static const char * form_line; // text of the result being cycled (its str pointer)
 static answer_forms * forms;   // its forms
 static int form_idx;           // the form shown: 0 the original, k form k-1 of forms->order
+static bool form_none;         // F4 found no other form of it: its chip goes
 const char * console_form_name="exact"; // the form of the line F4 cycles (Focus chip)
 // s (a history line) is the result F4 cycles: its address, with the form's text still (a cleared
 // line can give its address to the next result, whose F4 then cycled the old forms)
 bool console_form_of(const char * s){
   return form_line && s==form_line && !strcmp(s,(form_idx?forms->text[form_idx-1]:forms->orig).c_str());
 }
+bool console_form_none(const char * s){ return form_none && console_form_of(s); }
 // (DeltaCE) line s shows the check of an antiderivative (its derivative: no "+ C")
 bool console_form_check(const char * s){
   return console_form_of(s) && form_idx && (forms->order[form_idx-1]==FORM_CHECK || forms->order[form_idx-1]==FORM_CHECKD);
@@ -509,7 +507,9 @@ void console_cycle_form(int l){
     form_idx=0;
   }
   const std::string cur((const char *)Line[l].str);
+  const int was=form_idx;
   form_idx=answer_forms_next(*forms,form_idx,cur,form_busy);
+  form_none=!was && !form_idx && !oom_hit && !ctrl_c && !interrupted;
   logptr(savelog,contextptr);
   dconsole_mode=1;
   const bool oom=oom_hit; // memory ran out (a huge expansion): back to the original form
@@ -523,7 +523,7 @@ void console_cycle_form(int l){
   const char * name=form_idx?answer_form_names[forms->order[form_idx-1]]:"exact";
   console_form_name=name; // Focus: the forms chip
   oom_rearm();
-  statuslinemsg(oom?"Out of memory":"");
+  statuslinemsg(oom?"Out of memory":form_none?"No other form":"");
 }
 
 // f(x):=x^2+1 on one line (also typed f(x)=x^2+1): a math function, defined without giac's
@@ -654,9 +654,12 @@ int restore_session(const char * fname){
     focus_splash(0);
     const string filename(remove_path(remove_extension(fname)));
     focus_hold=true; // the start screen stays until the session is in (no half-drawn console, no status line)
-    const bool loaded=load_console_state_smem((filename+".xw").c_str());
+    const bool died=session_guard(true); // (the last start's load ended the app)
+    const bool loaded=!died && load_console_state_smem((filename+".xw").c_str());
+    session_guard(false);
+    const bool aside=!loaded && session_aside();
     focus_status_msg(0); // the loader's "Loading session.xw" or "Evaluating vars" goes (no session: nothing else clears it)
-    if (!loaded){ // first start: tips, any key, the start screen still held
+    if (!loaded && !aside){ // first start: tips, any key, the start screen still held
       focus_splash(1);
       int key;
       ck_getkey(&key);
@@ -664,6 +667,8 @@ int restore_session(const char * fname){
     focus_hold=false;
     focus_invalidate();
     focus_splash_exit(); // (then the console, faded in)
+    if (aside)
+      focus_status_keep("Kept as sessold");
     return loaded?1:0;
   }
   clear_screen(); // Bdisp_AllClr_VRAM();
@@ -798,7 +803,7 @@ void do_run(const char * s){
       dconsole_mode=1;
       if (defn)
         giac::logptr(savelog,contextptr);
-      Console_Output(graphed>0?"Graph":"Can't graph that: one letter, 4 curves at most");
+      Console_Output(graphed>0?"Graph":graphed==-2?"Can't graph an inequality in x and y":"Can't graph that: one letter, 4 curves at most");
       Console_NewLine(LINE_TYPE_OUTPUT,1);
       free(buf);
       return;

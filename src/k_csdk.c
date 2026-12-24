@@ -409,6 +409,7 @@ int file_exists(const char * filename){
   return archived?2:1;
 }
 
+int read_file_size; // the last read_file's bytes
 const char * read_file(const char * filename){
   const char * ext=0;
   int l=strlen(filename);
@@ -450,6 +451,9 @@ const char * read_file(const char * filename){
     }
   }
   //dbg_printf("strlen=%i s=%i ptrc[s-1]=%x\n",strlen(ptrc),s,ptrc[s-1]);
+  if (s<=0)
+    return 0;
+  read_file_size=s;
   if (ptrc[s-1]==0)
     return ptrc; // if it ends with a 0, we are done
   // we must insure a final 0
@@ -461,6 +465,25 @@ const char * read_file(const char * filename){
   ptr[s]=0;
   //dbg_printf("data=%x %x %x %x | %x %x %x %x | %x %x %x %x | %x %x %x %x\n",ptr[0],ptr[1],ptr[2],ptr[3],ptr[4],ptr[5],ptr[6],ptr[7],ptr[8],ptr[9],ptr[10],ptr[11],ptr[12],ptr[13],ptr[14],ptr[15]);
   return ptr;
+}
+// The session at the start: "sessload" exists while it is loaded. Still there at the next start, that load ended the app.
+bool session_guard(bool on){ // (true: it was there)
+  const bool was=file_exists("sessload")!=0;
+  if (on && !was) os_CreateAppVar("sessload",1);
+  if (!on && was) os_DelAppVar("sessload");
+  return was;
+}
+// The session that did not load gets the name "sessold", in place (no memory needed), so the next save does not replace it.
+// false: there is none, or it is archived (a save leaves that one alone)
+bool session_aside(void){
+  void * entry,* data;
+  if (file_exists("session")!=1 || file_exists("sessold")==2) return false;
+  if (file_exists("sessold")) os_DelAppVar("sessold");
+  if (!os_ChkFindSym(OS_TYPE_APPVAR,"session",&entry,&data)) return false;
+  unsigned char * p=(unsigned char *)entry; // (downwards: type, 2, address 3, length, name)
+  if (p[-6]!=7 || p[-7]!='s' || p[-13]!='n') return false;
+  p[-11]='o'; p[-12]='l'; p[-13]='d';
+  return true;
 }
 int write_file(const char * filename,const char * s,int len){
   if (!len)

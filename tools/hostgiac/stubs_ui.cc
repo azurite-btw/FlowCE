@@ -44,3 +44,4 @@ namespace giac {
   matrice extractmatricefromsheet(const matrice & m,bool value){ return m; }
 }
 extern "C" int key_waiting(void) { return 0; } // (no keys here: a page is always drawn whole)
+void focus_steps_none(const char *) {} // (the steps chip: focus.cc, not built here)

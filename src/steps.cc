@@ -37,7 +37,7 @@ enum {
   R_PFDIV, R_PFFACT, R_PFSET, R_PFMULT, R_PFROOT, R_PFCOEF, R_PFSOLVE, R_PFRES,
   R_YSTD, R_YFRAC, R_YMUL, R_YADD, R_YSUBT, R_YBACK, R_YSOL, R_YNONE, R_YINF, R_YPAIR, R_YTWO, R_YNONE3, R_YINF3,
   R_GSAME, R_GEXPEQ, R_GLN, R_GPOW, R_GEXPF, R_GPRODR, R_GQUOTR, R_GPOWR, R_GARG, R_GOK, R_GBAD, R_GNONE, R_GSUBU, R_GBACK, R_GXSIDE, R_GFACX, R_GMOVE,
-  R_TREF, R_TQS1, R_TQS2, R_TQC1, R_TQC2, R_TQT1, R_TQT2, R_TAXIS, R_TGEN, R_TSOLVX, R_TINT, R_TRANGE, R_TDIVC, R_TPYTH, R_TEACH,
+  R_TREF, R_TQS1, R_TQS2, R_TQC1, R_TQC2, R_TQT1, R_TQT2, R_TAXIS, R_TGEN, R_TSOLVX, R_TINT, R_TINT1, R_TRANGE, R_TDIVC, R_TPYTH, R_TEACH,
   R_IDIFF, R_ICHAIN, R_ISIDE, R_IFACT,
   R_NFLIP, R_NFAC, R_NCRIT, R_NTEST, R_NLINE, R_NKEEP1, R_NKEEP2, R_NKEEP3, R_NKEEP4, R_NNONE, R_NALL,
   R_BNEG, R_BZERO, R_BTWO, R_BCASE1, R_BCASE2, R_BBETW, R_B3, R_B3DIV, R_B3FLIP, R_BOUT, R_BALL, R_BNOT0, R_BSOL,
@@ -341,7 +341,8 @@ static const rule_t RULES[]={
   {ST("All solutions: add n periods (n an integer)"),0,T_A},
   {ST("Solve for x"),0,T_A},
   {ST("The solutions in [0, 2pi)"),0,T_A},
-  {ST("sin and cos are between -1 and 1: no solution"),0,T_A_is_B},
+  {ST("None in [0, 2pi): those of one period"),0,T_A},
+  {ST("sin and cos are between -1 and 1: no real solution"),0,T_A_is_B},
   {ST("Divide both sides by cos: sin/cos is tan"),0,T_A_is_B},
   {ST("Pythagorean identity"),ST("sin(x)^2+cos(x)^2=1"),T_A_is_B},
   {ST("The angles where"),0,T_A_is_B},
@@ -1244,7 +1245,7 @@ static NOINL bool linpow(const gen & g,gen & F,int & r){
 // The table: f is recognized by its values at 0.37, 0.61 and -0.43 (a negative point: |sin x| is
 // not sin x), those of the derivatives of these antiderivatives in TABV (computed on the PC:
 // differentiating them on the calculator took 2.7 s the first time).
-static const char TABLE[]="[exp(x),sin(x),-cos(x),tan(x),-cot(x),sec(x),-csc(x),ln(abs(sec(x))),ln(abs(sin(x))),ln(abs(sec(x)+tan(x))),-ln(abs(csc(x)+cot(x))),atan(x),asin(x),sinh(x),cosh(x),tanh(x),(sec(x)*tan(x)+ln(abs(sec(x)+tan(x))))/2]";
+static const char TABLE[]="[exp(x),sin(x),-cos(x),tan(x),-cot(x),sec(x),-csc(x),ln(abs(sec(x))),ln(abs(sin(x))),ln(abs(sec(x)+tan(x))),-ln(abs(csc(x)+cot(x))),atan(x),asin(x),sinh(x),cosh(x),tanh(x),(sec(x)*tan(x)+ln(abs(sec(x)+tan(x))))/2,ln(cosh(x)),x*abs(x)/2,(sec(x)*tan(x)-ln(abs(sec(x)+tan(x))))/2]";
 static const double TABV[][3]={
   {1.447734615,1.840431399,0.6505090947},{0.9323273456,0.8196480178,0.9089657497},
   {0.361615432,0.5728674601,-0.4168708024},{1.150437832,1.488487576,1.210333243},
@@ -1254,7 +1255,8 @@ static const double TABV[][3]={
   {2.765368708,1.745604472,-2.398824754},{0.879584836,0.7288098535,0.8439530762},
   {1.076389473,1.261986643,1.107629601},{1.069234473,1.191891134,1.093883309},
   {0.378500142,0.6485402649,-0.4433742144},{0.8746898675,0.7039257003,0.8357146367},
-  {1.23394196,1.816008267,1.331549889}};
+  {1.23394196,1.816008267,1.331549889},
+  {0.3539917125,0.5441270989,-0.4053213087},{0.37,0.61,0.43},{0.1613573096,0.5959723752,0.2313984254}};
 static const double TABX[3]={0.37,0.61,-0.43};
 static vecteur * tabF_;
 static NOINL bool table(const gen & f,gen & F){
@@ -1433,7 +1435,7 @@ static NOINL gen rewrite(const gen & fe,const gen & du,const gen & u,const gen &
     if ((atrig(g) && !atrig(fe)) || (has_op(g,*at_ln) && !has_op(fe,*at_ln))
         || (has_op(g,*at_exp) && !has_op(fe,*at_exp) && !has_op(fe,*at_sin) && !has_op(fe,*at_cos))) return undef;
   }
-  if (dep(g) || is_undef(g) || has_op(g,*at_rootof) || taille(g,200)>2*taille(fe,200)+20) return undef;
+  if (dep(g) || is_undef(g) || has_op(g,*at_rootof) || taille(g,200)>(k==X?4:2)*taille(fe,200)+20) return undef; // (u linear: x^4 sqrt(1-x) has (1-u)^4 expanded)
   if (t.type==_IDNT && rlvarx(g,t).size()<2) return g; // (rational: ratnormal's form is the shortest already)
   // only if simpler: it writes 1/sqrt(q) as sqrt(q)/q
   if (nrad(g)>1) return g;
@@ -1753,12 +1755,21 @@ static NOINL gen pyth(const gen & fe,int lev,bool alone=false){
 // k (A x^2+B x+C)^e with B != 0: complete the square (then a linear substitution)
 // (then u = x+B/(2A), written: the textbook way, and a trig substitution can follow)
 static NOINL gen square(const gen & fe,int lev){
-  gen k,q,e,A,B,C;
-  if (!quad(fe,k,q,e,A,B,C) || is_zero(B) || nsub_>3) return undef;
+  gen k,q,e,A,B,C,N=1;
+  if (nsub_>3) return undef;
+  if (!quad(fe,k,q,e,A,B,C)){ // x^2/(x^2+x+1)^2: a polynomial over one power of q
+    vecteur c,v,p,d; factors(fe,c,v);
+    EACH(it,v) (shape(*it,0)?p:d).push_back(*it);
+    if (p.empty() || d.empty() || !quad(ev(prodof(d)),k,q,e,A,B,C)) return undef;
+    N=prodof(p); k=evm(k,prodof(c));
+  }
+  if (is_zero(B)) return undef;
   gen sq=fill("A*(X+B/(2*A))^2+(C-B^2/(4*A))",makevecteur(A,B,C)),uu=gen(identificateur(UNAMES[nsub_]));
   size_t m=mark();
   S(R_SQUARE,q,sq);
-  gen F=subs(k*symb_pow(sq,e),uu,ev(X+B/(2*A)),1,k*symb_pow(ev(fill("A*T^2+C-B^2/(4*A)",makevecteur(A,B,C,0,0,0,uu))),e),lev);
+  gen g=k*symb_pow(ev(fill("A*T^2+C-B^2/(4*A)",makevecteur(A,B,C,0,0,0,uu))),e),f=k*symb_pow(sq,e);
+  if (dep(N)){ f=SYM2(at_prod,N,f); g=SYM2(at_prod,rn(sub(N,X,uu-B/(2*A))),g); }
+  gen F=subs(f,uu,ev(X+B/(2*A)),1,g,lev);
   if (is_undef(F)) cut(m);
   return F;
 }
@@ -1769,6 +1780,7 @@ static NOINL gen usubst(const char * s,const gen & u){ return subst(gen(s,CTX),g
 static NOINL gen sqtan(const gen & f,const gen & fe,int lev){
   gen w=fe,k=ev(2*bexp(w)),a,b;
   if (!is(w,at_tan) || nsub_>2 || !(is_one(k) || is_minus_one(k)) || !is_linear_wrt(arg(w),X,a,b,CTX) || dep(a) || is_zero(a)) return undef;
+  if (!angle_radian(CTX)) a=ev(a*cst_pi/180); // (degrees: du has it too)
   const bool inv=is_minus_one(k);
   static const char * const Q[]={"u^2+-(sqrt(2)*u)+1","u^2+sqrt(2)*u+1"},* const P[]={"(u+-(sqrt(2)/2))^2+1/2","(u+sqrt(2)/2)^2+1/2"},
     * const DQ[]={"2*u+-sqrt(2)","2*u+sqrt(2)"},
@@ -1792,14 +1804,14 @@ static NOINL gen sqtan(const gen & f,const gen & fe,int lev){
   for (int i=0;i<4;++i){
     const gen q=usubst(Q[i&1],uu);
     if (i<2) S(R_SUB,ww,q,usubst(DQ[i],uu)); else S(R_SQUARE,q,usubst(P[i-2],uu));
-    S(i<2?R_LNI:R_ATAN,usubst(T[i],uu),usubst(I[i],uu));
+    S(i<2?R_LNI:R_ATAN,usubst(T[i],uu),atan_radians(usubst(I[i],uu)));
   }
   --depth_;
-  const gen G=sqtan4(uu,symb_pow(uu,plus_two),inv);
+  const gen G=atan_radians(sqtan4(uu,symb_pow(uu,plus_two),inv));
   S(R_EQI,g,symb_prod(G,symb_inv(4)));
   --depth_; var_=old;
   dec_=true;
-  const gen F=symb_prod(sqtan4(r,w,inv),symb_inv(ev(4*a)));
+  const gen F=symb_prod(atan_radians(sqtan4(r,w,inv)),symb_inv(ev(4*a)));
   if (!lev && okf_) *okf_=F;
   S(R_BACK,f,F);
   return F;
@@ -1888,7 +1900,7 @@ static NOINL gen trigsub(const gen & f,int lev){
   bool pa=npos(A),pc=npos(C);
   int k=pc?(pa?1:0):(pa?2:-1);
   if (k<0 || (!r && k!=1)) return undef; // (a^2-x^2)^-n: partial fractions
-  gen t(identificateur("t"));
+  gen t(identificateur(X==gen(identificateur("t"))?"r":"t")); // (integrate(sqrt(4t^2+9),t,0,2): no steps)
   gen W=fill(TSUB[k],makevecteur(sqrt(ev(k==1?C/A:-C/A),CTX),A,C,0,q,0,t));
   if (W.type!=_VECT || W._VECTptr->size()<5) return undef;
   const vecteur & w=*W._VECTptr;
@@ -6026,12 +6038,23 @@ static NOINL bool tr_basic(const gen & T,const gen & k,vecteur & sols){
     tr_in(b,s,in);
   }
   if (!(u==X)) S(R_TSOLVX,tr_eqs(X,xs));
-  if (in.empty()) S(R_TINT,txt("none"));
+  if (in.empty()){ // (sin(x/2) = -1/2: 7pi/3 and 11pi/3; answer.cc's too)
+    vecteur one;
+    double bd,sd;
+    EACH(it,th){
+      const gen b=ratn((*it-c)/m);
+      if (!el_num(b,bd) || !el_num(s,sd)) return false;
+      one.push_back(ratn(b-gen(int(floor(bd/sd+1e-4)))*s)); // (in [0, the period))
+    }
+    if (one.size()==2 && el_num(one[0],bd) && el_num(one[1],sd) && sd<bd) std::swap(one[0],one[1]);
+    S(R_TINT1,tr_eqs(X,one));
+  }
   else if (!(u==X) || pr(tr_eqs(X,in))!=pr(tr_eqs(X,shown))) S(R_TINT,tr_eqs(X,in));
   EACH(it,in) tr_in(*it,evm(4,pi),sols); // (one each, in order: a step over 2pi)
   return true;
 }
 // P = 0 in one trig function T: solved for T (an identifier named T), each value's angles
+static vecteur * trsol_; // the solutions in [0, 2pi) of the equation tr_one solved (ineq_trig's)
 static NOINL bool tr_one(const gen & T,const gen & L,const gen & R){
   const gen Y(identificateur(pr(T)));
   const gen Ls=ev(sub(L,T,Y)),Rs=ev(sub(R,T,Y));
@@ -6057,6 +6080,7 @@ static NOINL bool tr_one(const gen & T,const gen & L,const gen & R){
     if (!o) return false;
   }
   if (ks.size()>1 && !sols.empty()) S(R_TINT,tr_eqs(X,sols));
+  if (trsol_) *trsol_=sols;
   return true;
 }
 static NOINL bool eq_trig(const gen & L0,const gen & R0){
@@ -6166,8 +6190,69 @@ static NOINL bool ineq_sign(const gen & L,const gen & R,int rl){
   else S(R_NKEEP1+rl-1,txt(t));
   return !ctrl_c && !interrupted;
 }
+// one trig function T of m x + c, in radians, on [0, 2pi): L = R solved, where tan is undefined, a number
+// tested between them (and 0 and 2pi), the intervals kept: written as answer.cc's trig_inequality does
+static NOINL bool ineq_trig(const gen & L,const gen & R,int rl){
+  vecteur fs,c,pz;
+  tr_find(L,fs); tr_find(R,fs);
+  if (fs.size()!=1 || !angle_radian(CTX) || !only_x(L) || !only_x(R)) return false;
+  const gen T=fs[0],f=ev(SYM2(at_plus,L,evn(R))),two=evm(2,cst_pi),m=D(arg(T),X);
+  if (dep(m) || is_zero(m)) return false;
+  rel_=rl;
+  if (!is_zero(R)) S(R_QSTD,f);
+  rel_=0;
+  trsol_=&c;
+  const bool ok=tr_one(T,L,R);
+  trsol_=0;
+  if (!ok || (c.empty() && out_->back().rule==R_TINT1)) return false; // (its solutions past 2pi)
+  if (is(T,at_tan)){ // m x + c = pi/2 + n pi
+    gen s=ratq(cst_pi,m);
+    if (num(s)<0) s=evn(s);
+    tr_in(ratn((evq(cst_pi,plus_two)-ev(sub(arg(T),X,zero)))/m),s,pz);
+  }
+  EACHW(it,c) if (pr(*it).find('.')!=std::string::npos) *it=gen(num(*it)); // (pi-0.304693)
+  std::vector<char> pole(c.size()),on,in;
+  EACH(it,pz){
+    unsigned i=0;
+    while (i<c.size() && num(c[i])<num(*it)) ++i;
+    c.insert(c.begin()+i,*it); pole.insert(pole.begin()+i,1);
+  }
+  std::string t;
+  for (unsigned i=0;i<c.size();++i){ if (i) t+=","; t+=pr(line(pole[i]?"%0!=%1":"%0=%1",X,c[i],0,0,0,0)); }
+  if (!t.empty()) S(R_NCRIT,txt(t));
+  const bool at0=!c.empty() && fabs(num(c[0]))<1e-6;
+  for (unsigned i=0;i<c.size();++i) on.push_back((rl==2 || rl==4) && !pole[i]);
+  if (!at0){ c.insert(c.begin(),zero); on.insert(on.begin(),0); }
+  const unsigned k=c.size();
+  c.push_back(two);
+  for (unsigned i=0;i<k;++i){
+    const gen tp=ratn((c[i]+c[i+1])/2);
+    double v=num(sub(f,X,tp));
+    v=floor(v*1000+0.5)/1000;
+    if (v==0) return false; // (too near to say)
+    in.push_back((rl>=3)==(v>0));
+    PL(i?R_NLINE:R_NTEST,"%5<%0<%4,%0=%1,%2@30",X,tp,v==floor(v)?gen(int(v)):gen(v),gen(v>0?3:1),c[i+1],c[i]);
+  }
+  if (!at0) on[0]=in[0];
+  t.clear();
+  for (unsigned a=0;a<k;++a){
+    const unsigned a0=a;
+    if (!in[a] && !on[a]) continue;
+    if (!t.empty()) t+=",";
+    if (!in[a]){ t+=pr(line("%0=%1",X,c[a],0,0,0,0)); continue; }
+    while (a+1<k && on[a+1] && in[a+1]) ++a;
+    const bool last=a+1==k;
+    if (!a0 && last && on[0]){ PL(R_NALL,"-oo<%0<oo",X); return true; }
+    t+=pr(line("%1@3%0@4%2",X,c[a0],c[a+1],gen(on[a0]?2:1),gen(!last && on[a+1]?2:1),0));
+    if (!last && on[a+1]) ++a; // (its end: written)
+  }
+  if (t.empty()) S(R_NNONE,symbolic(*relop(rl),makesequence(f,0)));
+  else S(R_NKEEP1+rl-1,txt(t));
+  return !ctrl_c && !interrupted;
+}
 // an inequality: linear as an equation (the sign flipping by a negative), else ineq_sign
 static NOINL bool ineq_steps(const gen & L,const gen & R,int rl){
+  if (has_op(L,*at_sin) || has_op(L,*at_cos) || has_op(L,*at_tan) || has_op(R,*at_sin) || has_op(R,*at_cos) || has_op(R,*at_tan)) return ineq_trig(L,R,rl);
   const gen f=rats(L,R);
   if (!dep(f) || !only_x(f) || !polyf(nmr(f)) || !polyf(dnm(f))) return false;
   const gen dg=degx(nmr(f));

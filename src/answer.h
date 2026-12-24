@@ -92,6 +92,7 @@ int answer_forms_next(answer_forms & F,int k,const std::string & cur,void (*busy
 // a definite integral giac must not search (a root of more than a quadratic: minutes, all the memory) made numeric, else g
 giac::gen numeric_hard_integrals(const giac::gen & g);
 giac::gen sqtan4(const giac::gen & s,const giac::gen & t,bool inv);
+giac::gen atan_radians(const giac::gen & g);
 // a definite integral of a hard radicand (sqrt(1+x^4), arc lengths) made numeric,
 // as FlowCE does before eval, in an algebraic input; g itself otherwise
 

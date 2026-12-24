@@ -58,6 +58,23 @@ void Bfile_ReadFile_OS(const char * &hf,char * dest,size_t len){
   hf += len;
 }
 
+// the blocks of a saved session follow one another from hf and end by e (a damaged file's lengths went anywhere)
+static bool session_sound(const char * hf,const char * e){
+  for (int i=0;i<2;++i){ // the variables, the script
+    if (e-hf<4) return false;
+    const size_t n=Bfile_ReadFile_OS4(hf);
+    if (n>size_t(e-hf)) return false;
+    hf+=n;
+  }
+  for (;;){ // the lines
+    if (e-hf<2) return false;
+    const size_t l=Bfile_ReadFile_OS2(hf);
+    if (!l) return true;
+    if (l+4>size_t(e-hf)) return false;
+    hf+=l+4;
+  }
+}
+
 #define Current_Line (Start_Line + Cursor.y)
 bool load_console_state_smem(const char * filename){
   char statbuf[32];
@@ -69,6 +86,7 @@ bool load_console_state_smem(const char * filename){
   //if (!hf){ console_output(filename,strlen(filename)); console_output(" not found\n",11); return true; }
   // if (strcmp(filename,"session.xw")){ console_output(hf,8); return true; }
   if (!hf) return false;
+  const char * end=hf+read_file_size;
   string str;
   if (strncmp(hf,"#xwaspy\n",8)==0){
     hf+=8;
@@ -93,7 +111,9 @@ bool load_console_state_smem(const char * filename){
       str += char((c<<6)|d);
     }
     hf=str.c_str();
+    end=hf+str.size();
   }
+  if (!session_sound(hf,end)) return false;
   size_t L=Bfile_ReadFile_OS4(hf);
   oom_soft=1; // (0 rather than the end of the app)
   char * BUF=L<60000?(char *)malloc(L+4):0;
@@ -119,7 +139,9 @@ bool load_console_state_smem(const char * filename){
   // read script
   L=Bfile_ReadFile_OS4(hf);
   //dbg_printf("read script size=%i\n",L);
-  if (L>0){
+  if (L>8000) // (not on the stack; this app has no editor for it)
+    hf+=L;
+  else if (L>0){
     char bufscript[L+1];
     Bfile_ReadFile_OS(hf,bufscript,L);
     bufscript[L]=0;
@@ -154,6 +176,10 @@ bool load_console_state_smem(const char * filename){
     unsigned short int curs = Bfile_ReadFile_OS2(hf);
     unsigned char type = *hf; ++hf;
     unsigned char readonly = *hf; ++hf;
+    if (l>=4000){ // (longer than the edit line, which it goes through)
+      hf+=l;
+      continue;
+    }
     char buf[l+1];
     Bfile_ReadFile_OS(hf,buf,l);
     buf[l]=0;
@@ -165,9 +191,9 @@ bool load_console_state_smem(const char * filename){
     Console_NewLine(LINE_TYPE_INPUT, 1);
     if (Current_Line>0){
       line & cur=Line[Current_Line-1];
-      cur.type=type;
+      cur.type=type>LINE_TYPE_CONT?LINE_TYPE_INPUT:type;
       cur.readonly=readonly;
-      cur.start_col+=curs;
+      cur.start_col+=curs>l?0:curs;
     }
   }
   //dbg_printf("console loaded\n");

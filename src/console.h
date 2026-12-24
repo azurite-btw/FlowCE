@@ -54,7 +54,6 @@ void draw_filled_polygon(std::vector< std::vector<int> > & L,int xmin=0,int xmax
   void draw_filled_arc(int x,int y,int rx,int ry,int theta1_deg,int theta2_deg,int color=0,int xmin=0,int xmax=384,int ymin=0,int ymax=218,bool segment=false);
 
 void printCentered(const char* text, int y) ;
-const char * input_matrix(bool list);
 int giacmin(int a,int b);
 int giacmax(int a,int b);
 

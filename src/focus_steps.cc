@@ -229,8 +229,30 @@ static int div_able(const char * s, const char * ans) {
 }
 // (DeltaCE) inequalities and absolute values (steps.cc ineq_steps, abs_steps): one name, no
 // function but abs; -1: neither (another check's)
+// 2sin(x)^2 > 1, tan(2x) <= sqrt(3): in radians, one trig function (of one letter), besides it numbers, pi and roots
+static bool trig_ineq(const char * s) {
+  if (!giac::angle_radian(contextptr) || strpbrk(s, "[|!%")) return false;
+  const char * f = 0;
+  int fn = 0;
+  for (const char * p = s; *p;) {
+    if (!isalpha((unsigned char)*p)) { ++p; continue; }
+    const char * q = p;
+    while (isalnum((unsigned char)*q) || *q == '_') ++q;
+    const int n = q - p;
+    if (*q == '(' && n == 3 && (starts(p, "sin") || starts(p, "cos") || starts(p, "tan"))) { // (the same call each time)
+      int d = 0;
+      do d += *q == '(' ? 1 : *q == ')' ? -1 : 0; while (*q++ && d);
+      if (f && (q - p != fn || strncmp(f, p, fn))) return false;
+      f = p; fn = q - p;
+    }
+    else if (*q == '(' ? !(n == 5 && starts(p, "solve")) && !(n == 4 && starts(p, "sqrt")) : !(n == 2 && starts(p, "pi")) && !(p > s && p[-1] == ',')) return false; // (",x)": solve's letter)
+    p = q;
+  }
+  return f != 0;
+}
 static int ineq_able(const char * s) {
   if (!strchr(s, '<') && !strchr(s, '>') && !strstr(s, "abs(")) return -1;
+  if (trig_ineq(s)) return strpbrk(s, "<>") != 0;
   if (refused(s, NI)) return 0;
   if (const char * a = strstr(s, "abs(")) if (strstr(a + 4, "abs(") || strchr(s, '^')) return 0; // (one absolute value, linear)
   const char * v = 0; // one name besides solve( and abs(
@@ -1077,7 +1099,9 @@ void focus_steps(const char * in, const char * ans) {
   steps_method = 0;
   for (;;) { // (DeltaCE) F4: the problem's next method (a division: long, synthetic, factor and cancel)
     focus_status_label("STEPS");
-    if (show(build(in, ans), "STEPS", steps_methods) != KEY_CTRL_F4) break;
+    const char * why = build(in, ans);
+    if (why && !strcmp(why, "No steps for this one")) focus_steps_none(in);
+    if (show(why, "STEPS", steps_methods) != KEY_CTRL_F4) break;
     ++steps_method;
   }
   steps_method = 0;

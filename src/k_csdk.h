@@ -15,6 +15,7 @@
 #define LCD_WIDTH_PX 320
 #define LCD_HEIGHT_PX 240
 
+#include <stdbool.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -73,6 +74,9 @@ extern "C" {
   
   int file_exists(const char * filename);
   const char * read_file(const char * filename);
+  extern int read_file_size;
+  bool session_guard(bool on);
+  bool session_aside(void);
 #ifdef __cplusplus
   int write_file(const char * filename,const char * s,int len=0);
 #else

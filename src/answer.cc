@@ -1193,6 +1193,15 @@ giac::gen sqtan4(const giac::gen & s,const giac::gen & t,bool inv){
                   "2*sqrt(2)*atan(sqrt(2)*s__n+1)+2*sqrt(2)*atan(sqrt(2)*s__n+-1)+sqrt(2)*ln(-(sqrt(2)*s__n)+t__n+1)+-(sqrt(2)*ln(sqrt(2)*s__n+t__n+1))",contextptr);
   return quotesubst(quotesubst(F,gen("s__n",contextptr),s,contextptr),gen("t__n",contextptr),t,contextptr);
 }
+// in degree mode, every arctangent in g back to radians (over multiplies the whole by 180/pi)
+giac::gen atan_radians(const giac::gen & g){
+  using namespace giac;
+  if (angle_radian(contextptr)) return g;
+  if (g.type==_VECT){ vecteur v=*g._VECTptr; for (unsigned i=0;i<v.size();++i) v[i]=atan_radians(v[i]); return gen(v,g.subtype); }
+  if (g.type!=_SYMB) return g;
+  if (g.is_symb_of_sommet(at_atan)) return symb_prod(rad_unit(),g);
+  return symbolic(g._SYMBptr->sommet,atan_radians(g._SYMBptr->feuille));
+}
 static giac::gen table0(const giac::gen & g){
   using namespace giac;
   if (!(g.is_symb_of_sommet(at_integrate) || g.is_symb_of_sommet(at_int)) || g._SYMBptr->feuille.type!=_VECT || g._SYMBptr->feuille._VECTptr->size()!=2)
@@ -1216,7 +1225,7 @@ static giac::gen table0(const giac::gen & g){
     }
   }
   // sqrt(tan(u)), 1/sqrt(tan(u)) (s = sqrt(tan(u)): 2s^2/(s^4+1), 2/(s^4+1)): giac's own answer, 24 s on the calculator
-  if (has_op(f0,*at_tan) && angle_radian(contextptr)){ // (its atan: radians)
+  if (has_op(f0,*at_tan)){
     gen e=evl(f0);
     const bool i=e.is_symb_of_sommet(at_inv);
     if (i)
@@ -1225,7 +1234,8 @@ static giac::gen table0(const giac::gen & g){
       const vecteur & w=*e._SYMBptr->feuille._VECTptr;
       const gen k=2*w[1],& u=w[0]._SYMBptr->feuille,a=dv(u,x);
       if ((is_one(k) || is_minus_one(k)) && !is_zero(a) && free_of(a,x)){
-        return over(sqtan4(symbolic(at_sqrt,w[0]),w[0],is_one(k)==i),4*a);
+        const gen F=sqtan4(symbolic(at_sqrt,w[0]),w[0],is_one(k)==i);
+        return over(atan_radians(F),4*a);
       }
     }
   }
@@ -1522,6 +1532,103 @@ static __attribute__((noinline)) giac::gen table_definite(const giac::gen & g){
   return std::abs(s-re._DOUBLE_val)<=1e-3*m?safe_normal(r):zero; // (sec(pi/4) is 2/sqrt(2))
 }
 
+// from 0 (or -infinity: twice that) to infinity, a>0: c*sin(ax)/x is c*pi/2, c*sin(ax)^2/x^2 and
+// c*(1-cos(ax))/x^2 are c*a*pi/2 (giac: no value, a decimal right to 4 digits). 0: not one of them
+// c*x^p/(b*x^n+d) from 0 to infinity, p or n not whole (sqrt(x)/(x^4+1): giac did not end in 3 minutes):
+// with s=(p+1)/n between 0 and 1, d=1: c*b^-s*pi/(n*sin(pi*s))
+static giac::gen beta_integral(const giac::gen & f,const giac::gen & x){
+  using namespace giac;
+  const gen d0=_denom(f,contextptr),N=ratn(f*d0);
+  if (!d0.is_symb_of_sommet(at_plus) || d0._SYMBptr->feuille.type!=_VECT || d0._SYMBptr->feuille._VECTptr->size()!=2)
+    return 0;
+  const vecteur & t=*d0._SYMBptr->feuille._VECTptr;
+  for (int k=0;k<2;++k){ // over t[k]: x^p c/(1+b x^n)
+    const gen T=ratn(t[1-k]/t[k]),M=ratn(N/t[k]);
+    if (is_zero(M)) return 0;
+    const gen n=ratn(ratn(x*dv(T,x)/T)),p=ratn(ratn(x*dv(M,x)/M)),b=ratn(sbs(T,x,1)),c=ratn(sbs(M,x,1));
+    if ((n.type!=_INT_ && n.type!=_FRAC) || (p.type!=_INT_ && p.type!=_FRAC) || (n.type==_INT_ && p.type==_INT_) || evf(b).type!=_DOUBLE_ || evf(c).type!=_DOUBLE_ || !is_strictly_positive(b,contextptr))
+      return 0;
+    const gen s=ratn((p+1)/n);
+    gen B=ratn(inv(b,contextptr)),e=s;
+    for (int i=2;B.type==_INT_ && i*i<=B.val;) if (i*i==B.val){ B=i; e=ratn(2*e); i=2; } else ++i; // (4^(3/8): 2^(3/4))
+    if (!is_strictly_positive(n,contextptr))
+      continue;
+    if (!is_strictly_positive(s,contextptr) || !is_strictly_positive(1-s,contextptr))
+      return 0;
+    return evl(c*pow(B,e,contextptr)*cst_pi/(n*sin(cst_pi*s,contextptr)));
+  }
+  return 0;
+}
+static __attribute__((noinline)) giac::gen dirichlet(const giac::gen & g){
+  using namespace giac;
+  if (!isv(g,at_integrate,4) || !angle_radian(contextptr))
+    return 0;
+  const vecteur & v=*g._SYMBptr->feuille._VECTptr;
+  const gen & x=v[1],lo=evl(v[2]);
+  if (x.type!=_IDNT || !(evl(v[3])==plus_inf) || !(is_zero(lo) || lo==minus_inf))
+    return 0;
+  const gen f=evl(v[0]);
+  if (is_zero(lo)){
+    const gen r=beta_integral(f,x);
+    if (!is_zero(r)) return r;
+  }
+  const vecteur s=lop(f,at_sin),c=lop(f,at_cos);
+  if (s.size()+c.size()!=1)
+    return 0;
+  const gen t=s.empty()?c[0]:s[0],w=ratn(t._SYMBptr->feuille/x),wd=evf(w);
+  if (!free_of(w,x) || wd.type!=_DOUBLE_ || !(wd._DOUBLE_val>0))
+    return 0;
+  for (int k=s.empty()?2:0;k<(s.empty()?3:2);++k){
+    const gen q=ratn(f*pow(x,k?2:1,contextptr)/(k==0?t:k==1?pow(t,2,contextptr):1-t));
+    if (free_of(q,x))
+      return ratn(q*(k?w:gen(1))*cst_pi/(is_zero(lo)?2:1));
+  }
+  return 0;
+}
+// f, finite between its poles, has one of order 1 or more on [a,b]: its integral diverges. The poles:
+// where 1/f changes sign or touches 0 between 64 samples (and the ends); the order: |f| 0.02, 0.006
+// and 0.002 of the interval's 1/4 away grows as 1/d or faster (d^-0.9 grows less than 9 times)
+// shortcut: two poles between two samples are missed, the integral is then left as it was
+static __attribute__((noinline)) bool pole_inside(const giac::gen & f,const giac::gen & x,double a,double b){
+  using namespace giac;
+  const int N=64;
+  const double h=(b-a)/N,u=(b-a)/4<1?(b-a)/4:1;
+  double y0=0,y1=0,y2;
+  for (int k=-1;k<=N+1;++k){
+    double p;
+    if (k<0 || k>N) p=k<0?a:b; // the ends
+    else {
+      if (interrupted || !at(inv(f,contextptr),x,a+(k+(k==N?-0.31:0.31))*h,y2))
+        return false;
+      double l=a+(k-0.69)*h,r=a+(k+0.31)*h;
+      const bool sg=k>0 && y1*y2<0,dip=k>1 && !sg && std::abs(y1)<std::abs(y0) && std::abs(y1)<std::abs(y2) && y0*y1>0;
+      if (sg)
+        for (double yl=y1,m,ym;r-l>1e-6*(b-a);){
+          m=(l+r)/2;
+          if (!at(inv(f,contextptr),x,m,ym)) ym=0;
+          if (m==l || m==r) break;
+          if (ym*yl>0) l=m; else r=m;
+        }
+      if (dip)
+        for (l-=h;r-l>1e-4*(b-a);){
+          const double m=l+(r-l)*0.382,n=l+(r-l)*0.618;
+          double ym,yn;
+          if (!at(inv(f,contextptr),x,m,ym)) ym=0;
+          if (!at(inv(f,contextptr),x,n,yn)) yn=0;
+          if (std::abs(ym)<std::abs(yn)) r=n; else l=m;
+        }
+      y0=y1; y1=y2;
+      if (!sg && !dip) continue;
+      p=(l+r)/2;
+    }
+    const double d=(p-a>b-p?-0.02:0.02)*u;
+    double q0,q1,q2;
+    if (at(f,x,p+d,q0) && at(f,x,p+0.3*d,q1) && at(f,x,p+0.1*d,q2) && std::abs(q1)>2.5*std::abs(q0) && std::abs(q2)>2.5*std::abs(q1) && std::abs(q2)>9*std::abs(q0))
+      return true;
+  }
+  return false;
+}
+
 // g with fn applied to each of its nodes from the leaves up: fn gets a node, its argument already
 // mapped and x (fn's parameter), and returns the new node; lists are mapped element by element,
 // programs stay
@@ -1568,6 +1675,19 @@ static giac::gen real_root_node(const giac::gen & e,const giac::gen & a,const gi
 }
 static giac::gen real_roots(const giac::gen & e,const giac::gen & how=0){
   return map_nodes(e,real_root_node,how);
+}
+// the derivative of g in x is f where both have a value (3 points), or cannot be told
+static __attribute__((noinline)) bool same_slope(const giac::gen & g,const giac::gen & f,const giac::gen & x){
+  using namespace giac;
+  const gen d=dv(g,x),e=evl(f);
+  if (contains(d,at_integrate) || contains(d,at_derive))
+    return true;
+  for (int k=0;k<3;++k){
+    double p,q;
+    if (at(d,x,0.37+0.41*k,p) && at(e,x,0.37+0.41*k,q) && std::abs(p-q)>1e-2*(std::abs(p)+std::abs(q)))
+      return false;
+  }
+  return true;
 }
 // a definite integral of a real integrand that giac made complex (x^(-1/3) from -1 to 8): the
 // antiderivative at the bounds with real roots (giac's value was finite: the integral converges)
@@ -1635,6 +1755,44 @@ static __attribute__((noinline)) giac::gen limit_sides(const giac::gen & g){
     v.push_back(k?1:-1);
   v[0]=s[k];
   return seq(v,at_limit);
+}
+// lim x*cos(x) at infinity: around 40 and around 400, f takes values more than 1 apart (no finite
+// limit) and of both signs (no infinite one)
+static __attribute__((noinline)) bool swings(const giac::gen & in){
+  using namespace giac;
+  if (!isv(in,at_limit,3))
+    return false;
+  const vecteur & v=*in._SYMBptr->feuille._VECTptr;
+  const gen A=evl(v[2]);
+  if (!is_inf(A) || v[1].type!=_IDNT)
+    return false;
+  const gen f=evl(v[0]);
+  for (int s=40;s<=400;s*=10){
+    double lo=0,hi=0,y;
+    for (int k=0;k<24;++k){
+      if (!at(f,v[1],(s+k*0.77)*(A==minus_inf?-1:1),y))
+        return false;
+      if (y<lo) lo=y;
+      if (y>hi) hi=y;
+    }
+    if (!(lo<-0.4 && hi>0.4 && hi-lo>1))
+      return false;
+  }
+  return true;
+}
+// comb(2000,1000) and 2000! : past giac's size limit, it gives undef or infinity
+static bool too_large(const giac::gen & g){
+  using namespace giac;
+  if (g.type==_VECT){
+    for (const_iterateur it=g._VECTptr->begin();it!=g._VECTptr->end();++it)
+      if (too_large(*it)) return true;
+    return false;
+  }
+  if (g.type!=_SYMB)
+    return false;
+  const gen & f=g._SYMBptr->feuille;
+  const gen n=g._SYMBptr->sommet==at_factorial?f:g._SYMBptr->sommet==at_comb && f.type==_VECT && f._VECTptr->size()==2?f[0]:gen(0);
+  return (n.type==_INT_ && n.val>FACTORIAL_SIZE_LIMIT) || too_large(f);
 }
 static __attribute__((noinline)) bool limit_dne(const giac::gen & in,giac::gen & g,std::string & msg){
   using namespace giac;
@@ -2552,6 +2710,42 @@ static giac::gen x_first(const giac::gen & g,const giac::gen & f,const giac::gen
     return sym2(st?at_inferieur_strict:at_inferieur_egal,x,f[0]);
   return sym1(&g._SYMBptr->sommet,f);
 }
+// x>c or x<c, c given in how=[x,c]: with c itself (sin's rounded bound 1e-26: how=[x], 0 for it)
+static giac::gen bound_node(const giac::gen & g,const giac::gen & f,const giac::gen & how){
+  using namespace giac;
+  const bool st=g._SYMBptr->sommet==at_superieur_strict || g._SYMBptr->sommet==at_inferieur_strict;
+  const bool gt=g._SYMBptr->sommet==at_superieur_strict || g._SYMBptr->sommet==at_superieur_egal;
+  const bool ineq=st || gt || g._SYMBptr->sommet==at_inferieur_egal;
+  if (ineq && f.type==_VECT && f._VECTptr->size()==2){
+    const vecteur & h=*how._VECTptr;
+    if (h.size()==2 && st && ((f[0]==h[0] && f[1]==h[1]) || (f[0]==h[1] && f[1]==h[0])))
+      return sym2(gt?at_superieur_egal:at_inferieur_egal,f[0],f[1]);
+    vecteur v=*f._VECTptr;
+    for (int k=0;h.size()==1 && k<2;++k)
+      if (v[1-k]==h[0] && v[k].type==_DOUBLE_ && std::abs(v[k]._DOUBLE_val)<1e-12)
+        v[k]=0;
+    return symbolic(g._SYMBptr->sommet,gen(v,f.subtype));
+  }
+  return sym1(&g._SYMBptr->sommet,f);
+}
+// the solutions w with each x=c that ends an open interval of them taken into it (abs(x)=x: x>=0)
+static __attribute__((noinline)) void close_intervals(giac::vecteur & w,const giac::gen & x){
+  using namespace giac;
+  for (unsigned i=0;i<w.size() && w.size()>1;++i){
+    if (!isv(w[i],at_equal,2) || !(w[i]._SYMBptr->feuille[0]==x))
+      continue;
+    const gen how=makevecteur(x,w[i]._SYMBptr->feuille[1]);
+    bool in=false;
+    for (unsigned j=0;j<w.size();++j){
+      if (j==i || w[j].is_symb_of_sommet(at_equal))
+        continue;
+      const gen c=map_nodes(w[j],bound_node,how);
+      if (!(c==w[j])){ w[j]=c; in=true; }
+    }
+    if (in)
+      w.erase(w.begin()+i--);
+  }
+}
 static giac::gen solutions_as_equations(const giac::gen & s,const giac::gen & x){
   using namespace giac;
   if (s.type!=_VECT || s._VECTptr->empty())
@@ -2560,6 +2754,7 @@ static giac::gen solutions_as_equations(const giac::gen & s,const giac::gen & x)
   for (const_iterateur it=s._VECTptr->begin();it!=s._VECTptr->end();++it) // an inequality's
     w.push_back(contains(*it,x)?map_nodes(*it,x_first,x):symb_equal(x,it->type==_DOUBLE_ && s._VECTptr->size()>1 && std::abs(it->_DOUBLE_val)<1e-12?gen(0):*it)); // solution: as it is
                                                        // (is_constant_wrt: x<=-3 is constant)
+  close_intervals(w,x);
   return w.size()==1?w.front():gen(w,_SEQ__VECT);
 }
 // solve([x+y=3,x-y=1],[x,y]) gives [[2,1]]: x=2, y=1 (several solutions: one list each)
@@ -4340,6 +4535,98 @@ static __attribute__((noinline)) giac::gen tan_equation(const giac::gen & eq,con
   if (is_zero(A) || is_zero(B) || !lidnt(makevecteur(A,B)).empty() || !is_zero(ratn(h-A*c-B*s))) return 0;
   return gen(vecteur(1,ratn((atan(_simplify(-A/B,contextptr),contextptr)-ratn(u-m*x))/m)),0);
 }
+static __attribute__((noinline)) giac::gen trig_interval(const giac::gen & g);
+// p, of value v, into the points q (vals: their values, on: a solution itself), in order; a pole wins over a zero
+static __attribute__((noinline)) void ineq_point(const giac::gen & p,double v,bool holds,giac::vecteur & q,std::vector<double> & vals,std::vector<char> & on,double e){
+  unsigned j=0;
+  while (j<vals.size() && vals[j]<v-e) ++j;
+  if (j<vals.size() && fabs(vals[j]-v)<e){ on[j]=on[j] && holds; return; }
+  vals.insert(vals.begin()+j,v); on.insert(on.begin()+j,holds); q.insert(q.begin()+j,p);
+}
+// solve(f>g,x) (<, <=, >=) with x only in sin, cos and tan: the solutions in [0, 2pi), as trig_interval's (giac: "could
+// not be solved"). The zeros and the poles cut the turn, a value gives each piece its sign, and 48 more values must agree
+// (a zero giac missed); g itself if they do not, or if the equation is not solved
+static __attribute__((noinline)) giac::gen trig_inequality(const giac::gen & g){
+  using namespace giac;
+  const gen & c=g._SYMBptr->feuille._VECTptr->front(), & x=g._SYMBptr->feuille._VECTptr->back();
+  const bool up=c.is_symb_of_sommet(at_superieur_strict) || c.is_symb_of_sommet(at_superieur_egal);
+  const bool eq=c.is_symb_of_sommet(at_inferieur_egal) || c.is_symb_of_sommet(at_superieur_egal);
+  const gen f=evl(c._SYMBptr->feuille[0]-c._SYMBptr->feuille[1]),turn=evl(2*half_turn());
+  double tp,y;
+  if (!real_of(turn,tp)) return g;
+  const double e=tp*2e-5;
+  vecteur fs,cut(1,f),q;
+  trig_of(f,x,fs);
+  const gen d=_denom(f,contextptr);
+  if (!free_of(d,x)) cut.push_back(d);
+  for (const_iterateur it=fs.begin();it!=fs.end();++it)
+    if (it->is_symb_of_sommet(at_tan)) cut.push_back(symbolic(at_cos,it->_SYMBptr->feuille));
+  { const vecteur l=lop(f,at_ln); // (ln(sin(x)) < 0: where sin(x) is 0 too)
+    for (const_iterateur it=l.begin();it!=l.end();++it) if (!free_of(*it,x)) cut.push_back(it->_SYMBptr->feuille); }
+  std::vector<double> vals;
+  std::vector<char> on,in;
+  for (unsigned i=0;i<cut.size();++i){
+    const gen s=trig_interval(sym2(at_solve,symb_equal(cut[i],0),x));
+    if (s.type!=_VECT) return g;
+    for (const_iterateur it=s._VECTptr->begin();it!=s._VECTptr->end();++it){
+      if (!real_of(*it,y)) return g;
+      if (y>tp-e) continue; // (the first solutions, past 2pi)
+      ineq_point(ratn(*it),y,!i && eq,q,vals,on,e); // (5pi/3, not -pi/3+2pi)
+    }
+  }
+  if (vals.empty() || vals[0]>e) ineq_point(0,0,at(f,x,0,y) && (up?y>0:y<0),q,vals,on,e);
+  const int n=vals.size();
+  for (int i=0;i<n;++i){ const double b=i+1<n?vals[i+1]:tp; in.push_back(at(f,x,vals[i]+(b-vals[i])*0.47,y) && (up?y>0:y<0)); }
+  for (int k=0,i=0;k<48;++k){
+    const double t=(k+0.53)*tp/48;
+    while (i+1<n && vals[i+1]<t) ++i;
+    if (fabs(t-vals[i])>1e-3*tp && (i+1==n || fabs(t-vals[i+1])>1e-3*tp) && bool(in[i])!=(at(f,x,t,y) && (up?y>0:y<0))) return g;
+  }
+  int far=0; // (sin(x/2): beyond 2pi, true 1, false 2)
+  for (int k=0;k<96;++k) if (at(f,x,tp+(k+0.53)*tp/8,y)) far|=(up?y>0:y<0)?1:2;
+  vecteur r;
+  for (int i=0;i<n;++i){
+    if (!in[i]){ if (on[i]) r.push_back(symb_equal(x,q[i])); continue; }
+    const int a=i;
+    while (i+1<n && on[i+1] && in[i+1]) ++i;
+    const bool last=i+1==n;
+    if (!a && last && on[0] && !(far&2)) return gen(vecteur(1,x),0); // (every x)
+    const gen lo=symbolic(on[a]?at_superieur_egal:at_superieur_strict,makesequence(x,q[a]));
+    const gen hi=symbolic(!last && on[i+1]?at_inferieur_egal:at_inferieur_strict,makesequence(x,last?turn:q[i+1]));
+    r.push_back(symbolic(at_and,makesequence(lo,hi)));
+    if (!last && on[i+1]) ++i; // (its end: written)
+  }
+  if (r.empty() && (far&1)) return g; // (its solutions past 2pi: giac's)
+  return gen(r,0);
+}
+// solve(a^u=c,x), u of degree 2 or more in x, a and c numbers: u = ln(c)/ln(a) solved (giac: 24 s on the calculator for
+// 3^(x^2-2)=4); g itself if it is not that, or if a solution is not real
+static __attribute__((noinline)) giac::gen power_equation(const giac::gen & g){
+  using namespace giac;
+  if (!isv(g,at_solve,2)) return g;
+  const gen & eq=g._SYMBptr->feuille._VECTptr->front(), & x=g._SYMBptr->feuille._VECTptr->back();
+  if (x.type!=_IDNT || !isv(eq,at_equal,2)) return g;
+  gen l=evl(eq._SYMBptr->feuille[0]),c=evl(eq._SYMBptr->feuille[1]);
+  if (free_of(l,x)) swapgen(l,c);
+  gen u,k;
+  if (l.is_symb_of_sommet(at_exp)) u=l._SYMBptr->feuille;
+  else if (isv(l,at_pow,2) && l._SYMBptr->feuille[0].type==_INT_ && l._SYMBptr->feuille[0].val>1){ u=l._SYMBptr->feuille[1]; k=ln(l._SYMBptr->feuille[0],contextptr); }
+  else return g;
+  if ((c.type!=_INT_ && c.type!=_FRAC) || !is_strictly_positive(c,contextptr) || lvarx(u,x)!=vecteur(1,x) || free_of(dv(u,x),x)) return g;
+  const gen K=identificateur(" k"),s=ap2(_solve,symb_equal(u,K),x);
+  k=is_zero(k)?ln(c,contextptr):_simplify(ln(c,contextptr)/k,contextptr);
+  if (s.type!=_VECT || s._VECTptr->empty()) return g;
+  vecteur r;
+  std::vector<double> vals;
+  std::vector<char> on;
+  double y;
+  for (const_iterateur it=s._VECTptr->begin();it!=s._VECTptr->end();++it){
+    const gen v=evl(sbs(*it,K,k));
+    if (!real_of(v,y)) return g;
+    ineq_point(v,y,true,r,vals,on,1e-5); // (in order)
+  }
+  return gen(r,0);
+}
 static __attribute__((noinline)) giac::gen trig_interval(const giac::gen & g){
   using namespace giac;
   if (!isv(g,at_solve,2)) return g;
@@ -4348,10 +4635,11 @@ static __attribute__((noinline)) giac::gen trig_interval(const giac::gen & g){
   vecteur fs;
   if (contains(eq0,at_sec) || contains(eq0,at_csc) || contains(eq0,at_cot)) eq0=evl(eq0); // (in sin and cos)
   trig_of(eq0,x,fs);
-  if (x.type!=_IDNT || fs.empty() || isv(eq0,at_inferieur_strict,2) || isv(eq0,at_inferieur_egal,2) || isv(eq0,at_superieur_strict,2) || isv(eq0,at_superieur_egal,2)) return g;
+  if (x.type!=_IDNT || fs.empty()) return g;
   gen t=eq0; // (x only inside them: sin(x) = x/2 is not periodic)
   for (const_iterateur it=fs.begin();it!=fs.end();++it) t=sbs(t,*it,0);
   if (!free_of(t,x)) return g;
+  if (isv(eq0,at_inferieur_strict,2) || isv(eq0,at_inferieur_egal,2) || isv(eq0,at_superieur_strict,2) || isv(eq0,at_superieur_egal,2)) return trig_inequality(g);
   const bool num=has_num_coeff(eq0);
   const gen eq=evl(num?exact(eq0,contextptr):eq0);
   // one angle u = m x + c (m a fraction): its period
@@ -4386,6 +4674,19 @@ static __attribute__((noinline)) giac::gen trig_interval(const giac::gen & g){
     for (const_iterateur it=s._VECTptr->begin();it!=s._VECTptr->end();++it){
       if (!real_of(*it,bd)) return g;
       trig_put(*it,P,bd,sd,num,out,vals);
+    }
+    if (out.empty()){ // none in [0, 2pi): those of the first period, as the steps (sin(x/2) = -1/2: 7pi/3, 11pi/3)
+      for (const_iterateur it=s._VECTptr->begin();it!=s._VECTptr->end();++it){
+        real_of(*it,bd);
+        const int n=(int)floor(bd/sd+1e-4);
+        const double w=bd-n*sd;
+        unsigned j=0;
+        while (j<vals.size() && vals[j]<w-1e-3) ++j;
+        if (j<vals.size() && fabs(vals[j]-w)<1e-3) continue;
+        const gen b=ratn(*it-n*P);
+        out.insert(out.begin()+j,num?evf(b):b);
+        vals.insert(vals.begin()+j,w);
+      }
     }
     return out.empty()?g:gen(out,0);
   }
@@ -4467,6 +4768,15 @@ static giac::gen taylor_form(const giac::gen & P,const giac::gen & tin){
   return ts.size()==1?ts[0]:symbolic(at_plus,gen(ts,_SEQ__VECT)); // (after eval: printed as built)
 }
 #endif
+// degrees: sin(u) is sin(u*pi/180) in radians, asin(u) 180/pi of it (back: of a result, the other way)
+static giac::gen degree_node(const giac::gen & g,const giac::gen & f,const giac::gen & back){
+  using namespace giac;
+  const unary_function_ptr & s=g._SYMBptr->sommet;
+  const gen k=is_zero(back)?cst_pi/180:180/cst_pi;
+  if (s==at_sin || s==at_cos || s==at_tan) return sym1(&s,f*k);
+  if (s==at_asin || s==at_acos || s==at_atan) return sym1(&s,f)/k;
+  return sym1(&s,f);
+}
 void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   using namespace giac;
   normal_in=0; // (a calculation stopped by ON)
@@ -4574,7 +4884,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
     a.sol_eq=g._SYMBptr->feuille._VECTptr->front();
   if (a.real_in && a.var.type==_IDNT && isv(g,at_solve,2))
     g=real_roots(g,a.var);
-  g=trig_interval(g); // (DeltaCE) sin(x) = 1/2: pi/6, 5pi/6
+  g=power_equation(trig_interval(g)); // (DeltaCE) sin(x) = 1/2: pi/6, 5pi/6
   // decimals: giac's solve fails (solve(x^2=0.5,x): "Bad Argument Value"): solved exactly, the
   // solutions in decimals
   if (isv(g,at_solve,2) && has_num_coeff(g._SYMBptr->feuille._VECTptr->front()))
@@ -4605,7 +4915,24 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
     tab=weierstrass(g._SYMBptr->feuille._VECTptr->front(),a.ivar); // 1/(3-5sin(x)) by tan(x/2)
   gen parts=is_zero(tab)?parts_table(g):zero; // x*sec(x)^2 by parts
   if (is_zero(tab) && is_zero(parts) && a.definite)
+    parts=dirichlet(g);
+  if (is_zero(tab) && is_zero(parts) && a.definite)
     parts=table_definite(g); // sec(x)^3 from 0 to pi/4 (normalized as giac's: sqrt(2), not 2/sqrt(2))
+  if (!angle_radian(contextptr) && (g.is_symb_of_sommet(at_limit) || g.is_symb_of_sommet(at_series) || g.is_symb_of_sommet(at_taylor))
+      && (contains(g,at_sin) || contains(g,at_cos) || contains(g,at_tan) || contains(g,at_asin) || contains(g,at_acos) || contains(g,at_atan))){
+    // giac's limits and series are in radians only
+    const gen in=map_nodes(g,degree_node,0);
+    angle_radian(true,contextptr);
+    gen r=evl(in);
+    angle_radian(false,contextptr);
+    if (r.type!=_STRNG){
+      tab=map_nodes(r,degree_node,1);
+      a.tabled=true;
+      a.simp=a.autosimp=false;
+      g=tab;
+      return;
+    }
+  }
   a.tabled=!is_zero(tab);
   trace_time("tables");
   const gen ga=add_autosimplify(g,contextptr);
@@ -4718,6 +5045,10 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   }
   else
     limit_dne(a.gin,g,msg); // lim 1/x at 0: does not exist (giac: an unsigned infinity)
+  if (msg.empty() && !a.typed_limit && !a.typed_sum && !a.definite && (is_undef(g) || is_inf(g)) && too_large(a.gin))
+    msg="Too long to show";
+  if (msg.empty() && a.typed_limit && (is_undef(g) || g.type==_STRNG) && swings(a.gin))
+    msg="no limit (it oscillates)";
   if (msg.empty() && g==unsigned_inf && !a.typed_limit && !a.typed_sum) // (DeltaCE) 1/0, x/0: giac's unsigned infinity
     msg="undefined (a division by 0)";
   if (msg.empty() && is_undef(g) && g.type!=_STRNG && g.type!=_VECT && !a.definite && !a.typed_sum) // (DeltaCE) 0/0: giac's undef (not its errors)
@@ -4768,6 +5099,17 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   if (contains(g,at_integrate) && !a.tabled){ // x*sec(x)^2: by parts
     g=integrate_by_parts(a.gin,g);
     trace_step("by parts",g);
+    double lo,hi;
+    if (a.definite && contains(g,at_integrate)){ // no value: x/cos(x)^2 from -pi to pi diverges
+      const vecteur & v=*a.gin._SYMBptr->feuille._VECTptr;
+      const gen f=evl(v[0]);
+      if (v[1].type==_IDNT && !contains(f,at_integrate) && real_of(evl(v[2]),lo) && real_of(evl(v[3]),hi) && lo<hi && pole_inside(f,v[1],lo,hi)){
+        msg="diverges (the integrand is unbounded on the interval)";
+        return;
+      }
+    }
+    if (a.ivar.type==_IDNT && !g.is_symb_of_sommet(at_integrate) && !same_slope(g,a.gin._SYMBptr->feuille[0],a.ivar))
+      g=a.gin; // (1/(1+sqrt(sin(x))): giac's half done integral mixed x and tan(x/2))
   }
   if (interrupted)
     return;
@@ -4871,8 +5213,13 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
         if (is_one(evf(sbs(a.sol_eq,a.var,gen(int(ts[i])))))) msg="could not be solved"; // (csc(x)>=1/2, true there: giac finds nothing)
       }
     }
-    else
+    else {
+      const gen & e=a.sol_eq;
+      // sin(x)>x/2, both sides 0 at 0: 0<x, not 1.37e-26<x
+      if (e.type==_SYMB && e._SYMBptr->feuille.type==_VECT && e._SYMBptr->feuille._VECTptr->size()==2 && is_zero(evl(sbs(e._SYMBptr->feuille[0]-e._SYMBptr->feuille[1],a.var,0))))
+        g=map_nodes(g,bound_node,vecteur(1,a.var));
       g=solutions_as_equations(g,a.var);
+    }
   }
   else if (a.vars.type==_VECT){
     if (g.type==_VECT && g._VECTptr->empty())
