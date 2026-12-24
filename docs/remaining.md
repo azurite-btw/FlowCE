@@ -1,4 +1,4 @@
-# Left to fix after build 18
+# Left to fix after build 19
 
 The only list of open work. Each group is easiest first. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -26,15 +26,14 @@ Every item was seen on build 18's sources, on the PC build or the emulator. Func
 
 ## Slow
 
-Times on the emulator, builds 17 and 18.
+Times on the emulator, builds 17 and 18; the first four are build 19's.
 
 | What | Time | What is known |
 |---|---|---|
-| Steps of (x³+x)/(x²−2x+5)² | 62 s | 49 s in build 15. The first, shallow round of the search fails, so everything is tried twice: `square` and the `maxlev_` loop in `src/steps.cc` |
-| Steps of x²/(x²+x+1)² | 51 s | the same; over 90 s before build 17 |
-| Analyze ln(x)²−√x+1 | 37 s | not profiled; giac's `solve` is the suspect. Analyze has its own search for zeros since build 18 (`edgeroots` in `src/analyze.cc`), which might replace it where no exact zero exists |
-| Analyze x·arcsin x | 27 s | not profiled |
-| Analyze 5x−2ln(−2x−2)−5 | 24 s | not profiled, as the first |
+| Steps of x²/(x²+x+1)² | 31 s | 51 s in build 18. One round of the search, 17 tries, no dead end of note left: the time is spread over the steps |
+| Steps of (x³+x)/(x²−2x+5)² | 29 s | 63 s in build 18; the same |
+| Analyze ln(x)²−√x+1 | 18 s | 37 s in build 18. giac's `solve` is no longer called for it; what is left was not profiled again |
+| Analyze x·arcsin x | 16 s | 27 s in build 18; the same |
 | Steps of ∫cot⁵(2x) from π/8 to π/4 | 19 s | |
 | Answer of `cos(x/2)<cos(x)` | 17 s | |
 | Steps of ∫√(tan x) from 0 to 1 | 17 s | |
@@ -44,7 +43,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 
 ## Not tested
 
-- Builds 14 to 18 have no reported try on a real calculator. For build 18: `cos(x)=2` says "no solution", `analyze(sin(2x+pi/6))` says period π, `sum(cos(pi/k)-cos(pi/(k+1)),k,3,inf)` is −1/2.
+- Builds 14 to 19 have no reported try on a real calculator. For build 19: analyze(5x-2ln(-2x-2)-5) takes about 4 s, not 25. For build 18: `cos(x)=2` says "no solution", `analyze(sin(2x+pi/6))` says period π, `sum(cos(pi/k)-cos(pi/(k+1)),k,3,inf)` is −1/2.
 - Pack sets other than the plain one (`p0000`) have not been run since build 17. Of them only `p0010` (statistics) was built with build 18's sources: it fits, but only at the inline threshold −20 (2,813,079 B), so it is slower. `tools/dev/packs_build.sh` finds the setting for each set.
 
 ## Known limits, left on purpose

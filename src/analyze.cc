@@ -264,7 +264,7 @@ static NOINL void cross(const gen & u,double a,double ya,double b,double yb,pts 
   }
   if (mag(y)<=top) found(u,m,v); // (not a pole)
 }
-// u's sign at points closer and closer to each edge of the domain (to 0 when it has none) and further and further
+// 0 and 1 themselves, then u's sign at points closer and closer to 0 and to each edge of the domain and further and further
 // out: a change with no zero in v there is bisected, and a dip toward 0 searched for one. giac's numeric solve
 // looks in a part of the domain only (5x-2ln(-2x-2)-5: 0 at -1.0034)
 // shortcut: 4 times further each time, two zeros between two points with no dip at them are not seen; 2 times shows more
@@ -273,7 +273,8 @@ static NOINL void edgeroots(const gen & u,pts & v){
   pts e;
   if (dom_) e=*dom_;
   const bool all=e.empty();
-  if (all){ pt o; o.v=0; o.d=0; e.push_back(o); }
+  add(e,0,0); // (from 0 too: exp(-x^2)+1/(x-5) has two extrema there, far from 5)
+  for (int i=0;i<2;++i) if (defat(u,i) && is_zero(at(u,i))) add(v,i,i); // (exactly: 1, not 1.0)
   const int n=e.size();
   for (int j=0;j<=n;++j){
     double xs[3],ys[3],y;
@@ -397,6 +398,15 @@ static NOINL bool never0(const gen & u){
   const double x=((ex?y:q)-E)/L,z=(ex?A*q:A*y)+B*x+C,m=1e-3*(1+mag(A*q)+mag(B*x)+mag(C));
   return ex==(A>0)?z>m:z<-m;
 }
+// x itself (or a root of it) and a ln, exp, atan... of x in u, not on a window: no exact zero (in 1,660 such
+// equations giac's solve gave decimals, nothing or an error, in 5 to 20 s on the calculator): edgeroots finds them
+static NOINL bool noexact(const gen & u){
+  if (win_) return false;
+  const vecteur k=lvarx(u,X);
+  bool bare=false,fn=false;
+  EACH(it,k){ if (*it==X || isroot(*it)) bare=true; else fn=true; }
+  return bare && fn;
+}
 // the real zeros of u (in the window), into v
 static NOINL void solve0(const gen & u,pts & v);
 // a factor's
@@ -406,7 +416,7 @@ static NOINL void fzeros(const gen & g0,pts & v){
   if (g.is_symb_of_sommet(at_abs)) g=gen(g._SYMBptr->feuille);
   if (stop() || !dep(g) || g.is_symb_of_sommet(at_exp) || known(g,v)) return; // (exp: never 0)
   pts z;
-  if (!simple0(g,z)){ if (win_ && (mixed(g) || kinds(g)>1)) numroots(turn_?notan(g):g,z); else if (!never0(g)) solve0(g,z); }
+  if (!simple0(g,z)){ if (win_ && (mixed(g) || kinds(g)>1)) numroots(turn_?notan(g):g,z); else if (!noexact(g) && !never0(g)) solve0(g,z); }
   if (ends_ && !win_){ // (x*asin(x): giac's solve finds nothing for its derivative)
     const vecteur k=rlvarx(g,X);
     bool fn=false;

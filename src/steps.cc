@@ -1977,11 +1977,12 @@ static NOINL gen trigsub(const gen & f,int lev){
 // (Read from f's factors: giac's denominator of the evaluated (x-2)/(x^2+1)^2 is x^4+2x^2+1.)
 static NOINL bool splits(const gen & f,bool rat){
   vecteur c,v; factors(f,c,v);
-  gen n=0,d=0,A,B,C;
+  gen n=0,d=0,m=0,A,B,C;
   int nd=0;
-  EACH(it,v){ gen b=*it,e=bexp(b); if (it->is_plus()) n=b; else if (npos(-e)){ d=b; ++nd; } }
+  EACH(it,v){ gen b=*it,e=bexp(b); if (it->is_plus()) n=b; else if (npos(-e)){ d=b; m=e; ++nd; } }
   if (!n.is_plus() || !dep(d) || !dep(rn(n/D(d,X)))) return false;
-  return !rat || (nd==1 && is_quadratic_wrt(d,X,A,B,C,CTX) && !is_zero(A) && spos(ev(4*A*C-B*B)));
+  return !rat || (nd==1 && is_quadratic_wrt(d,X,A,B,C,CTX) && !is_zero(A) && spos(ev(4*A*C-B*B))
+    && (is_zero(B) || is_minus_one(m))); // (over (x^2-2x+5)^2: partial fractions or the square first, x/q^2 alone is a long way)
 }
 static gen absarg(const gen & f);
 static vecteur * fail_; // integrands without steps, of this problem: [f, variable, substitutions around it, levels left (99: not cut)]

@@ -2,7 +2,7 @@
 
 What the `speed` branch changes, what it gained, how it was checked, and what is still slow. What each build fixed is under [Checks](#checks). The comparison with the original's code: [fork.md](fork.md).
 
-All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 11 is build 10 after the [pruning](pruning.md), build 12 has the faster compile and steps, build 13 the smoother drawing, and builds 14 to 18 mostly fixes. Build 18 is the current one.
+All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 11 is build 10 after the [pruning](pruning.md), build 12 has the faster compile and steps, build 13 the smoother drawing, builds 14 to 18 mostly fixes, and build 19 faster steps and analyze. Build 19 is the current one.
 
 ## Results
 
@@ -163,6 +163,12 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   `implicitdiff` works when x or y holds a value.
   Telescoping sums of any function (cos(π/k) − cos(π/(k+1)), arctan, roots) have their value: before, only the steps and the PC build, which has the series pack, found it. √(k+1) − √k diverges to +∞; it said its terms do not go to 0.
   Analyze sees the period of shifted functions: sin(2x+π/6) is shown on 0 to π, in 3.8 s instead of 9.0 s.
+- **Build 19:** a fraction over a power of a quadratic with an x term, such as (x²−2x+5)², is no longer split term by term first, which led nowhere (`splits` in `src/steps.cc`).
+  Steps of (x³+x)/(x²−2x+5)²: 63 s, now 29 s; x²/(x²+x+1)²: 51 s, now 31 s; (x+3)/(x²+2x+5)²: 36 s, now 18 s, with 25 steps instead of 44. (x²+1)/(x²+2x+2)² takes another way of the same length, 24 s as before.
+  Of 1,353 problems on the PC 13 differ from build 18, none lost its steps, and none got longer.
+  Analyze no longer calls giac's `solve` for an equation that mixes x (or a root of it) with ln x, eˣ, arctan x...: in 1,660 of them it gave decimals, nothing or an error, never an exact zero. Its own search (`edgeroots`), which ran after it anyway, now tests 0 and 1 exactly and also searches outward from 0 when the domain has other edges.
+  Analyze 5x−2ln(−2x−2)−5: 25 s, now 4 s; ln(x)²−√x+1: 37 s, now 18 s; x·arcsin x: 27 s, now 16 s; 17 others take the same time.
+  Of 1,000 functions on the PC 36 reports differ from build 18: none lost a point; 9 rows gained one (0 for e^(−x²)+√x−1), √x·ln x−x+20 is now decreasing (it said nowhere), and the others write 1 instead of 1.0.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits

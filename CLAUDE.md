@@ -3,7 +3,7 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-24):** build 18 is the last one, pushed as `4dde062`; nothing is in progress. It was sent to the user, who has not reported a try on the calculator yet.
+- **Now (2026-12-24):** build 19 is the last one, committed on `speed` but not pushed; build 18 is pushed as `4dde062`. The user has not reported a try of either on the calculator yet.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -27,7 +27,7 @@ Run from `~/Projects/flowce-bench`. One command builds, installs and compares wi
     python3 check.py ref <state>                                   # after a test build is accepted: compare with it from now on
 
 - **Two tiers.** Use `quick` while working and `full` once at the end. Group several changes into one build.
-- The reference is still build 14 (`ref/STATE`), so `full` always reports these, all intended: "No other form" in the history (`f4` screens), more catalog entries, list tiles with argument boxes, four analyze functions (x·sin x, 2cos x+sin 2x, sin(x)/x, cos²x−sin x), the terms of cot⁵(2x) in another order, five of the 1,448 PC answers. Look at anything else. Making build 18 the reference (once the user accepts it) ends this.
+- The reference is still build 14 (`ref/STATE`), so `full` always reports these, all intended: "No other form" in the history (`f4` screens), more catalog entries, list tiles with argument boxes, four analyze functions (x·sin x, 2cos x+sin 2x, sin(x)/x, cos²x−sin x), the terms of cot⁵(2x) in another order, five of the 1,448 PC answers. Look at anything else. Making build 19 the reference (once the user accepts it) ends this.
 - The PC build always has all four packs. A sum, series or limit can be right there and fail in the plain calculator build: try those on the emulator.
 - Before `ref`, install the build under its own name: `. ./env.sh; python3 install.py en-steps-p0000-v15-nightly <name> shots`. `dev` is overwritten by every check. `ref` also copies the PC build in `host/bin`, so run it while that matches the same sources (after `check.py full`).
 - The variant tested is `en-steps-p0000-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left.
@@ -55,7 +55,7 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `mapdiff.py`, `unused.py`, `notlinked.py` | functions whose size changed, that nothing names, that the link drops |
 | `flowprof.py`, `pcprof.py` | time by function after a key, then by address inside one function |
 
-The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. Older ones: `hostgiac-v13` to `-v18`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p0000-v15-nightly dev shots`.
+The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. Older ones: `hostgiac-v13` to `-v19`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p0000-v15-nightly dev shots`.
 
 Function names in profiles can be wrong: the linker merges identical functions, so an unrelated giac name often stands for a UI one.
 
