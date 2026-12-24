@@ -137,9 +137,10 @@ int ui_math_refit(const char * s, int n, int caret, int maxlv, int lv0, int w, i
   if (lv > maxlv) { // room for one size up? (widths scale about linearly; 8% margin)
     int a = ui_math_sizes[lv], b = ui_math_sizes[lv - 1];
     if ((long)L.width * b * 108 <= (long)w * a * 100 && (long)(L.asc + L.desc) * b * 108 <= (long)h * a * 100) {
-      mi_layout U;
-      mi_build(s, n, caret, ui_math_metrics(lv - 1, flags), U);
-      if (U.width <= w && U.asc + U.desc <= h) { L.ops.swap(U.ops); L.width = U.width; L.asc = U.asc; L.desc = U.desc; L.cx = U.cx; L.cy = U.cy; L.ch = U.ch; return lv - 1; }
+      const short w0 = L.width, a0 = L.asc, d0 = L.desc;
+      mi_measure(s, n, ui_math_metrics(lv - 1, flags), true, L);
+      if (L.width <= w && L.asc + L.desc <= h) { mi_place(caret, L); return lv - 1; }
+      L.width = w0; L.asc = a0; L.desc = d0;
     }
   }
   return lv;

@@ -192,6 +192,15 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - Together: 190 KB of flash free (build 21: 1.3 KB); answers 83.0 → 77.8 s over 42 problems (first noted as 76.8: one timer had stopped early), steps 75.0 → 72.1 s over 14.
   - Checks: `check.py full` finds no difference from build 19; 20 deeply nested problems answer as in build 21. The tool expands its result back at each build and compares it with its input.
   - With all four packs (`p1111`) at `LTOINL=15`: it fits with 34 KB free, answers 84.8 s, steps 75.3 s. Only a few pack commands were tried.
+- **Build 23:** the cursor on the input line. Each left or right parsed the text twice and went through the whole layout three times. Now the places noted when the line is laid out are looked up (`pt` in `src/mathinput.cc`; `mi_caret`, `mi_move`), and the line is only drawn again.
+  - One move: 60 → 35 ms in `12+3x`, 135 → 50 ms in 17 characters, 230 → 90 ms in an integral of 36, 275 → 65 ms in 49. The first move after a paste is as slow as before (0.45 s in the 49 characters), because the size is looked for again.
+  - Held: repeats after 0.3 s (0.5) and every 75 ms (270 in the 49 characters). The app repeats the key itself on the console (`arrow_hold` in `src/k_csdk.c`).
+  - Checks: `tools/dev/caret_test.cc` compares the lookup with the full search, 259,016 moves on 2,090 texts, all equal. Presses of 20 to 270 ms move once, quick presses are all counted.
+- **Build 23 too:** the steps one at a time (`card` in `src/focus_steps.cc`). Enter opens the first step alone; left and right change the step, up and down read on in one taller than the screen, F5 changes between this and the long page. Both draw the same items, laid out once.
+  - The line at the top is the problem, or, for a step inside another, that step and what is being worked out. The same part is blue in the equation it comes from, unless it stands inside a parenthesis or a fraction.
+  - One step: about 0.1 to 0.2 s, 0.5 s on average and 1 s at worst with large fractions. A key pressed while a step is drawn is taken at once.
+  - Checks: `cardtest.py` (to the answer and back, 8 problems, the first screen against the finished one); the long page is the one of build 22 but for one or two pixels of a letter (`steptest.py`, and 120 problems in `stepsession.py`, through F5).
+  - Cost: 5.7 KB of flash.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -199,7 +208,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 184 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 177 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

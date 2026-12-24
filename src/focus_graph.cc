@@ -1693,19 +1693,6 @@ static NOINL void bar() {
 }
 
 // ---------------------------------------------------------------- moving
-// the keypad's rows as the hardware sees them now (held keys): 6: + -, 7: the arrows
-// (the OS leaves the keypad in its "any key" mode, where they are not valid: scanned once first,
-// as keypadc's kb_Scan, then the OS's mode again)
-static NOINL void kb_scan() {
-  volatile unsigned char * const m = (volatile unsigned char *)0xF50000;
-  __asm__ volatile("di");
-  const unsigned char m0 = *m & 3;
-  *m = 2;
-  while (*m & 3) ;
-  *m = m0;
-  __asm__ volatile("ei");
-}
-static inline unsigned kb_row(int g) { return ((volatile unsigned short *)0xF50010)[g]; }
 enum { KB_DOWN = 1, KB_LEFT = 2, KB_RIGHT = 4, KB_UP = 8, KB_ADD = 2, KB_SUB = 4 };
 static NOINL void zoom_at(float cx, float cy, float f) {
   const float w = (vx1 - vx0) * f, m = fabsf(cx) > fabsf(cy) ? fabsf(cx) : fabsf(cy);

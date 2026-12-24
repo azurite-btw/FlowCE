@@ -76,6 +76,7 @@ static const int STATUS_AREA_PX=18;
 // #include "graphic.h"
 #include <string.h>
 #include <debug.h>
+#include <time.h>
 #define FILENAME_MAXRECORDS 32
 #define FILENAME_MAXSIZE 9
 #define FILE_MAXSIZE 16384
@@ -164,6 +165,39 @@ int key_closes_card(int n){
   for (int i=0;i<9 && i<n;++i) if (k==dig[i]) return 1;
   return 0;
 }
+// (the OS leaves the keypad in its "any key" mode, where the rows are not valid: scanned once first,
+// as keypadc's kb_Scan, then the OS's mode again)
+void kb_scan(void){
+  volatile unsigned char * const m=(volatile unsigned char *)0xF50000;
+  __asm__ volatile("di");
+  const unsigned char m0=*m&3;
+  *m=2;
+  while (*m&3) ;
+  *m=m0;
+  __asm__ volatile("ei");
+}
+// Left or right held on the console: repeated after 0.3 s, then every 70 ms (the OS: 0.5 s, 95 ms). k: the
+// key just read, 0 if none; returns the key to use
+static unsigned char arrow;     // the one held, 0: none
+static long arrow_t0,arrow_t;   // when it was pressed, when it repeats next
+enum { ARROW_WAIT=9830, ARROW_NEXT=2294, OS_WAIT=14746 }; // 0.3 s, 70 ms, 0.45 s (the OS repeats no sooner)
+static __attribute__((noinline)) int arrow_hold(int k){
+  const long t=(long)(clock)();
+  if (arrow){
+    kb_scan();
+    if (!getkey_console || !(kb_row(7)&(arrow==sk_Left?2:4))) arrow=0;
+    else if (k==arrow && t-arrow_t0>OS_WAIT) k=0; // (the OS's repeat; sooner, a second quick press)
+  }
+  if (arrow && !k && t-arrow_t>=0){
+    arrow_t=t+ARROW_NEXT;
+    return arrow;
+  }
+  if (k) arrow=0;
+  if ((k==sk_Left || k==sk_Right) && getkey_console && !shift && !alpha){
+    arrow=(unsigned char)k; arrow_t0=t; arrow_t=t+ARROW_WAIT;
+  }
+  return k;
+}
 // a TI-83 Premium CE (the boot code's hardware type 1; KhiCAS's 83 build: FRANCAIS): its keyboard has
 // trig, resol and frac where the TI-84 Plus CE has sin, cos and tan, pi on 2nd trig
 int sdk_ti83(void){
@@ -213,6 +247,7 @@ int getkey(int allow_suspend){
         else if ((j&0x1f)==0x1f && getkey_console)
           focus_warm();
         i=key_n?key_pop():os_GetCSC();
+        if (arrow || i) i=arrow_hold(i);
         ++getkey_polls;
       }
       os_wait_1ms(10);      

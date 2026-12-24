@@ -69,6 +69,10 @@ struct mi_layout {
 void mi_measure(const char * s, int len, const mi_metrics & m, bool again, mi_layout & out);
 void mi_place(int caret, mi_layout & out);
 
+// Only the caret moved: out still holds the layout of s at these sizes, placed with a caret, and no other text
+// was placed with one since. Its caret is set; false if not so (nothing done)
+bool mi_caret(const char * s, int len, int caret, const mi_metrics & m, mi_layout & out);
+
 // Lay out s[0,len) (need not be 0-terminated). caret -1: none.
 void mi_build(const char * s, int len, int caret, const mi_metrics & m, mi_layout & out);
 // dir 0 left, 1 right, 2 up, 3 down; returns the new caret, or -1 when up/down leaves the

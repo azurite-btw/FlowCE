@@ -920,7 +920,19 @@ static void cand(int p, int x, int y, int h, int c) { // up/down candidate
     for (i = 0; i < 5; ++i) bk[i] = key[i];
 }
 
+// The caret's place at every position of the text last placed with a caret (the edit line), noted while it is
+// placed: left and right look there instead of parsing and placing the text again (0.25 s a move in a line of
+// 49 characters). shortcut: texts over MAXP characters go the long way
+enum { MAXP = 160 };
+static struct { short x, y, h; } pt[MAXP + 1];
+static char pt_s[MAXP];          // that text
+static int pt_n = -1;            // its length, -1: none
+static const mi_metrics * pt_m;  // its sizes
+static const mi_layout * pt_out; // the layout it was placed in
+static bool pt_rec, pt_tree;     // being noted; T is still its tree
+
 static void deliver(int p, int x, int y, int h, int c) {
+  if (pt_rec) { pt[p].x = x; pt[p].y = y; pt[p].h = h; }
   int same = x == lx && y == ly && h == lh;
   if (md == MD_LOC) { if (p == tgt) { lx = x; ly = y; lh = h; } }
   else if (md == MD_LEFT) {
@@ -1152,6 +1164,7 @@ static void place(int n, int x, int y, int dp, int sm) {
 // ---------------------------------------------------------------- API
 static int prep(const char * s, int len, const mi_metrics & m) {
   S = s; L = s && len > 0 ? mn(len, 30000) : 0; M = &m;
+  pt_tree = false;
   int r = parse();
   rd = 0;
   if (r) measure(r, 0);
@@ -1180,9 +1193,20 @@ void mi_place(int caret, mi_layout & out) {
   out.ops.clear();
   out.ops.reserve(nops + 1);
   OUT = &out; lx = ly = lh = 0;
+  pt_rec = caret >= 0 && L <= MAXP;
+  if (pt_rec) pt_n = -1;
   run(r, MD_LOC, caret < 0 ? -1 : clampc(caret));
+  if (pt_rec && pp == L) { memcpy(pt_s, S, L); pt_n = L; pt_m = M; pt_out = &out; pt_tree = true; }
+  pt_rec = false;
   OUT = 0;
   out.cx = lx; out.cy = ly; out.ch = lh;
+}
+static bool noted(const char * s, int len, const mi_metrics & m) { return pt_n == len && pt_m == &m && !memcmp(pt_s, s, len); }
+bool mi_caret(const char * s, int len, int caret, const mi_metrics & m, mi_layout & out) {
+  if (caret < 0 || pt_out != &out || !noted(s, len, m)) return false;
+  const int c = mn(caret, len);
+  out.cx = pt[c].x; out.cy = pt[c].y; out.ch = pt[c].h;
+  return true;
 }
 void mi_build(const char * s, int len, int caret, const mi_metrics & m, mi_layout & out) {
   mi_measure(s, len, m, false, out);
@@ -1245,7 +1269,20 @@ static int vmove(int c, int right) { // the caret's new position, -1: buffer ord
   return right ? T[s].a : T[s].b;
 }
 
+static bool same_pt(int p, int q) { return pt[p].x == pt[q].x && pt[p].y == pt[q].y && pt[p].h == pt[q].h; }
 int mi_move(const char * s, int len, int caret, int dir, const mi_metrics & m) {
+  if ((dir == 0 || dir == 1) && len > 0 && noted(s, len, m)) { // (as run and deliver find it, below)
+    S = s; L = len;
+    if (!pt_tree) { M = &m; parse(); pt_tree = true; }
+    const int c = clampc(caret), v = vmove(c, dir);
+    if (v >= 0) return v;
+    int p = c;
+    if (dir) { while (p < L && same_pt(p, c)) ++p; return same_pt(p, c) ? c : p; }
+    while (p > 0 && same_pt(p, c)) --p;
+    if (same_pt(p, c)) return c;
+    while (p > 0 && same_pt(p - 1, p)) --p;
+    return p;
+  }
   int r = prep(s, len, m), c = clampc(caret);
   if (r && (dir == 0 || dir == 1)) {
     int v = vmove(c, dir);

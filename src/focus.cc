@@ -397,7 +397,13 @@ static void hero_prepare(int y0, int h) {
     mi_layout & L = *HL;
     focus_phase = 2;
     mi_arg_label = focus_arg_label; // empty arguments show their names (focus_catalog.cc)
-    hero_lv = ui_math_refit(s, strlen(s), hcaret, HERO_LV, hero_lv, 296, h - 24 > 20 ? h - 24 : 20, MI_F_CALLBOX | MI_F_HINTS, L);
+    static int kept; // the height the layout was made for, if its size was right at once (else the next one may be larger)
+    const int n = strlen(s), hm0 = h - 24 > 20 ? h - 24 : 20;
+    if (kept != hm0 || !mi_caret(s, n, hcaret, ui_math_metrics(hero_lv, MI_F_CALLBOX | MI_F_HINTS), L)) {
+      const int lv = hero_lv;
+      hero_lv = ui_math_refit(s, n, hcaret, HERO_LV, lv, 296, hm0, MI_F_CALLBOX | MI_F_HINTS, L);
+      kept = hero_lv == lv ? hm0 : 0;
+    }
     focus_phase = 3;
     hx = (UI_W - L.width) / 2; hbase = y0 + (h - (L.asc + L.desc)) / 2 + L.asc;
     if (L.width > 296) { // caret kept in view

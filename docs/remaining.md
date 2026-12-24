@@ -1,4 +1,4 @@
-# Left to fix after build 22
+# Left to fix after build 23
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,10 +6,10 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-24)
 
-1. **Interface batch, as build 23:** below.
+1. **Interface batch, as build 24:** below.
 2. **Math packs:** make them fit without losing the speed, then test them.
 
-Decided: the plain app (`p0000`) stays the default, and the freed flash goes to speed (`LTOINL=50`), not to the packs. 184 KB is free. After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
+Decided: the plain app (`p0000`) stays the default, and the freed flash goes to speed (`LTOINL=50`), not to the packs. 177 KB is free. After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
 
 ## Fixes
 
@@ -19,20 +19,14 @@ Decided: the plain app (`p0000`) stays the default, and the freed flash goes to 
 
 ## Interface batch (asked for 2026-12-24)
 
-1. **The cursor on the input line lags:** measured on build 22, from the key to the cursor's move, growing with the length of the expression:
-
-   | On the line | One move |
-   |---|---|
-   | `12+3x` | 65 ms |
-   | `(x^2+1)/(x+3)` | 110 ms |
-   | `x^3-4x^2+7x+123` | 135 ms |
-   | `integrate((x^3+2x)/(x^2-2x+5)^2,x)` | 240 ms |
-   | a sum of 49 characters | 275 ms |
-
-   A held arrow waits 0.3 to 0.5 s after its first move (the system's key repeat), then moves every 120 ms in a medium line, but only every 270 ms in the 49 characters. Of those 275 ms, 127 are `mi_move` (it parses the text and goes through the whole layout twice to find the next place), 99 `hero_prepare` (the same text parsed and measured again), about 30 the drawing. To do: keep the parsed text while it does not change (`prep` in `src/mathinput.cc`), and for left and right look only at the part around the cursor. Estimate, not tried: 100 to 150 ms in long lines. The wait before the repeat could be shortened by reading the arrows directly, as the graph does.
-2. **Steps one at a time:** each step on a screen of its own, instead of one long page. It gives long steps the whole screen, and only the step shown needs its layout (text and layout are about a third of the wait on the longest problems; the search for the steps, the rest, stays). To settle: the current expression stays at the top so the reader does not lose the place, how nested steps show what they belong to, and whether the long page stays behind a key. `lay_steps`, `show` and `paint` in `src/focus_steps.cc`; the analysis uses the same page.
-3. **The old text menu (`doMenu`) replaced:** first the lists of over 40 entries and Load session move to the new menus. About 6 KB, less what the replacement takes.
-4. **The largest math font (34 px) out:** 14 KB; short expressions show one size smaller. Advice: only if the packs need the room, since it changes what the user sees most.
+1. **The old text menu (`doMenu`) replaced:** first the lists of over 40 entries and Load session move to the new menus. About 6 KB, less what the replacement takes.
+2. **The largest math font (34 px) out:** 14 KB; short expressions show one size smaller. Advice: only if the packs need the room, since it changes what the user sees most.
+3. **Overhaul in the look of the steps one at a time.** Proposed on 2026-12-24, nothing built: the user has to choose. The rules: one thing on a screen, thin lines instead of tiles and cards, the subject in the gray strip at the top, blue only for what is selected or comes next, the keys in one line at the bottom.
+   - Answer: the problem in the strip, the answer centered, one line of keys instead of two rows of chips.
+   - Menus: the whole page with thin lines, instead of tiles on a card over the dimmed screen.
+   - Analyze: one part on a screen, the whole report on F5 (`card` in `src/focus_steps.cc` can be used).
+   - History: no frame around the selected entry. Home and the key bar: words without icons.
+   - The function in use (the user's idea): the strip says "Solve for x" and the line shows the equation only; `solve(...)` stays in the buffer. Only for a call that is the whole line. Changes `src/mathinput.cc`: run `tools/dev/caret_test.cc`, and check delete at the start of the line and the way to the letter in the strip.
 
 ## Math packs
 
