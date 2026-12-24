@@ -6,8 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://tommyb3ll.github.io/FlowCE/"><img src="https://img.shields.io/badge/install-from_the_web-245ccc" alt="Install from the web"></a>
-  <a href="https://github.com/tommyb3ll/FlowCE/releases/latest"><img src="https://img.shields.io/github/v/release/tommyb3ll/FlowCE?label=release&color=245ccc" alt="Latest release"></a>
+  <a href="docs/speed.md"><img src="https://img.shields.io/badge/fork-speed-245ccc" alt="Speed fork"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL-3.0"></a>
   <img src="https://img.shields.io/badge/calculator-TI--84%20Plus%20CE-2a5bd7" alt="TI-84 Plus CE">
   <img src="https://img.shields.io/badge/engine-Giac-555" alt="Engine: Giac">
@@ -22,12 +21,25 @@ FlowCE is a computer algebra system for the TI-84 Plus CE, built for Calc 1 and 
 exact answers (`π²/6`, not `1.64493`), the decimal value right under them, and after an answer
 `enter` shows how to get it, step by step, the way a worked example in your textbook does.
 
-This is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE), made faster, with only
-FlowCE itself: KhiCAS + Flow and the web installer stay in the original.
+## This fork
 
-## What's new
+A speed fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE), on branch `speed`: faster
+answers, steps, analyze, graphs, menus and history, and wrong answers fixed along the way. It holds
+FlowCE only; KhiCAS + Flow and the web installer stay in the original. There is no release: you build it.
 
-- **This fork, branch `speed`:** faster answers, steps, analyze, graphs, menus and history. What changed, by how much, and what is still slow: [docs/speed.md](docs/speed.md).
+| | |
+|---|---|
+| [docs/speed.md](docs/speed.md) | what each build changed, by how much, and what is still slow |
+| [docs/remaining.md](docs/remaining.md) | what is left to fix |
+| [docs/audit.md](docs/audit.md), [all findings](docs/audit-findings.md) | the audit of build 13 |
+| [docs/pruning.md](docs/pruning.md) | what was removed from the original, and what was kept on purpose |
+
+Times are from an emulated calculator of the older hardware.
+
+## What's new in the original
+
+This fork starts from 3.0 and has all of these, except choosing the packs on the web page (here, a build's name says which ones it has).
+
 - **3.0:** choose what's in it when you install from the [web page](https://tommyb3ll.github.io/FlowCE/#install): *Series and sequences* (power series and their interval of convergence, Taylor series in sigma notation, sequences typed as aₙ or by a recurrence, the convergence tests in more detail; without it, sums keep 2.4's steps), *Vectors, lines and curves* (products, projections, lines in space, tangent lines, arc length, r(t), as forms with steps), *Statistics and probability*, *Differential equations*, as many as the calculator holds (`FlowCE.b84` has statistics and differential equations, as 2.4). Also [factoring steps](#factoring-step-by-step) with several variables, grouping and special patterns; complex solutions when an equation has no real one (x²+9=0: x = 3i, x = −3i); arccos of a decimal fixed; numbers in E notation past 10³⁸ worked out exactly; `mode` → Degrees; *more* → Quit.
 - **2.4:** logs with any base: `math`, `0` (or `log`, the number, a comma, the base) draws log₂(8) as textbooks write it, with exact answers (log₄ 8 is 3/2) and steps for log equations; algebra's steps show for problems typed with `^` or `x²` (they did not); the TI-83 Premium CE's trig key offers all six functions.
 - **2.3:** the normal line and the osculating circle on the graph screen, the TI-83 Premium CE's own keys (trig, résol, frac), a start screen that flows into the app, and the installer's leftover files deleted at the first start (256 KB of archive back).
@@ -119,9 +131,7 @@ method when there is one.
 
 </details>
 
-Not every problem has steps yet: when no textbook method explains the answer, FlowCE says so. If a
-step looks wrong, please [open an issue](https://github.com/tommyb3ll/FlowCE/issues/new/choose)
-with what you typed, or post on the [Cemetech thread](https://www.cemetech.net/forum/viewtopic.php?t=21437).
+Not every problem has steps yet: when no textbook method explains the answer, FlowCE says so.
 
 <table>
   <tr>

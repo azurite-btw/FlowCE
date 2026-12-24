@@ -1,14 +1,15 @@
 # Audit of build 13
 
-Nine areas, each read and tried in the emulator or on the PC build. **Build 14 fixes the 47 numbered problems below**, except as follows:
+Nine areas, each read and tried in the emulator or on the PC build. **Build 14 fixes the 47 numbered problems below**, except 8 (in part), 14, 15 and 18; build 15 adds 14 and 18:
 
-- 14: in degree mode a few integrals stay unevaluated, and `sqrt(tan(x))` is still wrong.
+- 8: `sqrt(x)/(x^4+1)` from 0 to infinity no longer fills the memory since build 14, and gives its exact value in 2.8 s since build 16.
+- 14: in degree mode a few integrals stay unevaluated. `sqrt(tan(x))` and its steps are right since build 15.
 - 15: the graph and analyze still work in radians; they now say so.
-- 18: inequalities such as `sin(x)>1/2` say "could not be solved".
+- 18: build 15 solves inequalities such as `sin(x)>1/2` from 0 to 2π. `ln(sin(x))<0` and those with a letter still say "could not be solved".
 
 In part 5, `tan(x*y)=1` and piecewise graphs are as slow as before.
 
-Every finding, with causes and proposed fixes: [audit-findings.md](audit-findings.md).
+Every finding, with causes and proposed fixes: [audit-findings.md](audit-findings.md). Still open: [remaining.md](remaining.md).
 
 - **Checked**: "yes" = reproduced a second time, apart from the area's own report; "code" = the cause was read in the code;
   "report" = only the area's report shows it.

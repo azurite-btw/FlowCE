@@ -5,6 +5,7 @@ A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make i
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks.
+- What is left to fix: [docs/remaining.md](docs/remaining.md). Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
 - `~/Projects/flowce-bench` (outside the repo, not under git) holds the emulator, toolchain, benchmarks and test builds.
 
 ## Build and test
@@ -58,7 +59,7 @@ Function names in profiles can be wrong: the linker merges identical functions, 
 - `shortcut:` comments mark known limits.
 
 - The compiler can drop a guarded call when it zeroes a register between the test and the call (`x ? f(x) : 0`). `tools/dev/v15_flagcheck.py` refuses such a build: put the call in a small `noinline` function.
-- `analyze.cc` is compiled without tests for "not a number" (makefile): `x==x` is always true there. Its values are checked in `real()`.
+- Float comparisons become calls of `src/fcmp.c` at the link step (`tools/dev/fcmp_ir.py`): 98 KB less flash, and right answers where the compiler's own inline comparison went wrong (analyze missed critical numbers of x·sin x in every earlier build; the faulty instructions were not found).
 
 ## Pruning rules
 

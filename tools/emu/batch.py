@@ -8,8 +8,8 @@ answers should be the same: a difference is the calculator's own (32-bit floats,
 memory, giac's session order), and the times show what is slow on the real thing.
 
 Usage (WSL): batch.py <state> <out> problems.txt [more ...] [-t S] [-n N] [-r R] [-s skip]
-  problems: numcheck corpora (kind ; expr ; ...), tools/emu/cases/*.tsv (name<TAB>expr; key
-            sequences skipped) or plain inputs, one per line
+  problems: numcheck corpora (kind ; expr ; ...), name<TAB>expr lines (key sequences
+            skipped) or plain inputs, one per line
   -t S   ON interrupts a problem after S emulated seconds (default 90)
   -n N   only the first N problems;  -s K  skip the first K
   -r R   a fresh emulator (the state's console) every R problems (default 20)
@@ -45,7 +45,7 @@ for fn in files:
         line = line.rstrip('\r\n')
         if not line.strip() or line.lstrip().startswith('#'):
             continue
-        if '\t' in line:                       # cases/*.tsv: name<TAB>input[<TAB>keys]
+        if '\t' in line:                       # name<TAB>input[<TAB>keys]
             x = line.split('\t')[1]
             if '{' not in x:
                 inputs.append(x)

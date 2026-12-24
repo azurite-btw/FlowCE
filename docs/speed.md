@@ -79,6 +79,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 | Link inline threshold 0, not −10 (kept) | 19 KB | −4% |
 | `kgen.cc` at `-O2` | 46 KB | −4.5% |
 | Six busy giac files at `-Os` | 73 KB, does not fit | about −4% |
+| Float comparisons as calls (kept) | −98 KB | none measured |
 | giac's small allocator from RAM | 0, but 800 B of heap | −0.2 to −2% |
 
 ### Giac (`src/giac`)
@@ -138,6 +139,13 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - **Build 13:** 1,448 answers on the PC and 184 on the emulator are unchanged, and so are 120 steps pages and the analyze sessions. Random keys in the menus, the history and the catalog end on the same screens as build 11, apart from key slips of the emulator that both builds show. One pixel of one steps page differs by a shade.
 - **Correction:** builds 10 to 13 did change some answers. From build 10 on, definite integrals of absolute values and of √(square) across a sign change were wrong: ∫₋₁² |x²−1| dx gave 0 instead of 8/3. A cache compared the assumptions on x by their intervals, and those counted as equal. Build 12 also broke functions of a variable named `i`. The comparisons above had no such input; [known.txt](../tools/hostgiac/known.txt) has now. Both are fixed in build 14.
 - **Build 14** (fixes of the [audit](audit.md), not speed): 15 of 1,448 answers on the PC differ from build 13, each a correction, a clearer message or an equal form. All 151 known answers are right.
+- **Build 15:** 98 KB of flash freed. The compiler's inline float comparisons were wrong somewhere, so analyze missed zeros it searches for numerically: x·sin x had one critical number instead of five, in the original app too. Comparisons as calls fixed it. Also new: trig inequalities, critical numbers on a bounded domain (x·arcsin x), and 3^(x²−2)=4 in 2.3 s instead of 24 s. No answer of the 1,448 changed.
+- **Build 16:** the list of what the audit left ([remaining.md](remaining.md)), easiest first.
+  - A damaged session, or one that did not load for lack of memory, is kept as `sessold` instead of being overwritten without a word. If loading one ever ends the app, the next start skips it.
+  - Integrals: √x/(x⁴+1) from 0 to ∞ did not finish in 90 s and takes 2.8 s; sin²x/x² from 0 to ∞ is π/2 in 0.8 s instead of 1.57073 in 59 s; an integral through a pole says "diverges" instead of coming back unsolved.
+  - Answers: `abs(x)=x` is x≥0, sin(x)>x/2 has 0 as its bound, x·cos x at infinity "oscillates", limits and series work in degrees, a number too large to show says so.
+  - Steps: trig inequalities, √(x²−x), x⁴√(1−x), tanh, x²/(x²+x+1)²; 41 more of the 1,339 test problems have steps, none lost any.
+  - Graphs: piecewise functions open in 1.1 s instead of 2.2 s; sin(x)=0 draws all its lines; the Window prompts show the present values.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -145,8 +153,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- Some integrals were already wrong before this work and still are, such as `1/(1+sqrt(sin(x)))`.
-- About 3 KB of flash is free in the variant tested: the fixes of build 14 took the rest.
+- About 75 KB of flash is free in the variant tested, since the float comparisons are shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`). Before that, 3 KB.
 - In degree mode the graph and analyze work in radians, and say so.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 

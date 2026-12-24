@@ -1,6 +1,6 @@
 # Pruning
 
-This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE), still has everything listed here, and so does this one's history before the commits "Keep only what FlowCE needs".
+This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE), still has everything listed here, and so does this one's history before the commits "Keep only what FlowCE needs". The table is of that first round.
 
 | | Before | After |
 |---|---|---|
@@ -16,6 +16,7 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 - **Builds:** the CEdev v14.2 build and its scripts, the web page and web installer with their tests, the installers for the emulator.
 - **Tools:** the scripts that recorded the README's pictures, and the leak-hunt scripts and patches of the PC version.
 - **Media:** 40 screenshots nothing showed, and the pictures of KhiCAS + Flow and the web page.
+- **With build 16:** the emulator's 86 case files and nine one-off scripts nothing used any more, the original's issue forms, an unused font and two unused functions. The app stayed byte-identical.
 - **Typed commands** in no menu, and in the catalog only for `debug`, which did nothing here. Typed now, they are plain names:
   - debugger: `debug`, `sst`, `sst_in`, `breakpoint`, `rmbreakpoint`, `watch`, `rmwatch`, `halt`, `cont`
   - polynomials: `divpc`, `ptayl`, `peval`, `truncate`, `factor_xn`, `tcoeff`, `fcoeff`, `reorder`, `realproot`

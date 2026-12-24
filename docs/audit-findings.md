@@ -1,7 +1,7 @@
 # All audit findings (build 13)
 
 Every finding of the nine audit areas, as each area reported it. [audit.md](audit.md) is the short ranked version, with what was
-checked a second time and what is fixed. The same bug can appear under several areas. Files, pictures and scripts named below are in
+checked a second time and what is fixed; [remaining.md](remaining.md) lists what is still open. The same bug can appear under several areas. Files, pictures and scripts named below are in
 `flowce-bench/tmp/audit/<area>/`, outside the repo. Line numbers are those of build 13.
 
 ## Index
@@ -42,6 +42,7 @@ checked a second time and what is fixed. The same bug can appear under several a
 - steps-6. MEDIUM, CONFIRMED (PC and emulator), old. `solve(diff(f,x)=0,x)` never solves the equation
 - steps-7. MEDIUM, CONFIRMED, old. The last line of a definite integral can be wrong or show a false imaginary part
 - steps-8. LOW, CONFIRMED, old
+- steps-9. MEDIUM, CONFIRMED (emulator, builds 15 and 16). Steps are offered, then not shown (added after the audit)
 
 **Graphs**
 
@@ -385,6 +386,15 @@ Everything is CONFIRMED on the PC unless marked otherwise.
 - `bounded_function(2)` is shown for ∫sin x on 0..∞, and `rootof([[...]])` for ∫tan(x/2)²cos(x/2).
 - Equations without real roots: `solve(cos(x)=2,x)` steps say "no solution", the answer box gives x=1.31696*i.
 - `solve(sin(x/2)=-1/2,x)` ends with "The solutions in [0, 2pi): none" (true), while the answer lists −π/3 and 7π/3.
+
+#### steps-9. MEDIUM, CONFIRMED (emulator, builds 15 and 16). Steps are offered, then not shown
+Reported by the user with `x^2+2x-63x=456`, after the audit.
+- Reproduced when x holds a value: after `5→x`, the answer is "−280=456", "steps enter" is offered, and Enter says "No steps for this one".
+  With x free the seven steps show: typed or pasted, after F4, a second time, in degrees, and with a long history.
+- A scan of the step corpora on the PC: steps are offered for 132 integrals and 2 sums that have none
+  (`integrate(1/(sqrt(4x-x^2)+1),x)`, `sum((k/n)^3*(1/n),k,1,n)`). The chip looks only at the command's name, since knowing would take working them out.
+- Since build 16 the chip goes after the first failure. It is still offered the first time.
+- To fix: when the unknown holds a value, solve for it anyway or say so, and offer no steps for a relation without an unknown.
 
 ### The pixel at (217,217)
 Harmless, no fix needed. Repeated on the emulator, `v13` against `k16`: after the first down one pixel differs by one shade (palette 185 against 129), and after the second down none.
