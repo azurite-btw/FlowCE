@@ -200,11 +200,11 @@ integrate(cos(x)/x,x,0,2)	diverges (the integrand is unbounded on the interval)
 integrate(sec(x)^2*sqrt(2+tan(x)),x,0,pi)	diverges (the integrand is unbounded on the interval)
 x+a<3	x<3-a
 3-2x>=a	x<=(3-a)/2
-a*x>1	a*x>1
+a*x>1	a>0: x>1/a; a<0: x<1/a
 a*sin(x)>1	a*sin(x)>1
 x^2>a	x^2>a
 y<2x+1	y<2*x+1
-solve(a*x>1,x)	could not be solved
+solve(a*x>1,x)	a>0: x>1/a; a<0: x<1/a
 solve(exp(x)>a,x)	could not be solved
 integrate(1/(2+sqrt(cos(x))),x)	integrate(1/(2+sqrt(cos(x))),x)
 sum(x^n/n,n,1,inf)	-1<=x<1
@@ -256,3 +256,8 @@ integrate(a*x,x)	3*x^2/2
 x	5
 purge(a)	3
 purge(x)	5
+integrate(1/((e^x-2)*(e^x-2.001)),x,0,1)	diverges (the integrand is unbounded on the interval)
+integrate(1/(cos(x)*(cos(x)-1/500)),x,0,2)	diverges (the integrand is unbounded on the interval)
+integrate(1/((ln(x)-1)*(ln(x)-1.001)),x,2,3)	diverges (the integrand is unbounded on the interval)
+a*x<=b	a>0: x<=b/a; a<0: x>=b/a; a=0, b>=0: every x
+(a+1)*x>=2	a>-1: x>=2/(a+1); a<-1: x<=2/(a+1)

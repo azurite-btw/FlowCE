@@ -68,7 +68,9 @@ static NOINL bool dep(const gen & g){ return depend(g,*X._IDNTptr); }
 // With Degrees set, f is studied in radians all the same: sin(a) of degrees is sin(a pi/180), and with a
 // sin, cos or tan of x, x is counted in half turns of pi (x = 180 u/pi, u written x): the windows, the
 // periods and the zeros stay multiples of pi. What is shown is turned back: a point u is 180 u/pi.
+// The same for sin(pi*x), whose period 2 is no multiple of pi: x = u/pi (unit_: pi).
 static bool deg_,turn_; // Degrees set; x is u
+static const gen * unit_; // u = unit_ x
 static NOINL gen perdeg(){ return cst_pi/180; }
 static NOINL bool hastrig(const gen & g){
   static const unary_function_ptr * const fs[]={at_sin,at_cos,at_tan};
@@ -76,7 +78,27 @@ static NOINL bool hastrig(const gen & g){
   return false;
 }
 static NOINL bool isarc(const gen & g){ return g.is_symb_of_sommet(at_asin) || g.is_symb_of_sommet(at_acos) || g.is_symb_of_sommet(at_atan); }
-// g of degrees in radians (back: a value the other way), x replaced by x1
+// what x is multiplied by to be studied as u, in un: 180 degrees are pi; else the slope of the sin, cos and tan of f
+// when it is no fraction and the others are fractions of it (sin(pi*x)+cos(pi*x/2)); false: x as it is
+static NOINL bool unit(const gen & f,gen & un){
+  un=perdeg();
+  if (deg_) return hastrig(f);
+  static const unary_function_ptr * const fs[]={at_sin,at_cos,at_tan};
+  bool any=false;
+  for (int i=0;i<3;++i){
+    const vecteur w=lop(f,fs[i]);
+    EACH(it,w) if (dep(*it)){
+      const gen k=ev(derive(it->_SYMBptr->feuille,X,CTX));
+      double d;
+      if (dep(k) || k.type!=_SYMB && k.type!=_IDNT || !real(k,d) || d==0) return false; // (2x, x^2, decimals)
+      if (!any){ un=abs(k,CTX); any=true; continue; }
+      const gen q=ratnormal(k/un,CTX);
+      if (q.type!=_INT_ && q.type!=_FRAC) return false;
+    }
+  }
+  return any;
+}
+// g of degrees in radians (back: a value the other way), x replaced by x1; without Degrees x alone
 static NOINL gen turned(const gen & g,const gen & x1,bool back=false){
   if (g.type==_VECT){ vecteur v=*g._VECTptr; for (unsigned i=0;i<v.size();++i) v[i]=turned(v[i],x1,back); return gen(v,g.subtype); }
   if (g==X) return x1;
@@ -85,18 +107,19 @@ static NOINL gen turned(const gen & g,const gen & x1,bool back=false){
   const unary_function_ptr & s=g._SYMBptr->sommet;
   if (s==at_sin || s==at_cos || s==at_tan){
     gen m,b;
-    if (turn_ && !back && is_linear_wrt(a,X,m,b,CTX)) return symbolic(s,m*X+ratnormal(b*perdeg(),CTX)); // (2x+30: 2u+pi/6)
+    if (deg_ && turn_ && !back && is_linear_wrt(a,X,m,b,CTX)) return symbolic(s,m*X+ratnormal(b*perdeg(),CTX)); // (2x+30: 2u+pi/6)
     const gen t=turned(a,x1,back);
+    if (!deg_) return symbolic(s,is_linear_wrt(t,X,m,b,CTX)?ratnormal(m,CTX)*X+ratnormal(b,CTX):ratnormal(t,CTX));
     return symbolic(s,ratnormal(back?t/perdeg():t*perdeg(),CTX));
   }
   const gen r=symbolic(s,turned(a,x1,back));
-  return isarc(g)?(back?r*perdeg():r/perdeg()):r;
+  return deg_ && isarc(g)?(back?r*perdeg():r/perdeg()):r;
 }
 static NOINL gen backv(const gen & g){ return deg_ && g.type==_SYMB?turned(g,X,true):g; } // a value to show
 static NOINL gen backx(const gen & g){ // a point to show
   if (!turn_) return backv(g);
-  if (g.type==_DOUBLE_) return evalf(g/perdeg(),1,CTX);
-  return ratnormal(backv(g)/perdeg(),CTX);
+  if (g.type==_DOUBLE_) return evalf(g/ *unit_,1,CTX);
+  return ratnormal(backv(g)/ *unit_,CTX);
 }
 static NOINL void kp(int kind,const gen & x,const gen & y){ if (kp_){ an_pt p; p.kind=(unsigned char)kind; p.x=backx(x); p.y=backv(y); kp_->push_back(p); } }
 // g at the point v is a real number (not 1/ln(0) or exp(-1/0), 0 for giac: no logarithm's argument
@@ -660,6 +683,14 @@ static NOINL gen nice(const gen & g0,bool dec){
   if (dec && taille(r,80)>60) r=evalf(r,1,CTX);
   return r;
 }
+// the arguments of sin, cos and tan linear in x as typed: cos(2x+pi/6), not cos((pi+12x)/6)
+static NOINL gen linargs(const gen & g){
+  if (g.type==_VECT){ vecteur v=*g._VECTptr; for (unsigned i=0;i<v.size();++i) v[i]=linargs(v[i]); return gen(v,g.subtype); }
+  if (g.type!=_SYMB) return g;
+  gen a=linargs(g._SYMBptr->feuille),m,b;
+  if (istrig(g) && is_linear_wrt(a,X,m,b,CTX) && !is_zero(b)) a=ratnormal(m,CTX)*X+ratnormal(b,CTX);
+  return symbolic(g._SYMBptr->sommet,a);
+}
 static NOINL std::string point(const gen & a,const gen & b){
   std::string s="(";
   s+=P(backx(a)); s+=","; s+=P(backv(nice(b))); s+=")";
@@ -768,8 +799,9 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   Env en;
   env(en,true);
   gen df=f; // (Degrees: f as typed, for the derivatives shown)
-  turn_=deg_ && hastrig(f);
-  if (deg_){ f=turned(f,turn_?X/perdeg():X); }
+  gen un;
+  turn_=unit(f,un); unit_=&un;
+  if (deg_ || turn_) f=turned(f,turn_?X/un:X);
   ends_=false;
   // the window
   bool trig;
@@ -795,7 +827,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   std::string m;
   gen d1,d1n;
   { std::string h="f("; h+=P(x); h+=")="; h+=P(fe); line(AN_HEAD,0,h); }
-  if (turn_ || (deg_ && f!=fe)) lone(AN_ROW,"Angles in degrees");
+  if (deg_ && (turn_ || f!=fe)) lone(AN_ROW,"Angles in degrees");
   if (win_){
     if (per_) line(AN_ROW,"Periodic, period",P(backx(per)));
     std::string w=P(backx(wlo)); w+="<="; w+=P(x); w+="<="; w+=P(backx(whi));
@@ -956,14 +988,14 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     if (o==1) d1n=dn;
     lone(AN_SECTION,o==1?"INCREASING / DECREASING":"CONCAVITY");
     gen sh=dn;
-    if (deg_ && !kp_){ // (as Degrees has it: pi*cos(x)/180)
-      angle_radian(false,CTX);
+    if ((deg_ || turn_) && !kp_){ // (as Degrees has it: pi*cos(x)/180)
+      angle_radian(!deg_,CTX);
       df=ev(derive(df,X,CTX)); sh=nice(df,false);
-      if (taille(sh,100)<100){ gen fd=_factor(sh,CTX); if (taille(fd,200)<taille(sh,200)) sh=fd; } // (cos(x)*pi/180 otherwise)
+      if (taille(sh,100)<100){ gen fd=_factor(sh,CTX); if (taille(fd,200)<(deg_?taille(sh,200):2*taille(sh,200)+5)) sh=fd; } // (cos(x)*pi/180 otherwise)
       df=sh;
       angle_radian(true,CTX);
     }
-    { std::string t=o==1?"f'(":"f''("; t+=P(x); t+=")="; t+=P(sh); line(AN_ROW,"",t); }
+    { std::string t=o==1?"f'(":"f''("; t+=P(x); t+=")="; t+=P(linargs(sh)); line(AN_ROW,"",t); }
     if (is_zero(dn)){
       lone(AN_ROW,o==1?"Constant: no extrema":"No concavity"); break;
     }
@@ -1025,9 +1057,11 @@ void analyze_zeros(const gen & g0,const gen & x,double lo,double hi,bool edg,vec
   win_=lo<hi;
   Env en;
   env(en,win_);
-  turn_=deg_ && hastrig(g);
-  if (deg_) g=turned(g,turn_?X/perdeg():X);
-  const double k=turn_?3.14159265358979/180:1;
+  gen un;
+  turn_=unit(g,un); unit_=&un;
+  if (deg_ || turn_) g=turned(g,turn_?X/un:X);
+  double k=1;
+  if (turn_) real(un,k);
   lo_=lo*k; hi_=hi*k;
   pts v;
   zeros(g,v);

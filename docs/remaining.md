@@ -1,28 +1,16 @@
-# Left to fix after build 19
+# Left to fix after build 21
 
 The only list of open work. Each group is easiest first. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
-Every item was seen on build 18's sources, on the PC build or the emulator. Function names are given instead of lines, which move.
+Every item was seen on build 18's sources or later, on the PC build or the emulator. Function names are given instead of lines, which move.
 
-## Quick
+## Fixes
 
-1. **`sin^2(x)>cos(x)` does not offer its steps**, though they exist (22 of them); `sin(x)^2>cos(x)` offers them. `trig_ineq` in `src/focus_steps.cc` reads the typed text and takes `(` right after the function's name only, not `^2(`.
-2. **`diff(x^2,x)+x` with x holding a value offers steps and shows none.** With x free it has 3. With 5 in x the answer is 2x+5: the last x takes the value. `steps_free` in `src/steps.cc` frees x inside commands only, on purpose, so the simple fix is not to offer them (`focus_steps_able` in `src/focus_steps.cc`).
-3. **sec(x)=2, sec(x)=1/2 and csc(x)=1/2 offer steps and show none.** The trig equation code in `src/steps.cc` (`tr_find`, `tr_fn`, `tr_one`) knows sin, cos and tan only: write sec(x)=2 as cos(x)=1/2 first, as one step.
-4. **The steps of tan(x)²=−1 contradict themselves:** "no real solution", then "Complex solutions: tan(x)=±i". The answer is "no solution" since build 18. Stop after the first line when the square is of a trig function; x²=−1 keeps its complex solutions.
-5. **Analyze writes the derivative of sin(2x+π/6) as 2cos((π+12x)/6)**, not 2cos(2x+π/6). Right, but not as on paper. In degrees it is right (2x+30).
+1. **Seven test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They have no method in common: x⁴+5 below the bar, √((x²+1)/(x²+2x+1)), a cube root over 2x−6.
+2. **`a*sin(x)>1` stays as typed.** `letter_inequality` in `src/answer.cc` gives the cases a>0 and a<0 for x alone (`a*x>1`), not for a function of x.
+3. **sin(xy)=1/2 and its kind draw slowly:** 7 to 14 s until the graph is complete (tan(xy)=1: 9.7 s). `levels` in `src/focus_graph.cc` looks at every 6-pixel cell; three float subtractions and conversions a cell are the largest part. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
 
-## Medium
-
-6. **Analyze does not see that sin(πx) is periodic** and shows −2π to 2π, not 0 to 2. `period` in `src/analyze.cc` takes slopes that are fractions only. The period would no longer be a multiple of π, which `simple0` and `found` there count on for exact zeros.
-7. **ln(sin(x))<0 is solved but has no steps** (none are offered). `ineq_trig` in `src/steps.cc` would need the log undone first: sin(x)<1, and sin(x)>0 for the domain.
-8. **Definite integrals across two very close poles** give `undef`, a giac error or the integral back, when they should say "diverges": 1/((eˣ−2)(eˣ−2.001)) from 0 to 1, 1/(cos(x)(cos(x)−1/500)) from 0 to 2, 1/((ln x−1)(ln x−1.001)) from 2 to 3. `exact_pole` in `src/answer.cc` looks for the zeros of polynomial denominators only, and `pole_inside` takes 64 samples, so both poles fall between two. Solving each factor of the denominator for 0 would find them.
-
-## Hard
-
-9. **56 test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. Nearly all are one family, a fraction in x and the root of one quadratic: 1/(x√(x²+x)), 1/(√(x²+1)+1), (√(x²−x)+x)/x². One general method for it (Euler's substitution, or u=1/x for 1/(x√q)) would do more than a better test for the offer. It may need more flash than the 15 KB left.
-10. **Inequalities whose answer depends on a letter's sign** (`a*x>1`, `a*sin(x)>1`) stay as typed. The answer needs cases (a>0, a<0). `letter_inequality` in `src/answer.cc` does those that need none (x+a<3).
-11. **tan(xy)=1 is drawn as fragments at the opening window:** its branches are closer than the 6-pixel cells of `implicit` in `src/focus_graph.cc` (tan(0.1xy)=1 is right). It needs the contours of xy itself.
+**Flash is nearly full:** build 21 leaves 1.3 KB. Anything larger needs room first; the largest new functions are `euler` (3.6 KB) and `letter_inequality` (2.2 KB).
 
 ## Slow
 
@@ -38,13 +26,15 @@ Times on the emulator, builds 17 and 18; the first four are build 19's.
 | Answer of `cos(x/2)<cos(x)` | 17 s | |
 | Steps of ∫√(tan x) from 0 to 1 | 17 s | |
 | ∫tan x/√(9−cos²x): the answer, then its steps | 14 s, 13 s | |
+| Answer of 1/(cos(x)(cos(x)−1/500)) from 0 to 2 | over 150 s | builds 20 and 21; "diverges" at once on the PC. giac's integration comes first, `exact_pole` only after it |
+| Steps of 1/(√(x²+1)+1) and its kind | 31 s; from 2 to 3 with x²+x 44 s | build 20 searched 67 s and showed none. Differentiating the result to check it is a large part |
 
 Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>'` on the PC, next to `steptime.py` on the emulator.
 
 ## Not tested
 
-- Builds 14 to 19 have no reported try on a real calculator. For build 19: analyze(5x-2ln(-2x-2)-5) takes about 4 s, not 25. For build 18: `cos(x)=2` says "no solution", `analyze(sin(2x+pi/6))` says period π, `sum(cos(pi/k)-cos(pi/(k+1)),k,3,inf)` is −1/2.
-- Pack sets other than the plain one (`p0000`) have not been run since build 17. Of them only `p0010` (statistics) was built with build 18's sources: it fits, but only at the inline threshold −20 (2,813,079 B), so it is slower. `tools/dev/packs_build.sh` finds the setting for each set.
+- Builds 14 to 21 have no reported try on a real calculator (the user chose to go by the emulator, 2026-12-24). For build 19: analyze(5x-2ln(-2x-2)-5) takes about 4 s, not 25. For build 18: `cos(x)=2` says "no solution", `analyze(sin(2x+pi/6))` says period π, `sum(cos(pi/k)-cos(pi/(k+1)),k,3,inf)` is −1/2.
+- Pack sets other than the plain one (`p0000`) have not been run since build 17. Of them only `p0010` (statistics) was built with build 18's sources: it fits, but only at the inline threshold −20 (2,813,079 B), so it is slower. Builds 20 and 21 take 13 KB more: it probably no longer fits. `tools/dev/packs_build.sh` finds the setting for each set.
 
 ## Known limits, left on purpose
 

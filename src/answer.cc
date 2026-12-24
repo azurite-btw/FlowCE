@@ -1603,10 +1603,10 @@ static void pow_factors(const giac::gen & g,const giac::gen & e,giac::vecteur & 
   else if (isv(g,at_surd,2) && f[1].type==_INT_ && f[1].val) pow_factors(f[0],e/f[1],v,ev);
   else { v.push_back(g); ev.push_back(e); }
 }
-// f has a pole of order 1 or more on [a,b] at a zero of a polynomial below its bar: the order there is counted in
+// f has a pole of order 1 or more on [a,b] at a zero of a polynomial, or of one function of x (e^x-2), below its bar: the order there is counted in
 // each factor (its derivatives that are 0), the other factors finite and not 0. weak: the zeros of order below 1
 // (((x-1)(x-1.01))^(-1/3)), where the integral converges
-// shortcut: other denominators (1/(cos(x)*...)) are left to pole_inside's samples
+// shortcut: of a sin, cos or tan only giac's solutions around 0; those and mixed ones (x+ln(x)) are left to pole_inside's samples
 static __attribute__((noinline)) bool exact_pole(const giac::gen & f0,const giac::gen & x,const giac::gen & a,const giac::gen & b,std::vector<double> & weak){
   using namespace giac;
   gen f=exact(f0,contextptr);
@@ -1614,7 +1614,7 @@ static __attribute__((noinline)) bool exact_pole(const giac::gen & f0,const giac
   vecteur v,ev;
   pow_factors(f,1,v,ev);
   for (unsigned i=0;i<v.size();++i){
-    if (!isneg(ev[i]) || free_of(v[i],x) || lvarx(v[i],x)!=vecteur(1,x)) continue;
+    if (!isneg(ev[i]) || free_of(v[i],x) || lvarx(v[i],x).size()!=1) continue;
     const gen s=ap2(_solve,symb_equal(v[i],0),x);
     if (s.type!=_VECT) continue;
     for (const_iterateur it=s._VECTptr->begin();it!=s._VECTptr->end();++it){
@@ -1624,8 +1624,14 @@ static __attribute__((noinline)) bool exact_pole(const giac::gen & f0,const giac
       bool known=true;
       for (unsigned j=0;j<v.size() && known;++j){
         if (free_of(v[j],x)) continue;
-        if (lvarx(v[j],x)!=vecteur(1,x)){ known=at(v[j],x,p,y) && y<1e30 && y>-1e30 && (y>1e-3 || y<-1e-3); continue; }
+        const bool poly=lvarx(v[j],x)==vecteur(1,x);
         gen d=v[j];
+        if (!poly){ // (a value too near 0 to tell: a number, or 0 exactly)
+          known=at(d,x,p,y) && y<1e30 && y>-1e30;
+          if (!known || y>1e-3 || y<-1e-3) continue;
+          const gen z=ratn(sbs(d,x,*it));
+          if (!is_zero(z)){ known=z.type==_INT_ || z.type==_FRAC; continue; }
+        }
         int m=0;
         for (;m<20 && is_zero(ratn(sbs(d,x,*it)));++m) d=dv(d,x);
         order=order-m*ev[j];
@@ -2496,20 +2502,48 @@ static bool inequality(const giac::gen & g){
   using namespace giac;
   return isv(g,at_inferieur_strict,2) || isv(g,at_inferieur_egal,2) || isv(g,at_superieur_strict,2) || isv(g,at_superieur_egal,2);
 }
-// The inequality g with letters besides x: x+a<3 is x<3-a, when x is in it as c x, c a number (a*x>1 depends on a's
-// sign: no cases here); else 0, and as (its sides evaluated) as typed
-static __attribute__((noinline)) giac::gen letter_inequality(const giac::gen & g,const giac::gen & x,giac::gen & as){
+static void strip_equation_parens(std::string & s);
+static __attribute__((noinline)) void by_case(std::string & t,const giac::gen & g){ // g's text added to t
+  std::string s=g.print(contextptr);
+  strip_equation_parens(s);
+  t+=s;
+}
+static __attribute__((noinline)) giac::gen rel_sym(bool gt,bool eq,const giac::gen & a,const giac::gen & b){ // a > b, or < (eq: or =)
+  using namespace giac;
+  return sym2(gt?(eq?at_superieur_egal:at_superieur_strict):(eq?at_inferieur_egal:at_inferieur_strict),a,b);
+}
+// The inequality g with letters besides x: x+a<3 is x<3-a, when x is in it as c x, c a number; with c linear in the
+// letters (a*x>1) by its sign, in cases: a>0: x>1/a; a<0: x<1/a, and a=0 where that can hold; else 0, and as (its sides
+// evaluated) as typed
+static __attribute__((noinline)) giac::gen letter_inequality(const giac::gen & g,const giac::gen & x,giac::gen & as,std::string & cases){
   using namespace giac;
   const unary_function_ptr & o=g._SYMBptr->sommet;
   const gen L=evl(g._SYMBptr->feuille[0]),R=evl(g._SYMBptr->feuille[1]),c=evl(dv(L-R,x));
   double y;
   as=sym2(&o,L.type==_SYMB?positive_first(L):L,R.type==_SYMB?positive_first(R):R);
-  if (!free_of(c,x) || !lidnt(ratn(c)).empty() || !real_of(c,y) || y==0) return 0;
+  if (!free_of(c,x)) return 0;
   gen e=ratn(x-(L-R)/c);
   if (!free_of(e,x)) return 0;
   if (e.type==_SYMB) e=positive_first(e);
-  const bool up=(o==at_superieur_strict || o==at_superieur_egal)==(y>0),eq=o==at_superieur_egal || o==at_inferieur_egal;
-  return sym2(up?(eq?at_superieur_egal:at_superieur_strict):(eq?at_inferieur_egal:at_inferieur_strict),x,e);
+  const bool gt=o==at_superieur_strict || o==at_superieur_egal,eq=o==at_superieur_egal || o==at_inferieur_egal;
+  const vecteur ids=lidnt(ratn(c));
+  if (ids.empty()) return real_of(c,y) && y!=0?rel_sym(gt==(y>0),eq,x,e):gen(0);
+  bool pos=true;
+  gen s=ratn(c),s0=0;
+  for (const_iterateur it=ids.begin();it!=ids.end();++it){
+    if (!free_name(*it) || !real_of(dv(s,*it),y) || y==0) return 0;
+    if (ids.size()==1){ s0=ratn(sbs(s,*it,0)/(-dv(s,*it))); pos=y>0; s=*it; break; } // (-2a+4 > 0: a < 2)
+  }
+  for (int k=0;k<2;++k){ by_case(cases,rel_sym(!k==pos,false,s,s0)); cases+=": "; by_case(cases,rel_sym(gt==!k,eq,x,e)); cases+=k?"":"; "; } // (c > 0, c < 0)
+  gen q=ratn(c*x-(L-R)); // (c = 0: 0 > q, every x or none)
+  if (ids.size()==1) q=ratn(sbs(q,s,s0));
+  const bool num=real_of(q,y);
+  if (!num || (gt?y<0:y>0) || (eq && y==0)){
+    cases+="; "; by_case(cases,symb_equal(s,s0));
+    if (!num){ cases+=", "; by_case(cases,rel_sym(!gt,eq,q,0)); }
+    cases+=": every "; cases+=x.print(contextptr);
+  }
+  return as;
 }
 // Focus: the decimal value of an exact numeric result, shown under it (console_approx), for the
 // result printed as console_approx_for
@@ -5161,7 +5195,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
     if (n && inequality(e) && x.type==_IDNT){
       gen as;
       const bool alone=!sv && q._SYMBptr->feuille[0].type==_IDNT; // (y<2x+1, x<a*b)
-      const gen r=letter_inequality(q,x,as);
+      const gen r=letter_inequality(q,x,as,a.cases);
       if (!is_zero(r) || !sv || !free_of(as,x)){
         g=!is_zero(r) && !alone?r:sv?string2gen("?",false):as; // (solve: could not be solved; giac's said "no solution")
         a.var=x; a.sol_eq=a.vars=a.ivar=0;
@@ -5327,6 +5361,10 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     msg=a.appmsg;
     return;
   }
+  if (!a.cases.empty()){
+    msg=a.cases;
+    return;
+  }
 #if defined FLOWCE_SERIES || defined HOSTGIAC
   // the Taylor polynomial p_n (series(f,x,a,n)): its terms as on paper, no O(x^5); p_4 of 4x^5/5+... is 0
   if (a.taylor && contains(g,at_order_size)){
@@ -5417,7 +5455,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   }
   if (g.type==_FRAC && is_positive(-g._FRACptr->den,contextptr)) // -3/-4 (telescoping sums)
     g=(-g._FRACptr->num)/(-g._FRACptr->den);
-  if (a.definite && (g.type==_STRNG || (g.type==_DOUBLE_ && is_inf(g))) && isv(a.gin,at_integrate,4) && !is_inf(evl(a.gin._SYMBptr->feuille[2])) && !is_inf(evl(a.gin._SYMBptr->feuille[3])))
+  if (a.definite && (g.type==_STRNG || is_undef(g) || (g.type==_DOUBLE_ && is_inf(g))) && isv(a.gin,at_integrate,4) && !is_inf(evl(a.gin._SYMBptr->feuille[2])) && !is_inf(evl(a.gin._SYMBptr->feuille[3])))
     g=a.gin; // (giac's numeric integration failed or met a pole: not said to diverge unless a pole is found below)
   focus_phase=83;
   trace_step("eval",g);

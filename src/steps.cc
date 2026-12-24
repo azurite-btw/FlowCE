@@ -36,7 +36,7 @@ enum {
   R_DLEAD, R_DSUB, R_DREM, R_DCHECK, R_DANS, R_SYSET, R_SYTAB, R_SYDOWN, R_SYMUL, R_SYREAD, R_SYDIVA, R_KFAC, R_KCAN,
   R_PFDIV, R_PFFACT, R_PFSET, R_PFMULT, R_PFROOT, R_PFCOEF, R_PFSOLVE, R_PFRES,
   R_YSTD, R_YFRAC, R_YMUL, R_YADD, R_YSUBT, R_YBACK, R_YSOL, R_YNONE, R_YINF, R_YPAIR, R_YTWO, R_YNONE3, R_YINF3,
-  R_GSAME, R_GEXPEQ, R_GLN, R_GPOW, R_GEXPF, R_GPRODR, R_GQUOTR, R_GPOWR, R_GARG, R_GOK, R_GBAD, R_GNONE, R_GSUBU, R_GBACK, R_GXSIDE, R_GFACX, R_GMOVE,
+  R_GSAME, R_GEXPEQ, R_GLN, R_GPOW, R_GEXPF, R_GPRODR, R_GQUOTR, R_GPOWR, R_GARG, R_GOK, R_GBAD, R_GNONE, R_GDOM, R_ESUB, R_ESUBX, R_GSUBU, R_GBACK, R_GXSIDE, R_GFACX, R_GMOVE,
   R_TREF, R_TQS1, R_TQS2, R_TQC1, R_TQC2, R_TQT1, R_TQT2, R_TAXIS, R_TGEN, R_TSOLVX, R_TINT, R_TINT1, R_TRANGE, R_TDIVC, R_TPYTH, R_TDBL, R_TEACH,
   R_IDIFF, R_ICHAIN, R_ISIDE, R_IFACT,
   R_NFLIP, R_NFAC, R_NCRIT, R_NTEST, R_NLINE, R_NKEEP1, R_NKEEP2, R_NKEEP3, R_NKEEP4, R_NNONE, R_NALL,
@@ -48,7 +48,7 @@ enum {
   R_RAK, R_RLIM, R_RGRP, R_RCAN, R_RVAL, R_RCONV, R_RDIVG, R_PSRAD, R_PSRADA, R_PSRAD0, R_RLIM1,
   R_GFORM, R_GAR, R_GSUM, R_GDIV,
   R_KREPL, R_KSIMP, R_KINT2, R_KWOUT, R_KWADD, R_KWP, R_KFOR, R_LRATU, R_SDIV2, R_SCTR, R_SCTR2,
-  R_ABSU, R_ICON, R_IPOW, R_SUBV, R_KPMUL, R_LSER, R_LSERL, R_LPOWB, R_LLAWS, R_KWD1, R_KWD2, R_KWLN, R_KWAT, R_KDTERM, R_LGEOI, R_TLET, R_LCMP0, R_LCMPI, R_RDEF, R_QISO, R_QROOT, R_QSQN, R_PCOMB, R_LE1, R_RPAIR, R_TCOEF, R_TADD, R_SWX, R_KSHIFT, R_KCZERO, R_KVALX, R_KVALS, R_GSPLIT, R_GADD, R_SIMPT, R_LALT, R_LALT0, R_LALTN, R_PSUMF, R_ZETA, R_KVALD, R_KCZERO2, R_LNSPLIT, R_SEQT, R_SEQL, R_QCPX,
+  R_ABSU, R_ICON, R_IPOW, R_SUBV, R_KPMUL, R_LSER, R_LSERL, R_LPOWB, R_LLAWS, R_KWD1, R_KWD2, R_KWLN, R_KWAT, R_KDTERM, R_LGEOI, R_TLET, R_LCMP0, R_LCMPI, R_RDEF, R_QISO, R_QROOT, R_QSQN, R_PCOMB, R_LE1, R_RPAIR, R_TCOEF, R_TADD, R_SWX, R_KSHIFT, R_KCZERO, R_KVALX, R_KVALS, R_GSPLIT, R_GADD, R_SIMPT, R_LALT, R_LALT0, R_LALTN, R_PSUMF, R_ZETA, R_KVALD, R_KCZERO2, R_LNSPLIT, R_SEQT, R_SEQL, R_QCPX, R_TRECP,
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   R_VGIVEN, R_VL, R_VDOT, R_VCROSS, R_VMAG, R_VTRIG, R_VADD, R_VSMUL, R_VPROJ, R_VSCAL, R_VANG, R_VORTH, R_VPAR, R_VALL, R_VPN, R_VCHK,
   R_VANGD, R_VUNDEF, R_VANS,
@@ -329,6 +329,9 @@ static const rule_t RULES[]={
   {ST("Check: every log's argument is positive"),0,T_A},
   {ST("A log of a number <= 0: not a solution"),0,T_A},
   {ST("A power of a positive base is never <= 0: no solution"),0,T_A},
+  {ST("The inside of a log must be positive"),0,T_A_is_B},
+  {ST("Substitution that removes the root"),0,T_A_is_B},
+  {ST(""),0,T_V_is_B_and_dV_is_C_dA},
   {ST("A quadratic in the power: substitute"),0,T_A},
   {ST("Back to x"),0,T_A},
   {ST("Unknowns to one side, the rest to the other"),0,T_A_is_B},
@@ -482,6 +485,7 @@ static const rule_t RULES[]={
   {ST("Each term from the one before"),0,T_A},
   {ST("The terms approach L: L = the recurrence at L"),0,T_A},
   {ST("Complex solutions"),ST("sqrt(-1)=i"),T_A},
+  {ST("The reciprocal of both sides"),0,T_A_is_B},
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   {SP("The vectors"),0,T_A},
   {SP(""),0,T_A},
@@ -1972,6 +1976,52 @@ static NOINL gen trigsub(const gen & f,int lev){
   return F;
 }
 
+static bool eul_; // euler was used: roots of numbers in every logarithm
+// a fraction in x and sqrt(q), q = A x^2+B x+C, made one in t alone (Euler's substitutions): t = sqrt(q)/(x-r) for a
+// root r of q, t = sqrt(q)+n x for A = n^2, t = (sqrt(q)-n)/x for C = n^2
+// first: only where the other methods search long and find nothing, over another sum (1/((2x+1) sqrt(q)), 1/(sqrt(q)+4)) or
+// over x with B not 0
+static NOINL gen euler(const gen & f,int lev,bool first){
+  const gen fe=ev(f),q=radicand(fe);
+  gen A,B,C,xt,rt,tx,g;
+  if (nsub_>2 || is_zero(q) || !is_quadratic_wrt(q,X,A,B,C,CTX) || is_zero(A) || !lidnt(makevecteur(A,B,C)).empty()) return undef;
+  {
+    vecteur c,v; factors(fe,c,v);
+    bool other=false;
+    EACH(it,v){
+      gen b=*it; const gen e=bexp(b);
+      if (!npos(-e) || b==q || (first && (b.is_plus()?is_zero(rn(sub(radsub(b,q,evn(sqrt(q,CTX))),X,zero))):is_zero(B)))) continue; // (sqrt(9-x^2)+3: x = 3 sin t gives 1/(1+cos t))
+      other=true;
+    }
+    if (!other) return undef;
+  }
+  const gen t=gen(identificateur(UNAMES[nsub_])),root=SYM2(at_pow,q,gen(1)/2);
+  static const char * const W[]={"[(K*T^2-A*Q)/(T^2-A),(X-K)*T,sqrt(C)/(X-K)]","[(T^2-C)/(2*K*T+B),T-K*X,sqrt(Q)+K*X]","[(2*K*T-B)/(A-T^2),X*T+K,(sqrt(Q)-K)/X]"};
+  gen ds=rn(sqrt(ev(B*B-4*A*C),CTX));
+  if (npos(evn(B))) ds=evn(ds); // (the root 0 first)
+  for (int i=0;;++i){
+    if (i==4) return undef;
+    const gen k=i<2?ratn((i?-B-ds:ds-B)/(2*A)):rn(sqrt(i==2?A:C,CTX));
+    if ((k.type!=_INT_ && k.type!=_FRAC) || (i>=2 && is_zero(k))) continue;
+    const gen w=fill(W[i<2?0:i-1],i<2?makevecteur(A,0,q,k,ratn(-B/A-k),0,t):makevecteur(A,B,C,k,q,0,t));
+    if (w.type!=_VECT) return undef;
+    xt=ratn(w[0]); rt=ratn(sub(w[1],X,xt)); tx=w[2];
+    g=ratn(sub(sub(radsub(fe,q,rt),q,rt*rt),X,xt)*D(xt,t));
+    if (!dep(g) && is_zero(radicand(g))) break;
+  }
+  const size_t m=mark();
+  S(R_ESUB,t,tx);
+  S(R_ESUBX,t,xt,ratn(D(xt,t)));
+  S(R_TSUBR,root,rt);
+  S(R_TSUBEQ,f,g,t);
+  eul_=true;
+  const gen G=in_var(g,t,tx,lev);
+  gen F=is_undef(G)?G:back(G,t,tx);
+  if (is_undef(F) || !same_num(D(F,X),fe,X)){ cut(m); return undef; }
+  if (!lev && okf_) *okf_=F;
+  S(R_BACK,f,F);
+  return F;
+}
 // (a+b)/c split in fractions, unless a+b is c's derivative (times a constant): (2x+2)/sqrt(x^2+2x+5)
 // A rational fraction only over one power of an irreducible quadratic (else partial fractions).
 // (Read from f's factors: giac's denominator of the evaluated (x-2)/(x^2+1)^2 is x^4+2x^2+1.)
@@ -2079,6 +2129,7 @@ static gen isteps_(const gen & f0,int lev){
     if (big) return undef;
     if (!is_undef(F=expandit(fe,lev))) return F;
   }
+  if (!is_undef(F=euler(f,lev,true))) return F;
   if (splits(f,shape(fe,SH_FRAC)) && (!is_undef(F=splitnum(fe,lev)) || !is_undef(F=splitfrac(f,lev)))) return F;
   { // a power of tan alone: the identity, in a deeper round if needed (u = tan x is shorter)
     bool cl=cutlev_; cutlev_=false;
@@ -2095,6 +2146,7 @@ static gen isteps_(const gen & f0,int lev){
   if (!is_undef(F=square(fe,lev))) return F;
   if (!is_undef(F=expandit(fe,lev))) return F;
   if (!is_undef(F=trigfrac(f,lev))) return F;
+  if ((!cutlev_ || maxlev_>6) && !is_undef(F=euler(f,lev,false))) return F; // (after the deeper searches)
   return simp(f,fe,lev);
 }
 
@@ -2107,6 +2159,13 @@ static bool ftc1able(const gen & g){
   if (!is(w[0],at_integrate) || arg(w[0]).type!=_VECT || arg(w[0])._VECTptr->size()!=4) return false;
   const vecteur & u=*arg(w[0])._VECTptr;
   return dep(u[2],w[1]) || dep(u[3],w[1]);
+}
+// more than two different square roots of numbers in g
+static NOINL bool many_roots(const gen & g){
+  const vecteur p=lop(g,at_pow);
+  vecteur r;
+  EACH(it,p) if (arg(*it,1).type==_FRAC && !equalposcomp(r,arg(*it,0))) r.push_back(arg(*it,0));
+  return r.size()>2;
 }
 // the first calculus operation of g with none inside it (innermost first), or 0
 static gen inner(const gen & g){
@@ -4519,7 +4578,7 @@ static NOINL gen one_(const gen & op){
   size_t m=mark();
   vecteur failed; fail_=&failed;
   gen okf=undef; okf_=&okf;
-  dec_=false;
+  dec_=eul_=false;
   const bool none=no_formula(ev(f),x,CTX);
   if (!none)
   for (maxlev_=shape(ev(f),SH_FRAC)?5:3;maxlev_<9;maxlev_+=2){
@@ -4570,7 +4629,7 @@ static NOINL gen one_(const gen & op){
     val=evs(Fb,Fa);
   }
   if (has_op(val,*at_bounded_function)) val=word("diverges"); // (sin(x) to infinity)
-  else if (dec_) val=evf(val);
+  else if (dec_ || (eul_ && many_roots(val))) val=evf(val); // (simplify never ended with sqrt(5), sqrt(6) and sqrt(3) in four logarithms)
   else { // (giac's simplify changed the value of sqrt(3x-1)/sqrt(2x+3)'s from 2 to 3, put 0*i in others)
     const gen s=_simplify(val,CTX);
     if (!(has_i(s) && !has_i(val)) && !has_op(s,*at_rootof) && !differ(s,val)) val=s;
@@ -4966,6 +5025,7 @@ static NOINL void qline(const gen & q,const gen & a,const gen & b){ PL(R_ALINE,"
 // i sqrt(-d), the real and the imaginary parts apart, the two solutions (x^2 = -9: x = +-sqrt(-9) = +-3i;
 // x^2+2x+5 = 0: x = (-2 +- sqrt(-16))/2 = (-2 +- 4i)/2 = -1 +- 2i)
 static NOINL void q_complex(const gen & n,const gen & e,const gen & d){
+  if (strchr(pr(X).c_str(),'(')) return; // (sin(x), tr_one's: the console says "no solution")
   const bool z=is_zero(n);
   PL(R_QCPX,z && is_one(e)?"%0=~sqrt(%1)":z?"%0=(~sqrt(%1))/$2":"%0=(%3~sqrt(%1))/$2",X,d,e,n);
   const gen r=nrm(ev(cst_i*SYM(at_sqrt,ev(-d)))); // (4i, 2i sqrt(2): as the answer writes it)
@@ -6076,9 +6136,10 @@ static NOINL bool eq_el(gen L,gen R){
 // period added, n an integer), solved for x, the solutions in [0, 2pi) (the console's answer too,
 // answer.cc). sin(u) = cos(u): tan(u) = 1; sin(x)^2 with cos(x): the Pythagorean identity. Radians.
 static bool tr_fn(const gen & g){ return is(g,at_sin) || is(g,at_cos) || is(g,at_tan); }
+static bool tr_rec(const gen & g){ return is(g,at_sec) || is(g,at_csc) || is(g,at_cot); } // (as typed: giac evaluates them away)
 static NOINL void tr_find(const gen & g,vecteur & v){ // the trig functions of x in g
   if (g.type!=_SYMB) return;
-  if (tr_fn(g) && dep(arg(g))){ if (!equalposcomp(v,g)) v.push_back(g); return; }
+  if ((tr_fn(g) || tr_rec(g)) && dep(arg(g))){ if (!equalposcomp(v,g)) v.push_back(g); return; }
   const gen & a=arg(g);
   if (a.type!=_VECT){ tr_find(a,v); return; }
   EACH(it,*a._VECTptr) tr_find(*it,v);
@@ -6099,7 +6160,7 @@ struct turn_of {
     const gen m=exact(ev(ratn(D(arg(T),X))),CTX),Y(identificateur("t_"));
     if ((m.type==_INT_ || m.type==_FRAC) && !is_zero(m)){
       const gen h=evs(sub(L,T,Y),sub(R,T,Y));
-      const bool half=is(T,at_tan) || zr(evs(h,sub(h,Y,evn(Y)))); // (even in sin or cos: the same after pi)
+      const bool half=is(T,at_tan) || is(T,at_cot) || zr(evs(h,sub(h,Y,evn(Y)))); // (even in sin or cos: the same after pi)
       const gen q=abs(gen(half?1:2)/m,CTX);
       if (is_strictly_greater(q,2,CTX)) g=ratn(q*cst_pi);
     }
@@ -6130,6 +6191,13 @@ static NOINL bool tr_basic(const gen & T,const gen & k,vecteur & sols){
   const gen u=arg(T),m=D(u,X),c=ev(sub(u,X,zero)),pi=cst_pi;
   double d;
   if (!el_num(k,d) || dep(m) || is_zero(m) || !zr(u-m*X-c)) return false; // (u = m x + c)
+  if (tr_rec(T)){ // sec(x) = 2: cos(x) = 1/2
+    const bool z=fabs(d)<1e-12,ct=is(T,at_cot);
+    if (z && !ct){ S(R_TRANGE,T,k); return true; }
+    const gen B=SYM(z || is(T,at_sec)?at_cos:ct?at_tan:at_sin,u),q=z?zero:d<0?evn(ratn(inv(evn(k),CTX))):ratn(inv(k,CTX));
+    S(z?R_ALINE:R_TRECP,z?SYM2(at_equal,B,q):B,q); // (cot(x) = 0: cos(x) = 0)
+    return tr_basic(B,q,sols);
+  }
   if ((sn || cs) && (d>1+1e-12 || d<-1-1e-12)){ S(R_TRANGE,T,k); return true; }
   gen P=sn || cs?evm(2,pi):pi; // the period
   vecteur th,shown; // the angles of one period from 0 (tan: from 0 to pi)
@@ -6190,6 +6258,7 @@ static NOINL bool tr_one(const gen & T,const gen & L,const gen & R){
     const size_t m=mark();
     ok=eq_poly(Ls,Rs);
     if (!ok){ cut(m); ok=el_lin(Ls,Rs); } // (sqrt(3) tan(x) - 1 = 0)
+    if (!ok){ cut(m); ok=eq_rational(Ls,Rs); } // (1/cos(x) = 2)
     if (ok) ks=roots_of(Ls,Rs);
   }
   X=x0;
@@ -6240,6 +6309,7 @@ static NOINL gen tr_same(gen & L,gen & R,const vecteur & fs,int rl){
 }
 static NOINL bool eq_trig(const gen & L0,const gen & R0){
   if (!angle_radian(CTX)) return false;
+  { vecteur rs; tr_find(L0,rs); tr_find(R0,rs); if (rs.size()==1 && tr_rec(rs[0])){ const gen T=symbolic(rs[0]._SYMBptr->sommet,ev(arg(rs[0]))),l=sub(L0,rs[0],T),r=sub(R0,rs[0],T); const turn_of t(T,l,r); return tr_one(T,l,r); } } // (sec(x) = 2)
   gen L=ev(L0),R=ev(R0);
   vecteur fs;
   tr_find(L,fs); tr_find(R,fs);
@@ -6338,18 +6408,24 @@ static NOINL bool ineq_sign(const gen & L,const gen & R,int rl){
 static NOINL bool ineq_trig(const gen & L0,const gen & R0,int rl){
   gen L=L0,R=R0;
   vecteur fs,c,pz;
+  if (is(R,at_ln) && !dep(L)){ swapgen(L,R); rl=flip(rl); }
+  const gen A=is(L,at_ln) && !dep(R)?arg(L):zero,f0=ev(SYM2(at_plus,L,evn(R))); // (ln(A) < k)
+  if (!is_zero(A)){ L=A; R=ev(SYM(at_exp,R)); }
   tr_find(L,fs); tr_find(R,fs);
   if (fs.empty() || !angle_radian(CTX) || !only_x(L) || !only_x(R)) return false;
+  if (!is_zero(A) && fs.size()!=1) return false;
   const gen T=fs.size()==1?fs[0]:tr_same(L,R,fs,rl);
   if (is_undef(T)) return false;
-  const gen f=ev(SYM2(at_plus,L,evn(R))),m=D(arg(T),X);
+  const gen f=is_zero(A)?ev(SYM2(at_plus,L,evn(R))):f0,m=D(arg(T),X);
   if (dep(m) || is_zero(m)) return false;
   const turn_of tn(T,L,R);
   rel_=rl;
-  if (!is_zero(R)) S(R_QSTD,f);
+  if (!is_zero(A)){ rel_=0; S(R_GEXPF,symbolic(*relop(rl),makesequence(L,R))); rel_=3; S(R_GDOM,A,zero); }
+  else if (!is_zero(R)) S(R_QSTD,f);
   rel_=0;
   trsol_=&c;
-  const bool ok=tr_one(T,L,R);
+  bool ok=tr_one(T,L,R);
+  if (ok && !is_zero(A)){ trsol_=&pz; ok=tr_one(T,A,zero); } // (the log's ends: never kept)
   trsol_=0;
   if (!ok) return false;
   if (is(T,at_tan)){ // m x + c = pi/2 + n pi
@@ -6374,6 +6450,7 @@ static NOINL bool ineq_trig(const gen & L0,const gen & R0,int rl){
   c.push_back(*turn_);
   for (unsigned i=0;i<k;++i){
     const gen tp=ratn((c[i]+c[i+1])/2);
+    if (!is_zero(A) && num(sub(A,X,tp))<=0){ in.push_back(0); PL(i?R_NLINE:R_NTEST,"%4<%0<%3,%0=%1,%2<=0",X,tp,A,c[i+1],c[i]); continue; } // (no log there)
     double v=num(sub(f,X,tp));
     v=floor(v*1000+0.5)/1000;
     if (v==0) return false; // (too near to say)

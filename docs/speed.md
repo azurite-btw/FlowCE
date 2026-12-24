@@ -169,6 +169,17 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   Analyze no longer calls giac's `solve` for an equation that mixes x (or a root of it) with ln x, eˣ, arctan x...: in 1,660 of them it gave decimals, nothing or an error, never an exact zero. Its own search (`edgeroots`), which ran after it anyway, now tests 0 and 1 exactly and also searches outward from 0 when the domain has other edges.
   Analyze 5x−2ln(−2x−2)−5: 25 s, now 4 s; ln(x)²−√x+1: 37 s, now 18 s; x·arcsin x: 27 s, now 16 s; 17 others take the same time.
   Of 1,000 functions on the PC 36 reports differ from build 18: none lost a point; 9 rows gained one (0 for e^(−x²)+√x−1), √x·ln x−x+20 is now decreasing (it said nowhere), and the others write 1 instead of 1.0.
+- **Build 20:** five small fixes to steps and analyze.
+  `sin^2(x)>cos(x)` offers its steps like `sin(x)^2>cos(x)` (`plain_pows` in `src/focus_steps.cc`). `diff(x^2,x)+x` with a value in x no longer offers steps it cannot show (`two_meanings` there).
+  Equations in sec, csc or cot have steps, by the reciprocal of both sides (sec(x)=2: cos(x)=1/2); so has 1/cos(x)=2. tan(x)²=−1 stops at "no real solution".
+  Analyze writes the derivative of sin(2x+π/6) as 2cos(2x+π/6).
+  Checks: `check.py full` finds no difference from build 19; 1,364 step texts and 1,000 analyze reports on the PC are unchanged. 12.0 KB of flash free.
+- **Build 21:** the medium and hard items left.
+  - Analyze: sin(πx) has period 2 and is shown from 0 to 2. x is counted in units of the slope (`unit` in `src/analyze.cc`), as Degrees already did, so the zeros stay multiples of π. x+sin(πx/2) is shown from −4 to 4.
+  - Steps: ln(sin(x))<0 undoes the log, asks that its inside is positive, then goes on as sin(x)<1 (`ineq_trig`). A fraction in x and the root of a quadratic has steps by a substitution that removes the root (`euler`): 49 of the 56 problems that offered steps and had none, 1/(x√(x²−x)) in 4 steps. 1/(x√(x²+x)) takes 3.5 s on the calculator, 1/(√(x²+1)+1) 31 s (build 20: 67 s, then none). It is tried only where the other methods found nothing, so no text that existed changed. Its definite integrals with more than two different roots end in decimals: giac's `simplify` never returned.
+  - Answers: definite integrals across two very close poles of eˣ, ln, sin, cos or tan say "diverges" (`exact_pole` solves each factor below the bar). `a*x>1` answers by cases: a>0: x>1/a; a<0: x<1/a, and a=0 where that can hold.
+  - Graphs: an equation with x and y in one sin, cos or tan only (tan(xy)=1, sin(xy)=1/2) is drawn as the level lines of the inside (`periodic`, `levels`). Before, the picture was wrong: fragments, or closed loops that are not there. It takes longer: tan(xy)=1 9.7 s (7.3 s before), sin(xy)=1/2 9.5 s (5.4 s), sin(x+y)²=1/4 6.8 s (5.6 s), tan(x²+y²)=1 14.1 s (9.8 s).
+  - 1.3 KB of flash free (1,286 B) (12.0 KB in build 20).
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits

@@ -249,7 +249,7 @@ static bool same_trig(const char * f, int fn, const char * g, int gn, int sq) {
 // two that same_trig takes, in terms of their own, besides them numbers, pi and roots
 static bool trig_ineq(const char * s) {
   if (!giac::angle_radian(contextptr) || strpbrk(s, "[|!%")) return false;
-  const char * f[2] = {0, 0}, * end = 0; // the calls; where the last one ended
+  const char * f[2] = {0, 0}, * end = 0, * le = 0; // the calls; where the last one ended; the end of ln( around a whole side
   int fn[2], sq = 3, last = 0;
   for (const char * p = s; *p;) {
     if (!isalpha((unsigned char)*p)) { ++p; continue; }
@@ -270,9 +270,16 @@ static bool trig_ineq(const char * s) {
       }
       end = q; last = i;
     }
+    else if (!le && n == 2 && starts(p, "ln(") && !f[0]) { // (ln(sin(x)) < 0)
+      int d = 0;
+      le = q;
+      do d += *le == '(' ? 1 : *le == ')' ? -1 : 0; while (*le++ && d);
+      if (d || !strchr("<>", *le) || !*le) return false;
+    }
     else if (*q == '(' ? !(n == 5 && starts(p, "solve")) && !(n == 4 && starts(p, "sqrt")) : !(n == 2 && starts(p, "pi")) && !(p > s && p[-1] == ',')) return false; // (",x)": solve's letter)
     p = q;
   }
+  if (le) return f[0] && !f[1] && end < le;
   return f[0] && (!f[1] || same_trig(f[0], fn[0], f[1], fn[1], sq));
 }
 static int ineq_able(const char * s) {
@@ -326,10 +333,30 @@ static int steps_able(const char * s, const char * ans);
 // the editor's powers as the checks read them: x^(2) (the ^ and x^2 keys) is x^2 (every polynomial typed
 // had "^(": no steps for algebra); a copy (malloc) when s has one, else 0 (the copy on the stack made
 // steps_able's frame too large to reach its variables quickly: 2 KB more code)
+// and sin^2(x) is sin(x)^2
+static __attribute__((noinline)) const char * trig_pow(const char * p) { // sin^2(: where its ( is, else 0
+  if (!starts(p, "sin^") && !starts(p, "cos^") && !starts(p, "tan^")) return 0;
+  const char * d = p += 4;
+  while (*d >= '0' && *d <= '9') ++d;
+  return d > p && *d == '(' ? d : 0;
+}
 static __attribute__((noinline)) char * plain_pows(const char * s) {
-  char * t = strstr(s, "^(") ? (char *)malloc(strlen(s) + 1) : 0, * q = t;
+  bool any = strstr(s, "^(") != 0;
+  for (const char * p = s; *p && !any; ++p) any = trig_pow(p) != 0;
+  char * t = any ? (char *)malloc(strlen(s) + 1) : 0, * q = t;
   if (!t) return 0;
   for (const char * p = s; *p;) {
+    if (const char * a = trig_pow(p)) {
+      const char * e = a;
+      int d = 0;
+      do d += *e == '(' ? 1 : *e == ')' ? -1 : 0; while (*e++ && d);
+      if (d) { strcpy(q, p); return t; } // (a parenthesis missing)
+      memcpy(q, p, 3); q += 3;
+      memcpy(q, a, e - a); q += e - a;
+      memcpy(q, p + 3, a - p - 3); q += a - p - 3;
+      p = e;
+      continue;
+    }
     if (p[0] == '^' && p[1] == '(' && p[2] >= '0' && p[2] <= '9') {
       const char * d = p + 2;
       while (*d >= '0' && *d <= '9') ++d;
@@ -341,11 +368,22 @@ static __attribute__((noinline)) char * plain_pows(const char * s) {
   return t;
 }
 void deriv_notation(char * buf, int cap); // answer.cc: f^(95)(0) of a defined f
+// diff(x^2,x)+x with a value in x: x is free in diff and has its value outside, steps_of shows none
+// shortcut: a call alone is not looked at, integrate(x^2,x,0,x) is still offered then
+static __attribute__((noinline)) bool two_meanings(const char * s) {
+  if (contextptr->tabptr->empty() || !strchr(s, ',') || !strpbrk(s, "+-*/^")) return false;
+  const char * p = s;
+  while (isalpha((unsigned char)*p)) ++p;
+  int d = 0;
+  if (p > s && *p == '(') { do d += *p == '(' ? 1 : *p == ')' ? -1 : 0; while (*p++ && d); if (!d && !*p) return false; }
+  const giac::gen g(s, contextptr);
+  return steps_free(g, contextptr).both;
+}
 int focus_steps_able(const char * s, const char * ans) {
   char * d = strstr(s, ")(") || strstr(s, "+)") || strstr(s, "-)") ? (char *)malloc(2 * strlen(s) + 64) : 0; // (f^(n)(a): its derivative, before plain_pows reads n as a power; limit(f,x,0+))
   if (d) { strcpy(d, s); deriv_notation(d, 2 * strlen(s) + 64); s = d; }
   char * t = plain_pows(s);
-  const int r = steps_able(t ? t : s, ans);
+  const int r = steps_able(t ? t : s, ans) && !two_meanings(s);
   free(t);
   free(d);
   return r;

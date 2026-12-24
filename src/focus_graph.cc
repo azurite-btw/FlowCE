@@ -64,6 +64,7 @@ static float VX[NMAX];     // a vertical line's x, NAN for a curve
 static gen * IM_;          // F(x, y) of an equation drawn as such (x^3+y^3=6xy)
 static prog * IP_;
 static unsigned char IG_[NGRP];
+static struct { int o[4]; unsigned char n; } LV_[NGRP]; // n > 0: the equation is u = o[i]/65536 + k for every whole k, IM_ u itself (tan(xy) = 1: xy/pi = 1/4 + k)
 static int NI, NGR;        // how many such equations; how many typed
 static bool rel_;          // one is not of the kind y = f(x) (a circle, x = 3)
 static gen * EQ_;          // each typed one as F(x, y) = 0 (y-f(x) for a function): where two cross
@@ -1213,7 +1214,7 @@ static NOINL void lattice() {
   memset(W.skip, 0, sizeof(W.skip));
   for (int m = 0; m < NI; ++m) {
     const prog & p = IP_[m];
-    bool ok = p.ok;
+    bool ok = p.ok && !LV_[m].n;
     for (int j = 0; j < p.n; ++j) if (p.op[j] == O_F1 && (p.fn[j] <= F_TAN || p.fn[j] >= F_FLOOR)) ok = false;
     if (!ok) continue;
     int * l = W.L[0];
@@ -1268,6 +1269,36 @@ static NOINL bool pole_at(int m, float x, float y, float a, float b) {
   const float u = run_prog(IP_[m], IM_[m], x, y);
   return wider(u, under(u, 0) == under(a, 0) ? a : b); // (NaN: the widest)
 }
+// The lines u = o[i]/65536 + k (LV_[m]) across a cell of L 1/16 px at X, Y, u at its corners in v, clockwise from the
+// top left; in whole numbers, 1/65536, from the first corner's (by floats, 17 s for sin(xy) = 1/2).
+// shortcut: more than 6 lines of a kind in a cell (1 px apart, or a pole of u) are not drawn
+static NOINL void levels(int m, const float * v, int X, int Y, int L, int lo, int hi, const unsigned char * rp) {
+  int w[5], mn, mx;
+  mn = mx = w[0] = w[4] = (int)((v[0] - floorf(v[0])) * 65536);
+  for (int j = 1; j < 4; ++j) {
+    const float d = v[j] - v[0];
+    if (wider(d, 60)) return;
+    const int u = w[j] = w[0] + (int)(d * 65536);
+    if (u < mn) mn = u;
+    if (u > mx) mx = u;
+  }
+  if (mx - mn > 6 * 65536) return;
+  for (int i = 0; i < LV_[m].n; ++i)
+    for (int l = mn + ((LV_[m].o[i] - mn) & 0xFFFF); l <= mx; l += 65536) {
+      int px[4], py[4], n = 0;
+      for (int k = 0; k < 4; ++k) { // (the edges: top, right, bottom, left)
+        int a = w[k] - l, c = w[k + 1] - l;
+        if ((a < 0) == (c < 0)) continue;
+        a = abs(a); c = abs(c);
+        if (a + c > 0xFFFF) { a >>= 4; c >>= 4; }
+        int t = (unsigned)a * L / (unsigned)(a + c); // (L <= 224: 24 bits)
+        if (k & 2) t = L - t; // (from right to left, from the bottom up)
+        px[n] = X + (k & 1 ? 0 : t) + (k == 1 ? L : 0);
+        py[n++] = Y + (k & 1 ? t : 0) + (k == 2 ? L : 0);
+      }
+      for (int k = 0; k + 1 < n; k += 2) seg16(px[k], py[k], px[k + 1], py[k + 1], lo, hi, 26, rp);
+    }
+}
 // The equations F(x, y) = 0 not solved for y, in the band b..e: F at the corners of G x G pixel
 // cells, the curve across each cell between the edges where its sign changes (marching squares).
 // true: stopped for a key
@@ -1307,7 +1338,13 @@ static NOINL bool implicit(int b, int e, int G) { // (G >= 6)
         if (SB[i] == 2) corner(m, !kr, i, y);
         if (SB[i + 1] == 2) corner(m, !kr, i + 1, y);
         const signed char sg4[4] = {SA[i], SA[i + 1], SB[i + 1], SB[i]}; // the corners, clockwise from the top left
-        if (!sg4[0] || !sg4[1] || !sg4[2] || !sg4[3] || (sg4[0] == sg4[1] && sg4[1] == sg4[2] && sg4[2] == sg4[3])) continue;
+        if (!sg4[0] || !sg4[1] || !sg4[2] || !sg4[3]) continue;
+        if (LV_[m].n) {
+          const float v[4] = {A[i], A[i + 1], B[i + 1], B[i]};
+          levels(m, v, i * L + 8, r * 16, L, lo, hi, rp);
+          continue;
+        }
+        if (sg4[0] == sg4[1] && sg4[1] == sg4[2] && sg4[2] == sg4[3]) continue;
         const float v[4] = {A[i], A[i + 1], B[i + 1], B[i]};
         int px[4], py[4], n = 0, bad = 0;
         const int X = i * L + 8, Y = r * 16;
@@ -2416,11 +2453,38 @@ static NOINL bool waves(const gen & D) {
   }
   return true;
 }
+// D = 0 with x and y in one sin, cos or tan only: D becomes its inside u over the period, LV_[NI] the values u takes there (the branches
+// of tan(xy) = 1 lie closer together than the cells F's sign is looked at in)
+static NOINL void periodic(gen & D) {
+  static const unary_function_ptr * const fs[] = {at_sin, at_cos, at_tan};
+  gen T = 0;
+  int kind = 0;
+  for (int k = 0; k < 3; ++k) { const vecteur w = lop(D, fs[k]); if (!w.empty()) { if (!is_zero(T)) return; T = w[0]; kind = k; } }
+  if (is_zero(T)) return;
+  const gen z(identificateur(" z")), h = subst(D, T, z, false, contextptr);
+  if (depend(h, *X_->_IDNTptr) || depend(h, *Yv_->_IDNTptr)) return;
+  const gen r = _solve(makesequence(symbolic(at_equal, makesequence(h, 0)), z), contextptr);
+  if (r.type != _VECT || r._VECTptr->size() > 2) return;
+  const float pt = (kind == 2 ? 3.14159265f : 6.2831853f); // the period
+  int n = 0;
+  for (unsigned i = 0; i < r._VECTptr->size(); ++i) {
+    const float c = fl(r[i]);
+    if (!fin(c)) return;
+    if (kind < 2 && (c > 1 || c < -1)) continue;
+    const float a = kind == 2 ? atanf(c) : kind ? acosf(c) : asinf(c), b = kind ? -a : pt / 2 - a;
+    LV_[NI].o[n++] = (int)(a / pt * 65536);
+    if (kind < 2 && c > -1 && c < 1) LV_[NI].o[n++] = (int)(b / pt * 65536);
+  }
+  if (!n) return;
+  LV_[NI].n = (unsigned char)n;
+  D = T._SYMBptr->feuille * gen((double)(ang_ / pt));
+}
 // equation L = R (the g-th typed): y = f(x) as is; without y, its vertical lines (x = 3); a
 // polynomial of degree 1 or 2 in y, solved for it (a curve each: y = 3+sqrt(...), y = 3-sqrt(...));
 // else drawn as F(x, y) = 0 (marching squares). false: not drawn (no room, other letters)
 static NOINL bool add_eq(const gen & L, const gen & R, int g) {
-  const gen & y = *Yv_, D = eval(L - R, 1, contextptr);
+  const gen & y = *Yv_;
+  gen D = eval(L - R, 1, contextptr);
   EQ_[g] = D;
   if (L == y && !depend(R, *y._IDNTptr)) return add_curve(R, g, NAN);
   if (R == y && !depend(L, *y._IDNTptr)) return add_curve(L, g, NAN);
@@ -2443,6 +2507,8 @@ static NOINL bool add_eq(const gen & L, const gen & R, int g) {
     return NF + 2 <= NMAX && add_curve(normal((-b + r) / (2 * a), contextptr), g, NAN) && add_curve(normal((-b - r) / (2 * a), contextptr), g, NAN);
   }
   if (NI >= NGRP) return false;
+  LV_[NI].n = 0;
+  if (!xonly) periodic(D);
   IM_[NI] = D; IG_[NI] = (unsigned char)g;
   memset(&IP_[NI], 0, sizeof(prog));
   IP_[NI].ok = comp(IP_[NI], D, 0);
