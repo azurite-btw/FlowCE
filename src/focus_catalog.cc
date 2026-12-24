@@ -450,6 +450,12 @@ static __attribute__((noinline)) int rows_update() {
     s.sb = sb;
     for (int r = 0; r < ROWS; ++r) s.shown[r] = -2;
   }
+  // the selection moved to the row next to it: both rows in one band (two were lit for a frame)
+  const int on = s.sel - s.top, was = on > 0 && s.shown[on - 1] >= 0 && (s.shown[on - 1] & SEL) ? on - 1 : on;
+  if ((was < on || (on + 1 < ROWS && s.shown[on + 1] >= 0 && (s.shown[on + 1] & SEL))) && ui_band_open(48) >= 2 * RH && !key_waiting()) {
+    paint(LT + was * RH, LT + (was + 2) * RH);
+    for (int r = was; r < was + 2; ++r) s.shown[r] = (short)(s.idx[s.top + r] | (r == on ? SEL : 0));
+  }
   for (int pass = 0; pass < 2; ++pass)
     for (int r = 0; r < ROWS; ++r) {
       int i = s.top + r, v = i < s.ni ? s.idx[i] | (i == s.sel ? SEL : 0) : -1;
@@ -515,7 +521,7 @@ int focus_catalog(const char * query, char * out, int outsize) {
     if (k == KEY_CTRL_ALPHA) { lock_alpha(); continue; } // still letters (ALPHA before a letter by habit)
     if (k == KEY_CTRL_SHIFT) { reset_kbd(); plain = 1; continue; } // 2nd: the next key unshifted (digits)
     if (plain) { plain = 0; lock_alpha(); }
-    int ch = (k >= 'a' && k <= 'z') || (k >= '0' && k <= '9') ? k : k >= 'A' && k <= 'Z' ? k + 32 : k == KEY_CHAR_PMINUS ? '_' : 0;
+    int ch = (k >= 'a' && k <= 'z') || (k >= '0' && k <= '9') ? k : k >= 'A' && k <= 'Z' ? k + 32 : k == KEY_CHAR_PMINUS || k == '?' ? '_' : 0; // (the (-) key: ? with alpha locked)
     // F1-F5: the tabs (with alpha locked, the keys read as F11-F15)
     int t = k >= KEY_CTRL_F1 && k <= KEY_CTRL_F5 ? k - KEY_CTRL_F1 : k >= KEY_CTRL_F11 && k <= KEY_CTRL_F15 ? k - KEY_CTRL_F11 : -1;
     if (k == KEY_CTRL_EXIT || k == KEY_CTRL_AC || (k == KEY_CTRL_DEL && !s.ql)) break;

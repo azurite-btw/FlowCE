@@ -74,6 +74,8 @@ link 0
 python3 tools/dev/v15_biascheck.py obj/lto.s || { echo "[build] REFUSED (tools/dev/v15_biascheck.py)"; exit 1; }
 # and drops the carry clear before some subtractions (a stale borrow): refuse those too
 python3 tools/dev/v15_carrycheck.py obj/lto.s || { echo "[build] REFUSED (tools/dev/v15_carrycheck.py)"; exit 1; }
+# and tests flags it has just replaced (a call never made)
+python3 tools/dev/v15_flagcheck.py obj/lto.s || { echo "[build] REFUSED (tools/dev/v15_flagcheck.py)"; exit 1; }
 pack_all
 if [ "$last" -lt 1024 ]; then
   # INST stops on a last AppIns under 1 KB, whatever their number (DeltaCE: a 42-piece build with 86

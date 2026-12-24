@@ -2,7 +2,7 @@
 
 What the `speed` branch changes, what it gained, how it was checked, and what is still slow.
 
-All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 10 is the last one with a speed change; build 11 is the same app after the [pruning](pruning.md).
+All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 11 is build 10 after the [pruning](pruning.md), build 12 has the faster compile and steps, and build 13, the current one, the smoother drawing.
 
 ## Results
 
@@ -21,6 +21,13 @@ All times are from an emulated TI-84 Plus CE with parallel flash (hardware befor
 |---|---|---|
 | Steps pages of 156 problems (build 5 to 6) | 1,226 s | 932 s |
 | Steps of ∫√(1+sin⁴x·cos⁶x) from 0 to 2 (build 9 to 10) | over 240 s | 71 s |
+| The same (build 11 to 12) | 70 s | 9.8 s |
+| Steps of ∫√(tan x) | over 90 s, none shown | 11.5 s |
+| Steps of ∫tan x/√(9−cos²x) | 27.8 s | 13.2 s |
+| Steps of ∫cot⁵(2x) from π/8 to π/4 | 33.6 s | 25.3 s |
+| Answer of ∫√(tan x) | 23.3 s | 4.0 s |
+| Answer of ∫atan(x)/x | 7.8 s | 2.3 s |
+| Every calculation: 184 answers (build 11 to 12) | 500 s | 465 s |
 | Steps of ∫√(1+x⁴) from 0 to 1 | 22.5 s | 1.9 s |
 | Steps of the limit of (2n)^(1/n) − n^(1/n) | 32.9 s | 9.1 s |
 | Steps of 30 other slow problems (build 9 to 10) | 503 s | 432 s |
@@ -42,11 +49,37 @@ All times are from an emulated TI-84 Plus CE with parallel flash (hardware befor
 | Catalog search, 2nd letter (build 9 to 10) | 445 ms | 320 ms |
 | Catalog search, 1st letter | 335 ms | 280 ms |
 
+Smoother drawing (build 12 to 13), from the key press to the last pixel, with the 60 Hz frames in which something on the screen changed:
+
+| Action | Before | After |
+|---|---|---|
+| Another menu's key in an open menu | 320 ms, 12 frames, the console lit up in between | 256 ms, 6 frames, no flash |
+| Highlight in a menu | 144 ms, two lit for 3 frames | 80 ms, one frame |
+| Highlight in the catalog | old and new row a frame apart | together |
+| Enter on `1+1` | 240 ms, the screen moves twice | 208 ms, once |
+| Holding Up in a long history | 256 ms a step | about 180 ms a step |
+| Next step on the steps page, a short move | 190 ms | 80 ms |
+| The same, a move of most of a screen | 230–310 ms | 250–310 ms, but the top is there after about 50 ms |
+| Holding Down on the steps page | the page stood still until the key was released | it follows |
+
 ## What changed
 
 ### Hot code in RAM
 
 Code running from flash is slow, so the few routines a profile shows at the top run from RAM: function prologues, giac's `gen` copies, the allocator, the glyph and line drawing. They are marked `RAMFUNC` (`src/ramcode.h`). Each byte comes out of the heap, so the list stays short.
+
+Since build 12, division, remainder and two shifts run from RAM too (`src/ramcode.c`), in place of the calculator's boot code. Its division takes 24 steps for any size; ours takes 8 or 16 for small numbers. They were compared with the boot code on 6,000 inputs. 205 bytes of heap, 3 to 4% faster.
+
+### Compiler settings
+
+The flash freed by the pruning was tried on several settings (42 answers, 14 steps pages):
+
+| Setting | Flash | Time |
+|---|---|---|
+| Link inline threshold 0, not −10 (kept) | 19 KB | −4% |
+| `kgen.cc` at `-O2` | 46 KB | −4.5% |
+| Six busy giac files at `-Os` | 73 KB, does not fit | about −4% |
+| giac's small allocator from RAM | 0, but 800 B of heap | −0.2 to −2% |
 
 ### Giac (`src/giac`)
 
@@ -64,6 +97,7 @@ Code running from flash is slow, so the few routines a profile shows at the top 
 - Steps reject a hopeless substitution with two numeric checks, and remember integrals that failed.
 - A definite integral with no antiderivative goes straight to its decimal value, and the steps say so. The old title, "No elementary antiderivative", was false for some, such as √(1+cos x).
 - The steps reuse what the answer found out: integrals that failed, the last signs, the last 8 limits.
+- ∫√(tan u) and ∫1/√(tan u), u linear, have a direct answer and direct steps. ∫atan(x)/x and similar are proved to have no formula by a residue, before any search.
 - Before factoring a radicand to take a square out of the root, a cheap test for a repeated factor.
 - Analyze reuses the zeros already found, and solves simple factors and many limits directly.
 
@@ -80,6 +114,11 @@ Code running from flash is slow, so the few routines a profile shows at the top 
 - Each formula is read once, not once per font size tried.
 - **History:** only the entries that can be seen are measured. The others keep their last height or a guess, and are measured while idle. When a guess above the screen is corrected, the scroll position moves with it, so nothing on screen shifts.
 - **Catalog search:** the packed descriptions are searched as they are, without unpacking them.
+- **Menus:** another menu's key draws its card over the open one, the console staying dimmed. Rows where the old card would show beside the new one are composed from the console first.
+- **Highlights:** the row left and the row reached are drawn in one strip when it holds both.
+- **History moves:** the pixels move once, when the new entry is ready to be shown. Each row is drawn once.
+- **Enter:** the line moves into the history together with its answer. If the calculation takes more than 0.1 s, it moves then. Factorials and powers of 2 digits and up move at once, because giac may work on them without calling back.
+- **Steps page:** a move shifts the pixels already drawn and recolors the highlight (`ui_rebase`, its loop is 80 bytes of RAM). Only the rows uncovered are drawn, and a key pressed meanwhile keeps what is done.
 - **Start:** the session loads while the start screen is held. The animation itself is unchanged, by choice.
 
 ## Bugs fixed on the way
@@ -96,6 +135,9 @@ Code running from flash is slow, so the few routines a profile shows at the top 
 - **Steps, build 10:** 69 of 1,339 problems differ from build 9: a new title or a new page for 54, three that crashed the PC build now work, another order of terms or a shorter identity for the rest. No steps were lost, and none of 1,448 answers changed.
 - **Analyze:** about a third of 1,640 reports changed, nearly all from the second derivative fix. Not every change was read.
 - **Screens:** 288 interface screens match from build to build. Curves on 135 graph screens differ by at most 62 edge pixels, by one shade.
+- **Build 13:** 1,448 answers on the PC and 184 on the emulator are unchanged, and so are 120 steps pages and the analyze sessions. Random keys in the menus, the history and the catalog end on the same screens as build 11, apart from key slips of the emulator that both builds show. One pixel of one steps page differs by a shade.
+- **Correction:** builds 10 to 13 did change some answers. From build 10 on, definite integrals of absolute values and of √(square) across a sign change were wrong: ∫₋₁² |x²−1| dx gave 0 instead of 8/3. A cache compared the assumptions on x by their intervals, and those counted as equal. Build 12 also broke functions of a variable named `i`. The comparisons above had no such input; [known.txt](../tools/hostgiac/known.txt) has now. Both are fixed in build 14.
+- **Build 14** (fixes of the [audit](audit.md), not speed): 15 of 1,448 answers on the PC differ from build 13, each a correction, a clearer message or an equal form. All 151 known answers are right.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -104,20 +146,19 @@ Code running from flash is slow, so the few routines a profile shows at the top 
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
 - Some integrals were already wrong before this work and still are, such as `1/(1+sqrt(sin(x)))`.
-- About 50 KB of flash is free in the variant tested, since the [pruning](pruning.md) (3 KB before).
-- The new integral rules were not checked in degree mode.
+- About 3 KB of flash is free in the variant tested: the fixes of build 14 took the rest.
+- In degree mode the graph and analyze work in radians, and say so.
+- Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow
 
 | What | Time |
 |---|---|
-| Steps of ∫√(1+sin⁴x·cos⁶x) from 0 to 2 | 71 s |
-| Steps of ∫cot⁵(2x) from π/8 to π/4 | 34 s |
-| Steps of ∫tan x/√(9−cos²x) | 26 s |
-| ∫√(tan x) | 24 s |
+| Steps of ∫cot⁵(2x) from π/8 to π/4 | 25 s |
+| Steps of ∫√(tan x) from 0 to 1 | 22 s |
+| ∫tan x/√(9−cos²x), then its steps | 14 s, 13 s |
 | Analyze eˣ−x | 11 s |
 | Graph of sin(xy)=1/2 | 11 s |
-| ∫atan(x)/x | 7.9 s |
 | Opening a polar graph | 3.9 s |
 | Start, mostly the animation | 2.8 s |
 | Catalog search, per letter | about 0.3 s |

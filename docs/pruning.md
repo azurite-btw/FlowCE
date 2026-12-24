@@ -7,7 +7,7 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 | Tracked files, without giac | 737 | 618 |
 | Lines in `src/`, without giac | 48,315 | 40,968 |
 | Unused files in giac | 38 (28,600 lines) | 0 |
-| Free flash (packs left out) | 2.9 KB | 50.9 KB |
+| Free flash (packs left out), before build 12 used some | 2.9 KB | 50.9 KB |
 
 ## Removed
 

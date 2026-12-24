@@ -26,6 +26,7 @@ void focus_init();                      // palette; call once the LCD is in 8 bp
 void focus_disp(int redraw_mode);       // Console_Disp: bit 0 = everything, else the edit line
 void focus_bar(int keyflag);            // the F-key bar (keyflag: 1 = 2nd, 4/8 = alpha)
 void focus_evaluated();                 // after an evaluation: the result is shown large
+void focus_disp_later();                // the same as focus_disp(1), at once only if the calculation lasts
 void focus_busy(int on);                // a calculation starts (1; >1: dots at that row at once) / ends (0)
 bool focus_busy_tick();                 // giac's control_c_hook while calculating: "Calculating"
 int focus_clear_hero();                 // CLEAR on an empty edit line: 1 if it hid the result
@@ -33,6 +34,7 @@ int focus_act();                        // (DeltaCE) the action row's action sel
 int focus_act_select(int k);            // selects action k of the row (-1: none); 0 if no row is shown
 const mi_metrics & focus_metrics();     // metrics of the edit line as drawn (caret moves)
 int focus_result_line();                // the output line F4 cycles (selected, or shown large); -1
+void focus_stage_band(int y0, int y1);  // stage rows [y0, y1) into the band being drawn
 void focus_repaint(int y0, int y1);     // repaints stage rows [y0, y1) from the model
 void focus_repaint_over(int y0, int y1, void (*over)(int, int)); // the same, over(b, e) drawing a card over each band [b, e) before it shows
 int focus_hist_line(int dir);           // history by calculations: the line for up/down/left/right
@@ -63,6 +65,9 @@ void focus_bar_redraw();                // repaints the F-key bar
 void focus_bar_reset();                 // repaints the F-key bar, plain layer
 void focus_invalidate();                // the next focus_disp repaints everything (after a full-screen view)
 int focus_hist_warm();                  // idle: one more history entry measured ahead (0: none left)
+void focus_layouts_free();              // memory is short
+extern const char * focus_msg_next;     // a message for the console's next key wait (it starts with a clean status bar)
+void focus_status_keep(const char * msg); // a message now and there, until a key (0: none)
 void focus_hist_load();                 // the restored history's entries, before the first paint
 void focus_splash_exit();               // the start screen's way out (then the console fades in)
 void focus_fade_in();                   // focus_disp: the console faded in after focus_splash_exit

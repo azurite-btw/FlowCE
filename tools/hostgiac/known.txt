@@ -1,0 +1,152 @@
+# input<TAB>right answer, as hostgiac -p prints it. Unlike the other corpora, compared with these answers and not with an older build.
+integrate(sqrt((x-1)^2),x,0,3)	5/2
+integrate(abs(x^3-x),x,-1,2)	11/4
+integrate(abs(x^2-1),x,-1,2)	8/3
+integrate(abs(x^2-x),x,-1,2)	11/6
+integrate(sqrt(sin(x)^2),x,0,2*pi)	4
+integrate(abs(x),x,0,1)	1/2
+integrate(abs(x),x,-1,0)	1/2
+integrate(abs(x^3),x,-1,1)	1/2
+integrate(exp(x)/(x^4+1),x)	integrate(exp(x)/(x^4+1),x)
+ifactor(30)	2*3*5
+ifactor(1001)	7*11*13
+ifactor(1234567890)	2*3^2*5*3607*3803
+ifactor(-360)	-2^3*3^2*5
+angle_radian:=0	0
+diff(asin(x),x)	180/(sqrt(1-x^2)*pi)
+angle_radian:=1	1
+solve(ln(x^2-3)=2,x)	x=-sqrt(exp(2)+3), x=sqrt(exp(2)+3)
+solve(ln(x)+ln(4-x)=1,x)	x=-sqrt(-e+4)+2, x=sqrt(-e+4)+2
+solve(3^(x^2-2)=4,x)	x=-sqrt(2*ln(3)^2+ln(3)*ln(4))/ln(3), x=sqrt(2*ln(3)^2+ln(3)*ln(4))/ln(3)
+solve(2^(x^2+x)=5,x)	x=(-sqrt(ln(2)^2+4*ln(2)*ln(5))-ln(2))/(2*ln(2)), x=(sqrt(ln(2)^2+4*ln(2)*ln(5))-ln(2))/(2*ln(2))
+solve(e^(x^2-x)=3,x)	x=(-sqrt(4*ln(3)+1)+1)/2, x=(sqrt(4*ln(3)+1)+1)/2
+solve(log(x)+log(x+3)=1/2,x)	x=(sqrt(4*sqrt(10)+9)-3)/2
+solve(2^(x^2)=3^x,x)	x=0, x=ln(3)/ln(2)
+solve(x^2+x=e,x)	x=(-sqrt(4*e+1)-1)/2, x=(sqrt(4*e+1)-1)/2
+diff(-sin(x),x)	-cos(x)
+diff(cos(x),x,2)	-cos(x)
+diff(1/x,x,2)	2/x^3
+diff(x^3,x,4)	0
+integrate(-x*e^x,x)	-exp(x)*(x-1)
+integrate(sqrt((3x-1))/sqrt(2x+3),x,2,3)	(12*sqrt(3)-sqrt(2)*sqrt(21)*sqrt(5)-11*ln(3*sqrt(3)+4)+11*ln(sqrt(2)*sqrt(5)+sqrt(21)))/(2*sqrt(2)*sqrt(3))
+integrate(sqrt(x^2+3x+6),x,0,pi)	(2*pi+3)*sqrt(pi^2+3*pi+6)/4-3*sqrt(6)/4-15*ln((2*sqrt(6)+3)/2)/8+15*ln(pi+sqrt(pi^2+3*pi+6)+3/2)/8
+integrate(x/(x^2+2x+2),x,2,3)	(2*atan(3)-2*atan(4)-ln(10)+ln(17))/2
+integrate(1/x^2,x,-1,1)	diverges (the integrand is unbounded on the interval)
+integrate(1/x^3,x,-1,2)	diverges (the integrand is unbounded on the interval)
+integrate(1/(x-1),x,0,3)	diverges (the integrand is unbounded on the interval)
+integrate(tan(x),x,0,pi)	diverges (the integrand is unbounded on the interval)
+integrate(sec(x)^2,x,0,pi)	diverges (the integrand is unbounded on the interval)
+integrate(sin(x),x,0,inf)	diverges (the improper integral does not converge)
+limit(sin(x)/x,x=0)	1
+limit(exp(-1/x),x=0,1)	0
+solve(diff(x^3-3x,x)=0,x)	x=-1, x=1
+solve(diff(x*e^x,x)=0,x)	x=-1
+diff(sqrt(x^2),x)	abs(x)/x
+integrate(sqrt(x^2),x,-1,2)	5/2
+integrate(1/x^2,x,-1,inf)	diverges (the improper integral does not converge)
+integrate(1/x^2,x,-inf,inf)	diverges (the improper integral does not converge)
+integrate(1/(x-2)^2,x,-inf,3)	diverges (the improper integral does not converge)
+integrate(1/x,x,-1,1)	diverges (the integrand is unbounded on the interval)
+integrate(x,x,-inf,inf)	diverges (the improper integral does not converge)
+integrate(cos(x),x,-inf,inf)	diverges (the improper integral does not converge)
+limit(sqrt(x^4+x^2)/x,x,0)	does not exist: -1 from the left, 1 from the right
+limit(sqrt(x^2-4x+4)/(x-2),x,2)	does not exist: -1 from the left, 1 from the right
+limit(x^(1/3),x,-8)	-2
+limit(1/x^(2/3),x,0)	+infinity
+limit((x^3+x^2)^(1/3)-x,x,-inf)	1/3
+limit((1/x)^x,x,0)	1
+limit(e^(1/x),x,0)	does not exist: 0 from the left, +infinity from the right
+sin(x)<2	all x in the domain
+cos(x)>-2	all x in the domain
+x^2<0.25	-0.5<x<0.5
+x^(1/3)=-2	x=-8
+x^(2/3)=4	x=-8, x=8
+(x-1)^(1/3)=-1	x=0
+x^(1/3)<1	x<1
+x^(1/3)+x^(2/3)=2	x=-8, x=1
+cot(x)=1	x=pi/4, x=5*pi/4
+sec(x)=2	x=pi/3, x=5*pi/3
+csc(x)=-2	x=7*pi/6, x=11*pi/6
+sec(x)=-1	x=pi
+cot(x)=0	x=pi/2, x=3*pi/2
+sec(x)^2=4	x=pi/3, x=2*pi/3, x=4*pi/3, x=5*pi/3
+sin(x)*cos(x)=1/4	x=pi/12, x=5*pi/12, x=13*pi/12, x=17*pi/12
+sin(x)cos(x)=1/2	x=pi/4, x=5*pi/4
+sin(x)=x/2	x=-1.89549, x=0, x=1.89549
+solve([x+y=1,2x+2y=2],[x,y])	x=-y+1
+solve([x+y=1],[x,y])	x=-y+1
+solve([x+1,],[x,y])	x=-1
+sin(1+	syntax error
+2+*3	syntax error
+)2	syntax error
+(1/8)^(-2/3)	4
+2^x*2^x	2^(2*x)
+5-+3	2
+trigcos(sin(x)^4)	cos(x)^4-2*cos(x)^2+1
+trigsin(cos(x)^4)	sin(x)^4-2*sin(x)^2+1
+trigtan(sin(x)^2)	tan(x)^2/(tan(x)^2+1)
+trigtan(sin(2x))	cos(2*x)*tan(2*x)
+sin(x)^2=>cos	1-cos(x)^2
+cos(x)^2=>sin	1-sin(x)^2
+7 mod 3	1 % 3
+integrate((sqrt(-4*x^2-6*x+3)-1)/x^2,x)	-2*asin((4*x+3)/sqrt(21))+sqrt(3)*ln(abs(-6*x+2*sqrt(3)*sqrt(-4*x^2-6*x+3)+6)/abs(x))-sqrt(-4*x^2-6*x+3)/x+1/x
+integrate((5*x+5)*sqrt(-4*x^2+x/2-1)/(x-1)^3,x)	integrate(5*(x+1)*sqrt(-4*x^2+x/2-1)/(x-1)^3,x)
+integrate((sqrt(-4*x^2-6*x+3)-1)/x^2,x,1/8,1/4)	-sqrt(3)*ln(16*sqrt(3)*sqrt(35/16)+42)+sqrt(3)*ln(8*sqrt(3)*sqrt(5/4)+18)+8*sqrt(35/16)-4*sqrt(5/4)-2*asin(4/sqrt(21))+2*asin(7/(2*sqrt(21)))-4
+integrate((sqrt(-9x^2+3x-3)+1)/(x+1),x)	sqrt(-3*x^2+x-1)*sqrt(3)+integrate((7*x*sqrt(3)-3*sqrt(3))/(x+1)/(2*sqrt(-3*x^2+x-1)),x)+ln(abs(x+1))
+integrate((sqrt(-3x^2+3x-4)+3)/(x+1),x)	sqrt(-3*x^2+3*x-4)+integrate((9*x-11)/(x+1)/(2*sqrt(-3*x^2+3*x-4)),x)+3*ln(abs(x+1))
+integrate((sqrt(-3x^2-2x-4)+1)/(x+1),x)	sqrt(-3*x^2-2*x-4)+integrate((2-5/(x+1))/sqrt(-3*x^2-2*x-4),x)+ln(abs(x+1))
+integrate((sqrt(x^2+3x+3)-1)/x^2,x)	-sqrt(x^2+3*x+3)/x-3*ln((3*x+2*sqrt(3)*sqrt(x^2+3*x+3)+6)/abs(x))/(2*sqrt(3))+ln(x+sqrt(x^2+3*x+3)+3/2)+1/x
+integrate((sqrt(x^2+3x+3)-1)/x^2,x,1,2)	sqrt(7)-sqrt(13)/2-3*ln(sqrt(3)*sqrt(13)+6)/(2*sqrt(3))+3*ln(2*sqrt(3)*sqrt(7)+9)/(2*sqrt(3))-ln((2*sqrt(7)+5)/2)+ln((2*sqrt(13)+7)/2)-1/2
+integrate((sqrt(x^2+2x+3)-1)/x^2,x)	-sqrt(x^2+2*x+3)/x-ln(2*(x+sqrt(3)*sqrt(x^2+2*x+3)+3)/abs(x))/sqrt(3)+ln(x+sqrt(x^2+2*x+3)+1)+1/x
+integrate((sqrt(x^2+4x+5)-1)/x^2,x)	-sqrt(x^2+4*x+5)/x-2*ln(2*(2*x+sqrt(5)*sqrt(x^2+4*x+5)+5)/abs(x))/sqrt(5)+ln(x+sqrt(x^2+4*x+5)+2)+1/x
+integrate((sqrt(x^2-2x+3)-1)/x^2,x)	-sqrt(x^2-2*x+3)/x+ln(2*(-x+sqrt(3)*sqrt(x^2-2*x+3)+3)/abs(x))/sqrt(3)+ln(x+sqrt(x^2-2*x+3)-1)+1/x
+integrate((sqrt(4x^2+x+3)-1)/x^2,x)	-sqrt(4*x^2+x+3)/x-ln((x+2*sqrt(3)*sqrt(4*x^2+x+3)+6)/abs(x))/(2*sqrt(3))+2*ln(2*x+sqrt(4*x^2+x+3)+1/4)+1/x
+integrate(sqrt(x^2+3x+3)/x^2-1/x^2,x)	-sqrt(x^2+3*x+3)/x-3*ln((3*x+2*sqrt(3)*sqrt(x^2+3*x+3)+6)/abs(x))/(2*sqrt(3))+ln(x+sqrt(x^2+3*x+3)+3/2)+1/x
+limit((sqrt(x)-sqrt(x^2+x))/(atan(x)+1),x,inf)	-infinity
+limit((sqrt(x)-x)/(atan(x)+1),x,inf)	-infinity
+limit((sqrt(x)-sqrt(x^2+x))/(1/x+1),x,inf)	-infinity
+limit((sqrt(x)-sqrt(x^2+x))/atan(x),x,inf)	-infinity
+limit((sqrt(x+1)-sqrt(x))*sqrt(x)*atan(x),x,inf)	pi/4
+integrate(x*sec(2x),x,-2,2)	integrate(x*sec(2*x),x,-2,2)
+integrate(x/cos(x),x,-2,2)	integrate(x/cos(x),x,-2,2)
+integrate(x/cos(x)^2,x,-pi,pi)	integrate(x/cos(x)^2,x,-pi/2,pi/2)+integrate(x/cos(x)^2,x,-pi,-pi/2)+integrate(x/cos(x)^2,x,pi/2,pi)
+max(3,+5)	5
+limit(((x^3+1)^(1/3)-atan(x))/(x*sin(1/x)+1),x,+inf)	+infinity
+limit(((x^3+1)^(1/3)-atan(x)),x,+inf)	+infinity
+integrate(1/(sqrt(x)*(x^4+1)),x,0,inf)	integrate(1/(sqrt(x)*(x^4+1)),x,0,+infinity)
+integrate(sqrt(x)/(x^4+4),x,0,inf)	integrate(sqrt(x)/(x^4+4),x,0,+infinity)
+integrate(1/(x^8+1),x,0,inf)	integrate(1/(x^8+1),x,0,+infinity)
+integrate(x^2/(x^8+1),x,0,inf)	integrate(x^2/(x^8+1),x,0,+infinity)
+integrate(1/(x^5+1),x,0,inf)	integrate(1/(x^5+1),x,0,+infinity)
+factor(720720*x^4+x+720720)	720720*x^4+x+720720
+factor(5040*x^4+x+5040)	5040*x^4+x+5040
+integrate(1/x^2,x,-inf,1)	diverges (the improper integral does not converge)
+integrate(1/(x-2)^4,x,-inf,3)	diverges (the improper integral does not converge)
+integrate(1/(x-2)^3,x,-inf,3)	diverges (the improper integral does not converge)
+integrate(1/x,x,-1,inf)	diverges (the improper integral does not converge)
+integrate(1/(x^2-1),x,0,inf)	diverges (the improper integral does not converge)
+integrate(1/(x^2-1),x,-inf,inf)	diverges (the improper integral does not converge)
+integrate(1/(x^2-1)^2,x,0,inf)	diverges (the improper integral does not converge)
+integrate(1/(x-2)^2,x,inf,1)	diverges (the improper integral does not converge)
+integrate(1/(x^2-2),x,0,inf)	diverges (the improper integral does not converge)
+integrate(1/(x^5-x-1),x,0,inf)	diverges (the improper integral does not converge)
+integrate(1/((x-1)*sqrt(x)),x,0,inf)	diverges (the improper integral does not converge)
+integrate(exp(-x)/x,x,-1,inf)	diverges (the improper integral does not converge)
+integrate(exp(-x)/(x-1)^2,x,0,inf)	diverges (the improper integral does not converge)
+angle_radian:=0	0
+integrate(asin(x),x)	(pi*x*asin(x)+180*sqrt(1-x^2))/pi
+integrate(acos(x),x)	(pi*x*acos(x)-180*sqrt(1-x^2))/pi
+integrate(atan(x),x)	(pi*x*atan(x)-90*ln(x^2+1))/pi
+integrate(x*atan(x),x)	(pi*x^2*atan(x)-180*x+pi*atan(x))/(2*pi)
+integrate(1/(x^2+1),x)	pi*atan(x)/180
+integrate(1/sqrt(4-x^2),x)	pi*asin(x/2)/180
+integrate(sqrt(4-x^2),x)	(pi*asin(x/2)+45*x*sqrt(4-x^2))/90
+integrate(atan(x),x,0,1)	45*(pi-2*ln(2))/pi
+integrate(1/(x^2+1),x,0,1)	pi/4
+integrate(sqrt(4-x^2),x,0,2)	pi
+integrate(x*sin(x),x,0,90)	32400/pi^2
+integrate(1/cos(x)^2,x,0,45)	180/pi
+integrate(atan(x)/x,x,1,2)	37.8181
+angle_radian:=1	1
+integrate(1/(x^4+1),x,0,inf)	pi*sqrt(2)/4
+integrate(1/(x^4+exp(x)),x)	integrate(1/(x^4+exp(x)),x)

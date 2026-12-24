@@ -273,8 +273,10 @@ Gruvbox, Rosé Pine, Dracula).
 ## Install
 
 The original FlowCE installs from [its web page](https://tommyb3ll.github.io/FlowCE/#install).
-This fork has no release: build it (below), then send `INST` to RAM and the `AppIns` files to the
-archive, and run INST as in the steps here. OS 5.8.5 needs arTIfiCE v3:
+This fork has no release: build it (below), which gives loose files, not a bundle. Send
+`app_tools/INST.8xp` to RAM and every `AppIns*.8xv` of the build to the archive, then run INST as in
+the steps here. arTIfiCE, which starts INST, is not among them: install it first
+([its page](https://yvantt.github.io/arTIfiCE/)). OS 5.8.5 needs arTIfiCE v3:
 [instructions](docs/install/os-5.8.5.md).
 
 You need a **TI-84 Plus CE** (or TI-83 Premium CE). FlowCE fills most of the
@@ -289,8 +291,9 @@ rules (some tests, like the ACT, don't allow one).
 
 1. **Clear the memory:** `2nd` `+` (MEM) → `7:Reset...` → right arrow twice to **ALL** →
    `1:All Memory...` → `2:Reset`.
-2. **Send the bundle:** the original's [`FlowCE.b84`](https://tommyb3ll.github.io/FlowCE/files/FlowCE.b84),
-   or your own build: drag it onto the calculator in TI Connect CE and send it.
+2. **Send the files:** the original's bundle, [`FlowCE.b84`](https://tommyb3ll.github.io/FlowCE/files/FlowCE.b84)
+   (arTIfiCE is in it), or arTIfiCE and your own build's files (above): drag them onto the
+   calculator in TI Connect CE and send them.
 3. **Run the installer:** `prgm` → `enter` → `enter` opens the arTIfiCE shell; `enter` starts
    INST and `enter` again installs. It counts down to 0; don't touch the calculator.
 4. At *"Success! Will now reset"*, press `enter` (a few times if the screen looks odd).

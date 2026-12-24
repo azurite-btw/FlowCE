@@ -84,6 +84,8 @@ void ui_rframe(int bank, int x, int y, int w, int h, int r, int c, int bg);
 void ui_fillet(int bank, int x, int y, int r, int q, int c, int bg);
 // anti-aliased thick segment / polyline; coordinates and thickness in 1/16 pixel
 unsigned char * ui_map(unsigned char * p, const unsigned char * e, const unsigned char * to); // [p, e): each c becomes to[c]; stops at the first c with to[c] 0
+// the scene's pixels in [x0, x1) x [y0, y1) on background from: as if drawn on background to
+void ui_rebase(int x0, int y0, int x1, int y1, int from, int to);
 void ui_stroke(unsigned char * d, unsigned char steep, int v, int hw, int p0, int p1, const unsigned char * ramp); // one line of it
 void ui_seg16(int ax, int ay, int bx, int by, int th, const unsigned char * ramp);
 void ui_poly16(const int * xy, int n, int th, const unsigned char * ramp);

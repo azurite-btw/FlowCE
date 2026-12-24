@@ -58,13 +58,26 @@ static NOINL bool real(const gen & g,double & d){
   if (z.type==_INT_){ d=z.val; return true; }
   if (z.type!=_DOUBLE_) return false;
   d=z._DOUBLE_val;
-  return d-d==0;
+  if (sizeof(d)>4) return d-d==0; // (the PC build)
+  unsigned long b=0; // the calculator's 32 bits: this file is compiled without tests for "not a number" (makefile)
+  memcpy(&b,&d,4);
+  return (b&0x7f800000ul)!=0x7f800000ul;
 }
 static NOINL bool realat(const gen & g,double t,double & d){ return real(subst(g,X,gen(t),false,CTX),d); }
 // g depends on x
 static NOINL bool dep(const gen & g){ return depend(g,*X._IDNTptr); }
-// g at the point v is a real number
-static NOINL bool defat(const gen & g,const gen & v){ double d; return real(at(g,v),d); }
+// g at the point v is a real number (not 1/ln(0) or exp(-1/0), 0 for giac: no logarithm's argument
+// or denominator is 0; nor at a pole of tan found in decimals: huge, not infinite)
+static NOINL bool defat(const gen & g,const gen & v){
+  static const unary_function_ptr * const fs[]={at_ln,at_log10,at_inv,at_tan};
+  double d;
+  if (!real(at(g,v),d)) return false;
+  for (int i=0;i<4;++i){
+    const vecteur w=lop(g,fs[i]);
+    EACH(it,w) if (dep(*it) && (i<3?is_zero(at(it->_SYMBptr->feuille,v)):real(at(*it,v),d) && mag(d)>1e5)) return false;
+  }
+  return true;
+}
 // the limit of g at p (dir: -1 left, 1 right, 0 both)
 static NOINL gen lim(const gen & g,const gen & p,int dir){ return limit(g,*X._IDNTptr,p,dir,CTX); }
 static bool near(double a,double b){ return mag(a-b)<=100*TOL*(1+mag(a)); }
@@ -97,6 +110,24 @@ static NOINL bool mixed(const gen & u){
   }
   return bare && trig;
 }
+// the most that the argument of a sin, cos or tan of f not linear in x changes between two of
+// numroots' points on [-w,w]: 0 if they all are linear
+static NOINL double bent(const gen & f,double w){
+  const vecteur k=mergevecteur(mergevecteur(lop(f,at_sin),lop(f,at_cos)),lop(f,at_tan));
+  double y,z=0,m=0;
+  EACH(it,k){
+    const gen & a=it->_SYMBptr->feuille;
+    if (!dep(a) || !dep(derive(a,X,CTX))) continue;
+    if (m==0) m=TOL;
+    bool was=false;
+    for (int i=0;i<=96 && !stop();++i){
+      const bool ok=realat(a,i*w/48-w,y);
+      if (ok && was && mag(y-z)>m) m=mag(y-z);
+      was=ok; z=y;
+    }
+  }
+  return m;
+}
 static NOINL gen nice(const gen & g,bool dec=true);
 // the number of different sin, cos, tan of x in u (2 in cos(x) - sin(x): giac solves it in 14 s
 // on the calculator, through tan(x/2))
@@ -124,7 +155,7 @@ static NOINL void numroots(const gen & u,pts & v){
   char ok[N+1];
   for (int i=0;i<=N && !stop();++i){
     ok[i]=realat(u,lo_+(hi_-lo_)*i/N,y[i]);
-    if (ok[i] && mag(y[i])>sc) sc=mag(y[i]);
+    if (ok[i] && mag(y[i])>sc && mag(y[i])<1e4) sc=mag(y[i]); // (not at a pole of tan)
   }
   if (stop()) return;
   const double tiny=1e-4*sc;
@@ -134,7 +165,9 @@ static NOINL void numroots(const gen & u,pts & v){
   for (int i=0;i<=N;++i){
     const double xi=lo_+(hi_-lo_)*i/N;
     if (!ok[i]) continue;
-    if (mag(y[i])<=tiny){ found(u,xi,v); continue; } // (on a test point: pi/4 is one)
+    if (mag(y[i])<=tiny){
+      if ((i && ok[i-1] && mag(y[i-1])<mag(y[i])) || (i<N && ok[i+1] && mag(y[i+1])<mag(y[i]))) continue; // (beside a flat zero: tan(x)-x)
+      found(u,xi,v); continue; } // (on a test point: pi/4 is one)
     if (i && ok[i-1] && (y[i-1]<0)!=(y[i]<0) && mag(y[i-1])>tiny){ // a sign change: bisected
       double l=xi-(hi_-lo_)/N,h=xi,yl=y[i-1];
       for (int k=0;k<24;++k){
@@ -232,9 +265,15 @@ static NOINL void solve0(const gen & u,pts & v);
 static NOINL void fzeros(const gen & g0,pts & v){
   gen g=g0.is_symb_of_sommet(at_pow)?g0._SYMBptr->feuille[0]:g0;
   unneg(g);
+  if (g.is_symb_of_sommet(at_abs)) g=gen(g._SYMBptr->feuille);
   if (stop() || !dep(g) || g.is_symb_of_sommet(at_exp) || known(g,v)) return; // (exp: never 0)
   pts z;
   if (!simple0(g,z)){ if (win_ && (mixed(g) || kinds(g)>1)) numroots(g,z); else solve0(g,z); }
+  if (win_ && bent(g,hi_)>0){ // (sin(x^2): solve0 leaves out the solutions that are not evenly spaced)
+    pts w;
+    numroots(g,w);
+    if (w.size()>z.size()) z.swap(w);
+  }
   keep(g,z,v);
 }
 static NOINL void zeros(const gen & u0,pts & v){
@@ -323,7 +362,7 @@ static NOINL double test(const pts & v,int j){
     return a+(b-a)*0.47;
   }
   if (!n) return 0.37;
-  if (!j) return v[0].d-1-mag(v[0].d)/2;
+  if (!j) return v[0].d-1.13-mag(v[0].d)/2; // (not -1: ln(-1)^2 is real)
   if (j==n) return v[n-1].d+1+mag(v[n-1].d)/2;
   return v[j-1].d+(v[j].d-v[j-1].d)*0.47;
 }
@@ -335,10 +374,11 @@ static bool empty_iv(const pts & v,int j){ // a window's end on a point: nothing
 static gen * f_;
 static NOINL void chart(const gen & g,const pts & v,std::vector<signed char> & s,std::vector<char> * dp=0){
   s.clear();
+  const double e=lop(*f_,at_abs).size()?TOL*0.01:0; // (the slopes of |x-1|+|x+1| cancel up to rounding)
   for (int j=0;j<=(int)v.size() && !stop();++j){
     double t=test(v,j),y;
     signed char c=2;
-    if (!empty_iv(v,j) && realat(*f_,t,y)) c=realat(g,t,y)?(y>0?1:y<0?-1:0):2;
+    if (!empty_iv(v,j) && realat(*f_,t,y)) c=realat(g,t,y)?(y>e?1:y<-e?-1:0):2;
     s.push_back(c);
   }
   if (dp){ dp->clear(); for (unsigned i=0;i<v.size();++i) dp->push_back(defat(*f_,v[i].v)); }
@@ -442,6 +482,7 @@ static NOINL gen unnest(const gen & g,bool & nested){
 }
 // dec false: a derivative, never in decimals
 static NOINL gen nice(const gen & g0,bool dec){
+  if (g0.type==_FRAC && is_strictly_positive(-g0._FRACptr->den,CTX)) return (-g0._FRACptr->num)/(-g0._FRACptr->den); // -1/4, not 1/-4
   if (israt(g0)) return g0;
   gen g=g0;
   if (dec && hasroot(g)){
@@ -483,7 +524,7 @@ static NOINL std::string runs(const pts & v,const std::vector<signed char> & s,c
     std::string t;
     const bool left=j || win_, right=e<k || win_;
     const gen & a=j?v[j-1].v:*wlo_, & b=e<k?v[e].v:*whi_;
-    const bool ca=closed && j && dp[j-1], cb=closed && e<k && dp[e];
+    const bool ca=closed && (j?dp[j-1]:win_ && defat(*f_,a)), cb=closed && (e<k?dp[e]:win_ && defat(*f_,b));
     if (!left && !right) t="\1all real numbers";
     else if (!left) t=xop(cb?"<=":"<",b);
     else if (!right) t=xop(ca?">=":">",a);
@@ -521,7 +562,8 @@ static NOINL gen period(const gen & f,bool & trig){
     for (int i=0;i<4 && same;++i){
       double a,b,x0=ts_[i],xp;
       if (!real(q,xp)) return 0;
-      if (realat(f,x0,a) && realat(f,x0+xp,b)) same=mag(a-b)<=100*TOL*(1+mag(a));
+      const bool da=realat(f,x0,a);
+      same=da==realat(f,x0+xp,b) && (!da || mag(a-b)<=100*TOL*(1+mag(a))); // (sqrt(sin(x)): a gap on one side)
     }
     if (!same){ if (!h) return 0; break; }
     p=q;
@@ -531,14 +573,16 @@ static NOINL gen period(const gen & f,bool & trig){
 
 // giac's settings the analysis changes: the solutions of trig equations (a window: all of them, listed,
 // else the families), sqrt in factor, and the log of solve's notes; env() sets them, back() restores
-struct Env { bool ats,ws; stdostream * log; };
+struct Env { bool ats,ws,rad; stdostream * log; };
 static NOINL void env(Env & e,bool all){
+  e.rad=angle_radian(CTX);
+  angle_radian(true,CTX); // (the window, the periods and the zeros are multiples of pi)
   e.ats=all_trig_sol(CTX); e.ws=withsqrt(CTX); e.log=logptr(CTX);
   logptr(0,CTX); // (solve's notes, "Unable to isolate x...", went to the history)
   all_trig_sol(all,CTX);
   withsqrt(false,CTX); // factor: x^2-4x+1, not (x+sqrt(3)-2)(x-sqrt(3)-2)
 }
-static NOINL void back(const Env & e){ all_trig_sol(e.ats,CTX); withsqrt(e.ws,CTX); logptr(e.log,CTX); }
+static NOINL void back(const Env & e){ all_trig_sol(e.ats,CTX); withsqrt(e.ws,CTX); angle_radian(e.rad,CTX); logptr(e.log,CTX); }
 
 const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   ctx_=contextptr; out_=&out;
@@ -553,6 +597,8 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   if (is_zero(x)) return "Type a function of x";
   var_=&x; f_=&f;
   f=realroots(f);
+  Env en;
+  env(en,true);
   // the window
   bool trig;
   gen per=period(f,trig), wlo=0, whi=0;
@@ -560,17 +606,24 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   if (kper_) *kper_=per;
   win_=trig;
   if (trig){
-    if (per_){ wlo=0; whi=per; } else { wlo=ev(-2*cst_pi); whi=ev(2*cst_pi); }
+    if (per_){ wlo=0; whi=per; }
+    else {
+      int k=2; // (2 pi, or less where it turns too fast: pi/2 for sin(x^3))
+      double w=6.28318530717959;
+      while (k>-3 && bent(f,w)>0.6){ --k; w/=2; }
+      if (k==-3){ back(en); return "Oscillates too fast"; } // (sin(1/x), sin(ln(x)))
+      whi=ev(k>0?k*cst_pi:cst_pi/(1<<(1-k))); wlo=ev(-whi);
+    }
     real(wlo,lo_); real(whi,hi_);
   }
   wlo_=&wlo; whi_=&whi;
-  Env en;
-  env(en,win_);
+  all_trig_sol(win_,CTX);
   std::vector<zmem> zm; zm_=&zm;
   const bool rat=rlvarx(f,x).size()<2; // a quotient of polynomials
   std::string m;
   gen d1,d1n;
   { std::string h="f("; h+=P(x); h+=")="; h+=P(fe); line(AN_HEAD,0,h); }
+  if (trig && !en.rad) lone(AN_ROW,"Angles in radians");
   if (win_){
     if (per_) line(AN_ROW,"Periodic, period",P(per));
     std::string w=P(wlo); w+="<="; w+=P(x); w+="<="; w+=P(whi);
@@ -585,13 +638,14 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   int n=0;
   for (unsigned j=0;j<sd.size();++j) if (sd[j]!=2) ++n;
   if (stop()) goto done;
-  if (!n){ zm_=0; back(en); return "No real values"; }
+  if (!n){ zm_=0; back(en); return win_ && !per_ && hi_<6?"Oscillates too fast":"No real values"; } // (none in the smaller window)
   lone(AN_SECTION,"DOMAIN");
   {
     bool holes=true,all=true; // only points missing: x != a, b; none
     for (unsigned j=0;j<sd.size();++j) if (sd[j]==2 && !empty_iv(B,j)) holes=all=false;
     for (unsigned i=0;i<B.size();++i){ if (dp[i]) holes=false; else all=false; }
-    if (all) m="\1all real numbers";
+    if (all && win_ && !per_ && hi_<6) { m=P(wlo); m+="<="; m+=P(x); m+="<="; m+=P(whi); } // (a smaller window: sin(tan(x)) has gaps past it)
+    else if (all) m="\1all real numbers";
     else if (holes && B.size() && per_){ for (unsigned i=0;i<B.size();++i) if (B[i].d<hi_-TOL) item(m,family("!=",B[i].v)); }
     else if (holes && B.size() && !win_){ for (unsigned i=0;i<B.size();++i)item(m,xop("!=",B[i].v)); }
     else {
@@ -607,11 +661,11 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   {
     double y;
     const gen f0_=inwin(0)?at(f,0):undef;
-    if (inwin(0) && real(f0_,y)){ line(AN_ROW,"y-intercept",point(0,f0_)); kp(1,0,f0_); }
+    if (inwin(0) && defat(f,0) && real(f0_,y)){ line(AN_ROW,"y-intercept",point(0,f0_)); kp(1,0,f0_); }
     else rown("y-intercept",std::string());
     pts Z;
     zeros(f,Z);
-    for (unsigned i=0;i<Z.size();++i) if (real(at(f,Z[i].v),y) && mag(y)<=1000*TOL){ item(m,point(Z[i].v,0)); kp(0,Z[i].v,0); }
+    for (unsigned i=0;i<Z.size();++i) if (defat(f,Z[i].v) && real(at(f,Z[i].v),y) && mag(y)<=1000*TOL){ item(m,point(Z[i].v,0)); kp(0,Z[i].v,0); }
     rown("x-intercepts",m); m.clear();
   }
   // symmetry
@@ -658,14 +712,14 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
       gen L1=undef,L2=undef;
       if (rat && B[i].v.type!=_DOUBLE_){ // its reduced fraction there
         const gen q=ratnormal(at(D,B[i].v),CTX);
-        L1=L2=is_zero(q)?gen(plus_inf):ev(at(N,B[i].v)/q);
+        L1=L2=!is_zero(q)?ev(at(N,B[i].v)/q):is_zero(ratnormal(at(N,B[i].v),CTX))?lim(f,B[i].v,1):gen(plus_inf); // ((x^2-2)/(x-sqrt(2)): not reduced)
       }
       else {
         if (l) L1=lim(f,B[i].v,-1);
         if (r && !is_inf(L1)) L2=lim(f,B[i].v,1); // (one infinite side is enough)
       }
       double a,b;
-      if (is_inf(L1) || is_inf(L2)){
+      if (is_inf(L1) || is_inf(L2) || (B[i].v.type==_DOUBLE_ && (l?real(L1,a):real(L2,a)) && mag(a)>1e6)){ // (a pole found in decimals)
         if (per_ && B[i].d>=hi_-TOL) continue;
         item(va,per_?family("=",B[i].v):xop("=",B[i].v));
       }

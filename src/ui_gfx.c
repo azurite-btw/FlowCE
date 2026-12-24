@@ -530,6 +530,33 @@ RAMFUNC unsigned char * ui_map(unsigned char * p, const unsigned char * e, const
   }
   return p;
 }
+#if defined TICE && __clang_major__ >= 19
+// (ramcode.c) ui_map on n > 0 groups of 3 pixels, a group of the color f (3 times) at once: to t (3 times)
+unsigned char * ui_map3(unsigned char * p, const unsigned char * to, unsigned f, unsigned t, unsigned char n);
+#else
+#define ui_map3(p, to, f, t, n) ui_map(p, p + 3 * (n), to)
+#endif
+void ui_rebase(int x0, int y0, int x1, int y1, int from, int to) {
+  unsigned char map[256]; // filled as the colors come: a ramp is allocated on first use
+  const int n3 = (x1 - x0) / 3; // (a division is a slow helper call: not one a row)
+  memset(map, 0, sizeof map);
+  for (int y = y0; y < y1; ++y) {
+    unsigned char * p = ui_fb + y * UI_W + x0, * p0 = p, * e = p + (x1 - x0);
+    for (;;) {
+      if (e - p > 2) {
+        const unsigned char n = (unsigned char)(p == p0 ? n3 : (e - p) / 3), * g = p + 3 * n;
+        if ((p = ui_map3(p, map, (128 + from) * 0x10101u, (128 + to) * 0x10101u, n)) == g) p = ui_map(p, e, map);
+      }
+      else p = ui_map(p, e, map);
+      if (p == e) break;
+      const int v = *p, s = v - 128, k = (s - UC_COUNT) >> 1;
+      if (!v) { ++p; continue; }
+      map[v] = (unsigned char)v;
+      if (s == from) map[v] = (unsigned char)(128 + to);
+      else if (s >= UC_COUNT && k < nr[0] && rbg[0][k] == from) map[v] = ui_ramp(0, rfg[0][k], to)[1 + ((s - UC_COUNT) & 1)];
+    }
+  }
+}
 RAMFUNC void ui_stroke(unsigned char * d, unsigned char steep, int v, int hw, int p0, int p1, const unsigned char * r) {
   px8 lo, hi;
   lo.v = v - hw; hi.v = v + hw - 1;

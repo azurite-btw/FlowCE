@@ -196,6 +196,7 @@ int getkey(int allow_suspend){
             if (lcd_off==2 && getkey_console)
               focus_wake(); // (turned off by hand at the console: the start screen again)
             lcd_off=0;
+            os_GetCSC(); // (the last key pressed while off)
           }
           j=0;
           display_time();
@@ -204,7 +205,7 @@ int getkey(int allow_suspend){
         os_wait_1ms(100);
         continue;
       }
-      if (j<joff){
+      if (j<joff && !lcd_off){ // (off: a key pressed in a bag was typed)
         if ((j&0x3ff)==0x3ff)
           display_time();
         if ((j&0x1ff)==0x1ff)
@@ -408,15 +409,6 @@ int file_exists(const char * filename){
   return archived?2:1;
 }
 
-void warn_archived(const char * filename){
-  char buf[256];
-  strcpy(buf,filename);
-  strcat(buf,": unarchive variable!");
-  os_fill_rect(0,115,LCD_WIDTH_PX,25,COLOR_BLACK);
-  os_draw_string_medium(20,102,COLOR_RED,COLOR_WHITE,buf,0);
-  getkey(1);
-}
-
 const char * read_file(const char * filename){
   const char * ext=0;
   int l=strlen(filename);
@@ -450,11 +442,11 @@ const char * read_file(const char * filename){
         // skip desktop filename
         char buf[256]={0};
         strncpy(buf,ptrc,dx+1); ptrc+=dx+1;
-        s -= 5+dx;
+        s -= 6+dx;
         //dbg_printf("tiread subtype=%s filename=%s dx=%i effsize=%i\n",subtype,buf,dx,s);
       }
       else
-        s -= 4;
+        s -= 5; // (the type and dx)
     }
   }
   //dbg_printf("strlen=%i s=%i ptrc[s-1]=%x\n",strlen(ptrc),s,ptrc[s-1]);
@@ -491,13 +483,8 @@ int write_file(const char * filename,const char * s,int len){
   // first erase filename
   const int i=file_exists(var);
   //dbg_printf("write_file exist=%i\n",i);
-  if (i==2){
-    warn_archived(filename);
-    // appvar in archive should be unarchived first
-    return 0; 
-  }
-  if (i==1)
-    os_DelAppVar(var);
+  if (i==2)
+    return 0; // appvar in archive should be unarchived first (file.cc says so)
   int effsize=len;
   bool ispy=false,isxw=false,istab=false,with_filename=false;
   if (ext){
@@ -509,6 +496,16 @@ int write_file(const char * filename,const char * s,int len){
       effsize += strlen(filename)+1;
   }
   //dbg_printf("write_file ext=%s\n",ext);
+  void * fr;
+  int room=os_MemChk(&fr)-32; // (its size word and its entry in the OS's table)
+  if (i==1){
+    int archived;
+    room+=((var_t *)os_GetAppVarData(var,&archived))->size;
+  }
+  if (effsize>room)
+    return false; // (the old one is kept)
+  if (i==1)
+    os_DelAppVar(var);
   var_t * ptr_=os_CreateAppVar(var, effsize);
   if (!ptr_){
     dbg_printf("Unable to write appvar %s\n",var);

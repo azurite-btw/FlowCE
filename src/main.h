@@ -19,7 +19,7 @@ void save(const char * fname); // save session
 int restore_session(const char * fname);
 void displaylogo();
 std::string remove_path(const std::string & st);
-std::string khicas_state();
+char * khicas_state(int & skipped); // to free; 0: no memory
 void run(const char * s,int do_logo_graph_eqw=7);
 void flowce_angle_from_os(); // (the Config menu's Degrees: giac takes the OS's angle unit)
 bool stringtodouble(const std::string & s1,double & d);

@@ -85,7 +85,6 @@ int dconsole_mode=1; // 0 disables dConsole commands
 
 #define Current_Line (Start_Line + Cursor.y)
 #define Current_Col (Line[Cursor.y + Start_Line].start_col + Cursor.x)
-static bool console_in_block(int l); // part of a result drawn in 2D
 
 // MathPrint-style input (mathinput.cc, mathinput_glue.cc): the edit line is shown as 2D math
 // with the caret inside; editing stays on the 1D text (giac syntax), structure keys insert
@@ -657,11 +656,6 @@ int inputline(const char * msg1,const char * msg2,std::string & s,bool numeric,i
     const int keyflag = GetSetupSetting( (unsigned int)0x14);
     int key;
     ck_getkey(&key);
-    if (key==KEY_CTRL_F3){
-      key=chartab();
-      if (key<0)
-	continue;
-    }
     //if (key==KEY_CTRL_F5){ handle_f5(); continue;    }
     if (key==KEY_CTRL_EXE){
       reset_kbd();
@@ -763,7 +757,7 @@ int confirm(const char * msg1,const char * msg2,bool acexit){
 }
 
 bool confirm_overwrite(){
-  return do_confirm("Really clear?");
+  return do_confirm("Clear the variables?");
 }
 
 void invalid_varname(){
@@ -830,7 +824,7 @@ bool answer_simplify(); // answer.cc: Simplify answers (giac's autosimplify, kep
 void answer_set_simplify(bool on);
 void menu_setup(){
   //drawRectangle(0, 18, LCD_WIDTH_PX, LCD_HEIGHT_PX-18, SDK_WHITE);
-  enum { SIMP, DEG, TIME, CLEAR, SHORT, ABOUT, QUIT, N }; // (DEG: the angles in degrees, the OS's setting, RAD in the status bar)
+  enum { SIMP, DEG, TIME, CLEAR, SHORT, ABOUT, N }; // (DEG: the angles in degrees, the OS's setting, RAD in the status bar)
   Menu smallmenu;
   smallmenu.numitems=N;
   MenuItem smallmenuitems[N];
@@ -850,7 +844,6 @@ void menu_setup(){
   smallmenuitems[CLEAR].text = (char*)"Clear variables";
   smallmenuitems[SHORT].text = (char *) "Shortcuts";
   smallmenuitems[ABOUT].text = (char*) "About";
-  smallmenuitems[QUIT].text = (char*) "Quit";
   while(1) {
     smallmenuitems[SIMP].value = answer_simplify();
     smallmenuitems[DEG].value = !os_get_angle_unit();
@@ -871,21 +864,19 @@ void menu_setup(){
       if (c==TIME){
 	int h,m; get_time(&h,&m);
 	double d=h+m/100.;
-	char buf[64]="Format HH.mm ";
+	char buf[64]="Time as HH.mm, now ";
 	sprint_double(buf+strlen(buf),d);
-	if (inputdouble(buf,d) && d>=0 && d<23.59){
+	if (inputdouble(buf,d) && d>=0 && d<24){
 	  h=floor(d);
-	  m=100*(d-h);
-	  set_time(h,m);
-	  //break;
+	  m=100*(d-h)+0.5; // (1.01 is 1.00999 as a float)
+	  if (m<60)
+	    set_time(h,m);
 	}
       }
       if (c==CLEAR && confirm_overwrite()){
         run("restart");
         //break;
       }
-      if (c==QUIT)
-	break;
       if ((c==SHORT || c==ABOUT)){
         focus_text(smallmenuitems[c].text,c==SHORT?shortcuts_string:apropos_string);
         Console_Disp(1);
@@ -953,7 +944,7 @@ int Console_InsStr(Char *dest, const Char *src, int disp_pos)
 
   int actual_pos = Console_GetActualPos(dest, disp_pos);
 
-  if (ins_len + str_len >= EDIT_LINE_MAX) return CONSOLE_MEM_ERR;
+  if (ins_len + str_len >= EDIT_LINE_MAX) { focus_status_keep("Line full"); return CONSOLE_NO_EVENT; } // (MEM_ERR ends the app)
   if (actual_pos > str_len) return CONSOLE_ARG_ERR;
 
   for (i = str_len; i >= actual_pos; i--)
@@ -1090,28 +1081,6 @@ int Console_MoveCursor(int direction){
           }
       }
       break;
-    case CURSOR_ALPHA_UP:{
-      const int pos1=Start_Line+Cursor.y;
-      Console_MoveCursor(CURSOR_UP);
-      const int pos2=Start_Line+Cursor.y;
-      if (pos1<Last_Line && pos2<Last_Line && pos1!=pos2){
-	const line curline=Line[pos1];
-	Line[pos1]=Line[pos2];
-	Line[pos2]=curline;
-      }
-      break;
-    }
-    case CURSOR_ALPHA_DOWN: {
-      const int pos1=Start_Line+Cursor.y;
-      Console_MoveCursor(CURSOR_DOWN);
-      const int pos2=Start_Line+Cursor.y;
-      if (pos1<Last_Line && pos2<Last_Line && pos1!=pos2){
-	const line curline=Line[pos1];
-	Line[pos1]=Line[pos2];
-	Line[pos2]=curline;
-      }
-      break;
-    }
     case CURSOR_DOWN:
       if (Current_Line==Last_Line)
 	editline_cursor=Cursor.x;
@@ -1236,9 +1205,14 @@ int Console_MoveCursor(int direction){
   String input to the cursor, the cursor will automatically move.
 */
 
+static void to_edit_line(){ // from an entry selected in the history
+  for (int g=0;Current_Line<Last_Line && g<1000;++g)
+    Console_MoveCursor(CURSOR_DOWN);
+}
 int Console_Input(const Char *str)
 {
   console_changed=1;
+  if (*str) to_edit_line(); // (what was typed with an entry selected was lost)
 
   if (!Line[Current_Line].readonly)
     {
@@ -1359,6 +1333,7 @@ int Console_NewLine(int pre_line_type, int pre_line_readonly)
       //If this is the last line we can store, delete the first line.
       if (Last_Line == LINE_MAX - 1)
 	{
+	  free(Line[0].str);
 	  for (int i = 0; i < Last_Line; i++)
 	    {
 	      Line[i].disp_len = Line[i + 1].disp_len;
@@ -1538,7 +1513,7 @@ unsigned translate_fkey(unsigned input_key){
 void chk_clearscreen(){
   // 2nd clear on an empty line: the card clear asks with (KhiCAS's full screen was shown)
   static const char * const yesno[]={"Clear history","Cancel"};
-  if (focus_choose("Clear the history?",yesno,2)==0){
+  if (Last_Line && focus_choose("Clear the history?",yesno,2)==0){
     Console_Init();
     Console_Clear_EditLine();
   }
@@ -1632,46 +1607,8 @@ bool inputdouble(const char * msg1,double & d){
   }
 
 
-const char * trig(){
-  // int w=5*18,h=8;
-  const int w=5*38,h=10,x=LCD_WIDTH_PX-w,y=LCD_HEIGHT_PX-STATUS_AREA_PX-h;
-  unsigned char buf[w*h];
-  unsigned char * saveptr=buf;
-  for (int j=0;j<h;++j){
-    unsigned char * lcdramptr=((unsigned char *)lcd_Ram)+(j+y+STATUS_AREA_PX)*LCD_WIDTH_PX+x;
-    for (int i=0;i<w;++i,++lcdramptr,++saveptr){
-      *saveptr=*lcdramptr;
-    }
-  }
-  drawRectangle(x,y+STATUS_AREA_PX,w,h,COLOR_BLACK);
-  os_draw_string_small(x,y+1,COLOR_CYAN,COLOR_BLACK,"1:sin 2:cos 3:tan 4:asin 5:acos 6:atan",false);
-  int k;
-  for (;;){
-    k=getkey(1);
-    if (k==KEY_CTRL_EXIT || k==KEY_CTRL_QUIT || k==KEY_CTRL_AC)
-      k=0;
-    else if (k==KEY_CTRL_EXE)
-      k=1;
-    else
-      k-='0';
-    if (k>=0 && k<=6)
-      break;
-  }
-  saveptr=buf;
-  for (int j=0;j<h;++j){
-    unsigned char * lcdramptr=((unsigned char *)lcd_Ram)+(j+y+STATUS_AREA_PX)*LCD_WIDTH_PX+x;
-    for (int i=0;i<w;++i,++lcdramptr,++saveptr){
-      *lcdramptr=*saveptr;
-    }
-  }
-  const char * tab[] = {"","sin(","cos(","tan(","asin(","acos(","atan("};
-  return tab[k];
-}
-
+  // the keys that type text (the keys that open a screen are the console's: a form or a value prompt ignores them)
   const char * keytostring(int key,int keyflag,bool py){
-    constexpr const int textsize=512;
-    const bool alph=keyflag==4||keyflag==0x84||keyflag==8||keyflag==0x88;
-    static char text[textsize];
     switch (key){
     case KEY_CHAR_PLUS:
       return "+";
@@ -1723,18 +1660,8 @@ const char * trig(){
       return "i";
     case KEY_CHAR_PI:
       return "pi";
-    case KEY_CTRL_VARS: {
-      return select_var();
-    }
     case KEY_CHAR_ANS:
       return "ans()";
-    case KEY_CTRL_F3: {
-      static char sptr[2] = {' ', '\0'};
-      const int c = chartab();
-      if (c < 0) return "";
-      sptr[0] = (c<32 || c==127) ? '\0' : char(c);
-      return sptr; // ":=";
-    }
     case KEY_CHAR_COMMA:
       // if (keyflag==1) return "solve(";
       return ",";
@@ -1752,31 +1679,8 @@ const char * trig(){
       return "}";
     case KEY_CHAR_EQUAL:
       return "=";
-    case KEY_CTRL_F2:
-      return (alph)?"#":(keyflag==1?"<":">");
-    case KEY_CTRL_F1:
-      return (alph)?"\\":(keyflag==1?"%":"'");
     case KEY_CTRL_PASTE:
       return paste_clipboard();
-    case KEY_CHAR_MAT:{
-      // const char * ptr=input_matrix(false); if (ptr) return ptr;
-      if (showCatalog(text,12)) return text;
-      return "";
-    }
-    case KEY_CHAR_LIST: {
-      //const char * ptr=input_matrix(true); if (ptr) return ptr;
-      if (showCatalog(text,13)) return text;
-      return "";
-    }
-    case KEY_CTRL_SOLVE:{
-      // const char * ptr=input_matrix(false); if (ptr) return ptr;
-      if (showCatalog(text,15)) return text;
-      return "";
-    }
-    case KEY_CTRL_CATALOG:
-      if(showCatalog(text,1))
-	return text;
-      return "";
     }
     return nullptr;
   }
@@ -1809,8 +1713,7 @@ const char * trig(){
     char out[64];
     if (!focus_catalog(q,out,sizeof(out)-1) || !out[0])
       return false;
-    for (int g=0;Current_Line<Last_Line && g<1000;++g) // from the history: to the edit line
-      Console_MoveCursor(CURSOR_DOWN);
+    to_edit_line();
     for (;back>0 && Current_Col>0;--back){ // Console_Backspace would redraw at each char
       Console_DelStr(Edit_Line,Current_Col,1);
       Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
@@ -1996,45 +1899,8 @@ static void console_prepare_input(){
   Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line); // history keeps what was typed
 }
 
-// MATH key: the structures of an online calculator's keypad, one key away. Each template is
-// inserted with the cursor in its first slot (back: cursor moves left after insertion).
+// a menu's template: inserted with the cursor in its first slot (back: cursor moves left after insertion)
 struct quick_item { const char * label; const char * text; signed char back; };
-static const quick_item math_items[]={
-  {"fraction  a/b","()/()",4},
-  {"n-th root","surd(,)",2},
-  {"|x| absolute value","abs()",1},
-  {"integral","integrate(,x)",3},
-  {"integral from a to b","integrate(,x,,)",5},
-  {"derivative d/dx","diff(,x)",3},
-  {"sum","sum(,k,,)",5},
-  {"limit","limit(,x,)",4},
-  {"trigonometry ...",0,0},
-  {"all commands ...",0,0},
-};
-static const quick_item trig_items[]={
-  {"sec","sec(",0},{"csc","csc(",0},{"cot","cot(",0},
-  {"asin  (sin^-1)","asin(",0},{"acos  (cos^-1)","acos(",0},{"atan  (tan^-1)","atan(",0},
-  {"sinh","sinh(",0},{"cosh","cosh(",0},{"tanh","tanh(",0},
-  {"expand: sin(2x)->2sin.cos","texpand(",0},
-  {"linearize: sin^2->cos(2x)","tlin(",0},
-  {"collect: sin+cos->1 term","tcollect(",0},
-  {"rewrite with sin","trigsin(",0},
-  {"rewrite with cos","trigcos(",0},
-  {"rewrite with tan","trigtan(",0},
-};
-static int quick_menu(const char * title,const quick_item * items,int n){
-  Menu m;
-  MenuItem mi[16];
-  m.numitems=n;
-  m.items=mi;
-  m.height=n>12?12:n+1;
-  m.scrollbar=1;
-  m.scrollout=1;
-  m.title=(char *)title;
-  for (int k=0;k<n;++k)
-    mi[k].text=(char *)items[k].label;
-  return doMenu(&m)==MENU_RETURN_SELECTION?m.selection-1:-1;
-}
 static int console_insert_template(const quick_item & q){
   const int r=Console_Input((const Char *)q.text);
   for (int b=q.back;b>0;--b)
@@ -2187,12 +2053,14 @@ static bool console_analyze(const char * line){
   if (end==a) return false;
   const int rl=focus_result_line();
   const char * ans=rl>=0 && Line[rl].str?(const char *)Line[rl].str:"0";
-  const int n=end-a,cap=n+(int)strlen(ans)*4+8;
+  int na=0;
+  for (const char * p=a;(p=strstr(p,"ans()")) && p<end;p+=5) ++na;
+  const int n=end-a,cap=n+((int)strlen(ans)+2)*na+1;
   char * buf=(char *)malloc(cap);
   if (!buf) return false;
   int k=0;
   for (const char * p=a;p<end;){
-    if (!strncmp(p,"ans()",5) && k+(int)strlen(ans)+2<cap){ buf[k++]='('; strcpy(buf+k,ans); k+=strlen(ans); buf[k++]=')'; p+=5; }
+    if (!strncmp(p,"ans()",5)){ buf[k++]='('; strcpy(buf+k,ans); k+=strlen(ans); buf[k++]=')'; p+=5; }
     else buf[k++]=*p++;
   }
   buf[k]=0;
@@ -2259,7 +2127,6 @@ static int console_answer_actions(int pick){
   console_prepare_input();
   return Console_NewLine(LINE_TYPE_INPUT,1);
 }
-static const char * const console_yesno[]={"Clear history","Cancel"};
 int Console_GetKey(){
   unsigned int key, move_line, move_col;
   Char tmp_str[3];
@@ -2268,8 +2135,11 @@ int Console_GetKey(){
   for (;;){
     int keyflag = (Char)Setup_GetEntry(0x14);
     bool alph=keyflag==4||keyflag==0x84||keyflag==8||keyflag==0x88;
-    if (oldkeyflag!=keyflag)
+    if (oldkeyflag!=keyflag){
       console_disp_status(keyflag);
+      if (focus_msg_next)
+        focus_status_msg(focus_msg_next);
+    }
     oldkeyflag=keyflag;
     getkey_console=1; // (idle here: focus_warm lays out the menus ahead)
     ck_getkey((int *)&key);
@@ -2279,6 +2149,7 @@ int Console_GetKey(){
       return -2;
     if (key==KEY_CTRL_SHIFT || key==KEY_CTRL_ALPHA)
       continue;
+    focus_status_keep(0); // (a message stays until the next key)
     // (DeltaCE) the action row under an answer has the keys once the right arrow selected an
     // action: left and right move (left of the first: out), enter does it ("more": the list of
     // all); any other key leaves the row, then does what it does (clear: only that)
@@ -2311,16 +2182,14 @@ int Console_GetKey(){
       int a=focus_popover(key,&text,&back);
       focus_form_line=0;
       if (a==FA_RUN){ // an application's form: its call on the edit line, run
-        for (int g=0;Current_Line<Last_Line && g<1000;++g)
-          Console_MoveCursor(CURSOR_DOWN);
+        to_edit_line();
         Console_Clear_EditLine();
         Console_Input((const Char *)text);
         console_prepare_input();
         return Console_NewLine(LINE_TYPE_INPUT,1);
       }
       if (a==FA_INSERT){
-        for (int g=0;Current_Line<Last_Line && g<1000;++g) // a template goes to the edit line
-          Console_MoveCursor(CURSOR_DOWN);
+        to_edit_line(); // a template goes there
         if (console_apply_action(text)) // factor(x^2-1), factor(Ans)
           return CONSOLE_SUCCEEDED;
         quick_item q={0,text,(signed char)back};
@@ -2346,7 +2215,9 @@ int Console_GetKey(){
         if (Current_Line==Last_Line && Edit_Line && Edit_Line[0])
           g=(const char *)Edit_Line;
         else {
-          const int l=Current_Line<Last_Line?Current_Line:focus_result_line();
+          int l=Current_Line<Last_Line?Current_Line:focus_result_line();
+          if (l>0 && Line[l].str && !strcmp((const char *)Line[l].str,"Graph")) // (a graph's: its input again)
+            while (--l>0 && Line[l].type!=LINE_TYPE_INPUT);
           if (l>=0 && Line[l].str)
             g=(const char *)Line[l].str;
           if (g.size()>5 && g.compare(0,5,"list[")==0) // solve's answers: plot the values
@@ -2360,8 +2231,7 @@ int Console_GetKey(){
           focus_status_msg(g.empty()?"Type a function of x first":"Not a function of x");
           continue;
         }
-        for (int k=0;Current_Line<Last_Line && k<4000;++k)
-          Console_MoveCursor(CURSOR_DOWN);
+        to_edit_line();
         Console_Clear_EditLine();
         int dep=0; // x^2, 2x+1: both, plot([x^2, 2x+1])
         bool list=false;
@@ -2373,17 +2243,13 @@ int Console_GetKey(){
         }
         string p=list?"plot([":"plot(";
         p+=g; p+=list?"])":")";
+        if (g.compare(0,4,"plot")==0) p=g;
         Console_Input((const Char *)p.c_str());
         console_prepare_input();
         return Console_NewLine(LINE_TYPE_INPUT,1);
       }
       if (a==FA_CLEAR){
-        static const char * const yesno[]={"Clear history","Cancel"};
-        if (focus_choose("Clear the history?",yesno,2)==0){
-          Console_Init();
-          Console_Clear_EditLine();
-        }
-        Console_Disp(1);
+        chk_clearscreen();
         continue;
       }
       if (a!=FA_FILE){
@@ -2424,6 +2290,8 @@ int Console_GetKey(){
     // be extended).
     if (key=='\t') // the TI-84 CE's x^-1 key (the French model's exact/decimal key: a tab)
       key=KEY_CHAR_RECIP;
+    if (key==KEY_CHAR_NDFRAC || (key>=' ' && key<=126) || keytostring(key,0,false)) // (typing, an entry of the history selected)
+      to_edit_line();
     // TI: an operator first on an empty line works on the last answer (*2: Ans*2; the (-) key is
     // a minus sign)
     if (Current_Line==Last_Line && Edit_Line && !Edit_Line[0] && focus_result_line()>=0 &&
@@ -2467,8 +2335,7 @@ int Console_GetKey(){
     if (key==KEY_CTRL_PASTE)
       return Console_Input((const Char*) paste_clipboard());
     if (key==KEY_CTRL_VARS){
-      const char * key_string = keytostring(key,0,0);
-      if (key_string)
+      if (const char * key_string = select_var())
         return Console_Input((const Char *)key_string);
     }
     if (Current_Line<Last_Line && (key==KEY_CTRL_UP || key==KEY_CTRL_DOWN || key==KEY_CTRL_LEFT || key==KEY_CTRL_RIGHT)){
@@ -2486,14 +2353,6 @@ int Console_GetKey(){
       Console_Disp(1);
       continue;
     }
-    if (key == KEY_CTRL_F4){
-      int chartab_key = chartab();
-      if (chartab_key > 0) {
-        char buf[] = {(char)chartab_key, '\0'};
-        return Console_Input((const Char *)buf);
-      }
-      return CONSOLE_SUCCEEDED;
-    }
     if (key==KEY_EQW_TEMPLATE) // the old equation editor: Focus edits in 2D inline
       continue;
     if (key==KEY_CHAR_NDFRAC){ // a TI-83 Premium CE's frac key: a fraction, the caret in its numerator
@@ -2503,25 +2362,6 @@ int Console_GetKey(){
           Console_MoveCursor(CURSOR_LEFT);
         Console_Disp(0);
       }
-      continue;
-    }
-    if (key==KEY_CTRL_SYMB){
-      const int nmath=sizeof(math_items)/sizeof(math_items[0]);
-      int k=quick_menu("math",math_items,nmath);
-      if (k==nmath-2){ // trigonometry
-        k=quick_menu("trigonometry",trig_items,sizeof(trig_items)/sizeof(trig_items[0]));
-        if (k>=0)
-          return console_insert_template(trig_items[k]);
-      }
-      else if (k==nmath-1){ // all commands: the catalog
-        char buf[512];
-        if (!showCatalog(buf,0,0))
-          buf[0]=0;
-        return Console_Input((const Char*)buf);
-      }
-      else if (k>=0)
-        return console_insert_template(math_items[k]);
-      Console_Disp(1);
       continue;
     }
     if (key==KEY_CTRL_F5){
@@ -2599,14 +2439,6 @@ int Console_GetKey(){
             }
             break;
           }
-          if (0 && sel==3) {
-            // FIXME: make a menu catalog?
-            char buf[512];
-            if (doCatalogMenu(buf,"CATALOG",0))
-              return Console_Input((const Char *)buf);
-             oldkeyflag=-1;
-             break;
-          }
           if (sel==4) {
             char filename[MAX_FILENAME_SIZE+1];
             if (get_filename(filename,".xw","New session")){
@@ -2648,6 +2480,7 @@ int Console_GetKey(){
                 return Console_Input(mats.c_str());
               }
             }
+            Console_Disp(1); // (the card)
             continue;
           }
           if (sel == 11){
@@ -2665,6 +2498,7 @@ int Console_GetKey(){
                 return Console_Input(val.c_str());
               }
             }
+            Console_Disp(1); // (the card)
             continue;
           }
           if (sel == 13){
@@ -2690,18 +2524,6 @@ int Console_GetKey(){
 	 ){
       return Console_FMenu(key);
     }
-    if (
-        // (key >= 'A' && key <= 'Z') || (key >= 'a' && key <= 'z')
-        0
-        ){
-      //if (Case == LOWER_CASE) key += 'a' - 'A';
-      tmp_str[0] = key;
-      tmp_str[1] = 0;
-      Console_Input(tmp_str);
-      Console_Disp(0);
-      continue;
-    }
-
     if (key == KEY_SHIFT_ANS){
       select_script_and_run();
       Console_Disp(1);
@@ -2746,22 +2568,6 @@ int Console_GetKey(){
       Console_Disp(1);
       continue;
     }
-    if (key == KEY_CTRL_UP){
-      int prevcursor=Cursor.y,prevstart=Start_Line;
-      // redraw current line without selection console_displine();
-      if (Console_MoveCursor(alph?CURSOR_ALPHA_UP:CURSOR_UP)==CONSOLE_MEM_ERR)
-        return CONSOLE_MEM_ERR;
-      while (Current_Line>0 && Line[Current_Line].type==LINE_TYPE_CONT) // a 2D result is one entry
-        Console_MoveCursor(CURSOR_UP);
-      if (Start_Line!=prevstart || console_in_block(prevstart+prevcursor) || console_in_block(Current_Line)){
-        Console_Disp(1); // improve: scroll area and redraw line?
-      }
-      else {
-        console_displine(prevcursor,2);
-        console_displine(Cursor.y,2);
-      }
-      continue;
-    }
     if ( (key == KEY_CTRL_DOWN || key=='\t' || key==KEY_CTRL_F10
 	  || key==KEY_CHAR_FRAC || key==KEY_CTRL_MIXEDFRAC
 	  ) && Current_Line==Last_Line && !Line[Current_Line].readonly) { // Focus: down on an empty line opens the search too
@@ -2770,21 +2576,6 @@ int Console_GetKey(){
       Console_Disp(1); oldkeyflag=-1;
       continue;
       // keytooltip=Console_tooltip(contextptr);
-    }
-    if (key == KEY_CTRL_DOWN){
-      int prevcursor=Cursor.y,prevstart=Start_Line;
-      if (Console_MoveCursor(alph?CURSOR_ALPHA_DOWN:CURSOR_DOWN)==CONSOLE_MEM_ERR)
-        return CONSOLE_MEM_ERR;
-      while (Current_Line<Last_Line && Line[Current_Line].type==LINE_TYPE_CONT)
-        Console_MoveCursor(CURSOR_DOWN);
-      if (Start_Line!=prevstart || console_in_block(prevstart+prevcursor) || console_in_block(Current_Line)){
-        Console_Disp(1); // improve: scroll area and redraw line?
-      }
-      else {
-        console_displine(prevcursor,2);
-        console_displine(Cursor.y,2);
-      }
-      continue;
     }
     if (key == KEY_CTRL_LEFT){
       Console_MoveCursor(CURSOR_LEFT);
@@ -2804,11 +2595,8 @@ int Console_GetKey(){
           Console_Clear_EditLine();
         else if (focus_clear_hero()) // (DeltaCE) an answer shown large: first it goes up into the history
           ;
-        else if (focus_choose("Clear the history?",console_yesno,2)==0){
-          Console_Init();
-          Console_Clear_EditLine();
-          Console_Disp(1);
-        }
+        else
+          chk_clearscreen();
       }
       else {
         move_line = Last_Line - Current_Line;
@@ -2966,17 +2754,12 @@ int Console_GetKey(){
         --l;
       if (l>=0 && Line[l].str){
         entry=l;
-        for (int k=0;Current_Line<Last_Line && k<4000;++k)
-          Console_MoveCursor(CURSOR_DOWN);
+        to_edit_line();
         Console_Clear_EditLine();
         Console_Input(Line[l].str);
         Console_Disp(1);
       }
       continue;
-    }
-    if (key == KEY_CHAR_CR && (Current_Line!=Last_Line || Cursor.x==0)){
-      run_session(0);
-      return 0;
     }
     if (key == KEY_CTRL_CLIP){
       copy_clipboard((const char *)Line[Current_Line].str);
@@ -3024,6 +2807,7 @@ int Console_FMenu(int key){
     //cout << "console " << unsigned(s) << endl;
     return CONSOLE_NO_EVENT;
   }
+  to_edit_line(); // (the 2D forms below are the edit line's)
   const int l=strlen(s);
   if (console_input2d() && l>1 && l<60 && s[l-1]=='(') // 2D: irem( goes in as irem(|,□)
     return console_input_call(s);
@@ -3081,15 +2865,7 @@ const char * console_menu(int key,Char* cfg_,int active_app){
     ret = Console_Draw_FMenu(key, &entry,cfg_,active_app); // cfg_ = start of the config (cfg is at its end here)
     // cout << "console0 " << (uintptr_t) ret << endl;
     if (!ret) return ret;
-    if (strcmp(ret,"char table")==0){
-      const int chartab_key = chartab();
-      if (chartab_key < 0)
-        return nullptr;
-      const char buf[] = {(char)chartab_key, '\0'};
-      strcpy(console_buf,buf);
-    }
-    else
-      strcpy(console_buf,ret);
+    strcpy(console_buf,ret);
     return console_buf;
   }
   return nullptr;
@@ -3187,6 +2963,8 @@ int Console_Init()
     }
   }
 
+  if (Edit_Line && Line[Last_Line].str!=Edit_Line) // (an entry selected: the edit line's text is a copy there)
+    free(Edit_Line);
   Start_Line = 0;
   Last_Line = 0;
 
@@ -3221,7 +2999,7 @@ int Console_Init()
   return CONSOLE_SUCCEEDED;
 }
 
-  constexpr const char conf_standard[] = "F1 algebra\nsimplify(\nfactor(\npartfrac(\ntcollect(\ntexpand(\nsum(\noo\nproduct(\nF2 calculus\n'\ndiff(\nintegrate(\nlimit(\nseries(\nsolve(\ndesolve(\n=\nF3  plot  \nplot(\nplotparam(\nplotpolar(\nplotfield(\nplotode(\nF5 menu\nreserved\nF6  arithm. \n mod \nirem(\nifactor(\ngcd(\nisprime(\nnextprime(\npowmod(\niegcd(\nF7   reals\nexact(\napprox(\nfloor(\nceil(\nround(\nsign(\nmax(\nmin(\nF8 complexes\nabs(\narg(\nre(\nim(\nconj(\ncsolve(\ncfactor(\ncpartfrac(\nF9   polynomials\nproot(\npcoeff(\nquo(\nrem(\ngcd(\negcd(\nresultant(\nF:   lin. alg.\nmatrix(\ndet(\nmatpow(\nranm(\nrref(\ntran(\negvl(\negv(\nF;  misc\n()/()\n_\n!\nrand()\nrandint(\nbinomial(\n and \n or \nF>   units\n=>\nF?   colors\nred\ngreen\nblue\nmagenta\ncyan\nyellow\nwhite\nfilled\nF<   lists\nmakelist(\nrange(\nseq(\nlen(\nappend(\nranv(\nsort(\napply(\n\nF=   program\n:\n&\n#\nhex(\nbin(\nf(x):=\npython(\nF@ mat\n[A]\n[B]\n[C]\n[D]\n[E]\n[F]\n[G]\n[H]";
+  constexpr const char conf_standard[] = "F1 algebra\nsimplify(\nfactor(\npartfrac(\ntcollect(\ntexpand(\nsum(\noo\nproduct(\nF2 calculus\n'\ndiff(\nintegrate(\nlimit(\nseries(\nsolve(\ndesolve(\n=\nF3  plot  \nplot(\nplotparam(\nplotpolar(\nplotfield(\nplotode(\nF5 menu\nreserved\nF6  arithm. \n mod \nirem(\nifactor(\ngcd(\nisprime(\nnextprime(\npowmod(\niegcd(\nF7   reals\nexact(\napprox(\nfloor(\nceil(\nround(\nsign(\nmax(\nmin(\nF8 complexes\nabs(\narg(\nre(\nim(\nconj(\ncsolve(\ncfactor(\ncpartfrac(\nF9   polynomials\nproot(\npcoeff(\nquo(\nrem(\ngcd(\negcd(\nresultant(\nF:   lin. alg.\nmatrix(\ndet(\nmatpow(\nranm(\nrref(\ntran(\negvl(\negv(\nF;  misc\n()/()\n!\nrand()\nrandint(\nbinomial(\n and \n or \nF?   colors\nred\ngreen\nblue\nmagenta\ncyan\nyellow\nwhite\nfilled\nF<   lists\nmakelist(\nrange(\nseq(\nlen(\nappend(\nranv(\nsort(\napply(\n\nF=   program\n:\nhex(\nbin(\nf(x):=\nF@ mat\n[A]\n[B]\n[C]\n[D]\n[E]\n[F]\n[G]\n[H]";
 
 // constexpr const char conf_standard[] = "F1 arit\ngcd(\nlcm(\niegcd(\npowmod(\nisprime(\nnextprime(\nifactor(\nfrom arit import *\nF2 math\nfloor(\nceil(\nround(\nmin(\nmax(\nabs(\ndef f(x): return \nfrom math import *\nF3 char\nchar table\n:\n;\n_\n<\n>\n%\nimport \nF4 menu\nreserved\nF5 A<>a\nreserved\nF6 none\nF7 arit\ngcd(\nlcm(\niegcd(\npowmod(\nisprime(\nnextprime(\nifactor(\nfrom arit import *\nF8 math\nfloor(\nceil(\nround(\nmin(\nmax(\nabs(\ndef f(x): return \nfrom math import *\nF9 cmath\n.real\n.imag\nphase(\nfrom cmath import *;i=1j\nrandint(\nrandom()\nchoice(\nfrom random import *\nF: plot\naxis(\nplot(\ntext(\narrow(\nscatter(\nboxplot(\nshow()\nfrom matplotl import *\nF; draw\nclear_screen();\ndraw_pixel(\ndraw_line(\ndraw_rectangle(\ndraw_arc(\ndraw_circle(\ndraw_string(\nfrom graphic import *\nF< logo\nforward(\nbackward(\nleft(\nright(\npencolor(\ncircle(\nreset()\nfrom turtle import *\nF= numpy\narray(\nreshape(\narange(\nlinspace(\nsolve(\neig(\ninv(\nfrom numpy import *;i=1j\nF> linalg\nmatrix(\nadd(\nsub(\nmul(\ninv(\nrref(\ntranspose(\nfrom linalg import *\nF? char\nchar table\n:\n;\n_\n<\n>\n%\nimport \nF@ fill\ndraw_filled_rectangle\ndraw_filled_circle(\ndraw_filled_polygon(\ndraw_filled_arc\nfrom graphic import *\nFA color\nred\nblue\nmagenta\ncyan\ngreen\nyellow\nwhite\nblack\nFB prog\nprint(\ninput(\nhex(\nbin(\ngetkey()\nsleep()\nmonotonic()\nfrom ion import *\nFC list\nlist(\nrange(\nlen(\nappend(\nzip(\nsorted(\nmap(\nreversed(\n";
 
@@ -3259,15 +3037,6 @@ void print(int &X,int&Y,const char * buf,int color,bool revert,bool fake,bool mi
     X=os_draw_string_small(X,Y,color,revert?COLOR_SELECTED:COLOR_WHITE,buf,fake);
   else
     X=os_draw_string_medium(X,Y+1,color,revert?COLOR_SELECTED:COLOR_WHITE,buf,fake);
-}
-
-// a line that belongs to a result drawn in 2D: its first line and LINE_TYPE_CONT rows
-static bool console_in_block(int l){
-  if (l>=Last_Line || l<0)
-    return false;
-  if (Line[l].type==LINE_TYPE_CONT || (Line[l].type==LINE_TYPE_OUTPUT && Line[l+1].type==LINE_TYPE_CONT))
-    return true;
-  return Line[l].type==LINE_TYPE_INPUT && Line[l].readonly && !console_python_mode(); // inputs: 2D
 }
 
 // The edit box has at least 3 rows (NumWorks-like input field, the expression vertically
@@ -3309,12 +3078,6 @@ static void console_set_caret(int p){
   Cursor.x=p-sc;
 }
 
-void console_displine(int i,int redraw_mode){
-  // the Focus interface redraws the history as a whole (selection, scroll)
-  if (i==Cursor.y)
-    focus_disp(0);
-}
-
 // redraw_mode bit0=1 means redraw all
 int Console_Disp(int redraw_mode){
   focus_disp(redraw_mode);
@@ -3341,6 +3104,27 @@ void dConsoleRedraw(){
   ÒÔÏÂº¯ÊýÓÃÓÚÊäÈëÐÐ£¬³É¹¦ºó½«·µ»Ø¸ÃÐÐµÄ×Ö·û´®¡£
 */
 
+// the line just entered has a factorial or a power of 2 digits and up: whole numbers so large that giac
+// may work for seconds without looking at the ON key, focus_busy_tick never called
+static int big_integers(){
+  int l=Current_Line-1;
+  while (l>0 && Line[l].type==LINE_TYPE_CONT)
+    --l;
+  const char * p=(const char *)Line[l].str;
+  if (p && !strncmp(p,"plot",4)) return 1; // (the graph's own waiting screen comes over it)
+  int digits=0; // isprime(170141183460469231731687303715884105727)
+  for (;p && *p;++p){
+    if (*p=='!') return 1;
+    digits=*p>='0' && *p<='9'?digits+1:0;
+    if (digits==10) return 1;
+    if (*p!='^') continue;
+    const char * q=p+1;
+    while (*q=='(') ++q;
+    if (q[0]>='0' && q[0]<='9' && q[1]>='0' && q[1]<='9') return 1;
+  }
+  return 0;
+}
+
 const Char *Console_GetLine()
 {
   int return_val;
@@ -3348,7 +3132,11 @@ const Char *Console_GetLine()
   do
     {
       return_val = Console_GetKey();
-      Console_Disp(1);
+      if (return_val == CONSOLE_NEW_LINE_SET && !big_integers()) focus_disp_later(); // (main1 shows it with its answer)
+      else {
+        Console_Disp(1);
+        if (return_val == CONSOLE_NEW_LINE_SET) focus_status_msg("ON or clear: stop"); // (focus_busy_tick, which says it, may never run)
+      }
       if (return_val == CONSOLE_MEM_ERR) return nullptr;
       if (return_val == -2) return "kill";
     } while (return_val != CONSOLE_NEW_LINE_SET);

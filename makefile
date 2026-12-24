@@ -62,11 +62,12 @@ CEDEV_MAJOR := 99
 endif
 ifeq ($(shell [ "0$(CEDEV_MAJOR)" -ge 15 ] && echo y),y)
 CXXFLAGS += -include src/toolchain_compat.h
-# (3.0: -10 at the link, as DeltaCE 2.2: about 29 KB less, no slower; the
-# nightly toolchain, whose clang 22 has not shown v15's miscompile, tools/dev/v15_biascheck.py)
+# (the nightly toolchain's clang 22 has not shown v15's miscompile, tools/dev/v15_biascheck.py)
 LTOFLAGS = $(CFLAGS) -Xclang -fmerge-functions -mllvm -z80-frame-bias-policy=auto -mllvm -inline-threshold=$(LTOINL)
 endif
-LTOINL ?= -10 # (tools/dev/packs_build.sh: -20 or -30 for a pack combination that does not fit at -10; the series pack alone: -20)
+LTOINL ?= 0
+# (0: 19 KB more than -10 and 4% faster on answers and steps, since the pruning left room. -10, -20 or -30, variant -i10...,
+# for a pack combination that does not fit: tools/dev/packs_build.sh)
 # BARRETT=1: tommath's modular powers by Barrett's reduction only (src/tommath/bn_mp_exptmod.c: 7.6 KB less,
 # prime tests of very large numbers slower), for a pack combination that fits no other way (packs_build.sh)
 ifeq ($(BARRETT),1)
@@ -83,6 +84,9 @@ INLFILE = -mllvm -inline-threshold=-10
 # The Focus drawing code works per pixel: compiled for speed (with -Oz, shifts and multiplies
 # become helper calls). Small files: a few KB of flash.
 %ui_font.c.bc %ui_gfx.c.bc: CFLAGS := $(subst -Oz,-O2,$(CFLAGS))
+# Without a test for "not a number" at each comparison: 5 KB of flash less. Only for a file whose values are
+# all checked where they are made (analyze.cc: real(), by its bits); x==x or d-d==0 are always true there.
+%analyze.cc.bc: CXXFLAGS += -fno-honor-nans
 
 CPP_EXTENSION = cc
 APP_NAME = FlowCE

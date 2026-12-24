@@ -758,42 +758,88 @@ static void part(int sec, int & y0, int & y1) {
   for (const item * p = P; p < P + NP; ++p)
     if (p->kind == K_LINE) { if (p->sec == sec) y0 = p->y; else if (p->sec == sec + 1) { y1 = p->y; break; } }
 }
-// the page from its row top, on the screen's rows Y0..; part cur highlighted (not the answer);
-// stops: at a key (kept for the next getkey), false then, the page not finished
-static bool paint(int top, int cur, bool stops = false) {
-  bool done = true;
-  cl_p = 0;
-  int h0, h1;
+// part cur's page rows when highlighted, h0 -1 for the answer (it is not)
+static void lit(int cur, int & h0, int & h1) {
   part(cur, h0, h1);
   if (cur == SEC && P[NP - 1].kind == K_ANS) h0 = -1;
-  const int rows = ui_band_open(48), vis = UI_H - Y0;
-  for (int b = Y0, e; b < UI_H; b = e) {
-    if (stops && b > Y0 && key_waiting()) { done = false; break; }
-    e = rows && b + rows < UI_H ? b + rows : UI_H;
-    if (e < UI_H) // the band ends over the first formula its end would cut (drawn twice, its signs' lines each time)
+}
+static void scroll_bar(int top) { // where we are
+  const int vis = UI_H - Y0;
+  if (PH <= vis) return;
+  const int th = vis - 8, bh = th * vis / PH > 8 ? th * vis / PH : 8;
+  ui_fill(UI_W - 5, Y0 + 4, 2, th, ui_col(0, UC_LINE));
+  ui_fill(UI_W - 5, Y0 + 4 + (th - bh) * top / (PH - vis), 2, bh, ui_col(0, UC_SUB));
+}
+// the page from its row top, on the screen's rows Y0..: rows [y0, y1); part cur highlighted;
+// stops: at a key (kept for the next getkey); returns the row it reached
+static int paint(int top, int cur, bool stops = false, int y0 = Y0, int y1 = UI_H) {
+  cl_p = 0;
+  int h0, h1, b = y0;
+  lit(cur, h0, h1);
+  const int rows = ui_band_open(48);
+  for (int e; b < y1; b = e) {
+    if (stops && b > y0 && key_waiting()) break;
+    e = rows && b + rows < y1 ? b + rows : y1;
+    if (e < y1) // the band ends over the first formula its end would cut (drawn twice, its signs' lines each time)
       for (const item * p = P; p < P + NP; ++p) {
         const int y = Y0 + p->y - top - 2;
         if (y < e && y > b + 8 && y + p->h + 8 > e && p->kind != K_BOX && p->kind != K_TABLE && p->kind != K_LINE && p->h + 8 <= rows) e = y;
       }
     if (rows) ui_band_begin(b, e);
     ui_fill(0, b, UI_W, e - b, ui_col(0, UC_BG));
-    ui_clip(0, Y0, UI_W, UI_H);
+    ui_clip(0, b, UI_W, e);
     if (h0 >= 0) ui_rrect(0, X - 8, Y0 + h0 + 5 - top, W + 16, h1 - h0 - 9, 8, UC_ACCSOFT, UC_BG);
     for (const item * p = P; p < P + NP; ++p) {
       const int y = Y0 + p->y - top, on = h0 >= 0 && (p->sec == cur || (p->kind == K_LINE && p->sec == cur + 1));
       if (y < e && y + p->h + 4 > b && !(on && p->kind == K_LINE)) draw_item(*p, y, on ? UC_ACCSOFT : UC_BG);
     }
     ui_noclip();
-    if (PH > vis) { // where we are
-      const int th = vis - 8, bh = th * vis / PH > 8 ? th * vis / PH : 8;
-      ui_fill(UI_W - 5, Y0 + 4, 2, th, ui_col(0, UC_LINE));
-      ui_fill(UI_W - 5, Y0 + 4 + (th - bh) * top / (PH - vis), 2, bh, ui_col(0, UC_SUB));
-    }
+    scroll_bar(top);
     if (rows) ui_band_end();
   }
   ui_band_close();
   delete CL; CL = 0;
-  return done;
+  return b;
+}
+// part cur's highlight on or off in the screen's rows [v0, v1), its pixels recolored (as paint draws them)
+static void light(int top, int cur, bool on, int v0, int v1) {
+  int h0, h1;
+  lit(cur, h0, h1);
+  if (h0 < 0) return;
+  const int a = Y0 + h0 + 5 - top, b = Y0 + h1 - 4 - top;
+  ui_rebase(X - 8, a > v0 ? a : v0, X + W + 8, b < v1 ? b : v1, on ? UC_BG : UC_ACCSOFT, on ? UC_ACCSOFT : UC_BG);
+  for (int c = 0; c < 4; ++c) { // its corners
+    const int x = c & 1 ? X + W : X - 8, y = c & 2 ? b - 8 : a;
+    if (y >= v1 || y + 8 <= v0) continue;
+    ui_clip(x, y > v0 ? y : v0, x + 8, y + 8 < v1 ? y + 8 : v1);
+    ui_fill(x, y, 8, 8, ui_col(0, UC_BG));
+    if (on) ui_rrect(0, X - 8, a, W + 16, b - a, 8, UC_ACCSOFT, UC_BG);
+  }
+  ui_clip(0, v0, UI_W, v1);
+  for (const item * p = P; p < P + NP; ++p) // the lines over and under it
+    if (p->kind == K_LINE && (p->sec == cur || p->sec == cur + 1))
+      ui_fill(p->x, Y0 + p->y - top, p->w, 1, ui_col(0, on ? UC_BG : UC_LINE));
+  ui_noclip();
+}
+// the page on screen (its rows [v0, v1) are right: from row ptop, part pcur lit) turned to row top,
+// part cur: its pixels moved and recolored, the rows uncovered painted; v0, v1: the rows right after
+static void turn(int top, int cur, int ptop, int pcur, int & v0, int & v1) {
+  const int d = top - ptop;
+  if (v0 < v1) {
+    if (v0 - d < Y0) v0 = Y0 + d; // (the rows that stay on the screen)
+    if (v1 - d > UI_H) v1 = UI_H + d;
+  }
+  if (v1 - v0 < 40) { v0 = Y0; v1 = paint(top, cur, true); return; }
+  if (d) memmove(ui_fb + (v0 - d) * UI_W, ui_fb + v0 * UI_W, (v1 - v0) * UI_W);
+  v0 -= d; v1 -= d;
+  if (cur != pcur) { light(top, pcur, false, v0, v1); light(top, cur, true, v0, v1); }
+  ui_noclip();
+  ui_fill(0, Y0, UI_W, v0 - Y0, ui_col(0, UC_BG));
+  ui_fill(0, v1, UI_W, UI_H - v1, ui_col(0, UC_BG));
+  ui_fill(UI_W - 5, Y0, 2, UI_H - Y0, ui_col(0, UC_BG)); // (the old bar, moved)
+  scroll_bar(top);
+  if (v0 > Y0 && paint(top, cur, true, Y0, v0) >= v0) v0 = Y0;
+  if (v1 < UI_H && !key_waiting()) v1 = paint(top, cur, true, v1, UI_H);
 }
 // where the page starts when part sec is read: its line near the top (the problem above part 1)
 static int stop(int sec, int maxtop) {
@@ -813,6 +859,7 @@ static void waiting(const char * head, const char * T = "Working out the steps")
   finish(0);
   if (NP) paint(0, 0);
   clear_page();
+  ui_fill(0, FOCUS_SB, UI_W, Y0 - FOCUS_SB, ui_col(0, UC_BG)); // (the page starts under them: a graph's rows stayed)
   ui_draw_text(&ui_tr12, T, -1, (UI_W - ui_text_width(&ui_tr12, T, -1)) / 2, wait_y, ui_ramp(0, UC_SUB, UC_BG), 0);
   focus_busy(wait_y + 10);
   focus_status_msg("ON or clear: stop");
@@ -1062,7 +1109,7 @@ static int show(const char * why, const char * name, int methods) {
   }
   else {
     const int vis = UI_H - Y0, maxtop = PH > vis ? PH - vis : 0;
-    int top = 0, cur = 1, ptop = -1, pcur = -1; // (ptop, pcur: the page on screen, finished)
+    int top = 0, cur = 1, ptop = 0, pcur = 1, v0 = Y0, v1 = Y0; // (ptop, pcur: the page on screen, its rows [v0, v1) finished)
     static char lbl[24];
     for (;;) {
       if (SEC > 1) { // STEPS  3 / 8
@@ -1071,10 +1118,8 @@ static int show(const char * why, const char * name, int methods) {
         q = digits(q, cur); strcpy(q, " / "); digits(q + 3, SEC);
         focus_status_label(lbl);
       }
-      while (top != ptop || cur != pcur) {
-        ptop = top; pcur = cur;
-        if (!paint(top, cur, true)) { ptop = -1; break; }
-      }
+      if (top != ptop || cur != pcur || v0 > Y0 || v1 < UI_H) turn(top, cur, ptop, pcur, v0, v1);
+      ptop = top; pcur = cur;
       GetKey(&key);
       if (key == KEY_CTRL_EXIT || key == KEY_CTRL_AC || key == KEY_CTRL_EXE || key == KEY_CTRL_OK || (key == KEY_CTRL_F4 && methods > 1)) break;
       if (key == KEY_CTRL_DOWN) move(1, cur, top, maxtop);

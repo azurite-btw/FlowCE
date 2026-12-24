@@ -125,8 +125,11 @@ int fileBrowser(char * filename, const char * ext, const char * title){
   const char * filenames[N]={nullptr};
   //dbg_printf("fileBrowser ext=%s title=%s\n",ext,title);
   int res=os_file_browser(filenames,N,ext,2);
-  if (res<=0 || res>=N)
+  if (res<=0 || res>=N){
+    if (res<=0)
+      focus_status_keep("No file");
     return 0;
+  }
   res=select_item(filenames,title,/* ask for even if 1 file avail*/ true);
   //dbg_printf("fileBrowser %i\n",res);
   if (res<0)
@@ -432,7 +435,6 @@ void do_eval(giac::gen & g){
   if (taille(g,64)<64)
     dbg_printf("Eval %s\n",g.print(contextptr).c_str());
   giac::set_abort();
-  statuslinemsg("ON or clear: stop",COLOR_RED);
   g=giac::eval(g,giac::eval_level(contextptr),contextptr);
   eval_stopped=giac::interrupted?(oom_hit?2:giac::stack_hit?3:1):0;
   giac::clear_abort();
@@ -543,35 +545,35 @@ int select_script_and_run() {
   return 0;
 }
 
-string khicas_state(){
+// the variables and the modes as a line to evaluate at the next start
+char * khicas_state(int & skipped){
   const giac::gen g(giac::_VARS(-1,contextptr));
   const int b=xcas_python_eval==1?4:python_compat(contextptr);
   python_compat(0,contextptr);
-  char buf[2048]="";
-  //dbg_printf("VARS=%s\n",g.print(contextptr).c_str());
-  if (g.type==giac::_VECT){
+  int l=0;
+  oom_soft=1;
+  char * buf=(char *)malloc(128);
+  oom_soft=0;
+  if (buf && g.type==giac::_VECT){
     for (int i=0;i<g._VECTptr->size();++i){
-      string s((*g._VECTptr)[i].print(contextptr));
-      //dbg_printf("VAR[%i] %s\n",i,s.c_str());
-      if (strlen(buf)+s.size()+128<sizeof(buf)){
-	strcat(buf,s.c_str());
-	strcat(buf,":;");
-      }
+      const string s((*g._VECTptr)[i].print(contextptr));
+      const int n=s.size();
+      oom_soft=1;
+      char * p=l+n<32000?(char *)realloc(buf,l+n+128):0;
+      oom_soft=0;
+      if (!p){ ++skipped; continue; }
+      buf=p;
+      memcpy(buf+l,s.c_str(),n);
+      memcpy(buf+l+n,":;\t\t",4); // (the tabs: where the loader cuts; blanks for older versions)
+      l+=n+4;
     }
   }
   python_compat(b,contextptr);
-  if (strlen(buf)+128<sizeof(buf)){
-    strcat(buf,"python_compat(");
-    strcat(buf,giac::print_INT_(b).c_str());
-    strcat(buf,");angle_radian(");
-    strcat(buf,angle_radian(contextptr)?"1":"0");
-    strcat(buf,");with_sqrt(");
-    strcat(buf,withsqrt(contextptr)?"1":"0");
-    strcat(buf,");autosimplify("); // Simplify answers (the mode key)
-    strcat(buf,answer_simplify()?"1":"0");
-    strcat(buf,");");
-  }
-  //dbg_printf("khicas_state %s\n",buf);
+  if (buf)
+    sprintf(buf+l,"python_compat(%d);angle_radian(%d);with_sqrt(%d);autosimplify(%d);", // (Simplify answers: the mode key)
+	    b,angle_radian(contextptr)?1:0,withsqrt(contextptr)?1:0,answer_simplify()?1:0);
+  if (oom_hit) // (not the next calculation's)
+    oom_rearm();
   return buf;
 }
 
@@ -694,25 +696,33 @@ bool stringtodouble(const string & s1,double & d){
 }
 
 void do_run(const char * s){
+  if ((int)malloc(0xffffff)<45000) // (the free heap: allocator_custom.c)
+    focus_layouts_free();
   // ans() (the ANS key) is the last answer, put in parentheses: giac's ans() gave undef (KhiCAS
   // does not record giac's history of answers). A message ("f(x) defined") is no answer.
   char * withans=0; // (plain C: uSTL strings bite)
   if (strstr(s,"ans()")){
-    const char * last=0;
-    for (int l=Last_Line-1;l>=0 && !last;--l)
-      if (Line[l].type==LINE_TYPE_OUTPUT)
+    const char * last=""; // (no test on it: v15_flagcheck.py)
+    for (int l=Last_Line-1;l>=0;--l)
+      if (Line[l].type==LINE_TYPE_OUTPUT){
         last=(const char *)Line[l].str;
-    const int ll=last?strlen(last):0,sl=strlen(s);
-    if (ll && ll<400 && !strchr(last,' ') && (withans=(char *)malloc(sl+8*(ll+2)+1))){
-      int k=0,n=0;
+        break;
+      }
+    const int ll=strlen(last),sl=strlen(s);
+    int n=0;
+    for (const char * p=s;(p=strstr(p,"ans()"));p+=5) ++n;
+    if (ll && !strchr(last,' ')){
+      oom_soft=1; withans=(char *)malloc(sl+n*(ll+2)+1); oom_soft=0;
+    }
+    if (withans){
+      int k=0;
       for (const char * p=s;*p;){
-        if (!strncmp(p,"ans()",5) && n<8){
+        if (!strncmp(p,"ans()",5)){
           withans[k++]='(';
           memcpy(withans+k,last,ll);
           k+=ll;
           withans[k++]=')';
           p+=5;
-          ++n;
         }
         else
           withans[k++]=*p++;
@@ -724,7 +734,9 @@ void do_run(const char * s){
   struct freer { char * p; ~freer(){ free(p); } } withans_freed={withans}; // on every return
   int S=strlen(s);
   const int cap=max(2*S+32,256); // room for the paper-notation pre-pass (* := parentheses)
+  oom_soft=1;
   char * buf=(char *)malloc(cap);
+  oom_soft=0;
   if (!buf){
     do_confirm("Memory full");
     return;
@@ -753,7 +765,7 @@ void do_run(const char * s){
       return;
     }
   }
-  int yn=0x11;
+  int yn=0; // (no equation of the OS's Y= list written unless asked: Y2 was, at each answer)
   if (S>=5){ // detect "...=>Yk"
     //dbg_printf("detect %s %x %x %x %x\n",buf+S-4,buf[S-4],buf[S-3],buf[S-2],buf[S-1]);
     char c=buf[S-1];
@@ -840,15 +852,19 @@ void do_run(const char * s){
     giac::gen gs;
     int do_logo_graph_eqw=6; // drawn in 2D in the history: no viewer
     xcas::check_do_graph(g,gs,do_logo_graph_eqw,contextptr);
-    if (taille(g,256)>=256)
-      Console_Output("Done");
+    const bool big=taille(g,256)>=256;
+    std::string printed; // (a pointer into the temporary dangled)
+    if (!big)
+      printed=answer_print(g,graw,actx);
+    if (big || printed.size()>=EDIT_LINE_MAX) // (a line of the console holds no more)
+      Console_Output("Too long to show");
     else {
-      const std::string printed=answer_print(g,graw,actx); // (a pointer into the temporary dangled)
       const char * str = printed.c_str();
       set_approx_for(printed);
       Console_Output(str);
       vector<unsigned char> v;
-      tokenize(str,v);
+      if (yn)
+        tokenize(str,v);
       //dbg_printf("Y2 %s v.size()=%i\n",str,v.size());
       if (v.size()>2){
         char equation_buf[3] = {0x5e, 0, 0};
@@ -1028,6 +1044,7 @@ int main1(){
         Console_Disp(1);
         continue;
       }
+      run("restart");
     }
     // should save in another file
     else if (strcmp(expr,"=>")==0 || strcmp(expr,"=>\n")==0){

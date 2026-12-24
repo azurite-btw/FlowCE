@@ -288,6 +288,7 @@ static int namei(int n, const char * w) { // name core == w
 static const char * dname(int n) {
   static const char * const al[] = {"asin", "arcsin", "acos", "arccos", "atan", "arctan", "log10", "log", "ans", "Ans",
     "_", " ", 0}; // (DeltaCE: _(m*s^-1), a compound unit, after a space)
+  if (ch(T[n].c) == '%' && T[n].b == T[n].c + 1) return "mod"; // (7 mod 3 is 1 % 3: the math faces have no %)
   if (!(T[n].f & F_FN)) return 0;
   for (int i = 0; al[i]; i += 2)
     if (namei(n, al[i])) return al[i + 1];
@@ -633,6 +634,8 @@ static void sl(int i, int x, int y, int sm) { // slot i (node sn[i]) at (x, y)
   if (gm == GM_MEASURE) { by0 = mn(by0, y - T[sn[i]].as); by1 = mx(by1, y + T[sn[i]].ds); }
   else if (gm == i) { gx = ox + x; gy = oy + y; gs = sm; }
 }
+// slot 3 off the screen. A function of its own: inlined, the compiler tested flags it had just changed (v15_flagcheck.py)
+static void __attribute__((noinline)) hide_dir() { if (gm == 3) { gx = ox - 30000; gy = oy; gs = 1; } }
 static void dec(int code, int sm, int x, int y, int w, int h) { // decoration box
   if (gm == GM_MEASURE) { by0 = mn(by0, y); by1 = mx(by1, y + h); }
   else if (gm == GM_DECO) op(code, sm, ox + x, oy + y, w, h, -1, 0, 0);
@@ -791,7 +794,7 @@ static void cons(int n, int x, int y, int sm) {
     if (sw) { // (- as a bar: the small font's hyphen was a dot; the 1 or -1 itself off the screen)
       const int sx = bx + B.w + aw + C.w, sy = bb - sf.asc / 2;
       if (*sg == '-') dec(MI_HLINE, 1, sx + 1, sy - sf.asc / 3, sw - 1, BAR); else dtext(sg, 1, 1, sx, sy);
-      if (gm != GM_MEASURE) sl(3, -30000, 0, 1);
+      hide_dir();
     }
     i = needp(sn[0]); // the limit of (1-(-1)^n), not of 1, minus (-1)^n
     t += h;
@@ -1071,8 +1074,10 @@ static void place(int n, int x, int y, int dp, int sm) {
         } else {
         op(MI_TEXT, sm, gx, y, sy ? lw(symlit(k), 1, sm) : dn ? dw(dn, sm) : tw(c, d.b - c, sm, st),
            f.asc + f.desc, c, d.b - c, sy ? symlit(k) : dn, sy ? (int)MI_SYM : st);
+        const bool step = k < K_PI && k != K_OP && !kfn(n);
+        int w = 0, q = c; // the width of [c, q)
         for (p = c + 1; p < d.b; ++p) // inside a glyph or a built-in function's name (sin is one
-          if (k < K_PI && k != K_OP && !kfn(n) && gstart(p)) P(p, gx + tw(c, p - c, sm, st), y, sm, dp);
+          if (step && gstart(p)) { w += tw(q, p - q, sm, st); q = p; P(p, gx + w, y, sm, dp); }
           else alias(p, p + 1);         // unit: the arrows stepped into it, s0in(x) was typed; <= is one glyph)
         }
       }
@@ -1113,7 +1118,7 @@ static void place(int n, int x, int y, int dp, int sm) {
       for (p = T[last].b + 1; p < d.b; ++p) { xx += h; P(p, xx, y, sm, dp); }
       op(code + 1, sm, xx, y - d.as, h + 1, d.as + d.ds, d.b - 1, 1, 0);
       P(d.b, xx + h + 1, y, sm, dp);
-    }
+    } else if (!vis && k == K_CALL) { alias(pp + 1, d.b); P(d.b, xx, y, sm, dp); } // (Ans: its () are not drawn)
   } else { // 2D construct: decorations, [base], slots in buffer order, structure between
     int obl = bl;
     gm = GM_DECO; cons(n, x, y, sm);

@@ -12,6 +12,7 @@
 #include <ti/vars.h>
 #include <cstring>
 using namespace std;
+extern "C" { extern volatile char oom_soft; } // allocator_custom.c: malloc returns 0 when memory is short
 constexpr const int xwaspy_shift=33; // must be between 32 and 63, reflect in xcas.js and History.cc
 
 string filename_script(const char * filename){
@@ -94,14 +95,26 @@ bool load_console_state_smem(const char * filename){
     hf=str.c_str();
   }
   size_t L=Bfile_ReadFile_OS4(hf);
-  if (L>4096)
+  oom_soft=1; // (0 rather than the end of the app)
+  char * BUF=L<60000?(char *)malloc(L+4):0;
+  oom_soft=0;
+  if (!BUF)
     return false;
-  char BUF[L+4];
   BUF[1]=BUF[0]='/'; // avoid trying python compat.
   BUF[2]='\n';
   Bfile_ReadFile_OS(hf,BUF+3,L);
   BUF[L+3]=0;
-  load_khicas_vars(BUF);
+  for (char * p=BUF;;){ // one variable at a time: two lists of 115 numbers parsed at once ran out of memory
+    char * q=strstr(p+3,"\t\t");
+    if (q)
+      *q=0;
+    load_khicas_vars(p);
+    if (!q)
+      break;
+    p=q-1;
+    memcpy(p,"//\n",3);
+  }
+  free(BUF);
   dconsole_mode=1;
   // read script
   L=Bfile_ReadFile_OS4(hf);
@@ -181,11 +194,19 @@ void Bfile_WriteFile_OS2(char * & buf,unsigned short n){
   buf += 2;
 }
 
+namespace giac { extern size_t stack_floor; } // (kglobal.cc)
+static void save_failed(const char * why="Not saved: memory full"){
+  console_changed=1;
+  focus_status_keep(why);
+}
 void save_console_state_smem(const char * filename,bool xwaspy){
   console_changed=0;
   //dbg_printf("save_console_state %s\n",filename);
-  const string state(khicas_state());
-  const int statesize=state.size();
+  int skipped=0; // (variables too large for the memory left)
+  struct freer { char * p; ~freer(){ free(p); } } state={khicas_state(skipped)};
+  if (!state.p)
+    return save_failed();
+  const int statesize=strlen(state.p);
   //dbg_printf("save_console_state %s %i\n",filename,statesize);
   string script;
   if (edptr)
@@ -198,11 +219,13 @@ void save_console_state_smem(const char * filename,bool xwaspy){
   for (int i=start_row;i<=Last_Line;++i){
     size += 2*sizeof(short)+2*sizeof(char)+strlen((const char *)Line[i].str);
   }
+  if ((size_t)&size<giac::stack_floor+size) // (the buffer is on the stack)
+    return save_failed();
   char savebuf[size+4];
   char * hFile=savebuf;
   // save variables and modes
   Bfile_WriteFile_OS4(hFile, statesize);
-  Bfile_WriteFile_OS(hFile, state.c_str(), statesize);
+  Bfile_WriteFile_OS(hFile, state.p, statesize);
   // save script
   Bfile_WriteFile_OS4(hFile, scriptsize);
   Bfile_WriteFile_OS(hFile, script.c_str(), scriptsize);
@@ -268,7 +291,14 @@ void save_console_state_smem(const char * filename,bool xwaspy){
     write_file(filename,newbuf,hFile-newbuf);
   }
   else {
-    write_file(filename,savebuf,len);
+    if (!write_file(filename,savebuf,len)){
+      string var(remove_extension(filename)); // (as write_file: 8 letters)
+      if (var.size()>8)
+        var=var.substr(0,8);
+      return file_exists(var.c_str())==2?save_failed("Not saved: archived"):save_failed();
+    }
+    if (skipped)
+      focus_status_keep("Large variable not saved");
   }
 }
 
@@ -281,6 +311,7 @@ int get_filename(char * filename,const char * extension,const char * title){
   }
   string str;
   const int res=inputline(title?title:"Save as","Name:",str,false);
+  reset_kbd(); // (lock_alpha)
   if (res==KEY_CTRL_EXIT || str.empty())
     return 0;
   if (extension && *extension){
@@ -289,12 +320,15 @@ int get_filename(char * filename,const char * extension,const char * title){
       str += extension;
   }
   if (str.size()>MAX_FILENAME_SIZE){
-    statuslinemsg("Filename too long",COLOR_RED);
+    focus_status_keep("Filename too long");
     return 0;
   }
   strcpy(filename,str.c_str());
   // if file already exists, warn, otherwise create
-  if (!file_exists(filename))
+  string var(remove_extension(filename)); // (the variable's name: no extension, 8 letters)
+  if (var.size()>8)
+    var=var.substr(0,8);
+  if (!file_exists(var.c_str()))
     return 1;
   if (confirm("  File exists!",
               "F1: overwrite, F5: cancel"

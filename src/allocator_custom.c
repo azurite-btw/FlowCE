@@ -105,7 +105,7 @@ static block_t _alloc_base, _alloc2_base;
 
 // Out of memory: the reserve kept for this moment (main.cc) is given back and giac is asked to
 // stop (oom_interrupt sets ctrl_c), so the calculation unwinds and frees what it built; the
-// console then says "Out of memory". Without a reserve: NULL if oom_soft, else abort.
+// console then says "Out of memory". Without a reserve: abort. With oom_soft: NULL, reserve kept.
 #define OOM_RESERVE 8192
 void* oom_reserve;
 volatile char oom_hit, oom_soft;
@@ -221,6 +221,8 @@ void* _custom_malloc(size_t alloc_size)
         ) {
             if (ui_strip_release() || focus_menu_release())
                 return _custom_malloc(alloc_size);
+            if (oom_soft) // (its caller does without: the calculation goes on)
+                return NULL;
             if (oom_reserve && alloc_size <= OOM_RESERVE - 16) {
                 void* res = oom_reserve;
                 oom_reserve = NULL;
@@ -229,8 +231,6 @@ void* _custom_malloc(size_t alloc_size)
                 oom_interrupt();
                 return _custom_malloc(alloc_size);
             }
-            if (oom_soft)
-                return NULL;
             lcd_Control = 0b100100101101; // TI-OS default
             abort();
             return NULL;

@@ -496,17 +496,23 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"coeff(p,x,n)", nullptr, D("Coefficient of x^n in polynomial p."), nullptr, nullptr, CAT_CATEGORY_POLYNOMIAL},
   //{"comb(n,k)", 0, "Returns nCk", "10,4", 0, CAT_CATEGORY_PROBA},
   {"conj(z)", nullptr, D("Complex conjugate of z."), "1+i", nullptr, CAT_CATEGORY_COMPLEXNUM},
+#ifdef WITH_STATS
   {"correlation(X,Y)", nullptr, D("Correlation coefficient r of the points (X[i], Y[i]): from -1 to 1. Statistics (more menu) shows it with a fitted line."), "[1,2,3,4],[2,4,5,9]", nullptr, CAT_CATEGORY_LIST},
+#endif
   {"cos(x)", nullptr, D("Cosine."), "pi/3", nullptr, CAT_CATEGORY_TRIG},
   {"cosh(x)", nullptr, D("Hyperbolic cosine (e^x+e^-x)/2."), "0", nullptr, CAT_CATEGORY_TRIG},
   {"cot(x)", nullptr, D("Cotangent 1/tan(x)."), "pi/4", nullptr, CAT_CATEGORY_TRIG},
+#ifdef WITH_STATS
   {"covariance(X,Y)", nullptr, D("Covariance of the points (X[i], Y[i])."), "[1,2,3],[2,4,7]", nullptr, CAT_CATEGORY_LIST},
+#endif
   {"cpartfrac(p,x)", nullptr, D("Partial fraction decomposition over C."), "1/(x^4-1)", nullptr, CAT_CATEGORY_ALGEBRA | (CAT_CATEGORY_COMPLEXNUM << 8)},
   {"csc(x)", nullptr, D("Cosecant 1/sin(x)."), "pi/6", nullptr, CAT_CATEGORY_TRIG},
   {"csolve(equation,x)", nullptr, D("Solve equation (or polynomial system) in exact mode over the complex numbers."),"x^2+x+1=0", nullptr, CAT_CATEGORY_SOLVE| (CAT_CATEGORY_COMPLEXNUM << 8)},
   {"cyan", "cyan", D("Display option"), "#display=cyan", nullptr, CAT_CATEGORY_OPTIONS},
   {"degree(p,x)", nullptr, D("Degree of polynomial p in x."), "x^4-1", nullptr, CAT_CATEGORY_POLYNOMIAL},
+#ifdef WITH_DESOLVE
   {"desolve(equation,t,y)", nullptr, D("Exact differential equation solving."), "desolve([y'+y=exp(x),y(0)=1])", "[y'=[[1,2],[2,1]]*y+[x,x+1],y(0)=[1,2]]", CAT_CATEGORY_SOLVE | (CAT_CATEGORY_CALCULUS << 8)},
+#endif
   {"det(A)", nullptr, D("Determinant of matrix A."), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
   {"diff(f,var,[n])", nullptr, D("Derivative of expression f with respect to var (order n, n=1 by default), for example diff(sin(x),x) or diff(x^3,x,2). For the derivative in x, f' also works. For the gradient of f, var is the list of variables."), "sin(x),x", "sin(x^2),x,3", CAT_CATEGORY_CALCULUS},
   {"draw_arc(x1,y1,rx,ry,theta1,theta2,c)", nullptr, D("Pixelised arc of ellipse."), "100,100,60,80,0,pi,magenta", nullptr, CAT_CATEGORY_PROGCMD},
@@ -526,15 +532,19 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"exact(x)", nullptr, D("Converts x to an exact fraction."), "1.2", nullptr, CAT_CATEGORY_REAL},
   {"exp(x)", nullptr, D("Exponential e^x."), "1", nullptr, CAT_CATEGORY_REAL},
   {"exp2trig(expr)", nullptr, D("Convert complex exponentials to sin/cos"), "exp(i*x)", nullptr, CAT_CATEGORY_TRIG},
+#ifdef WITH_STATS
   {"exponential_regression(X,Y)", nullptr, D("Best fit y = b*a^x through the points (X[i], Y[i]): returns a, b."), "[1,2,3,4],[2,4,9,15]", nullptr, CAT_CATEGORY_LIST},
+#endif
   {"extend", nullptr, D("Merge 2 lists. Note that + does not merge lists, it adds vectors"),"#l1.extend(l2)", nullptr, CAT_CATEGORY_LIST},
   {"factor(p,[x])", nullptr, D("Factors polynomial p (run ifactor for an integer). Shortcut: p=>*"), "x^4-1", "x^6+1,sqrt(3)", CAT_CATEGORY_ALGEBRA| (CAT_CATEGORY_POLYNOMIAL << 8)},
   {"filled", "filled", D("Display option"), nullptr, nullptr, CAT_CATEGORY_PROGCMD},
   {"float(x)", nullptr, D("Converts x to a floating point value."), "pi", nullptr, CAT_CATEGORY_REAL},
   {"floor(x)", nullptr, D("Largest integer not greater than x"), "pi", nullptr, CAT_CATEGORY_REAL},
+#ifdef WITH_DESOLVE
   {"fourier_an(f,x,T,n,a)", nullptr, D("Cosine Fourier coefficients of f"), "x^2,x,2*pi,n,-pi", nullptr, CAT_CATEGORY_CALCULUS},
   {"fourier_bn(f,x,T,n,a)", nullptr, D("Sine Fourier coefficients of f"), "x^2,x,2*pi,n,-pi", nullptr, CAT_CATEGORY_CALCULUS},
   {"fourier_cn(f,x,T,n,a)", nullptr, D("Exponential Fourier coefficients of f"), "x^2,x,2*pi,n,-pi", nullptr, CAT_CATEGORY_CALCULUS},
+#endif
   //{"from math/... import *", "from math import *", D("Access to math or to random functions ([random]) or turtle with English commandnames [turtle]. Math import is not required in KhiCAS"), "#from random import *", "#from turtle import *", CAT_CATEGORY_PROG},
   {"fsolve(equation,x=a..b)", nullptr, D("Approx equation solving in interval a..b."),"cos(x)=x,x=0..1", "cos(x)-x,x=0.0", CAT_CATEGORY_SOLVE},
   // {"function f(x):...", "function f(x) local y;   ffunction:;", D("Function definition."), "#function f(x) local y; y:=x^2; return y; ffunction:;", 0, CAT_CATEGORY_PROG},
@@ -547,7 +557,9 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"idn(n)", nullptr, D("Identity matrix of order n"), "4", nullptr, CAT_CATEGORY_MATRIX},
   {"iegcd(a,b)", nullptr, D("Find integers u,v,d such that a*u+b*v=d=gcd(a,b)"),"23,13", nullptr, CAT_CATEGORY_ARIT},
   {"ifactor(n)", nullptr, D("Factorization of an integer (not too large!). Shortcut n=>*"), nullptr, nullptr, CAT_CATEGORY_ARIT},
+#if defined WITH_DESOLVE || defined WITH_LAPLACE
   {"ilaplace(f,s,x)", nullptr, D("Inverse Laplace transform of f"), "s/(s^2+1),s,x", nullptr, CAT_CATEGORY_CALCULUS},
+#endif
   {"im(z)", nullptr, D("Imaginary part."), "1+i", nullptr, CAT_CATEGORY_COMPLEXNUM},
   {"implicitdiff(eq,x,y)", nullptr, D("dy/dx for y a function of x given by an equation (implicit differentiation). Its steps on the steps screen."), "x^2+y^2=25,x,y", "x^3+y^3=6*x*y,x,y", CAT_CATEGORY_CALCULUS}, // (DeltaCE)
   {"inf", "inf", D("Plus infinity. -inf for minus infinity and infinity for unsigned/complex infinity."), "oo", nullptr, CAT_CATEGORY_CALCULUS},
@@ -560,24 +572,32 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"isprime(n)", nullptr, D("Returns 1 if n is prime, 0 otherwise."), "11", "10", CAT_CATEGORY_ARIT},
   //{"jordan(A)", 0, "Jordan normal form of matrix A, returns P and D such that P^-1*A*P=D", "[[1,2],[3,4]]", "[[1,1,-1,2,-1],[2,0,1,-4,-1],[0,1,1,1,1],[0,1,2,0,1],[0,0,-3,3,-1]]", CAT_CATEGORY_MATRIX},
   //{"laguerre(n,a,x)", 0, "n-ieme Laguerre polynomial (default a=0).", "10", 0, CAT_CATEGORY_POLYNOMIAL},
+#if defined WITH_DESOLVE || defined WITH_LAPLACE
   {"laplace(f,x,s)", nullptr, D("Laplace transform of f"),"sin(x),x,s", nullptr, CAT_CATEGORY_CALCULUS},
+#endif
   {"lcm(a,b,...)", nullptr, D("Least common multiple."), "23,13", "x^2-1,x^3-1", CAT_CATEGORY_ARIT | (CAT_CATEGORY_POLYNOMIAL << 8)},
   {"lcoeff(p,x)", nullptr, D("Leading coefficient of polynomial p in x."), "x^4-1", nullptr, CAT_CATEGORY_POLYNOMIAL},
   //{"legendre(n)", 0, "n-the Legendre polynomial.", "10", "10,t", CAT_CATEGORY_POLYNOMIAL},
   {"len(l)", nullptr, D("Size of a list."), "[3/2,2,1,1/2,3,2,3/2]", nullptr, CAT_CATEGORY_LIST},
   {"limit(f,x=a)", nullptr, D("Limit of f at x = a. Add 1 or -1 for unidirectional limits, e.g. limit(sin(x)/x,x=0) or limit(abs(x)/x,x=0,1)."), "sin(x)/x,x=0", "exp(-1/x),x=0,1", CAT_CATEGORY_CALCULUS},
+#ifdef WITH_STATS
   {"linear_regression(X,Y)", nullptr, D("Best line y = a*x + b through the points (X[i], Y[i]): returns a, b. Statistics (more menu) shows it with r and r^2 and graphs it with the points."), "[1,2,3,4],[2,4,5,9]", nullptr, CAT_CATEGORY_LIST},
+#endif
   {"linsolve([eq1,eq2,..],[x,y,..])", nullptr, D("Linear system solving. May use the output of lu for O(n^2) solving (see example 2)."),"[x+y=1,x-y=2],[x,y]", "#p,l,u:=lu([[1,2],[3,4]]); linsolve(p,l,u,[5,6])", CAT_CATEGORY_SOLVE | (CAT_CATEGORY_LINALG <<8) | (CAT_CATEGORY_MATRIX << 16)},
   {"ln(x)", nullptr, D("Natural logarithm (base e)."), "e^2", nullptr, CAT_CATEGORY_REAL},
   {"log(x,[b])", nullptr, D("Logarithm in base 10, or in base b: log(8,2) is 3."), "100", "8,2", CAT_CATEGORY_REAL},
+#ifdef WITH_STATS
   {"logarithmic_regression(X,Y)", nullptr, D("Best fit y = a*ln(x) + b through the points (X[i], Y[i]): returns a, b."), "[1,2,3,4],[1,3,4,5]", nullptr, CAT_CATEGORY_LIST},
+#endif
   {"lu(A)", nullptr, D("LU decomposition LU of matrix A, P*A=L*U"), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
   {"magenta", "magenta", D("Display option"), "#display=magenta", nullptr, CAT_CATEGORY_OPTIONS},
   {"map(f,l)", nullptr, D("Maps f on element of list l."),"lambda x:x*x,[1,2,3]", nullptr, CAT_CATEGORY_LIST},
   {"matpow(A,n)", nullptr, D("Returns matrix A^n"), "[[1,2],[3,4]],n","#assume(n>=1);matpow([[0,2],[0,4]],n)",  CAT_CATEGORY_MATRIX},
   {"matrix(r,c,func)", nullptr, D("Matrix from a defining function."), "2,3,(j,k)->j^k", nullptr, CAT_CATEGORY_MATRIX},
+#ifdef WITH_STATS
   {"mean(l)", nullptr, D("Mean (average) of the list l, exact when its values are. Statistics (more menu): data in L1 and L2."), "[1,2,3,4]", "L1", CAT_CATEGORY_LIST},
   {"median(l)", nullptr, D("Median of the list l."), "[3,1,4,1,5]", nullptr, CAT_CATEGORY_LIST},
+#endif
   {"mult_c_conjugate", nullptr, D("Multiplies by the complex conjugate."), "1+2*i", nullptr,  (CAT_CATEGORY_COMPLEXNUM << 8)},
   {"mult_conjugate", nullptr, D("Multiplies by the conjugate (rationalizes square roots)."), "sqrt(2)-sqrt(3)", nullptr, CAT_CATEGORY_ALGEBRA},
   {"not(x)", nullptr, D("Logical not."), nullptr, nullptr, CAT_CATEGORY_PROGCMD},
@@ -591,8 +611,10 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"plotode(f(x,y),[x0,y0])", nullptr, D("Slope field of y' = f(x,y) and the solution through (x0,y0)"), "x*y,[0,1]", "y-x,[x=-4..4,y],[0,1]", CAT_CATEGORY_PLOT},
   {"plotparam([x,y],t)", nullptr, D("Parametric x(t), y(t), t from 0 to 2pi; or add a,b: t from a to b"), "[cos(3t),sin(2t)],t", "[t^2,t^3],t,-2,2", CAT_CATEGORY_PLOT},
   {"plotpolar(r,theta)", nullptr, D("Polar r(theta), theta from 0 to 2pi; or add a,b: theta from a to b"),"1+cos(theta),theta", "sin(4*theta),theta,0,pi", CAT_CATEGORY_PLOT},
+#ifdef WITH_STATS
   {"polynomial_regression(X,Y,n)", nullptr, D("Best polynomial of degree n through the points (X[i], Y[i]): its coefficients, highest power first."), "[1,2,3,4],[1,4,9,17],2", nullptr, CAT_CATEGORY_LIST},
   {"power_regression(X,Y)", nullptr, D("Best fit y = b*x^m through the points (X[i], Y[i]): returns m, b."), "[1,2,3,4],[1,3,8,16]", nullptr, CAT_CATEGORY_LIST},
+#endif
   {"powmod(a,n,p)", nullptr, D("Returns a^n mod p."),"123,456,789", nullptr, CAT_CATEGORY_ARIT},
   {"print(expr)", nullptr, D("Print expr in console"), nullptr, nullptr, CAT_CATEGORY_PROG},
   {"proot(p)", nullptr, D("Returns real and complex roots of polynomial p. Example proot([1,2.1,3,4.2]) or proot(x^3+2.1*x^2+3x+4.2)"), "x^3+2.1*x^2+3x+4.2", nullptr, CAT_CATEGORY_POLYNOMIAL},
@@ -622,8 +644,10 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"solve(equation,x)", nullptr, D("Exact solving of equation for x (or of a polynomial system). Run csolve for complex solutions, linsolve for a linear system."), "x^2-x-1=0,x", "[x^2-y^2=0,x^2-z^2=0],[x,y,z]", CAT_CATEGORY_SOLVE},
   {"sorted(l)", nullptr, D("Sorts a list."),"[3/2,2,1,1/2,3,2,3/2]", "[[1,2],[2,3],[4,3]],(x,y)->when(x[1]==y[1],x[0]>y[0],x[1]>y[1]", CAT_CATEGORY_LIST},
   {"sqrt(x)", nullptr, D("Square root."), "8", nullptr, CAT_CATEGORY_REAL},
+#ifdef WITH_STATS
   {"stdDev(l)", nullptr, D("Sample standard deviation of the list l (divides by n-1). stddev(l): the population one."), "[2,4,4,4,5,5,7,9]", nullptr, CAT_CATEGORY_LIST},
   {"stddev(l)", nullptr, D("Population standard deviation of the list l (divides by n). stdDev(l): the sample one."), "[2,4,4,4,5,5,7,9]", nullptr, CAT_CATEGORY_LIST},
+#endif
   {"subst(a,b=c)", nullptr, D("Replaces b with c in a. Shortcut a(b=c)."), "x^2,x=3", nullptr, CAT_CATEGORY_ALGEBRA},
   {"sum(f,k,m,M)", nullptr, D("Summation of expression f for k from m to M. Example sum(k^2,k,1,n)=>*."), "k,k,1,n", nullptr, CAT_CATEGORY_CALCULUS},
   {"surfacearea(f,a,b,axis)", nullptr, D("Area of the surface made by turning y=f(x), a<=x<=b, around the axis y=c or x=c (y=0: the x-axis)."), "sqrt(x),1,4,y=0", "x^2,0,1,x=0", CAT_CATEGORY_CALCULUS},
@@ -639,13 +663,15 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"time(cmd)", nullptr, D("Time to run a command or set the clock"),"int(1/(x^4+1),x)","8,0", CAT_CATEGORY_PROG},
   {"tlin(expr)", nullptr, D("Trigonometric linearization of expr."),"sin(x)^3", nullptr, CAT_CATEGORY_TRIG},
   {"trace(A)", nullptr, D("Trace of the matrix A."), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
-  {"transpose(A)", nullptr, D("Transposes matrix A. Transconjugate command is trn(A) or A^*."), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
+  {"tran(A)", nullptr, D("Transposes matrix A. Transconjugate command is trn(A) or A^*."), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
   {"trig2exp(expr)", nullptr, D("Convert trigonometric functions to complex exponentials"),"cos(x)^3", nullptr, CAT_CATEGORY_TRIG},
   {"trigcos(expr)", nullptr, D("Convert sin^2 and tan^2 to cos^2."),"sin(x)^4", nullptr, CAT_CATEGORY_TRIG},
   {"trigsin(expr)", nullptr, D("Convert cos^2 and tan^2 to sin^2."),"cos(x)^4", nullptr, CAT_CATEGORY_TRIG},
   {"trigtan(expr)", nullptr, D("Convert cos^2 and sin^2 to tan^2."),"cos(x)^4", nullptr, CAT_CATEGORY_TRIG},
   {"tstep",nullptr, D("Parametric graph step"), "tstep=0.2", nullptr, CAT_CATEGORY_OPTIONS},
+#ifdef WITH_STATS
   {"variance(l)", nullptr, D("Population variance of the list l (the square of stddev)."), "[2,4,4,4,5,5,7,9]", nullptr, CAT_CATEGORY_LIST},
+#endif
   {"volume(f,g,a,b,axis)", nullptr, D("Volume of the solid made by turning the region between the curves around the axis y=c or x=c (washers or shells, by the axis). a and b left empty: where the curves meet. One curve: volume(f,a,b,axis)."), "x,x^2,y=0", "sqrt(x),0,4,y=0", CAT_CATEGORY_CALCULUS},
   {"xstep",nullptr, D("Funciton graph step"), "xstep=0.2", nullptr, CAT_CATEGORY_OPTIONS},
   //{"version", "version()", D("Khicas 1.5.0, (c) B. Parisse et al. www-fourier.ujf-grenoble.fr/~parisse\nLicense GPL version 2. Interface adapted from Eigenmath for Casio, G. Maia, http://gbl08ma.com. Do not use if CAS calculators are forbidden."), 0, 0, CAT_CATEGORY_PROGCMD},

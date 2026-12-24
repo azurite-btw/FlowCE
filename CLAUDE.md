@@ -29,8 +29,10 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `genbench.py`, `histbench.py` | start, quit, Enter, history |
 | `uilat.py`, `uilat2.py` | busy time after each key, by page |
 | `graphbench.py`, `stepbench.py`, `anabench.py`, `bench.sh` | graphs, steps, analyze, answers |
+| `tools/hostgiac/known.txt` (repo) | inputs with their right answers, checked by `check.py` in the `math` area: add one for each wrong answer fixed |
 | `cmpsteps.py stepcorpus/*.txt` | step texts of the PC build against the reference (look at LOST STEPS and other) |
 | `steptime.py`, `lateprof.py` | time per search step, function names every 2.5 s |
+| `hotfn.py`, `exp.sh` | time by function and giac file; build, install and time an experiment |
 | `prove.sh save`, `prove.sh cmp` | removing dead code: the smallest and fullest pack sets must stay byte-identical (builds are reproducible) |
 | `mapdiff.py`, `unused.py`, `notlinked.py` | functions whose size changed, that nothing names, that the link drops |
 | `flowprof.py`, `pcprof.py` | time by function after a key, then by address inside one function |
@@ -54,6 +56,9 @@ Function names in profiles can be wrong: the linker merges identical functions, 
 - A large `malloc` can fail with plenty of memory free, because the heap is in pieces, and then the app quits. Set `oom_soft` around it and handle null.
 - Drawing or idle work longer than a few tens of ms should call `key_latch()`, so a key pressed meanwhile is kept.
 - `shortcut:` comments mark known limits.
+
+- The compiler can drop a guarded call when it zeroes a register between the test and the call (`x ? f(x) : 0`). `tools/dev/v15_flagcheck.py` refuses such a build: put the call in a small `noinline` function.
+- `analyze.cc` is compiled without tests for "not a number" (makefile): `x==x` is always true there. Its values are checked in `real()`.
 
 ## Pruning rules
 

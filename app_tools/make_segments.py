@@ -1,6 +1,6 @@
 #!/bin/env python3
 
-import os, sys, datetime
+import subprocess, sys, datetime
 
 date = datetime.date.today()
 _, inpath, outdir = sys.argv
@@ -19,4 +19,5 @@ for (i, segment) in enumerate(segments):
 	filename_8xv = outdir + '/' + var_name + '.8xv'
 	with open(filename_bin, 'wb') as outfile:
 		outfile.write(segment)
-	os.system(f'convbin -i "{filename_bin}" -o "{filename_8xv}" -j bin -k 8xv -n {var_name} -r')
+	# (check: a segment missing would stop the installation halfway)
+	subprocess.run(['convbin', '-i', filename_bin, '-o', filename_8xv, '-j', 'bin', '-k', '8xv', '-n', var_name, '-r'], check=True)

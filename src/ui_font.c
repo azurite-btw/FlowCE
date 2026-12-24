@@ -3,6 +3,11 @@
 #include "ui_font.h"
 #include "ui_gfx.h"
 #include "ramcode.h"
+#ifdef TICE
+extern volatile char oom_soft; // allocator_custom.c: NULL when memory is short
+#else
+static char oom_soft;
+#endif
 
 // glyph codes above 0x7f: 0x80 + index here (same order as EXTRA in mkfonts.py)
 static const unsigned short extra_cp[] = {0x3c0, 0x2212, 0xb7, 0x3b8, 0x3a3, 0xb1, 0xd7, 0x221e,
@@ -173,7 +178,9 @@ void ui_shape_end(void) {
   if (!r) return;
   sh_ramp = 0;
   const int w = sh_new.w, h = sh_new.h;
+  oom_soft = 1; // (no memory: not kept)
   shape * s = (shape *)calloc(1, sizeof(shape) + (w * h + 3) / 4); // (one byte more: the copier reads ahead)
+  oom_soft = 0;
   if (!s) return;
   s->kind = sh_new.kind; s->a = sh_new.a; s->b = sh_new.b; s->c = sh_new.c; s->w = w; s->h = h;
   const unsigned char * p = ui_fb + sh_y * UI_W + sh_x;

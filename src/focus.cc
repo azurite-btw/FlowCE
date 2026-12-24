@@ -20,6 +20,11 @@
 #include <sys/rtc.h>
 #endif
 
+#ifdef TICE
+extern "C" { extern volatile char oom_soft; } // allocator_custom.c: malloc returns 0 when memory is short
+#else
+static char oom_soft;
+#endif
 extern "C" int os_get_angle_unit();
 extern "C" int os_key_flags();      // k_csdk.c: 1 2nd, 2 alpha, 4 alpha lock, 8 lowercase
 bool console_edit2d();              // console.cc: the edit line is math (not Python)
@@ -171,8 +176,8 @@ static __attribute__((noinline)) void ui_text_wrapped(const char * s, int top, i
 }
 
 // ------------------------------------------------------------------ entries
-struct model { int hist, sel, selout, col_n, col_h, scroll, hero_y, ll; };
-static model M, PM = {0, -1, 0, 0, 0, 0, 0, -1}; // the model, the one on screen (ll = -1: none)
+struct model { int hist, sel, selout, col_n, col_h, scroll, hero_y, ll; unsigned form; }; // form: the selected answer's text (F4 changes it), hashed
+static model M, PM = {0, -1, 0, 0, 0, 0, 0, -1, 0}; // the model, the one on screen (ll = -1: none)
 struct fent { short in, out, m0; short h, inh, outh, msgs; const void * pi, * po; char est; }; // est: h is a guess (1: also in the last model, 2: new)
 static fent * E; // heap (see FC)
 static int NE;
@@ -316,7 +321,13 @@ static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel,
     b += e.inh;
   } else if (e.in >= 0) {
     fitc c = fitted(Line[e.in].str, IN_LV, W_IN, IN_MAXH, MI_F_TIDY);
+    const int cx1 = ui_cx1;
+    if (c.w > UI_W - 24) { // too long even small: its start, "..." after it (it ran off the right edge)
+      ui_draw_text(&ui_tr10, "...", 3, UI_W - 18, b + c.a, ramp(ic, ibg), 0);
+      ui_cx1 = UI_W - 22;
+    }
     draw_math(Line[e.in].str, c, 12, b + c.a, ic, ibg, MI_F_TIDY);
+    ui_cx1 = cx1;
     b += e.inh;
   }
   b += 5;
@@ -434,23 +445,28 @@ __attribute__((noinline)) static int wrapped(const char * r, int maxw, int maxh,
   wl_src = r; wl_hash = hs; wl_n = 0;
   int n = strlen(r), nc = 0, d = 0;
   short cut[48], tw[48];
+  const bool num = n == (int)strspn(r, "0123456789"); // 50!: cut anywhere
   cut[nc++] = 0;
-  for (int i = 0; i < n && nc < 47; ++i) { // the terms: r[cut[k], cut[k+1]) (from 0: a ( there counts,
+  int i = 0;
+  for (; i < n && nc < 47; ++i) { // the terms: r[cut[k], cut[k+1]) (from 0: a ( there counts,
     char c = r[i];                            // (13x^14+...)/182 was cut inside its parentheses)
     if (c == '(' || c == '[') ++d;
     else if (c == ')' || c == ']') --d;
     else if (i && !d && (c == '+' || c == '-') && !strchr("^*/(e=,", r[i - 1])) cut[nc++] = (short)i;
-    else if (!d && c == ',' && i + 1 < n) cut[nc++] = (short)(i + 1);
+    else if (d == (r[0] == '[' && r[1] != '[') && c == ',' && i + 1 < n) cut[nc++] = (short)(i + 1); // (a list's too)
+    else if (num && i && i % 12 == 0) cut[nc++] = (short)i;
   }
   cut[nc] = (short)n;
-  if (nc < 2 || n > 600) return 0;
+  if (nc < 2 || n > 600 || (i < n && (num || r[0] == '['))) return 0; // (or too many terms: the last line would hold the rest)
   free(WB);
   if (!(WB = (char *)malloc(n + WL + 1))) return 0;
   for (int lv = lvmin; lv < lvmax; ++lv) { // larger than the single line's level
     int lh = 0, gap = 2 * ui_math_metrics(lv, MI_F_IMPLDOT).opgap + 2, lines = 0, k = 0, w = 0, p = 0;
     wl_a = wl_d = 0;
-    for (int j = 0; j < nc; ++j) // each term's width (its sign drawn as binary)
-      tw[j] = (short)(mwidth(r + cut[j], cut[j + 1] - cut[j], lv, lh) + (j ? gap : 0));
+    int sum = 0, j = 0;
+    for (; j < nc && sum <= WL * maxw; ++j) // each term's width (its sign drawn as binary)
+      sum += tw[j] = (short)(mwidth(r + cut[j], cut[j + 1] - cut[j], lv, lh) + (j ? gap : 0));
+    if (j < nc) continue; // (more than the lines can hold)
     while (k < nc && lines < WL) {
       int j = k, lw = 0;
       while (j < nc && (j == k || lw + tw[j] <= maxw)) lw += tw[j++];
@@ -469,6 +485,13 @@ __attribute__((noinline)) static int wrapped(const char * r, int maxw, int maxh,
     if (w <= maxw) { wl_n = lines; wl_lv = lv; wl_w = w; wl_h = wl_a + wl_d + 4; return wl_n; }
   }
   return 0;
+}
+
+// the layouts kept are built again when drawn: a history of long lists held half the heap, and the app quit
+void focus_layouts_free() {
+  delete[] LCL; LCL = 0;
+  memset(LCK, 0, sizeof LCK); // (its keys: the next ones allocated are empty)
+  delete WLL; WLL = 0;
 }
 
 // a line of help under the edit line: pre (gray) then t in color fg, centered, cut with an
@@ -579,7 +602,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       ui_draw_text(&ui_tr9, s, n, w > UI_W - 2 * HX ? UI_W - HX - w : HX, hbase + HL->desc + GT - 2, ramp(UC_SUB, UC_BG), 0);
     }
     if (help_e >= 0) { // the command's description (it names the arguments as the boxes do), an example
-      char d[72], ex[72];
+      char d[128], ex[72];
       focus_entry_help(help_e, d, sizeof(d), ex, sizeof(ex));
       int b = y0 + h - 22;
       if (*d) help_line(&ui_tr10, d, b, UC_SUB, 0);
@@ -619,14 +642,21 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       fitc c = fitted(r, HERO_LV, anti ? RW - 36 : RW, bot - top > 18 ? bot - top : 18, MI_F_IMPLDOT);
       int cw = anti ? ui_text_width(&ui_mu24, "+ ", -1) + ui_text_width(&ui_mi24, "C", -1) + 6 : 0;
       int x = (UI_W - c.w - cw) / 2, base = top + (bot - top - (c.a + c.d)) / 2 + c.a;
-      if ((c.w > (anti ? RW - 36 : RW) || c.lv >= 5) && wrapped(r, anti ? RW - 36 : RW, bot - top, c.w > (anti ? RW - 36 : RW) ? UI_NSIZES : c.lv)) { // on several lines
-        int bx = (UI_W - wl_w) / 2, b0 = top + (bot - top - wl_n * wl_h) / 2 + wl_a + 2; // (deep fractions of the last line reached the chips)
+      if ((c.w > (anti ? RW - 36 : RW) || c.lv >= 5) && wrapped(r, RW - cw, bot - top, c.w > (anti ? RW - 36 : RW) ? UI_NSIZES : c.lv)) { // on several lines
+        int bx = (UI_W - wl_w - cw) / 2, b0 = top + (bot - top - wl_n * wl_h) / 2 + wl_a + 2; // (deep fractions of the last line reached the chips)
         for (int k = 0; k < wl_n; ++k) {
           const char * t = WB + wl_at[k];
           fitc lc = fitted(t, wl_lv, 600, 200, MI_F_IMPLDOT);
           draw_math(t, lc, bx + (k ? 10 : 0), b0 + k * wl_h, UC_INK, UC_BG, MI_F_IMPLDOT);
           if (k == wl_n - 1) { c = lc; x = bx + (k ? 10 : 0); base = b0 + k * wl_h; }
         }
+      } else if (c.w > RW - cw) { // still too long: its start, "..." after it
+        const int dw = ui_text_width(&ui_tr12, "...", 3) + 4;
+        ui_clip(x0, 0, x0 + RW - dw, UI_H);
+        draw_math(r, c, x0, base, UC_INK, UC_BG, MI_F_IMPLDOT);
+        ui_noclip();
+        ui_draw_text(&ui_tr12, "...", 3, x0 + RW - dw + 4, base, ramp(UC_INK, UC_BG), 0);
+        anti = 0;
       } else draw_math(r, c, x, base, UC_INK, UC_BG, MI_F_IMPLDOT);
       if (anti) {
         int cx = x + c.w + 6;
@@ -807,7 +837,9 @@ void focus_status_label(const char * s) { stat_view = s; stat_chip = 0; status_d
 extern "C" int focus_trig(void) {
   static const char * const fn[6] = {"sin", "cos", "tan", "asin", "acos", "atan"};
   static const int keys[6] = {KEY_CHAR_SIN, KEY_CHAR_COS, KEY_CHAR_TAN, KEY_CHAR_ASIN, KEY_CHAR_ACOS, KEY_CHAR_ATAN};
+  oom_soft = 1; // (no memory: the bar is not put back)
   unsigned char * fb = ui_fb + SBOT * UI_W, * keep = (unsigned char *)malloc(UI_W * MB);
+  oom_soft = 0;
   if (keep) memcpy(keep, fb, UI_W * MB);
   ui_clip(0, SBOT, UI_W, UI_H);
   ui_fill(0, SBOT, UI_W, MB, col(UC_BAR));
@@ -829,6 +861,8 @@ extern "C" int focus_trig(void) {
   return k;
 }
 
+const char * focus_msg_next;
+void focus_status_keep(const char * msg) { focus_status_msg(focus_msg_next = msg); }
 extern "C" void focus_status_msg(const char * msg) {
   char m[sizeof(smsg)];
   if (!msg || !strcmp(msg, session_filename)) m[0] = 0;
@@ -1069,12 +1103,20 @@ static void stage_paint(int y0, int y1) { // rows [y0, y1) of the stage, in the 
 }
 
 static void (*stage_over)(int, int); // (focus_repaint_over) a card drawn over each band
+static int stage_shift; // the next stage_rows moves the stage up by so many rows first (down if < 0), its first band ready
+static void shift_now(unsigned char * scr) {
+  const int d = stage_shift;
+  stage_shift = 0;
+  if (d > 0) memmove(scr + ST * UI_W, scr + (ST + d) * UI_W, (SH - d) * UI_W);
+  else if (d < 0) memmove(scr + (ST - d) * UI_W, scr + ST * UI_W, (SH + d) * UI_W);
+}
 static void stage_rows(int y0, int y1) { // repaints rows [y0, y1) through the strip
   if (y0 < ST) y0 = ST;
   if (y1 > SBOT) y1 = SBOT;
   if (y0 >= y1) return;
   int rows = ui_band_open(64);
-  if (!rows) { stage_paint(y0, y1); if (stage_over) stage_over(y0, y1); return; } // no memory: directly
+  unsigned char * scr = ui_fb; // the screen (no band open)
+  if (!rows) { shift_now(scr); stage_paint(y0, y1); if (stage_over) stage_over(y0, y1); return; } // no memory: directly
   for (int b = y0; b < y1; b += rows) {
     int e = b + rows < y1 ? b + rows : y1;
     ui_band_begin(b, e);
@@ -1083,6 +1125,7 @@ static void stage_rows(int y0, int y1) { // repaints rows [y0, y1) through the s
     stage_paint(b, e);
     if (stage_over) stage_over(b, e);
     focus_phase = 31;
+    if (stage_shift) shift_now(scr);
     ui_band_end();
     focus_phase = ph;
     key_latch(); // (a key typed during a repaint of the stage, 0.3 s after a menu, is kept)
@@ -1110,9 +1153,23 @@ static int screen_is_ours() { // a grid of 6 x 6 points: a message box over the 
 static long busy_next = -1; // clock() (32768 Hz) when the dots change next; -1: no calculation
 static signed char busy_fr;
 static int busy_y; // the dots' top row, 0 under the prompt
+// Enter: the line goes into the history on screen with its answer, in one repaint; before it only when
+// the calculation lasts (0.1 s: focus_busy_tick)
+namespace giac { extern size_t stack_floor; } // (kglobal.cc)
+static bool disp_wait;
+static long disp_t;
+void focus_disp_later() {
+#ifdef TICE
+  disp_wait = true;
+  disp_t = (long)(clock)();
+#else
+  focus_disp(1);
+#endif
+}
 void focus_busy(int on) { // on > 1: the dots' top row
 #ifdef TICE
-  busy_next = on ? (long)(clock)() + (on > 1 ? 0 : 13107) : -1; // 0.4 s ((clock): giac's first.h makes clock() 0)
+  if (on != 1) disp_wait = false; // (a view with its own waiting screen, or done)
+  busy_next = !on ? -1 : disp_wait ? disp_t + 3277 : (long)(clock)() + (on > 1 ? 0 : 13107); // 0.4 s ((clock): giac's first.h makes clock() 0)
   busy_fr = on > 1 ? 2 : -1;
   busy_y = on > 1 ? on : 0;
 #endif
@@ -1123,12 +1180,20 @@ bool focus_busy_tick() {
   if (busy_next < 0 || (++calls & 7)) return false; // the clock every 8 checks (it cost 3% of a sum)
   long t = (long)(clock)();
   if (t < busy_next) return false;
+  if (disp_wait) {
+    if (!screen_is_ours()) { busy_next = -1; return false; }
+    busy_next = disp_t + 13107;
+    if ((size_t)&t > giac::stack_floor + 4096) focus_disp(1); // (deep in a recursion: at a later check)
+    else busy_next = t + 1024;
+    return false;
+  }
   busy_next = t + 8192; // 4 frames a second
   int fr = busy_fr < 0 || busy_fr == 2 ? 0 : busy_fr + 1;
   int m = hy0 + hh / 2 - 2, b = busy_y ? busy_y + 9 : m + 20; // where hero_paint wrote the prompt
   const int x0 = UI_W / 2 - 15;
   if (!screen_is_ours() || (busy_fr < 0 && (hm != HM_HINT || M.hist))) { busy_next = -1; return false; } // (a program draws)
   if (busy_fr < 0) {
+    focus_status_msg("ON or clear: stop");
     ui_noclip();
     ui_fill(0, m - 18, UI_W, b + 10 - (m - 18), col(UC_BG)); // the prompt and its key hints
     ui_text(&ui_tr12, "Calculating", UI_W / 2, m, UC_SUB, UC_BG, 1);
@@ -1156,6 +1221,7 @@ static __attribute__((noinline)) void compute_model() {
   M.sel = M.hist ? entry_of_line(cl) : -1; M.selout = 0;
   if (M.hist) { act_y = 0; act_sel = -1; } // (the answer shown large went into the history)
   if (M.sel >= 0) M.selout = cl != E[M.sel].in;
+  M.form = M.sel >= 0 && E[M.sel].out >= 0 ? shash(shown(Line[E[M.sel].out].str)) : 0;
   hist_sel = M.sel;
   if (M.hist) {
     int top = 0;
@@ -1169,7 +1235,13 @@ static __attribute__((noinline)) void compute_model() {
     if (hscroll < lo) hscroll = lo;
     M.scroll = hscroll;
   } else {
-    M.scroll = M.col_n ? M.col_h - (E[M.col_n - 1].outh + 12) : 0;
+    int keep = M.col_n ? E[M.col_n - 1].outh + 12 : 0;
+    if (show_last) { // (what this answer leaves, a tall one's end at most: it ran into its own input)
+      const int left = SH - 58 - E[NE - 1].inh - E[NE - 1].outh;
+      if (keep > 45) keep = 45;
+      if (keep > left) keep = left > 0 ? left : 0;
+    }
+    M.scroll = M.col_n ? M.col_h - keep : 0;
     if (M.col_n && E[M.col_n - 1].out < 0) M.scroll = M.col_h - (E[M.col_n - 1].inh + 12);
   }
   M.hero_y = ST + TOP + M.col_h - M.scroll;
@@ -1177,31 +1249,37 @@ static __attribute__((noinline)) void compute_model() {
   M.ll = Last_Line;
 }
 
-// the stage content moves up by d rows (down if d < 0): the pixels are moved, the rows uncovered
-// painted; a long scroll glides in 2 steps
-static void scroll_stage(int from, int to) {
-  int d = to - from;
-  int steps = d > 40 || d < -40 ? 2 : 1;
-  static const unsigned char pct[2] = {60, 100};
-  int cur = from;
-  for (int i = 0; i < steps; ++i) {
-    int nxt = steps == 1 ? to : from + d * pct[i] / 100, dd = nxt - cur;
-    M.scroll = nxt;
-    if (dd >= SH / 2 || dd <= -SH / 2) stage_rows(ST, SBOT);
-    else if (dd > 0) {
-      memmove(ui_fb + ST * UI_W, ui_fb + (ST + dd) * UI_W, (SH - dd) * UI_W);
-      stage_rows(SBOT - dd, SBOT);
-    } else if (dd < 0) {
-      memmove(ui_fb + (ST - dd) * UI_W, ui_fb + ST * UI_W, (SH + dd) * UI_W);
-      stage_rows(ST, ST - dd);
-    }
-    cur = nxt;
+// a move in the history, the stage's content going up by d rows (down if d < 0): the rows uncovered and
+// the entry now selected, then the one that was; each row painted once
+static void move_stage(int d) {
+  if (d >= SH / 2 || d <= -SH / 2) { stage_rows(ST, SBOT); return; }
+  int a = 0, b = 0, oa = 0, ob = 0; // the entries' rows, now and before
+  if (M.sel >= 0 && (M.sel != PM.sel || M.selout != PM.selout || M.form != PM.form)) { a = entry_top(M.sel); b = a + E[M.sel].h; }
+  if (PM.sel >= 0 && PM.sel < M.col_n && PM.sel != M.sel) { oa = entry_top(PM.sel); ob = oa + E[PM.sel].h; }
+  if (d) { // with the rows uncovered
+    const int ua = d > 0 ? SBOT - d : ST, ub = d > 0 ? SBOT : ST - d;
+    if (a >= b) { a = ua; b = ub; }
+    else { if (ua < a) a = ua; if (ub > b) b = ub; }
+    if (a < ST) a = ST;
+    if (b > SBOT) b = SBOT;
   }
+  if (oa < ST) oa = ST;
+  if (ob > SBOT) ob = SBOT;
+  if (oa < ob && a < b) { // both in one band, or the old one's rows the first did not paint
+    const int lo = oa < a ? oa : a, hi = ob > b ? ob : b;
+    if (hi - lo <= 64) { a = lo; b = hi; }
+    if (oa >= a && oa < b) oa = b;
+    if (ob > a && ob <= b) ob = a;
+  }
+  stage_shift = d;
+  stage_rows(a, b);
+  stage_rows(oa, ob);
 }
 
 bool focus_hold; // the start screen stays while the session loads (it painted half a console)
 void focus_disp(int mode) {
   if (focus_hold) return;
+  disp_wait = false;
   focus_phase = 1;
   const char * es = (const char *)Console_GetEditLine();
   int nonempty = es && *es;
@@ -1240,19 +1318,13 @@ void focus_disp(int mode) {
   }
   if (ours && M.hist && PM.hist && M.col_n == PM.col_n && M.col_h == PM.col_h) {
     // a move in the history: scroll if needed, then the entries whose selection changed
+    // (in one go: the pixels moved as the new entry's rows are ready, then the old entry)
     focus_phase = 21;
-    if (M.scroll != PM.scroll) {
-      int to = M.scroll;
-      scroll_stage(PM.scroll, to);
-    }
-    focus_phase = 22;
-    if (M.sel != PM.sel || M.selout != PM.selout) {
-      if (PM.sel >= 0 && PM.sel < M.col_n && PM.sel != M.sel) { int t = entry_top(PM.sel); stage_rows(t, t + E[PM.sel].h); }
-      if (M.sel >= 0) { int t = entry_top(M.sel); stage_rows(t, t + E[M.sel].h); }
-    }
+    move_stage(M.scroll - PM.scroll);
     focus_phase = 23;
     ui_band_close();
     status_draw(0);
+    bar_draw(bar_keyflag, 0); // (symbols on an input, forms on an answer)
     PM = M;
     focus_phase = 0;
     return;
@@ -1282,7 +1354,7 @@ static int fresh() {
 // F4 cycles the forms of a result: one selected in the history, or the last one shown large
 int focus_result_line() {
   int cl = console_caret() < 0 ? Start_Line + Cursor.y : -1; // the history line of the cursor
-  if (cl >= 0 && cl < Last_Line && Line[cl].type == LINE_TYPE_OUTPUT) return cl;
+  if (cl >= 0 && cl < Last_Line) return Line[cl].type == LINE_TYPE_OUTPUT ? cl : -1;
   return fresh() && NE ? E[NE - 1].out : -1;
 }
 static int forms_key() { return focus_result_line() >= 0; }
@@ -1295,7 +1367,9 @@ const char * focus_steps_input(const char ** ans) {
   if (p && NE > 1 && E[NE - 2].out >= 0 && Line[E[NE - 2].out].str) {
     const char * a = (const char *)Line[E[NE - 2].out].str;
     free(sub);
-    if (!(sub = (char *)malloc(strlen(s) + strlen(a) * 3 + 8))) return 0;
+    int na = 0;
+    for (const char * r = p; r; r = strstr(r + 5, "ans()")) ++na;
+    if (!(sub = (char *)malloc(strlen(s) + (strlen(a) + 2) * na + 1))) return 0;
     char * q = sub;
     for (const char * r = s; *r;) {
       if (!strncmp(r, "ans()", 5)) { *q++ = '('; strcpy(q, a); q += strlen(a); *q++ = ')'; r += 5; }
@@ -1327,6 +1401,7 @@ int focus_hist_line(int dir) {
   return l >= 0 ? l : (E[k2].out >= 0 ? E[k2].out : E[k2].in);
 }
 
+void focus_stage_band(int y0, int y1) { stage_paint(y0 < ST ? ST : y0, y1 > SBOT ? SBOT : y1); }
 void focus_repaint(int y0, int y1) { stage_rows(y0, y1); ui_band_close(); }
 void focus_repaint_over(int y0, int y1, void (*over)(int, int)) { stage_over = over; focus_repaint(y0, y1); stage_over = 0; }
 void focus_bar_redraw() { bar_draw(bar_keyflag, 1); }

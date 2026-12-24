@@ -48,7 +48,7 @@ static const fm_item m_calc[] = {
 #elif defined FLOWCE_SERIES // (without it: the Taylor series in summation notation, steps.cc ksigma)
   {"series(,x,0,inf)", 9, 0, "Taylor series (sum)", 0, 0}, // (the caret in f)
 #else
-  {"limit(,n,inf)", 7, 0, "Limit n\xe2\x86\x92\xe2\x88\x9e", 0, 0},
+  {"limit(,n,inf)", 7, 0, "Limit at infinity", 0, 0},
 #endif
   {0, 0, "integrate(f-g,x,a,b)", "Applications", "area, volume, arc length, more", FA_APPS},
 };
@@ -289,7 +289,9 @@ static void warm_shapes(int nw) {
       const char * t = m.items[k].pv ? m.items[k].pv : m.items[k].text;
       ui_band_begin(ST, ST + 64);
       ui_fill(0, ST, UI_W, 64, ui_col(1, UC_TILE));
+      PL = q->L; // (in use: not given back if the drawing runs out of memory)
       ui_math_draw(L, t, q->lv[k], 20, ST + 4 + L.asc, 1, UC_INK, UC_TILE, UC_ACC);
+      PL = 0;
       ui_band_drop();
       ++k;
       return;
@@ -436,22 +438,32 @@ static int snap(const fm_menu & m, int b, int e) {
   }
   return best ? best : e;
 }
+static int only = -1; // (paint_rows, not all) with sel, the only items painted (-1: every one)
+// another card on the screen as this one opens (a menu's key in an open menu): its columns and its top
+// row, u1 0 if none. The bands where it would show beside the new card start from the stage.
+static int u0, u1, uy;
 // all: the card opens; 0 when a key that closes it came meanwhile (the rest is not painted)
 static int paint_rows(const fm_menu & m, int y0, int y1, int sel, int all) {
   int stop = 0;
+  const int beside = u1 && (u0 < px || u1 > px + pw);
   int rows = ui_band_open(48);
   fresh = (char)all;
   ui_band_cols(px - 2, px + pw + 4); // (the card and its shadow: the rest of the screen stays)
   for (int b = y0, e; b < y1 && !stop; b = e) {
     e = rows && b + rows < y1 ? snap(m, b, b + rows) : y1;
+    if (rows) ui_band_begin(b, e);
+    const int under = u1 && (beside || b < py + 8 || e > py + ph - 8);
+    if (under) focus_stage_band(b, e);
     if (rows) {
-      ui_band_begin(b, e);
-      if (all && b >= py + 8 && e <= py + ph - 8) { // between the card's corners: only its edges are not painted whole
+      if (under) ui_band_cols(0, UI_W);
+      else if (all && b >= py + 8 && e <= py + ph - 8) { // between the card's corners: only its edges are not painted whole
         ui_band_cols(px - 2, px); ui_band_load();
         ui_band_cols(px + pw, px + pw + 4); ui_band_load();
         ui_band_cols(px - 2, px + pw + 4);
-      } else
-      ui_band_load();
+      } else {
+        ui_band_cols(px - 2, px + pw + 4);
+        ui_band_load();
+      }
     }
     else ui_clip(0, b, UI_W, e);
     if (all) {
@@ -463,9 +475,10 @@ static int paint_rows(const fm_menu & m, int y0, int y1, int sel, int all) {
     }
     for (int k = 0; k < m.n && !stop; ++k) { // the items this band touches
       if (!m.grid && (k < top || k >= top + vis)) continue; // scrolled out of a long list
+      if (only >= 0 && k != only && k != sel) continue;
       int x, y, w, h;
       item_box(m, k, x, y, w, h);
-      if (y < e && y + h > b) { paint_item(m, k, sel); stop = key_closes_card(m.n) && all; }
+      if (y < e && y + h > b) { paint_item(m, k, sel); stop = key_closes_card(m.n) && all && !u1; }
     }
     if (!m.grid && m.n > vis && IN != 2) { // a long list's scroll bar (TI look: the arrows of 1:)
       int ty = py + 5 + hdr, th = vis * rh, tx = px + pw - 10;
@@ -482,10 +495,20 @@ static int paint_rows(const fm_menu & m, int y0, int y1, int sel, int all) {
   return !stop;
 }
 
-static void repaint_item(const fm_menu & m, int k, int sel) {
-  int x, y, w, h;
-  item_box(m, k, x, y, w, h);
-  paint_rows(m, y, y + h, sel, 0);
+// the selection moved from item old to sel: both in one band when it holds them (two were lit for a
+// few frames), else the old one first
+static void repaint_sel(const fm_menu & m, int old, int sel) {
+  int x, y, w, h, x2, y2, w2, h2;
+  item_box(m, old, x, y, w, h);
+  item_box(m, sel, x2, y2, w2, h2);
+  const int a = y < y2 ? y : y2, b = y + h > y2 + h2 ? y + h : y2 + h2;
+  only = old;
+  if (b - a <= ui_band_open(48)) paint_rows(m, a, b, sel, 0);
+  else {
+    paint_rows(m, y, y + h, sel, 0);
+    paint_rows(m, y2, y2 + h2, sel, 0);
+  }
+  only = -1;
 }
 
 static void tab_text(int i, const char * w, int fg);
@@ -506,7 +529,14 @@ static void card_tab(int col, int layer) {
 }
 static void open_card(const fm_menu & m, int col, int layer, int sel) {
   ui_dim(1);
-  if (paint_rows(m, py, col < 5 ? SBOT : py + ph + 4, sel, 1) && col < 5) card_tab(col, layer);
+  if (u1) { // in the place of another card
+    const int y = uy - 2 < py ? uy - 2 : py;
+    paint_rows(m, y < ST ? ST : y, SBOT, sel, 1);
+    u1 = 0;
+    focus_bar_redraw();
+    if (col < 5) card_tab(col, layer);
+  }
+  else if (paint_rows(m, py, col < 5 ? SBOT : py + ph + 4, sel, 1) && col < 5) card_tab(col, layer);
   ui_band_close();
 }
 // closes the card: the scene comes back; under it, the stage is repainted (repaint) unless a
@@ -577,8 +607,7 @@ static int run_keys(const fm_menu & m, int sel, int (*fk)(int)) {
         top = nt;
         paint_rows(m, py + IN + hdr, py + IN + hdr + vis * rh, sel, 0);
       } else {
-        repaint_item(m, old, sel);
-        repaint_item(m, sel, sel);
+        repaint_sel(m, old, sel);
       }
       ui_band_close();
     }
@@ -1054,7 +1083,7 @@ static const char * const fm_lab[] = { // command, label
   "matrix", "New matrix", "det", "Determinant", "matpow", "Power", "ranm", "Random", "rref", "Row reduce",
   "tran", "Transpose", "egvl", "Eigenvalues", "egv", "Eigenvectors", "makelist", "New list", "range", "Range",
   "seq", "Sequence", "len", "Length", "append", "Append", "ranv", "Random", "sort", "Sort", "apply", "Apply",
-  "hex", "Hexadecimal", "bin", "Binary", "python", "Python", "f", "Function",
+  "hex", "Hexadecimal", "bin", "Binary", "f", "Function",
   "plot", "Function", "plotparam", "Parametric", "plotpolar", "Polar", "plotfield", "Slope field",
   "plotode", "Solution curve",
   "draw_pixel", "Pixel", "draw_line", "Line", "draw_rectangle", "Rectangle", "draw_polygon", "Polygon",
@@ -1393,9 +1422,12 @@ static const char * app_form(int k, int oy) {
   af_err = 0;
   af_paint(py, SBOT, 1);
   card_tab(af_tab, 0);
+  int next = 0; // another menu's key left the card: that menu's id + 1
   for (;;) {
     int key, sel = af_sel;
-    GetKey(&key);
+    if (!next) GetKey(&key);
+    else key = next == 6 ? KEY_CTRL_SYMB : KEY_CTRL_F1 + next - 1;
+    next = 0;
     if (key == KEY_CTRL_SHIFT || key == KEY_CTRL_ALPHA) continue;
     char * s = af_val[af_field_of(sp[sel]).role];
     const int os = sel, oe = af_err != 0;
@@ -1425,6 +1457,7 @@ static const char * app_form(int k, int oy) {
       af_nest = 0;
       const int top = py < y0 ? py : y0, len = strlen(s), tl = t ? strlen(t) : 0;
       px = x0; py = y0; pw = w0; ph = h0;
+      if (a == FA_NONE) next = back;
       if (a == FA_INSERT && tl && len + tl < AF_W) {
         memmove(s + caret[sel] + tl, s + caret[sel], len - caret[sel] + 1);
         memcpy(s + caret[sel], t, tl);
@@ -1599,6 +1632,18 @@ int focus_popover(int key, const char ** text, int * back) {
         ui_borrow_end(); // (the tiles gone)
         return FA_NONE;
       }
+    }
+    if (r < -1 && af_nest) { // over a form: it is repainted before that card opens (app_form)
+      drop_pl();
+      *back = -1 - r;
+      return FA_NONE;
+    }
+    if (r < -1 && !focus_view) { // another menu's key: its card drawn over this one, the
+      drop_pl();                             // scene still dimmed (it lit up for a few frames between them)
+      u0 = px; u1 = px + pw; uy = py;
+      id = -2 - r;
+      sub = 0;
+      continue;
     }
     // the card's rows are repainted from the stage (not under the command search, which covers
     // the screen at once, nor for a template: the console draws the line it went to, all of the screen)
