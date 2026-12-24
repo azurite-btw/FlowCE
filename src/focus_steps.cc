@@ -671,12 +671,27 @@ static void draw_table(const item & it, int y, int bg) {
   ui_fill(cx[nc - 1] - TG / 2, y + rh[0] + rh[1] + 2, 1, rh[2] - 4, ln); // the remainder apart
 }
 
+static int paint(int top, int cur, bool stops = false, int y0 = Y0, int y1 = UI_H);
+// The first screen as soon as its parts are laid out, the rest laid out after it (35 steps: 10 s of layout, one
+// screen of it seen); a key pressed meanwhile is kept, and read when all is done. Without the scroll bar: the
+// page's height is not known yet
+static bool early_; // done: only the scroll bar is missing
+static void first_screen() {
+  early_ = true;
+  focus_phase = 138;
+  PH = UI_H - Y0;
+  focus_busy(0);
+  focus_status_msg(0);
+  paint(0, 1);
+  drop_layouts(); // (keyed by the items' places, which move as more come)
+}
 // the steps of v as items (ans: the answer, as on the console; plusc: an antiderivative)
 static __attribute__((noinline)) void lay_steps(const char * head, const std::vector<step_t> & v, const char * ans, bool plusc) {
   int y = 10, num = 0, prevd = 0, fe = -1, eqn = 0, k0 = 0; // fe: the part's last equation, its
   // left side s[0,eqn) (the lines going on with it have their = under its =)
   unsigned char last[8] = {0}; // the number of the last step at each depth
   SEC = 0; GRP = 1;
+  early_ = false;
   y += add_math(head, strlen(head), X, y, W, 2, K_HEAD) + 16;
   if (steps_methods > 1 && *steps_method_name) { // (DeltaCE) the method, F4 the next: a chip under the problem
     const int w = ui_text_width(&ui_tb9, steps_method_name, -1) + ui_text_width(&ui_tb9, "F4", -1) + 20;
@@ -692,6 +707,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
     const std::string tb = steps_table(v[i], contextptr); // (DeltaCE: a synthetic division's table)
     std::string t = tb.empty() ? steps_math(v[i], contextptr).print(contextptr) : tb;
     focus_phase = 134;
+    if (early_) key_latch();
     if (oom_hit) break;
     char * s = dup(t.c_str(), t.size());
     if (!s) break;
@@ -703,6 +719,9 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
       digits(lb + strlen(lb), *title ? (last[d] = ++num) : last[d]);
       k0 = NP;
       section(lb, !*title, y);
+#ifndef HOSTGIAC
+      if (!early_ && y - 30 >= UI_H - Y0) first_screen(); // (30: the section just begun)
+#endif
       if (*title) {
         put(K_TITLE, dup(title, strlen(title)), X, y, 0, 14, 11, 0); // (steps_title's text lasts till its next call)
         y += 22;
@@ -878,7 +897,7 @@ static void scroll_bar(int top) { // where we are
 }
 // the page from its row top, on the screen's rows Y0..: rows [y0, y1); part cur highlighted;
 // stops: at a key (kept for the next getkey); returns the row it reached
-static int paint(int top, int cur, bool stops = false, int y0 = Y0, int y1 = UI_H) {
+static int paint(int top, int cur, bool stops, int y0, int y1) {
   cl_p = 0;
   int h0, h1, b = y0;
   lit(cur, h0, h1);
@@ -1212,8 +1231,10 @@ static int show(const char * why, const char * name, int methods) {
   }
   else {
     const int vis = UI_H - Y0, maxtop = PH > vis ? PH - vis : 0;
-    int top = 0, cur = 1, ptop = 0, pcur = 1, v0 = Y0, v1 = Y0; // (ptop, pcur: the page on screen, its rows [v0, v1) finished)
+    int top = 0, cur = 1, ptop = 0, pcur = 1, v0 = Y0, v1 = early_ ? UI_H : Y0; // (ptop, pcur: the page on screen, its rows [v0, v1) finished)
     static char lbl[24];
+    if (early_) scroll_bar(0);
+    early_ = false;
     for (;;) {
       if (SEC > 1) { // STEPS  3 / 8
         char * q = lbl;

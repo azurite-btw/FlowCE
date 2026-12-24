@@ -1244,6 +1244,17 @@ static NOINL void lattice() {
       }
   }
 }
+// v in 1/65536, modulo 256, and v's exponent in the highest byte: from its bits (three float subtractions and
+// conversions a cell were half the time of sin(xy) = 1/2)
+static NOINL unsigned long turns(float f) {
+  volatile fbits p;
+  p.f = f;
+  const int e = expo2(p), d = e - 134; // (f = its 24 bits times 2^(e - 150))
+  unsigned u = (unsigned)(p.s.m | 0x8000) << 8 | p.s.l;
+  u = d > 23 || d < -23 ? 0 : d < 0 ? u >> -d : u << d;
+  if (p.s.e & 0x80) u = 0 - u;
+  return (unsigned long)(unsigned char)e << 24 | (u & 0xFFFFFF);
+}
 // F at corner i of row k (its program, its values)
 static NOINL void corner(int m, int k, int i, float y) {
   imp & W = *IW_;
@@ -1252,6 +1263,7 @@ static NOINL void corner(int m, int k, int i, float y) {
   fbits v;
   v.f = W.V[k][i] = !IP_[m].ok ? run_prog(IP_[m], IM_[m], W.x[i], y) : q.ok ? exec(q, 0, q.n, W.x[i], y) : NAN;
   W.S[k][i] = !fin(v.f) ? 0 : v.u > 0x80000000UL ? -1 : 1;
+  if (LV_[m].n) { v.u = turns(v.f); W.V[k][i] = v.f; } // (levels)
 }
 // where between two corners len apart F, there a and b of opposite signs, is 0: by their 16 highest bits, whole
 // numbers (by floats, 3.8 s of the 10 s of sin(xy) = 1/2)
@@ -1270,18 +1282,26 @@ static NOINL bool pole_at(int m, float x, float y, float a, float b) {
   return wider(u, under(u, 0) == under(a, 0) ? a : b); // (NaN: the widest)
 }
 // The lines u = o[i]/65536 + k (LV_[m]) across a cell of L 1/16 px at X, Y, u at its corners in v, clockwise from the
-// top left; in whole numbers, 1/65536, from the first corner's (by floats, 17 s for sin(xy) = 1/2).
+// top left (turns); in whole numbers, 1/65536, from the first corner's (by floats, 17 s for sin(xy) = 1/2).
 // shortcut: more than 6 lines of a kind in a cell (1 px apart, or a pole of u) are not drawn
 static NOINL void levels(int m, const float * v, int X, int Y, int L, int lo, int hi, const unsigned char * rp) {
   int w[5], mn, mx;
-  mn = mx = w[0] = w[4] = (int)((v[0] - floorf(v[0])) * 65536);
-  for (int j = 1; j < 4; ++j) {
-    const float d = v[j] - v[0];
-    if (wider(d, 60)) return;
-    const int u = w[j] = w[0] + (int)(d * 65536);
+  unsigned char e0 = 255, e1 = 0;
+  fbits p;
+  p.f = v[0];
+  const unsigned o = (unsigned)p.u;
+  mn = mx = w[0] = w[4] = o & 0xFFFF;
+  for (int j = 0; j < 4; ++j) {
+    p.f = v[j];
+    if (p.s.e < e0) e0 = p.s.e;
+    if (p.s.e > e1) e1 = p.s.e;
+    const int d = (int)((unsigned)p.u - o); // (modulo 256)
+    if (d > 60 * 65536 || d < -60 * 65536) return;
+    const int u = w[j] = w[0] + d;
     if (u < mn) mn = u;
     if (u > mx) mx = u;
   }
+  if (e1 >= 134 && e1 - e0 > 1) return; // (128 and more, the corners far apart: their difference means nothing)
   if (mx - mn > 6 * 65536) return;
   for (int i = 0; i < LV_[m].n; ++i)
     for (int l = mn + ((LV_[m].o[i] - mn) & 0xFFFF); l <= mx; l += 65536) {

@@ -105,6 +105,7 @@ static const fm_item m_sym[] = { // what the keypad has no key for, or hides beh
   // the prime: y'=2y in desolve, f'(x) of a defined f (no key has it; in place of ^(), the ^ key)
   {"'", 0, "y'", 0, 0, 0}, {"exp()", 1, 0, 0, 0, 0}, {"ln()", 1, 0, 0, 0, 0}, {"()/()", 4, 0, 0, 0, 0},
   {"=", 0, 0, 0, 0, 0}, {"<=", 0, 0, 0, 0, 0}, {">=", 0, 0, 0, 0, 0}, {"!=", 0, 0, 0, 0, 0},
+  {"<", 0, 0, 0, 0, 0}, {">", 0, 0, 0, 0, 0},
 };
 static const fm_item m_more[] = {
   {0, 0, 0, "Graph", "line or answer", FA_GRAPH},
@@ -206,7 +207,7 @@ static mi_layout * PL;
 static signed char PLV[60];
 // The fixed menus' previews (the F-keys' cards, the applications'), kept once laid out: laying them
 // out again took a third of the calculus card's opening. Given back when the heap runs out.
-struct kept { mi_layout * L; short w, h; signed char lv[16]; };
+struct kept { mi_layout * L; short w, h; signed char lv[20]; };
 enum { NKEPT = 9 }; // (the six tabs' cards; the applications', the vectors' card, its forms)
 static kept * KP[NKEPT];
 static void drop_pl() { // PL let go (kept ones stay)
@@ -229,7 +230,7 @@ static void prepare_kept(const fm_menu & m, int c) { // menu c's previews: kept,
   if (k && k->w == pw && k->h == h) { drop_pl(); PL = k->L; memcpy(PLV, k->lv, sizeof k->lv); return; }
   if (k) { if (PL == k->L) PL = 0; delete[] k->L; delete k; KP[c] = 0; }
   prepare(m);
-  if (m.n > 16 || !PL || !(k = new kept)) return;
+  if (m.n > (int)sizeof k->lv || !PL || !(k = new kept)) return;
   k->L = PL; k->w = (short)pw; k->h = h; memcpy(k->lv, PLV, sizeof k->lv);
   KP[c] = k;
 }

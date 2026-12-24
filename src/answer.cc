@@ -1599,6 +1599,7 @@ static void pow_factors(const giac::gen & g,const giac::gen & e,giac::vecteur & 
   if (isv(g,at_prod,0)) for (const_iterateur it=f._VECTptr->begin();it!=f._VECTptr->end();++it) pow_factors(*it,e,v,ev);
   else if (g.is_symb_of_sommet(at_neg) || g.is_symb_of_sommet(at_abs)) pow_factors(f,e,v,ev);
   else if (g.is_symb_of_sommet(at_inv)) pow_factors(f,-e,v,ev);
+  else if (isv(g,at_division,2)){ pow_factors(f[0],e,v,ev); pow_factors(f[1],-e,v,ev); } // (as typed)
   else if (isv(g,at_pow,2) && (f[1].type==_INT_ || f[1].type==_FRAC)) pow_factors(f[0],e*f[1],v,ev);
   else if (isv(g,at_surd,2) && f[1].type==_INT_ && f[1].val) pow_factors(f[0],e/f[1],v,ev);
   else { v.push_back(g); ev.push_back(e); }
@@ -1642,6 +1643,27 @@ static __attribute__((noinline)) bool exact_pole(const giac::gen & f0,const giac
     }
   }
   return false;
+}
+// in (integrate(f,x,a,b)) diverges by exact_pole, looked at before giac integrates: only for two or more factors
+// under the bar and a sin, cos or tan, where giac can take minutes (1/(cos(x)*(cos(x)-1/500)) from 0 to 2: over
+// 150 s on the calculator); the others get the test after, when giac found no value. The factors are counted as
+// typed: evaluating the integrand took 0.1 to 0.4 s of every definite integral
+static __attribute__((noinline)) bool pole_first(const giac::gen & in){
+  using namespace giac;
+  if (!isv(in,at_integrate,4)) return false;
+  const vecteur & w=*in._SYMBptr->feuille._VECTptr;
+  if (w[1].type!=_IDNT) return false;
+  if (!contains(w[0],at_sin) && !contains(w[0],at_cos) && !contains(w[0],at_tan)) return false;
+  vecteur v,ev;
+  pow_factors(w[0],1,v,ev);
+  int n=0;
+  for (unsigned i=0;i<v.size();++i) n+=isneg(ev[i]) && !free_of(v[i],w[1]);
+  if (n<2) return false;
+  double lo,hi;
+  const gen a=evl(w[2]),b=evl(w[3]);
+  if (!real_of(a,lo) || !real_of(b,hi) || !(lo<hi)) return false;
+  std::vector<double> weak;
+  return exact_pole(evl(w[0]),w[1],a,b,weak);
 }
 // f, finite between its poles, has one of order 1 or more on [a,b]: its integral diverges. The poles:
 // where 1/f changes sign or touches 0 between 64 samples (and the ends); the order: |f| 0.02, 0.006
@@ -2515,13 +2537,27 @@ static __attribute__((noinline)) giac::gen rel_sym(bool gt,bool eq,const giac::g
 // The inequality g with letters besides x: x+a<3 is x<3-a, when x is in it as c x, c a number; with c linear in the
 // letters (a*x>1) by its sign, in cases: a>0: x>1/a; a<0: x<1/a, and a=0 where that can hold; else 0, and as (its sides
 // evaluated) as typed
-static __attribute__((noinline)) giac::gen letter_inequality(const giac::gen & g,const giac::gen & x,giac::gen & as,std::string & cases){
+// With x in one function only (a*sin(x)>1), the same for that function: a>0: sin(x)>1/a; a<0: sin(x)<1/a
+static __attribute__((noinline)) giac::gen letter_inequality(const giac::gen & g0,const giac::gen & x0,giac::gen & as,std::string & cases){
   using namespace giac;
+  gen g=g0,x=x0,u=0; // (u: the function; x: a name in its place)
+  {
+    const vecteur l=lvar(evl(g._SYMBptr->feuille[0]-g._SYMBptr->feuille[1]));
+    int n=0;
+    for (const_iterateur it=l.begin();it!=l.end();++it) if (!free_of(*it,x0)){ ++n; u=*it; }
+    if (n==1 && u.type==_SYMB && !u.is_symb_of_sommet(at_pow)){
+      x=gen(identificateur("u_"));
+      g=symbolic(g0._SYMBptr->sommet,makesequence(sbs(evl(g0._SYMBptr->feuille[0]),u,x),sbs(evl(g0._SYMBptr->feuille[1]),u,x)));
+    }
+    else u=x0;
+  }
+  const bool fn=!(u==x0);
   const unary_function_ptr & o=g._SYMBptr->sommet;
   const gen L=evl(g._SYMBptr->feuille[0]),R=evl(g._SYMBptr->feuille[1]),c=evl(dv(L-R,x));
   double y;
-  as=sym2(&o,L.type==_SYMB?positive_first(L):L,R.type==_SYMB?positive_first(R):R);
-  if (!free_of(c,x)) return 0;
+  const gen l0=sbs(L,x,u),r0=sbs(R,x,u);
+  as=sym2(&o,l0.type==_SYMB?positive_first(l0):l0,r0.type==_SYMB?positive_first(r0):r0);
+  if (!free_of(c,x) || (fn && lidnt(ratn(c)).empty())) return 0; // (sin(x)>b: as typed)
   gen e=ratn(x-(L-R)/c);
   if (!free_of(e,x)) return 0;
   if (e.type==_SYMB) e=positive_first(e);
@@ -2534,14 +2570,15 @@ static __attribute__((noinline)) giac::gen letter_inequality(const giac::gen & g
     if (!free_name(*it) || !real_of(dv(s,*it),y) || y==0) return 0;
     if (ids.size()==1){ s0=ratn(sbs(s,*it,0)/(-dv(s,*it))); pos=y>0; s=*it; break; } // (-2a+4 > 0: a < 2)
   }
-  for (int k=0;k<2;++k){ by_case(cases,rel_sym(!k==pos,false,s,s0)); cases+=": "; by_case(cases,rel_sym(gt==!k,eq,x,e)); cases+=k?"":"; "; } // (c > 0, c < 0)
+  for (int k=0;k<2;++k){ by_case(cases,rel_sym(!k==pos,false,s,s0)); cases+=": "; by_case(cases,rel_sym(gt==!k,eq,u,e)); cases+=k?"":"; "; } // (c > 0, c < 0)
   gen q=ratn(c*x-(L-R)); // (c = 0: 0 > q, every x or none)
   if (ids.size()==1) q=ratn(sbs(q,s,s0));
   const bool num=real_of(q,y);
   if (!num || (gt?y<0:y>0) || (eq && y==0)){
     cases+="; "; by_case(cases,symb_equal(s,s0));
     if (!num){ cases+=", "; by_case(cases,rel_sym(!gt,eq,q,0)); }
-    cases+=": every "; cases+=x.print(contextptr);
+    cases+=": every "; cases+=x0.print(contextptr);
+    if (fn && !u.is_symb_of_sommet(at_sin) && !u.is_symb_of_sommet(at_cos) && !u.is_symb_of_sommet(at_exp)) cases+=" in the domain"; // (ln(x), tan(x))
   }
   return as;
 }
@@ -5265,6 +5302,11 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   if (is_zero(tab) && a.ivar.type==_IDNT)
     tab=weierstrass(g._SYMBptr->feuille._VECTptr->front(),a.ivar); // 1/(3-5sin(x)) by tan(x/2)
   gen parts=is_zero(tab)?parts_table(g):zero; // x*sec(x)^2 by parts
+  if (is_zero(tab) && is_zero(parts) && a.definite && pole_first(g)){
+    a.appmsg="diverges (the integrand is unbounded on the interval)";
+    a.tabled=true; a.simp=a.autosimp=false;
+    return;
+  }
   if (is_zero(tab) && is_zero(parts) && a.definite)
     parts=dirichlet(g);
   if (is_zero(tab) && is_zero(parts) && a.definite)

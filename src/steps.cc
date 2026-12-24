@@ -1891,6 +1891,33 @@ static NOINL gen splitfrac(const gen & fe,int lev){
   }
   return undef;
 }
+// the square roots in f as one, its squares taken out: sqrt(1+x) sqrt(x+x^2) is |x+1| sqrt(x), sqrt((x^2+1)/(x+1)^2) is
+// sqrt(x^2+1)/|x+1|; sqrt(n/d) is sqrt(n d)/|d|. Without an interval only if no |p| comes out. Not with sin,
+// cos, tan, e^x or ln (simp's), nor with an i in the result (sqrt(4x-x^2) is not i sqrt(x^2-4x))
+static NOINL gen oneroot(const gen & f,const gen & fe,int lev){
+  if (lev || taille(fe,64)>48) return undef;
+  if (has_op(fe,*at_sin) || has_op(fe,*at_cos) || has_op(fe,*at_tan) || has_op(fe,*at_exp) || has_op(fe,*at_ln)) return undef;
+  vecteur c,v; factors(fe,c,v);
+  gen P=1,o=prodof(c),n=1,d=1;
+  EACH(it,v){
+    gen b=*it; const gen e=bexp(b);
+    if (e.type==_FRAC && e._FRACptr->den==2) P=P*pow(b,e._FRACptr->num,CTX); else o=o*(*it);
+  }
+  if (!dep(P)) return undef;
+  const gen w=_factors(ratn(P),CTX);
+  if (w.type!=_VECT) return undef;
+  for (size_t i=0;i+1<w._VECTptr->size();i+=2){
+    const gen & p=(*w._VECTptr)[i],& m=(*w._VECTptr)[i+1];
+    if (m.type!=_INT_) return undef;
+    if (m.val & 1){ if (m.val>0) n=n*p; else d=d*p; }
+    const gen q=pow(dep(p)?symb_abs(p):p,abs(m.val/2),CTX);
+    if (m.val>0) o=o*q; else o=o/q; // (|x|^-1 would be |x|/x^2)
+  }
+  if (dep(n) && dep(d)){ n=n*d; o=o/symb_abs(d); d=1; }
+  const gen g=o*pow(nrm(n),gen(1)/2,CTX)/pow(nrm(d),gen(1)/2,CTX);
+  if (g==fe || has_i(g) || taille(g,64)>=taille(fe,64)+8 || !(lo_?sampled(1-1e4*symb_abs(g-fe),17)>0:same_num(g,fe,X))) return undef;
+  return via(R_SIMP,f,g,lev);
+}
 // a shorter integrand: tan(x)(cot(x)-cos(x)) is 1-sin(x) (f shown as typed: giac's evaluation
 // of sqrt(1-cos(2x)) is already sqrt(2)abs(sin(x)), and the step read A = A)
 static gen * simf_; // one_'s integrand and what simplify made of it
@@ -2147,6 +2174,7 @@ static gen isteps_(const gen & f0,int lev){
   if (!is_undef(F=expandit(fe,lev))) return F;
   if (!is_undef(F=trigfrac(f,lev))) return F;
   if ((!cutlev_ || maxlev_>6) && !is_undef(F=euler(f,lev,false))) return F; // (after the deeper searches)
+  if ((!cutlev_ || maxlev_>6) && !is_undef(F=oneroot(f,fe,lev))) return F;
   return simp(f,fe,lev);
 }
 

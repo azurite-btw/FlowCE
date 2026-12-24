@@ -180,9 +180,16 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - Answers: definite integrals across two very close poles of eˣ, ln, sin, cos or tan say "diverges" (`exact_pole` solves each factor below the bar). `a*x>1` answers by cases: a>0: x>1/a; a<0: x<1/a, and a=0 where that can hold.
   - Graphs: an equation with x and y in one sin, cos or tan only (tan(xy)=1, sin(xy)=1/2) is drawn as the level lines of the inside (`periodic`, `levels`). Before, the picture was wrong: fragments, or closed loops that are not there. It takes longer: tan(xy)=1 9.7 s (7.3 s before), sin(xy)=1/2 9.5 s (5.4 s), sin(x+y)²=1/4 6.8 s (5.6 s), tan(x²+y²)=1 14.1 s (9.8 s).
   - 1.3 KB of flash free (1,286 B) (12.0 KB in build 20).
-- **After build 21, not packed yet:** the link step shares repeated machine code (`tools/dev/share.py`): 13,000 short runs, used at 100,000 places, become small functions. The compiler does not do it itself where arguments are pushed for a call, which is most of giac (`push hl; call ~gen; pop hl` alone: 22,000 times).
+- **Build 22:** the shared code, and the last batch of fixes.
+  - `<` and `>` are on the symbols card (F4), in a fifth row.
+  - Answers: `a*sin(x)>1` and its kind answer by cases, as `a*x>1` does (a>0: sin(x)>1/a; a<0: sin(x)<1/a). ∫1/(cos x(cos x−1/500)) from 0 to 2 says "diverges" in 1.0 s, over 150 s before: with two or more factors under the bar and a sin, cos or tan, the poles are looked for before giac integrates (`pole_first`). Such an integral with a value takes about 0.3 s longer (4.2 → 4.5 s).
+  - Steps: the first screen is shown as soon as it is laid out, the rest is laid out after it (`first_screen` in `src/focus_steps.cc`). Until all is ready there is no scroll bar, and a key pressed is kept. x²/(x²+x+1)² shows at 20.6 s, 30.0 before; 14 usual problems 77.0 → 63.3 s to the first screen, 74.3 s until ready.
+  - Steps for √((x²+1)/(x²+2x+1)), √(1+x)·√(x+x²) and their kind: the roots become one, its squares are taken out (`oneroot`). The other 1,337 step texts compared are unchanged.
+  - Graphs: tan(xy)=1 9.7 → 8.0 s, sin(xy)=1/2 9.5 → 7.9 s, sin(x+y)²=1/4 6.8 → 5.2 s, tan(x²+y²)=1 14.1 → 12.6 s, cos(x/y)=0 6.0 → 4.4 s, the same pictures. Ordinary graphs as before.
+  - Answers 83.0 → 77.0 s over 42 problems. The hot list now samples graphs too.
+- **In build 22 too:** the link step shares repeated machine code (`tools/dev/share.py`): 13,000 short runs, used at 100,000 places, become small functions. The compiler does not do it itself where arguments are pushed for a call, which is most of giac (`push hl; call ~gen; pop hl` alone: 22,000 times).
   - Alone it frees 440 KB and costs 7% of time. The 400 functions where the time goes are left out (`tools/dev/hot.txt`, made by `flowce-bench/hotlist.py`), and the link inlines more (`LTOINL` 5 to 50).
-  - Together: 190 KB of flash free (build 21: 1.3 KB); answers 83.0 → 76.8 s over 42 problems, steps 75.0 → 72.1 s over 14.
+  - Together: 190 KB of flash free (build 21: 1.3 KB); answers 83.0 → 77.8 s over 42 problems (first noted as 76.8: one timer had stopped early), steps 75.0 → 72.1 s over 14.
   - Checks: `check.py full` finds no difference from build 19; 20 deeply nested problems answer as in build 21. The tool expands its result back at each build and compares it with its input.
   - With all four packs (`p1111`) at `LTOINL=15`: it fits with 34 KB free, answers 84.8 s, steps 75.3 s. Only a few pack commands were tried.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
@@ -192,12 +199,12 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 190 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 184 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow
 
-The slow problems and what is known about each: [remaining.md](remaining.md), Slow. Besides those: opening a polar graph takes 3.9 s, the start 2.8 s (mostly the animation, kept by choice), a letter in the catalog search about 0.3 s, the graphs of tan(xy)=1 and sin(xy)=1/2 7.4 s and 5.3 s.
+The slow problems and what is known about each: [remaining.md](remaining.md), Slow. Besides those: opening a polar graph takes 3.9 s, the start 2.8 s (mostly the animation, kept by choice), a letter in the catalog search about 0.3 s, the graphs of tan(xy)=1 and sin(xy)=1/2 8.0 s and 7.9 s.
 
 ## Working on it
 
