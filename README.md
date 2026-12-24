@@ -30,6 +30,7 @@ FlowCE only; KhiCAS + Flow and the web installer stay in the original. There is 
 | | |
 |---|---|
 | [docs/speed.md](docs/speed.md) | what each build changed, by how much, and what is still slow |
+| [docs/fork.md](docs/fork.md) | how the code differs from the original, by file |
 | [docs/remaining.md](docs/remaining.md) | what is left to fix |
 | [docs/audit.md](docs/audit.md), [all findings](docs/audit-findings.md) | the audit of build 13 |
 | [docs/pruning.md](docs/pruning.md) | what was removed from the original, and what was kept on purpose |

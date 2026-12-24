@@ -5,9 +5,9 @@ Nine areas, each read and tried in the emulator or on the PC build. **Build 14 f
 - 8: `sqrt(x)/(x^4+1)` from 0 to infinity no longer fills the memory since build 14, and gives its exact value in 2.8 s since build 16.
 - 14: in degree mode a few integrals stay unevaluated. `sqrt(tan(x))` and its steps are right since build 15.
 - 15: the graph and analyze work in degrees since build 17.
-- 18: build 15 solves inequalities such as `sin(x)>1/2` from 0 to 2π. `ln(sin(x))<0` and those with a letter still say "could not be solved".
+- 18: build 15 solves inequalities such as `sin(x)>1/2` from 0 to 2π. `ln(sin(x))<0` is solved since build 17, without steps; those with a letter in front of x stay as typed.
 
-In part 5, `tan(x*y)=1` and piecewise graphs are as slow as before.
+In part 5, piecewise graphs are fast since build 16, and `tan(x*y)=1` takes 7.4 s since build 17 (15.5 s before).
 
 Every finding, with causes and proposed fixes: [audit-findings.md](audit-findings.md). Still open: [remaining.md](remaining.md).
 

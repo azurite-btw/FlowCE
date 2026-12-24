@@ -3,9 +3,19 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
+- **Now (2026-12-24):** build 18 is the last one, pushed as `4dde062`; nothing is in progress. It was sent to the user, who has not reported a try on the calculator yet.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks.
-- What is left to fix: [docs/remaining.md](docs/remaining.md). Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
+- What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
+
+| Read | For |
+|---|---|
+| [docs/remaining.md](docs/remaining.md) | what to do next |
+| [docs/fork.md](docs/fork.md) | how the code differs from the original, how to compare and merge |
+| [docs/speed.md](docs/speed.md) | what each build changed, its times and checks, known limits |
+| [docs/pruning.md](docs/pruning.md) | what was removed, and what was kept on purpose |
+| [docs/audit.md](docs/audit.md), [docs/audit-findings.md](docs/audit-findings.md) | the audit of build 13: history, all of it fixed or moved to remaining.md |
+
 - `~/Projects/flowce-bench` (outside the repo, not under git) holds the emulator, toolchain, benchmarks and test builds.
 
 ## Build and test
@@ -17,6 +27,8 @@ Run from `~/Projects/flowce-bench`. One command builds, installs and compares wi
     python3 check.py ref <state>                                   # after a test build is accepted: compare with it from now on
 
 - **Two tiers.** Use `quick` while working and `full` once at the end. Group several changes into one build.
+- The reference is still build 14 (`ref/STATE`), so `full` always reports these, all intended: "No other form" in the history (`f4` screens), more catalog entries, list tiles with argument boxes, four analyze functions (x·sin x, 2cos x+sin 2x, sin(x)/x, cos²x−sin x), the terms of cot⁵(2x) in another order, five of the 1,448 PC answers. Look at anything else. Making build 18 the reference (once the user accepts it) ends this.
+- The PC build always has all four packs. A sum, series or limit can be right there and fail in the plain calculator build: try those on the emulator.
 - Before `ref`, install the build under its own name: `. ./env.sh; python3 install.py en-steps-p0000-v15-nightly <name> shots`. `dev` is overwritten by every check. `ref` also copies the PC build in `host/bin`, so run it while that matches the same sources (after `check.py full`).
 - The variant tested is `en-steps-p0000-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left.
 - Apps built with the plain v15 toolchain (`*-v15`) reset at the first key in this emulator: use them for size only.
@@ -31,12 +43,19 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `uilat.py`, `uilat2.py` | busy time after each key, by page |
 | `graphbench.py`, `stepbench.py`, `anabench.py`, `bench.sh` | graphs, steps, analyze, answers |
 | `tools/hostgiac/known.txt` (repo) | inputs with their right answers, checked by `check.py` in the `math` area: add one for each wrong answer fixed |
+| `keys.py <out> "<state>\|<keys>"...` | screens after typing something on the emulator, tiled in `shots/<out>.png`: the quickest way to look at a fix, two builds side by side |
+| `known.py` | the known answers alone, in a second |
+| `anacmp.py <older PC binary>`, `percmp.py` | analyze on 1,000 and 220 functions, its points checked by an independent scan |
+| `pccmp.sh <old binary> <new binary> 40` | the 1,448 answers of two PC builds (whole paths) |
+| `offered.py [out]` | problems that offer steps but have none |
 | `cmpsteps.py stepcorpus/*.txt` | step texts of the PC build against the reference (look at LOST STEPS and other) |
 | `steptime.py`, `lateprof.py` | time per search step, function names every 2.5 s |
 | `hotfn.py`, `exp.sh` | time by function and giac file; build, install and time an experiment |
 | `prove.sh save`, `prove.sh cmp` | removing dead code: the smallest and fullest pack sets must stay byte-identical (builds are reproducible) |
 | `mapdiff.py`, `unused.py`, `notlinked.py` | functions whose size changed, that nothing names, that the link drops |
 | `flowprof.py`, `pcprof.py` | time by function after a key, then by address inside one function |
+
+The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. Older ones: `hostgiac-v13` to `-v18`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p0000-v15-nightly dev shots`.
 
 Function names in profiles can be wrong: the linker merges identical functions, so an unrelated giac name often stands for a UI one.
 
@@ -74,5 +93,6 @@ Function names in profiles can be wrong: the linker merges identical functions, 
 
 ## Reporting
 
+- Short replies: the result or the next action first, numbered steps, at most five items in a list.
 - Lead with before and after times for things the user does, and say what was not tested.
 - The user likes test problems shown as textbook-style math.

@@ -1,6 +1,6 @@
 # Speed work on FlowCE
 
-What the `speed` branch changes, what it gained, how it was checked, and what is still slow.
+What the `speed` branch changes, what it gained, how it was checked, and what is still slow. What each build fixed is under [Checks](#checks). The comparison with the original's code: [fork.md](fork.md).
 
 All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 11 is build 10 after the [pruning](pruning.md), build 12 has the faster compile and steps, build 13 the smoother drawing, and builds 14 to 18 mostly fixes. Build 18 is the current one.
 
@@ -175,18 +175,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 
 ## Still slow
 
-| What | Time |
-|---|---|
-| Steps of (x³+x)/(x²−2x+5)² | 62 s |
-| Steps of x²/(x²+x+1)² | 51 s |
-| Steps of ∫cot⁵(2x) from π/8 to π/4 | 19 s |
-| Steps of ∫√(tan x) from 0 to 1 | 17 s |
-| ∫tan x/√(9−cos²x), then its steps | 14 s, 13 s |
-| Graph of tan(xy)=1 | 7.4 s |
-| Graph of sin(xy)=1/2 | 5.3 s |
-| Opening a polar graph | 3.9 s |
-| Start, mostly the animation | 2.8 s |
-| Catalog search, per letter | about 0.3 s |
+The slow problems and what is known about each: [remaining.md](remaining.md), Slow. Besides those: opening a polar graph takes 3.9 s, the start 2.8 s (mostly the animation, kept by choice), a letter in the catalog search about 0.3 s, the graphs of tan(xy)=1 and sin(xy)=1/2 7.4 s and 5.3 s.
 
 ## Working on it
 
