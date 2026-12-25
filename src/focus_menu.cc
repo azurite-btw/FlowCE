@@ -1292,14 +1292,13 @@ static void af_band(int b, int e, int all) {
     const char * s = af_val[f.role];
     ui_clip(0, y, UI_W, y + rh);
     ui_fill(0, y, UI_W, rh, ui_col(1, UC_BG));
-    if (f.role == AF_CO) { // the ways to combine: the one chosen in the accent color, over a line when typed in
+    if (f.role == AF_CO) { // the ways to combine: the one chosen in the accent color, as a menu's cell (typed elsewhere: in ink)
       for (int j = 0, cx = X0, w; j < AF_NOP; ++j, cx += w) {
         w = j < 4 ? 45 : 56; // (f(g(x)) is wide)
         mi_layout L;
         const char * const t = AF_OPN[j];
         const int lv = ui_math_fit(t, strlen(t), -1, 4, w - 4, rh - 8, MI_F_IMPLDOT, L), x = cx + (w - L.width) / 2, c = j == af_op;
-        ui_math_draw(L, t, lv, x, my - 2 - (L.asc + L.desc) / 2 + L.asc, 1, c ? UC_ACC : UC_SUB, UC_BG, UC_ACC);
-        if (c) ui_fill(cx + 4, y + rh - 4 - on, w - 8, 1 + on, ui_col(1, UC_ACC));
+        ui_math_draw(L, t, lv, x, my - 1 - (L.asc + L.desc) / 2 + L.asc, 1, !c ? UC_SUB : on ? UC_ACC : UC_INK, UC_BG, UC_ACC);
       }
       ui_noclip();
       continue;

@@ -809,6 +809,7 @@ void do_run(const char * s){
     focus_busy(1); // "Calculating" after 0.4 s, from giac's checks of the ON key
     giac::control_c_hook=focus_busy_tick;
     answer_before(g,actx,buf,true);
+    const char * const note=answer_note(g);
     if (actx.tabled)
       eval_stopped=0;
     else {
@@ -877,6 +878,7 @@ void do_run(const char * s){
     }
     }
     Console_NewLine(LINE_TYPE_OUTPUT,1);
+    focus_status_keep(msg.empty()?note:0);
     if (oom_hit)
       giac::ctrl_c=giac::interrupted=false;
     oom_rearm();

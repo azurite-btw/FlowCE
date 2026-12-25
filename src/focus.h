@@ -128,5 +128,8 @@ void focus_steps_none(const char * s); // (its steps failed: the chip goes)
 void focus_steps(const char * in, const char * ans);
 void focus_analyze(const char * in);     // DeltaCE: a function's analysis (analyze.cc) on the steps' page
 const char * focus_steps_input(const char ** ans);
+const char * focus_steps_at(int l, const char ** ans);
+bool focus_is_text(const char * s);           // an answer in words
+bool console_error_text(const char * s);      // console.cc: a calculation that failed
 #endif
 #endif

@@ -389,8 +389,14 @@ int getkey(int allow_suspend){
     }
   }
 }
+// 2nd quit away from the console goes home: a screen that knows the key acts on it, the ones under it (and those
+// that do not) get clear until the console waits for a key again
 void GetKey(int * key){
+  static unsigned char home;
+  if (getkey_console) home=0;
+  if (home){ --home; *key=KEY_CTRL_EXIT; return; }
   *key=getkey(0);
+  if (*key==KEY_CTRL_QUIT && !getkey_console) home=30; // (30: no screen is that deep)
 }
 int iskeydown(int key){
   return kb_Data[1] == key;

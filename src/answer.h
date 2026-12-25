@@ -41,6 +41,8 @@ extern bool answer_simplify_on;
 // log( is log10(, a sum's index i is another letter
 void answer_prepass(char * buf,int cap,bool focus);
 // before eval: g parsed from buf (focus: Focus's rules). When a.tabled, g is the answer already.
+void typed_call(char * buf,int cap);
+const char * answer_note(const giac::gen & g);
 void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus);
 // after eval: msg gets a plain message instead of the result (or stays empty); graw: g before
 // positive_first (the long-polynomial check of answer_print)

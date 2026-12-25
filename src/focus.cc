@@ -941,7 +941,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     // console_cycle_form) when it is not the exact one: under the answer, centered with it
     const char * const why = steps_why && !strcmp((const char *)Line[e.out].str, console_approx_for) ? steps_why : 0;
     const bool dom = why && !strncmp(why, "domain: ", 8); // (f and g combined: its domain, in that place)
-    const bool st = steps_input(e) != 0, check = e.in >= 0 && is_antideriv(Line[e.in].str);
+    const bool gr = !strcmp((const char *)Line[e.out].str, "Graph"), er = console_error_text((const char *)Line[e.out].str), st = er || gr || steps_input(e) != 0, check = e.in >= 0 && is_antideriv(Line[e.in].str);
     char val[112] = "";
     if (!is_text(r)) {
       const char * fn = console_form_of((const char *)Line[e.out].str) ? console_form_name : "";
@@ -1013,7 +1013,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       ui_fill(0, ab - 14, UI_W, 1, col(UC_LINE));
       int x = x0;
       if (act_sel < 0) {
-        if (st) x = focus_key_hint(x, ab, "enter", "steps", UC_ACC);
+        if (st) x = focus_key_hint(x, ab, "enter", er ? "edit" : gr ? "open" : "steps", UC_ACC);
         if (check) focus_key_hint(x, ab, "F4", "check");
         if (na) focus_key_hint(UI_W - focus_key_hint(0, 0, ">", "graph, more", 0, 0), ab, ">", "graph, more");
       }
@@ -1040,6 +1040,8 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
   }
 }
 
+static const char * peek_was; // what right does, as on screen
+static const char * peek_right() { return !M.selout ? "answer" : M.sel >= 0 && M.sel < NE && steps_input(E[M.sel]) ? "steps" : 0; }
 static void hero_peek_paint(int y) { // history mode: the edit line, small, at the bottom
   ui_fill(0, y, UI_W, 1, col(UC_LINE));
   const char * s = (const char *)Console_GetEditLine();
@@ -1048,7 +1050,7 @@ static void hero_peek_paint(int y) { // history mode: the edit line, small, at t
   else { // how to reuse a calculation (B. Parisse looked for the way to paste an entry)
     int x = focus_key_hint(14, b, "enter", "paste", UC_ACC);
     x = focus_key_hint(x, b, "<", "entry");
-    focus_key_hint(x, b, ">", "answer");
+    if ((peek_was = peek_right())) focus_key_hint(x, b, ">", peek_was);
   }
   focus_key_hint(UI_W - focus_key_hint(0, 0, "v", "back", 0, 0), b, "v", "back");
 }
@@ -1531,6 +1533,7 @@ void focus_disp(int mode) {
     focus_phase = 21;
     move_stage(M.scroll - PM.scroll);
     focus_phase = 23;
+    if (!nonempty && peek_right() != peek_was) stage_rows(entry_top(M.col_n) - 1, SBOT);
     ui_band_close();
     status_draw(0);
     bar_draw(bar_keyflag, 0); // (symbols on an input, forms on an answer)
@@ -1567,14 +1570,14 @@ int focus_result_line() {
   return fresh() && NE ? E[NE - 1].out : -1;
 }
 static int forms_key() { return focus_result_line() >= 0; }
-const char * focus_steps_input(const char ** ans) {
-  const char * s = fresh() && NE ? steps_input(E[NE - 1]) : 0;
-  if (s) *ans = shown((const char *)Line[E[NE - 1].out].str);
+static __attribute__((noinline)) const char * entry_steps(int k, const char ** ans) {
+  const char * s = steps_input(E[k]);
+  if (s) *ans = shown((const char *)Line[E[k].out].str);
   // (DeltaCE) Ans in it (solve(Ans=0,x) from the answer actions): the answer before, in parentheses
   static char * sub;
   const char * p = s ? strstr(s, "ans()") : 0;
-  if (p && NE > 1 && E[NE - 2].out >= 0 && Line[E[NE - 2].out].str) {
-    const char * a = (const char *)Line[E[NE - 2].out].str;
+  if (p && k > 0 && E[k - 1].out >= 0 && Line[E[k - 1].out].str) {
+    const char * a = (const char *)Line[E[k - 1].out].str;
     free(sub);
     int na = 0;
     for (const char * r = p; r; r = strstr(r + 5, "ans()")) ++na;
@@ -1589,6 +1592,14 @@ const char * focus_steps_input(const char ** ans) {
   }
   return p ? 0 : s; // (Ans and no answer before: no steps)
 }
+const char * focus_steps_input(const char ** ans) { return fresh() && NE ? entry_steps(NE - 1, ans) : 0; }
+// the same for the calculation whose answer is history line l
+const char * focus_steps_at(int l, const char ** ans) {
+  scan_lines();
+  const int k = l < Last_Line ? entry_of_line(l) : -1;
+  return k >= 0 && k < NE ? entry_steps(k, ans) : 0;
+}
+bool focus_is_text(const char * s) { return is_text(s); }
 // History by calculations, as the prototype: the console line to select for dir 0 up, 1 down,
 // 2 left (the input), 3 right (the result); Last_Line for the edit line. Up and down keep the
 // part (input or result) that is selected.

@@ -387,12 +387,16 @@ int focus_steps_able(const char * s, const char * ans) {
     for (unsigned k = 0; k < sizeof(ops) / sizeof(*ops); ++k) if (starts(s, ops[k])) return !strpbrk(s, "<>") || !strstr(c + 1, "cases(");
     return 0;
   }
+  char * const w = strlen(s) < 300 && (strpbrk(s, "=<>") ? strchr(s, '\'') || strstr(s, "dy/dx") || (!starts(s, "solve(") && (strchr(s, ',') || strstr(s, " and "))) || (starts(s, "solve([") && !strstr(s, "],["))
+                                    : strstr(s, "lim(") || strstr(s, "derivative(") || strstr(s, "integral(")) ? (char *)malloc(2 * strlen(s) + 64) : 0; // (a system, a differential equation typed alone)
+  if (w) { strcpy(w, s); typed_call(w, 2 * strlen(s) + 64); s = w; }
   char * d = strstr(s, ")(") || strstr(s, "+)") || strstr(s, "-)") ? (char *)malloc(2 * strlen(s) + 64) : 0; // (f^(n)(a): its derivative, before plain_pows reads n as a power; limit(f,x,0+))
   if (d) { strcpy(d, s); deriv_notation(d, 2 * strlen(s) + 64); s = d; }
   char * t = plain_pows(s);
   const int r = steps_able(t ? t : s, ans) && !two_meanings(s);
   free(t);
   free(d);
+  free(w);
   return r;
 }
 #ifdef FLOWCE_SERIES
@@ -715,6 +719,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
   int y = 10, num = 0, prevd = 0, fe = -1, eqn = 0, k0 = 0; // fe: the part's last equation, its
   // left side s[0,eqn) (the lines going on with it have their = under its =)
   unsigned char last[8] = {0}; // the number of the last step at each depth
+  unsigned short lastv[8];      // that step
   SEC = 0; GRP = 1;
   early_ = false;
   HEAD = dup(head, strlen(head));
@@ -727,6 +732,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
   const unsigned nv = ans && *ans && steps_answer(v, sa) ? v.size() - 1 : v.size(); // (DeltaCE: the steps' answer, in the box only)
   NSTEP = 0;
   for (unsigned i = 0; i < nv; ++i) NSTEP += *steps_title(v[i]) != 0;
+  NSTEP += ans && *ans; // (the answer's page is counted: Step 4 of 4 was not the last one)
   for (unsigned i = 0; i < nv; ++i) {
     const int d = v[i].depth < 7 ? v[i].depth : 7;
     const char * title = steps_title(v[i]);
@@ -741,9 +747,20 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
     if (tb.empty()) unwrap(s);
     if (*title || (d < prevd && last[d])) { // a part: a step, or back to the one a part was for
       finish(k0);
-      char lb[24];
+      char lb[96];
       strcpy(lb, *title ? "Step " : "Back to step ");
       digits(lb + strlen(lb), *title ? (last[d] = ++num) : last[d]);
+      if (*title) lastv[d] = i;
+      else { // (Back to step 2: Sum rule, when it fits)
+        const char * t = steps_title(v[lastv[d]]);
+        const int n = strlen(lb);
+        if (n + strlen(t) + 3 < sizeof(lb)) {
+          strcpy(lb + n, ": ");
+          strcpy(lb + n + 2, t);
+          if (ui_text_width(&ui_tb12, lb, -1) > W) lb[n] = 0;
+        }
+        title = ""; // (steps_title's text is one buffer)
+      }
       k0 = NP;
 #ifndef HOSTGIAC
       { // (the first step is whole once the part of its integral in blue is known, or there is none)
@@ -894,7 +911,7 @@ static void draw_item(const item & it, int y, bool lit) { // y: its top on the s
   switch (it.kind) {
   case K_LINE: case K_RULE: ui_fill(x, y, it.w, 1, ui_col(0, UC_LINE)); return;
   case K_LABEL:
-    if (alone) ui_draw_text(&ui_tb12, it.s, -1, X, b, ui_ramp(0, UC_INK, bg), 0); // (as a step's title)
+    if (alone || (cards && it.num == 1)) ui_draw_text(&ui_tb12, it.s, -1, X, b, ui_ramp(0, UC_INK, bg), 0); // (as a step's title)
     else if (it.num != 2) {
       char n[6];
       if (!it.num && !report_) digits(n, line_of(it.sec)->num);
@@ -1012,10 +1029,10 @@ static bool inner(int cur, const char *& s, int & n) {
 enum { CB = 220 }; // the row of the keys' line
 static int c_y, c_in, c_sh, c_max; // the step's first row on the screen, its first item's row on the page,
                                    // the shift of its math (centered in the room left), the rows to scroll
-static bool c_head(const item & p) { return p.kind == K_FORM || (report_ && p.kind == K_LABEL) || (p.kind == K_TITLE && line_of(p.sec)->num); }
+static bool c_head(const item & p) { return p.kind == K_FORM || ((report_ || p.num == 1) && p.kind == K_LABEL) || (p.kind == K_TITLE && line_of(p.sec)->num); }
 static bool c_skip(const item & p, int cur) { // not drawn: the status bar says it
   if (report_) return p.kind == K_LINE || p.kind == K_HEAD || (p.sec != cur && (p.sec || cur != 1));
-  return p.sec != cur || p.kind == K_LINE || p.kind == K_LABEL;
+  return p.sec != cur || p.kind == K_LINE || (p.kind == K_LABEL && p.num != 1);
 }
 static int c_low; // an analysis' lines before its first part (the period, the window shown) go under that part's: down by so much
 static int c_row(const item & p) { return p.y + (p.sec ? 0 : c_low) - (report_ && p.kind == K_LABEL ? p.num == 3 ? 4 : 26 : 0); } // an item's row of the page, as shown alone (a part's name over its rows)
@@ -1150,8 +1167,9 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
       c_arrow(X, -1, 0); c_arrow(X + 8, 1, 0);
       int x = c_hint(X + 12, "", report_ && !work_of_ ? "part" : "step");
       if (work_at(cur)) x = c_hint(x, "enter", "work", UC_ACC);
-      if (work_of_) x = c_hint(x, "clear", "report");
-      if (c_max) { c_arrow(x, 0, -1); c_arrow(x + 10, 0, 1); x = c_hint(x + 17, "", "scroll"); }
+      if (!report_ || work_of_) x = c_hint(x, "enter", early_ || cur < SEC || off < c_max ? "next" : work_of_ ? "report" : "done", UC_ACC);
+      if (work_of_ && cur < SEC) x = c_hint(x, "clear", "report");
+      if (c_max && !work_of_ && methods < 2) { c_arrow(x, 0, -1); c_arrow(x + 10, 0, 1); x = c_hint(x + 17, "", "scroll"); }
       if (methods > 1) c_hint(x, "F4", "method");
       const char * const all = report_ && !work_of_ ? "full report" : "all steps";
       c_hint(XR - ui_text_width(&ui_tb9, "F5", -1) - 4 - ui_text_width(&ui_tr9, all, -1), "F5", all);
@@ -1164,14 +1182,14 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
   return b == UI_H;
 }
 static char * put_s(char * q, const char * s) { strcpy(q, s); return q + strlen(q); }
-static const char * card_label(int cur) { // Step 3 of 8, Back to step 2, Answer; the long page: All steps, 3 of 8
+static const char * card_label(int cur) { // Step 3 of 8 (back to step 2: 2 of 8), Answer, 8 of 8; the long page: All steps, 3 of 8
   static char lbl[32];
   for (const item * p = line_of(cur); p < P + NP; ++p)
     if (p->kind == K_LABEL) {
-      const bool st = !p->num;
-      char * q = put_s(lbl, st && !cards ? "All steps \xc2\xb7 " : "");
-      q = put_s(q, p->s + (st && !cards ? 5 : 0));
-      if (st) digits(put_s(q, " of "), NSTEP);
+      const bool a = *p->s == 'A'; // (the answer)
+      char * q = put_s(lbl, !cards ? "All steps \xc2\xb7 " : a ? "Answer \xc2\xb7 " : "Step ");
+      q = digits(q, a ? NSTEP : atoi(p->s + (p->num ? 13 : 5)));
+      digits(put_s(q, " of "), NSTEP);
       break;
     }
   return lbl;
@@ -1468,6 +1486,7 @@ static __attribute__((noinline)) void lay_report(const std::vector<an_line> & v)
       }
     }
     else y = row(l, y) + 8;
+    key_latch();
   }
   finish(0);
   PH = y;
@@ -1629,7 +1648,11 @@ static int show(const char * why, int methods) {
             if (work_at(cur)) { open_work(cur); break; }
             continue;
           }
-          out = key == KEY_CTRL_EXIT || key == KEY_CTRL_AC || key == KEY_CTRL_EXE || key == KEY_CTRL_OK || key == KEY_CTRL_F5 || (key == KEY_CTRL_F4 && methods > 1);
+          out = key == KEY_CTRL_EXIT || key == KEY_CTRL_AC || key == KEY_CTRL_F5 || (key == KEY_CTRL_F4 && methods > 1);
+          if (key == KEY_CTRL_EXE || key == KEY_CTRL_OK) { // on, as down; after the last step out
+            card_move(1, cur, off);
+            out = cur == c0 && off == o0;
+          }
           if (key == KEY_CTRL_DOWN) card_move(1, cur, off);
           if (key == KEY_CTRL_UP) card_move(-1, cur, off);
           if (key == KEY_CTRL_RIGHT && cur < SEC) { ++cur; off = 0; }
@@ -1651,7 +1674,11 @@ static int show(const char * why, int methods) {
       ptop = top; pcur = cur;
       GetKey(&key);
       if (report_ && !work_of_ && (key == KEY_CTRL_EXE || key == KEY_CTRL_OK)) { open_work(cur); continue; }
-      if (key == KEY_CTRL_EXIT || key == KEY_CTRL_AC || key == KEY_CTRL_EXE || key == KEY_CTRL_OK || (key == KEY_CTRL_F4 && methods > 1)) break;
+      if (key == KEY_CTRL_EXIT || key == KEY_CTRL_AC || (key == KEY_CTRL_F4 && methods > 1)) break;
+      if (key == KEY_CTRL_EXE || key == KEY_CTRL_OK) {
+        move(1, cur, top, maxtop);
+        if (cur == pcur && top == ptop) break;
+      }
       if (key == KEY_CTRL_F5 && SEC) { cards = true; VT = Y0; VB = UI_H; off = 0; continue; }
       if (key == KEY_CTRL_DOWN) move(1, cur, top, maxtop);
       if (key == KEY_CTRL_UP) move(-1, cur, top, maxtop);

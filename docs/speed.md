@@ -318,6 +318,26 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - ON or clear while a part's work is worked out goes back to the report ("Stopped"); running out of memory there is cleaned up (`lay_work`).
   - Checks: full before that last fix (the Themes page differs as meant, four PC answers as since build 34, four step sessions by the emulator's F5 bounces, their texts the same), quick after it: all passed.
   - Themes: Clean (white, black text, one blue) and Clean dark (neutral gray), twelve in all; the tiles are 30 rows high instead of 36.
+- **Build 36:** right answers for lines typed as in a book, keys that lead on. 8 KB of flash.
+  - `y'=2y`, `dy/dx=x`, with `y(0)=1` after it: solved as differential equations (`typed_de`, `src/answer.cc`). `x+y=3,x-y=1`, the same with "and", `solve([...])` without its letters, and inequalities in two letters: systems (`typed_system`). All with their steps. More letters than equations: as typed.
+  - `lim(`, `derivative(`, `integral(`, `arcsin(`, `10 nCr 3` are read (`book_names`). `expand((2x-3y)^2)` has 9y², not (-3y)². Matrices and vectors whose sizes do not fit say so: `[1,2]*[1,2,3]` was 5, a 2x2 plus a 1x3 a broken matrix (`mat_size`).
+  - `(-)` types a subscript only after a, b, c, s, u, S and T; after x it is a minus. `|x-2|<5` has an absolute value's steps, not a radius of convergence.
+  - enter goes to the next step and leaves after the last (in an analysis' work: back to the report). After an error it brings the line back; on "Graph" it opens the graph again. Right on an older answer: its steps, offered only when it has some.
+  - clear on a line of 3 characters or more: up right after it brings it back. 2nd quit goes home from every screen (`GetKey`, `src/k_csdk.c`: clear is given to the screens under it until the console waits); at home it quits.
+  - The status bar says "stored in x" after `x=5`, and "with x = 5" with answers that used it (`answer_note`).
+  - 23 more known answers; `flowce-bench/keyways.py`: nine pairs of key presses that must end on the same screen.
+  - Checks: full. Screens differ from build 33 only in the new hints and messages (and the Themes page, since build 35), the same four PC answers and four step sessions as in build 35, all 1,448 PC answers as in build 34. Math problems +1.3 to +1.9% emulated time against build 33.
+- **Build 37:** the steps that jumped. 6 KB of flash.
+  - Quadratics are factored when whole numbers do it, the formula with F4 (`q_factor`, `src/steps.cc`). In sin(x) and 2^x too.
+  - Partial fractions in an integral: A and B worked out under them (`ratfrac`, only for a way that ends).
+  - Odd powers of sin and cos: the identity, then the substitution (`oddpow`); sin(x)^5 went by multiple angles.
+  - Limits 0/0 at 0 with known series: L'Hopital first, the Taylor series with F4; over x^4 or more the series first (four rounds of the rule fill pages). x e^(-x) becomes x/e^x, not x/(1/e^(-x)).
+  - Improper integrals: the limit at the bound worked out (`bound_lim`). A trig substitution: the double angle, the triangle and t = asin(...) before x is back.
+  - Power series: both ends of the interval tested, then the closed interval (`ser_end`). `flowce-bench/endtest.py`: 140 series, the steps' interval against the answer's.
+  - `|x-1|^2/9<1`: an absolute value's words. "Back to step 1: Sum rule" and "Answer" are titles on their pages, and the answer is counted.
+  - The combiner's chosen operation: colored whole, as in a menu, without the line.
+  - Times, emulated, build 33 to 37, Enter to all steps ready: x^2-5x+6=0 1.4 to 1.9 s, the fraction (3x+5)/(x^2-x-6) 4.1 to 5.8 s, sin(x)^5 3.9 to 3.2 s, a power series with its ends 4 to 6 s. 120 problems in a row: +9%, none stuck.
+  - Checks: full. Every steps page differs from build 33 (the count, the titles, the new steps); menus, history and graphs only as in build 36. All 1,448 PC answers as in build 36, no problem lost its steps.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -325,7 +345,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 25 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 17 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

@@ -46,7 +46,7 @@ enum {
   R_KKNOWN, R_KDIFF, R_KDIFF2, R_KINTG, R_KINTG2, R_KSUBS, R_KMULT, R_KINT, R_KALL, R_KRAD, R_KTERM, R_KNONE, R_KCOEF, R_KDER, R_KPOLY, R_KADD,
   R_LGDOM, R_LGROW, R_LGEO, R_LRAT, R_PSUMW, R_RATIOD,
   R_TWA, R_TWS, R_TSN, R_TDEF,
-  R_RAK, R_RLIM, R_RGRP, R_RCAN, R_RVAL, R_RCONV, R_RDIVG, R_PSRAD, R_PSRADA, R_PSRAD0, R_RLIM1,
+  R_RAK, R_RLIM, R_RGRP, R_RCAN, R_RVAL, R_RCONV, R_RDIVG, R_PSRAD, R_PSRADA, R_PSRAD0, R_PSEND, R_PSCLO, R_RLIM1,
   R_GFORM, R_GAR, R_GSUM, R_GDIV,
   R_KREPL, R_KSIMP, R_KINT2, R_KWOUT, R_KWADD, R_KWP, R_KFOR, R_LRATU, R_SDIV2, R_SCTR, R_SCTR2,
   R_ABSU, R_ICON, R_IPOW, R_SUBV, R_KPMUL, R_LSER, R_LSERL, R_LPOWB, R_LLAWS, R_KWD1, R_KWD2, R_KWLN, R_KWAT, R_KDTERM, R_LGEOI, R_TLET, R_LCMP0, R_LCMPI, R_RDEF, R_QISO, R_QROOT, R_QSQN, R_PCOMB, R_LE1, R_RPAIR, R_TCOEF, R_TADD, R_SWX, R_KSHIFT, R_KCZERO, R_KVALX, R_KVALS, R_GSPLIT, R_GADD, R_SIMPT, R_LALT, R_LALT0, R_LALTN, R_PSUMF, R_ZETA, R_KVALD, R_KCZERO2, R_LNSPLIT, R_SEQT, R_SEQL, R_QCPX, R_TRECP,
@@ -429,6 +429,8 @@ static const rule_t RULES[]={
   {ST("The center and the radius of convergence"),0,T_A},
   {ST("Radius of convergence: infinite"),0,T_A},
   {ST("Radius of convergence: 0"),0,T_A},
+  {ST("Test an end of the interval"),0,T_A},
+  {ST("The interval of convergence"),0,T_A},
   {ST("The ratio of the next term to the term"),0,T_A},
   {ST("Rules of exponents: the form"),ST("a*r^k"),T_A},
   {ST("A geometric series"),0,T_A},
@@ -1248,9 +1250,31 @@ static gen invf(const gen & g){
   return is(h,at_atan) && is(arg(h),at_tan)?arg(arg(h)):h;
 }
 static NOINL gen back(const gen & G,const gen & u,const gen & ux){ return ev(invf(subst(G,u,ux,true,CTX))); }
+static NOINL gen bexp(gen & w); // (below)
+// an odd power of sin(w) with u = cos(w) (or the other way): one factor kept for du, the rest by the
+// Pythagorean identity, sin(x)^5 = (1-cos(x)^2)^2 sin(x); 0 if not that
+static NOINL gen oddpow(const gen & fe,const gen & ux){
+  if (!is(ux,at_sin) && !is(ux,at_cos)) return 0;
+  vecteur c,v,o;
+  bool done=false;
+  factors(fe,c,v);
+  EACH(it,v){
+    gen b=*it; const gen e=bexp(b);
+    if (!done && is(b,is(ux,at_sin)?at_cos:at_sin) && arg(b)==arg(ux) && e.type==_INT_ && e.val>1 && (e.val&1)){
+      const gen s=SYM2(at_plus,plus_one,SYM(at_neg,symb_pow(ux,2)));
+      c.push_back(e.val==3?s:symb_pow(s,e.val/2)); o.push_back(b); done=true;
+    }
+    else c.push_back(*it);
+  }
+  if (!done) return 0;
+  c.push_back(o[0]);
+  return SYMV(at_prod,c);
+}
 // the integral of f by the substitution uu = ux (duu = dux dx), g in uu
 static NOINL gen subs(const gen & f,const gen & uu,const gen & ux,const gen & dux,const gen & g,int lev){
   size_t m=mark();
+  const gen od=oddpow(ev(f),ux);
+  if (!is_zero(od)) S(R_TRIGID,f,od);
   S(R_SUB,uu,ux,dux);
   S(R_SUBEQ,f,g,uu);
   gen G=in_var(g,uu,ux,lev),F=is_undef(G)?G:back(G,uu,ux);
@@ -1658,7 +1682,7 @@ static NOINL gen usub(const gen & f,int lev){
     if (ok.empty()) return undef;
     gen u=ok[b],g=gs[b]; int s=sz[b]%5000; // (the penalties off)
     ok.erase(ok.begin()+b); gs.erase(gs.begin()+b); sz.erase(sz.begin()+b);
-    if (s>int(taille(fe,1000))+6) continue; // not simpler (taille is unsigned)
+    if (s>int(taille(fe,1000))+6 && is_zero(oddpow(fe,u))) continue; // not simpler (taille is unsigned), but sin(x)^5's
     if (fr && !lo_ && halfright(fe,D(u,X),u,g,uu)) continue;
     const bool ol=linu_; linu_=ol || !s;
     gen F=subs(f,uu,u,D(u,X),g,lev);
@@ -1756,6 +1780,8 @@ static NOINL gen pfrac(const gen & g){
   EACHW(it,t) if (!is_zero(fracin(*it))) *it=_factor(*it,CTX);
   return symb_plus(t);
 }
+static NOINL bool pfshow(const gen & t,const gen & x); // (below)
+static NOINL void turn(size_t a,size_t b){ for (;a+1<b;++a){ const step_t t=(*out_)[a]; (*out_)[a]=(*out_)[--b]; (*out_)[b]=t; } } // the steps [a,b) in the other order
 // a rational fraction: partial fractions (and the polynomial part)
 static NOINL gen ratfrac(const gen & fe,int lev){
   if (!shape(fe,SH_FRAC) || !dep(dnm(fe))) return undef;
@@ -1763,7 +1789,13 @@ static NOINL gen ratfrac(const gen & fe,int lev){
   if (is_undef(p) || p==fe || !p.is_plus()) return undef;
   vecteur t; flat(at_plus,p,t); // a polynomial and one fraction (x^2/(x^2+1)): long division
   int k=0; EACH(it,t) if (dep(dnm(*it))) ++k;
-  return via(k>1?R_PFRAC:R_LDIVQ,fe,p,lev);
+  const size_t m=mark();
+  const gen F=via(k>1?R_PFRAC:R_LDIVQ,fe,p,lev);
+  if (k>1 && !is_undef(F)){ // (A and B worked out: only for a way that ends, then moved up to their place)
+    const size_t e=mark();
+    if (pfshow(fe,X)){ turn(m+1,e); turn(e,mark()); turn(m+1,mark()); }
+  }
+  return F;
 }
 // (a x+b)/q^n, q = A x^2+B x+C: a/(2A) q'/q^n plus the rest (a logarithm and an arctangent)
 static NOINL gen splitnum(const gen & fe,int lev){
@@ -2041,6 +2073,7 @@ static NOINL gen qpow(const gen & g){
   }
   return q;
 }
+static NOINL std::string pr(const gen & g); // (below)
 static NOINL gen trigsub(const gen & f,int lev){
   if (nsub_>3) return undef;
   gen fe=ev(f),q=radicand(fe),A,B,C;
@@ -2067,11 +2100,12 @@ static NOINL gen trigsub(const gen & f,int lev){
   gen G=in_var(g,t,w[4],lev);
   trigv_=otv;
   if (is_undef(G)){ cut(m); return G; }
-  { gen * old=var_; var_=&t; S(R_TRI,w[2],w[3]); var_=old; } // sin(2t) = 2 sin t cos t...
+  const gen Gt=evx(_texpand(G,CTX)); // sin(2t) = 2 sin t cos t...
+  { gen * old=var_; var_=&t; if (!is_undef(Gt) && pr(Gt)!=pr(evx(G))) S(R_TDBL,mergek(evx(G)),Gt); S(R_TRI,w[2],w[3]); S(R_LINE,symb_equal(t,w[4])); var_=old; }
   // sec t, tan t... straight from the triangle: (x sqrt(x^2+1)+ln(x+sqrt(x^2+1)))/2, not one fraction
-  gen F=ev(sub(sub(sub(sub(_texpand(G,CTX),symb_tan(t),rn(w[2]/w[3])),symb_sin(t),w[2]),symb_cos(t),w[3]),t,w[4])),F2=rn(F);
+  gen F=ev(sub(sub(sub(sub(Gt,symb_tan(t),rn(w[2]/w[3])),symb_sin(t),w[2]),symb_cos(t),w[3]),t,w[4])),F2=rn(F);
   if (taille(F2,200)<taille(F,200)) F=F2;
-  S(R_EQI,f,F);
+  S(R_BACK,f,F);
   return F;
 }
 
@@ -2236,7 +2270,12 @@ static gen isteps_(const gen & f0,int lev){
     if (!is_undef(F) || cutlev_) return F;
     cutlev_=cl;
   }
-  if (!is_undef(F=usub(f,lev))) return F;
+  { // an odd power of sin or cos: u the other one, in a deeper round if needed (not the multiple angles)
+    const bool cl=cutlev_; cutlev_=false;
+    F=usub(f,lev);
+    if (!is_undef(F) || (cutlev_ && (!is_zero(oddpow(fe,symb_cos(trigarg(fe)))) || !is_zero(oddpow(fe,symb_sin(trigarg(fe))))))) return F;
+    cutlev_=cutlev_ || cl;
+  }
   if (!is_undef(F=ratfrac(fe,lev))) return F;
   if (!is_undef(F=splitnum(fe,lev))) return F;
   if (!is_undef(F=pyth(fe,lev))) return F;
@@ -2763,6 +2802,20 @@ static NOINL gen lgrow(const gen & f,const gen & n,const gen & d){
   S(up?R_LRATU:R_LRAT,Lx(qr),Lq);
   return up?plus_inf:gen(0);
 }
+// L'Hopital a few times at most, not on n! (no textbook derivative: (4n^n+n^3)/(ln(n)^80+2n!) took
+// 60 s and 93 MB on the PC), nor when the derivatives more than double the fraction
+static NOINL gen lhop(const gen & f,const gen & n,const gen & d,const gen & ln,const gen & ld,int lev){
+  if (lev>=8 || has_op(n,*at_factorial) || has_op(d,*at_factorial)) return undef;
+  gen n1=D(n,X),d1=D(d,X),v;
+  if (taille(n1,400)+taille(d1,400)>2*(taille(n,400)+taille(d,400))+20) return undef;
+  size_t m=mark(); // the form (0/0 or inf/inf), f' and g', then the rule
+  S(R_LFORM,symb_equal(Lx(n),ln),symb_equal(Lx(d),ld));
+  S(R_EQD,n,n1); S(R_EQD,d,d1);
+  if (is_undef(v=lvia(R_LHOP,f,n1,d1,lev))) cut(m);
+  return v;
+}
+static NOINL gen kpolyq(const gen & g,const gen & x,int n); // (below)
+static bool serw_; // (the series way taken, in this problem)
 static gen lq(const gen & f,const gen & n,const gen & d,int lev){
   if (lev>12 || --budget_<0 || interrupted) return undef;
   gen ln=glim(n),ld=glim(d),a=*la_,v;
@@ -2776,7 +2829,15 @@ static gen lq(const gen & f,const gen & n,const gen & d,int lev){
   if (id && has_op(ln,*at_bounded_function)) return Ls(R_LSQZ,f,zero); // sin(x)/x at infinity
   if (!(zn && zd) && !(in && id)) return undef;
   if (in && id && a==plus_inf && !is_undef(v=lgrow(f,n,d))) return v; // (a sequence: n or k, or n! in it)
-  if (zn && zd && is_zero(a) && !is_undef(v=lser(f,n,d,lev))) return v; // (the course's Taylor series way, before L'Hopital)
+  // known series above and below: L'Hopital's rule, or the course's Taylor series (over x^4 or more first,
+  // else by F4, or where the rule does not end)
+  const gen Pd=zn && zd && is_zero(a)?kpolyq(d,X,8):gen(undef);
+  const bool ser=!is_undef(Pd) && !is_undef(kpolyq(n,X,8));
+  if (ser && !steps_methods){
+    steps_methods=2; steps_method_name="algebra"; // (the fraction simplified: neither of the two)
+    serw_=(steps_method%2!=0)!=(!is_zero(Pd) && is_zero(_limit(makesequence(Pd/pow(X,3,CTX),X,0),CTX)));
+  }
+  if (ser && serw_ && !is_undef(v=lser(f,n,d,lev))){ steps_method_name="Taylor series"; return v; }
   // 0/0, inf/inf: the fraction simplified (factor and cancel), defined at a (at infinity: shorter)
   gen fe=ev(f),h=rn(fe);
   gen dh=dnm(h);
@@ -2799,15 +2860,11 @@ static gen lq(const gen & f,const gen & n,const gen & d,int lev){
     gen t=fastest(d);
     if (!is_zero(t) && !is_undef(v=lvia(R_LDIV,f,expand(evq(n,t),CTX),expand(evq(d,t),CTX),lev))) return v;
   }
-  // L'Hopital a few times at most, not on n! (no textbook derivative: (4n^n+n^3)/(ln(n)^80+2n!) took
-  // 60 s and 93 MB on the PC), nor when the derivatives more than double the fraction
-  if (lev>=8 || has_op(n,*at_factorial) || has_op(d,*at_factorial)) return undef;
-  gen n1=D(n,X),d1=D(d,X);
-  if (taille(n1,400)+taille(d1,400)>2*(taille(n,400)+taille(d,400))+20) return undef;
-  size_t m=mark(); // the form (0/0 or inf/inf), f' and g', then the rule
-  S(R_LFORM,symb_equal(Lx(n),ln),symb_equal(Lx(d),ld));
-  S(R_EQD,n,n1); S(R_EQD,d,d1);
-  if (is_undef(v=lvia(R_LHOP,f,n1,d1,lev))) cut(m);
+  v=lhop(f,n,d,ln,ld,lev);
+  if (ser){
+    if (!is_undef(v)) steps_method_name="L'Hopital's rule";
+    else if (!serw_) v=lser(f,n,d,lev);
+  }
   return v;
 }
 static gen lsteps(const gen & f0,int lev){
@@ -2902,7 +2959,8 @@ static gen lsteps(const gen & f0,int lev){
       vecteur r(c); EACH(it,w) if (*it!=z && *it!=i) r.push_back(*it);
       // ln x/(1/x), x^2/e^x (e^(-x) below as e^x), sin(1/x)/(1/x)
       const bool up=has_op(i,*at_ln) || has_op(z,*at_exp);
-      if (!is_undef(v=lvia(R_LQUOT,f,prodof(r)*(up?i:z),ev(inv(up?z:i,CTX)),lev))) return v;
+      const gen & b=up?z:i;
+      if (!is_undef(v=lvia(R_LQUOT,f,prodof(r)*(up?i:z),is(b,at_exp)?SYM(at_exp,ev(-arg(b))):ev(inv(b,CTX)),lev))) return v; // (e^x, not 1/e^(-x))
     }
     EACH(it,w) if ((is(*it,at_sin) || is(*it,at_cos)) && !finv(glim(*it)) && is_zero(glim(ev(f / *it)))) return Ls(R_LSQZ,f,zero);
   }
@@ -3122,7 +3180,8 @@ static NOINL bool ypart(const gen & T,const gen & y,gen & u,gen & e,gen & rest){
 static NOINL gen rootp(const gen & q,const gen & p){ return normal(is_one(p)?q:p==2?ev(SYM(at_sqrt,q)):ev(SYM2(at_surd,q,p)),CTX); }
 // L|u|^p < 1 solved for y (u = al y + be, the course's way): |u|^p < 1/L, |u| < R, -R < u < R, then
 // lo < y < hi; false if u is not linear in y
-static NOINL bool pint(const gen & y,const gen & L,const gen & u,const gen & p,gen & lo,gen & hi){
+static NOINL bool pint(const gen & y,const gen & L,const gen & u,const gen & p,gen & lo,gen & hi,bool ser=true){ // (ser: a series', else an inequality typed)
+  const int op=ser?R_PSOPEN:R_BBETW;
   gen al,be;
   if (!is_linear_wrt(u,y,al,be,CTX) || is_zero(al)) return false;
   const gen au=SYM(at_abs,u),R=rootp(ev(inv(L,CTX)),p);
@@ -3136,10 +3195,10 @@ static NOINL bool pint(const gen & y,const gen & L,const gen & u,const gen & p,g
   }
   lo=ev((-R-be)/al); hi=ev((R-be)/al);
   if (is_strictly_positive(-al,CTX)) std::swap(lo,hi);
-  S(R_PSRAD,line3("c=%0,R=%1",ev(-be/al),normal(ev(R/abs(al,CTX)),CTX)),0); // (the course asks them too)
-  if (fa){ S(R_PSOPEN,line3("-%1<%0<%1",symb_plus(y,ev(be/al)),normal(ev(R/abs(al,CTX)),CTX)),0); S(R_NLINE,line3("%1<%0<%2",y,lo,hi),0); } // (|x-1/2| < 1/2 unpacked, then 1/2 added: one operation a line)
-  else if (u!=y){ S(R_PSOPEN,line3("-%1<%0<%1",u,R),0); S(R_NLINE,line3("%1<%0<%2",y,lo,hi),0); }
-  else S(R_PSOPEN,line3("%1<%0<%2",y,lo,hi),0);
+  if (ser) S(R_PSRAD,line3("c=%0,R=%1",ev(-be/al),normal(ev(R/abs(al,CTX)),CTX)),0); // (the course asks them too)
+  if (fa){ S(op,line3("-%1<%0<%1",symb_plus(y,ev(be/al)),normal(ev(R/abs(al,CTX)),CTX)),0); S(R_NLINE,line3("%1<%0<%2",y,lo,hi),0); } // (|x-1/2| < 1/2 unpacked, then 1/2 added: one operation a line)
+  else if (u!=y){ S(op,line3("-%1<%0<%1",u,R),0); S(R_NLINE,line3("%1<%0<%2",y,lo,hi),0); }
+  else S(op,line3("%1<%0<%2",y,lo,hi),0);
   return true;
 }
 static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x);
@@ -3287,10 +3346,38 @@ static NOINL bool rshow(const gen & v0,const gen & x,const gen & Lq){
   S(lo?R_RCONV:R_RDIVG,line3(lo?"L=%0<1":"L=%0>1",L),0);
   return true;
 }
+// the end y = e of a power series' open interval tested: the series there and its test (the console's
+// quick way: no giac sum); 1 it converges, 0 it diverges, -1 not known
+static NOINL int ser_end(const gen & v0,const gen & x,const gen & a,const gen & y,const gen & e){
+  vecteur w,o; flat(at_prod,sub(norm(v0),y,e),w);
+  gen r=1,k=1; // (the powers of numbers as one, (-2)^n/2^n: (-1)^n; giac's simplify gave e^(i n pi))
+  EACH(it,w){
+    gen b=*it,al,be; const gen q=bexp(b);
+    if (!dep(q,x) || dep(b,x)){ o.push_back(*it); continue; }
+    if (!is_linear_wrt(ev(q),x,al,be,CTX) || (al.type!=_INT_ && !npos(b))) return -1;
+    r=nrm(ev(r*pow(nrm(b),al,CTX))); k=ev(k*pow(b,be,CTX));
+  }
+  if (!is_one(r) && !is_minus_one(r)) return -1; // (an end: |r| = 1)
+  const gen q=rn(ev(k*prodof(o))),t=is_one(r)?q:is_one(q)?symb_pow(r,x):symb_prod(symb_pow(r,x),q),s=SYM(at_sum,makesequence(t,x,a,plus_inf));
+  if (is_undef(t)) return -1;
+  S(R_PSEND,symb_equal(y,e),0);
+  S(R_LINE,s,0);
+  const size_t m=mark();
+  quickG_=true; ++depth_; const gen V=one(s); --depth_; quickG_=false;
+  if (is_undef(V) || interrupted) return -1;
+  const bool dv=V==word("diverges") || is_inf(V);
+  for (size_t i=m;i<mark();++i){
+    step_t & q=(*out_)[i];
+    if (q.rule==R_KKNOWN){ cut(i); break; } // (its sum: not asked)
+    if (q.rule==R_SDIV2 && is_zero(q.a)) q.a=line3(is_inf(q.b)?"%0=%1":"%0=%1!=0",Linf(t,x),q.b);
+  }
+  S(R_ALINE,line3("%0=%1",s,word(dv?"diverges":"converges")));
+  return !dv;
+}
 // a power series in y, sum(c(n)*u^e(n),n,a,inf) as typed, u linear in y, e(n+1)-e(n) = p > 0
 // (geometric ones are ssteps'): the ratio test with y (the course's interval problems),
 // |a(n+1)/a(n)| (written as a(n+1) times a(n) upside down, as the course does) = |c(n+1)/c(n)| |u|^p,
-// its limit L|u|^p below 1: the open interval (the course's question: the ends are not tested);
+// its limit L|u|^p below 1: the open interval (the course's question), then its ends tested;
 // the interval (its line) is the answer, giac's value when it has one
 gen steps_power_closed(const gen & f,const gen & n,int a); // (answer.cc: the known patterns' closed form)
 static NOINL gen psteps(const gen & op,const vecteur & v,const gen & x,const gen & y,const gen & G){
@@ -3317,7 +3404,13 @@ static NOINL gen psteps(const gen & op,const vecteur & v,const gen & x,const gen
   gen I,lo,hi,al,be;
   if (is_zero(L)){ S(R_PSALL,I=line3("-oo<%0<oo",y),0); S(R_PSRADA,txt("R=+infinity"),0); }
   else if (L==plus_inf){ if (!is_linear_wrt(u,y,al,be,CTX)) return undef; S(R_PSONE,I=symb_equal(y,ev(-be/al)),0); S(R_PSRAD0,txt("R=0"),0); }
-  else { S(R_PSLT,is_one(L)?up:symb_prod(L,up),0); if (!pint(y,L,u,p,lo,hi)) return undef; I=out_->back().a; } // (|2x-1| < 1, not 1*|2x-1|)
+  else { S(R_PSLT,is_one(L)?up:symb_prod(L,up),0); if (!pint(y,L,u,p,lo,hi)) return undef; I=out_->back().a; // (|2x-1| < 1, not 1*|2x-1|)
+    if (!quickG_){
+      const size_t m=mark();
+      const int l=ser_end(v[0],x,v[2],y,lo),h=l<0?l:ser_end(v[0],x,v[2],y,hi);
+      if (h<0) cut(m); else S(R_PSCLO,line3(l?h?"%1<=%0<=%2":"%1<=%0<%2":h?"%1<%0<=%2":"%1<%0<%2",y,lo,hi),0);
+    }
+  }
   if (!quickG_ && ev(v[2]).type==_INT_){ const gen cf=steps_power_closed(ev(v[0]),x,ev(v[2]).val); if (!is_zero(cf)) S(R_PSUMF,line3("%0=%1",op,cf),0); } // (the function it adds up to, the console's closed form: -ln((5-x)/2))
   return I;
 }
@@ -4566,6 +4659,26 @@ static NOINL gen spowers(const gen & op,const vecteur & v,const gen & x){
   if (!one1 || lidnt(N).empty()) S(R_EQV,op,val); // (n(n+1)/2: said already)
   return val;
 }
+// a limit at an improper integral's bound worked out, a part of its own: lim F(x) = v
+static NOINL void bound_lim(const gen & F,gen a,int dir,const gen & L,const gen & v){
+  if (is_undef(v) || has_op(v,*at_bounded_function)) return;
+  gen * la=la_; const int ld=ldir_; const size_t m=mark();
+  la_=&a; ldir_=dir; budget_=40;
+  ++depth_;
+  gen r=undef,z=0;
+  if (F.is_plus()){ // (x ln(x)-x: x (ln(x)-1), when a term is 0 times infinity)
+    vecteur t,c,w; flat(at_plus,F,t);
+    EACH(it,t) if (finv(glim(*it))){ c.clear(); w.clear(); factors(*it,c,w); EACH(jt,w) if (w.size()>1 && is_inf(glim(*jt))) z=1; }
+    if (!is_zero(z) && !(z=_factor(F,CTX)).is_plus()){
+      S(R_LINE,symb_equal(L,Lx(z)));
+      r=lsteps(z,0);
+      if (is_undef(r)){ cut(m); budget_=40; }
+    }
+  }
+  if (is_undef(r)) r=lsteps(F,0);
+  --depth_; la_=la; ldir_=ld;
+  if (is_undef(r) || interrupted || !(r==v || zn(ev(r-v)))){ cut(m); S(R_LINE,symb_equal(L,v)); }
+}
 static NOINL gen one_(const gen & op){
   const vecteur & v=*arg(op)._VECTptr;
   gen x=v[1]; var_=&x;
@@ -4731,7 +4844,10 @@ static NOINL gen one_(const gen & op){
     gen La=ia?SYM(at_limit,is_inf(a)?makesequence(F,x,a):makesequence(F,x,a,up?1:-1)):Fa;
     gen Lb=ib?SYM(at_limit,is_inf(b)?makesequence(F,x,b):makesequence(F,x,b,up?-1:1)):Fb;
     S(R_IMPROPER,op,symb_plus(Lb,negof(La)));
-    val=evs(ev(Lb),ev(La));
+    const gen vb=ev(Lb),va=ev(La);
+    if (ib) bound_lim(F,b,ub?0:up?-1:1,Lb,vb);
+    if (ia) bound_lim(F,a,ua?0:up?1:-1,La,va);
+    val=evs(vb,va);
   }
   else { // F(b) - F(a) with the numbers put in, F(a) = 0 left out
     gen Qb=subst(F,x,b,true,CTX),Qa=subst(F,x,a,true,CTX);
@@ -5320,6 +5436,23 @@ static NOINL void q_complex(const gen & n,const gen & e,const gen & d){
   PL(R_ALINE,is_zero(P)?"%0=~%2":"%0=%1~%2",X,P,Q);
   S(R_QTWO,eva(P,Q),evs(P,Q)); // (as the console lists them: + first)
 }
+static NOINL bool zero_each(const gen & p); // (below)
+static NOINL bool pair_for(const gen & A,const gen & B,const gen & C,int & m,int & n);
+// a x^2+b x+c = 0 by factoring, when whole numbers do it (X an expression, sin(x): a name printed like it)
+static NOINL bool q_factor(const gen & a,const gen & b,const gen & c){
+  int m,n;
+  if (a.type!=_INT_ || b.type!=_INT_ || c.type!=_INT_ || (!is_zero(c) && !pair_for(a,b,c,m,n))) return false;
+  steps_methods=2;
+  if (steps_method%2){ steps_method_name="quadratic formula"; return false; }
+  steps_method_name="factoring";
+  const gen X0=X;
+  if (X.type!=_IDNT) X=gen(identificateur(pr(X)));
+  const size_t k=mark();
+  const bool ok=zero_each(ev(a*symb_pow(X,2)+b*X+c));
+  X=X0;
+  if (!ok){ cut(k); steps_methods=0; }
+  return ok;
+}
 static NOINL bool eq_quadratic(const gen & L,const gen & R){
   gen p=ev(expand(ev(L-R),CTX));
   if (is_strictly_positive(-co(p,2),CTX)) p=ev(expand(ev(R-L),CTX)); // (to the side where x^2 is positive: x^2-3x-2 = 0)
@@ -5342,6 +5475,7 @@ static NOINL bool eq_quadratic(const gen & L,const gen & R){
     S(R_ACONT,p);
   }
   const gen a=co(p,2),b=co(p,1),c=co(p,0),d=ev(b*b-4*a*c);
+  if (q_factor(a,b,c)) return true;
   S(R_QABC,a,b,c);
   // x = (-(b) +- sqrt(b^2-4ac))/(2a), the values as they are
   PL(R_QFORM,is_zero(b)?"%0=(~sqrt(0^2-4*#1*#2))/(2*#1)":"%0=(-#3~sqrt($3^2-4*#1*#2))/(2*#1)",X,a,c,b);
@@ -5749,6 +5883,10 @@ static bool allz_; // csolve: the factors without real roots are solved too
 static NOINL bool eq_factor(const gen & L,const gen & R){
   gen p=evx(evs(L,R));
   if (!is_zero(R) || !written(p,L)) S(R_QSTD,p);
+  return zero_each(p);
+}
+// p = 0: p factored, each factor 0, each solved
+static NOINL bool zero_each(const gen & p){
   if (!fac_steps(p)) return false;
   std::string z,v;
   vecteur none;
@@ -7914,12 +8052,12 @@ static NOINL bool absineq(const gen & L,const gen & R,const gen & x){
     K=K*pow(abs(ev(c),CTX),e,CTX); u=g; q=ev(pp*e);
   }
   K=ev(K);
-  if (is_zero(u) || !is_strictly_positive(K,CTX) || q.type!=_INT_) return false;
+  if (is_zero(u) || !is_strictly_positive(K,CTX) || q.type!=_INT_ || is_one(q)) return false; // (|x-2| < 5: an absolute value's steps)
   gen lo,hi;
   const gen au=is_one(q)?SYM(at_abs,u):symb_pow(SYM(at_abs,u),q);
   S(R_ABSU,SYM2(at_inferieur_strict,is_one(K)?au:symb_prod(K,au),R),0);
   if (is_one(K)) cut(mark()-1); // (|x-1|^2 < 9: pint's first line is it)
-  return pint(x,ev(K/R),u,q,lo,hi);
+  return pint(x,ev(K/R),u,q,lo,hi,false);
 }
 // f(c) of a function the user defined as a series (f(x) = sum(...,k,0,inf)): that series with c put
 // in for x, unevaluated; 0 if not that

@@ -1,4 +1,4 @@
-# Left to fix after build 35
+# Left to fix after build 37
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,33 +6,15 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **Room:** 25 KB is free.
-2. **The proposals below:** which and when, the user's to say.
+1. **Room:** 11 KB is free.
+2. **The next batch:** build 38: piecewise functions at a value first (below, asked for by the user), then groups C and E of the proposals.
 3. **What is left of piecewise and combined functions:** Requests on build 30.
 
 The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
 
 ## Proposals from the scan of build 35 (2026-12-25)
 
-Three agents looked at ease of use; what is here was seen on the PC build or in the code. Not chosen yet: the user decides which and in what order.
-
-**A. Wrong or misleading**
-1. `y'=y` gives y=0, `y'=2x` gives 0=2x: an equation with y' should go to `desolve`.
-2. `(-)` right after one letter types a subscript (`console.cc`, "a subscript's _"): x (-) 3 is x_(3), answered 3x. Only after the letters used for sequences.
-3. `x+y=3,x-y=1` comes back as typed, `2x+y=3 and x-y=1` gives false, `solve([x+y=3,x-y=1])` gives [] (`equation_unknown`, `answer.cc`).
-4. `lim(x^2,x,3)` gives 0; `derivative(`, `integral(`, `arcsin(` and `10 nCr 3` are not read.
-5. `expand((2x-3y)^2)` leaves (-3*y)^2, as the original does.
-6. The steps of `abs(x-2)<5` speak of a radius of convergence (`absineq` calls `pint`).
-7. A product of matrices whose sizes do not match shows giac's own error.
-
-**B. Keys**
-1. enter on a step closes the steps (`show`, `focus_steps.cc`): the next step instead, home after the last; the same in an analysis' work.
-2. After an error the line is gone, and up, enter pastes the words "syntax error": enter brings the line back.
-3. clear erases a long line for good: up right after it brings it back.
-4. 2nd quit leaves the app, a graph and a form, and does nothing in menus, search, steps and data: home from everywhere.
-5. Right on an older answer: its steps. enter on a "Graph" entry: the graph.
-6. `x=5` stores 5 and nothing says so: "stored in x", and "with x = 5" under later answers.
-7. A short clear while a part's work is being laid out is lost (`lay_report` has no `key_latch`).
+Three agents looked at ease of use; what is here was seen on the PC build or in the code. Groups A (wrong answers) and B (keys) are in build 36, D (thin steps) in build 37. These two are the next batch.
 
 **C. Finding things**
 1. Of 72 textbook words 41 find nothing in the search (vertex, inequality, tangent line, converge, rref...); the space key does nothing there (`classify`, `focus_catalog.cc`; `completeCaten`, `menufr.cc`).
@@ -40,13 +22,11 @@ Three agents looked at ease of use; what is here was seen on the PC build or in 
 3. No tangent line at a point but on the graph: a form in Calculus, Applications.
 4. Names: Solve in C, Lin. alg., Reals, Arithm., Sum, Analyze f(x).
 
-**D. Steps that jump** (`steps.cc`)
-1. Quadratics by factoring when it works out, the formula with F4 (`R_QABC`).
-2. Partial fractions: A and B worked out (`ratfrac`; `pfshow` does it already).
-3. Powers of sin and cos: the identity before the substitution (`subs`).
-4. The ends of an interval of convergence tested (after `pint`).
-5. Limits 0/0 by L'Hopital first, the series with F4 (`lser`); improper integrals: the limit worked out (`R_IMPROPER`); a trig substitution's way back (`R_TRI`).
-6. "Back to step 1" and "Answer" have no title on the page and are not counted.
+**Seen while building A and B:** a list in braces, `{1,2,3,4}`, is a syntax error, stored or not.
+
+**Seen while building D:** the ends of an interval of convergence stay untested in the steps when a test is not known for the series there, 1/ln(n) in `sum(x^n/ln(n),n,2,inf)`: the steps end at -1 < x < 1, the answer says -1 <= x < 1 (`ser_end` in `src/steps.cc`, `converges_at` in `src/answer.cc`).
+
+**Piecewise functions at a value (found by the user, 2026-12-25):** `f(2)=cases(8+2x,-3<=x<=-1,5-x,-1<x<=2,x+1,2<x<=5)`, a problem from a worksheet typed on the calculator, is read as an equation: "no solution" when f is defined, given back as typed when not. It should be 3, the value at 2, with its steps (f(-2) = 4, f(-1) = 6, f(3) = 4). The Piecewise application only puts the template on the line, with nothing about `f(x)=` before it or a value of x: a form like Combine functions (pieces, conditions, "at x =") would show it. Not in the README either.
 
 **E. The small line under an answer**
 Decimals of solutions, "no real solution" before complex ones, "for 0 <= x < 2 pi" for a trig equation, "no formula found" for an integral that comes back.
@@ -84,7 +64,7 @@ The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blo
 
 ## Math packs
 
-All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. 25 KB is free, and it has to hold what is below. If it runs out, the steps of item 1 go first. Reserves: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
+All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. 11 KB is free, and it has to hold what is below. If it runs out, the steps of item 1 go first. Reserves: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 

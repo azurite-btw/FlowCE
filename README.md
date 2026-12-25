@@ -112,7 +112,7 @@ To see what the binary does by hand:
 
 After an answer, press `enter`. Each step says what it does and the rule it uses (integration by
 parts, the chain rule, L'Hôpital's rule, the quadratic formula, elimination...); a part worked
-out on the side gets its own steps. `▲` and `▼` move from step to step, and `F4` shows another
+out on the side gets its own steps. `enter` goes to the next step, `▲` and `▼` move from step to step, and `F4` shows another
 method when there is one.
 
 | | | |
@@ -261,18 +261,22 @@ Gruvbox, Rosé Pine, Dracula).
 | F1 to F5 | menus: algebra, calculus, trig, symbols, more (with `2nd` or `alpha`: more menus) |
 | F1 / F2 action after typing | applies to what you typed: `x^2−1` then Factor is `factor(x^2−1)` (on an empty line: the last answer) |
 | `enter` after an answer | its steps (calculus, equations, inequalities, factoring, divisions) |
+| `enter` on a step | the next step; after the last, back |
+| `enter` after an error | your line again, to fix it |
 | `▶` after an answer | the row of next steps: `◀` `▶` move, `enter` does it |
 | left, right on the steps | the step before, the next one |
 | F5 on the steps or an analysis | everything on one long page, and back |
-| F4 on the steps page | another method, when there is one (long or synthetic division) |
+| F4 on the steps page | another method, when there is one (long or synthetic division, factoring or the quadratic formula, L'Hôpital's rule or the Taylor series) |
 | `math` | templates: fraction, root, integrals, derivative, limit, sum; `0`: log with any base |
 | ▲ / ▼ | history / search every command |
+| `▶` on an answer in the history | its steps |
 | F4 on an answer | its other forms (on an antiderivative, its derivative as a check) |
 | `(-)` | a minus sign; `2nd (-)` is the last answer (Ans) |
 | `+` `−` `×` `÷` `^` `x²` first | works on the last answer, as on a TI (`× 2` is Ans·2) |
 | `2nd enter` | the last input again (ENTRY); press again for the one before |
 | `sto→` | stores a value: `5 → b` |
-| `clear` | erases the line; on an empty line, the answer |
+| `clear` | erases the line (`▲` right after it: undo); on an empty line, the answer |
+| `2nd quit` | back to the calculation screen from anywhere; there, quits |
 | ON or `clear` while computing | stops the calculation |
 | calculus menu, `0` | Applications: area, volumes, arc length, surface area, average value (FlowCE 2.0) |
 | *more* → Graph | graphs the line or the answer (FlowCE 2.0: arrows pan, `+` `−` zoom, F1 trace, F2 zoom menu, F3 key points and tools, F4 table) |

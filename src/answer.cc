@@ -4701,7 +4701,129 @@ static __attribute__((noinline)) void cases_in(char * buf,int cap){
     memcpy(buf+i,out.c_str(),n);
   }
 }
+// A line's part [s,e) replaced by r; false when it does not fit
+static __attribute__((noinline)) bool line_put(char * buf,int cap,char * s,const char * e,const char * r){
+  const int n=strlen(r),tail=strlen(e);
+  if ((s-buf)+n+tail+1>cap) return false;
+  memmove(s+n,e,tail+1);
+  memcpy(s,r,n);
+  return true;
+}
+// one operand of an infix nCr, from p on (d=1) or ending before p (d=-1): (n+1), 10, k; its far end, 0 if none
+static __attribute__((noinline)) char * operand(char * buf,char * p,int d){
+  char * q=d>0?p:p-1;
+  int k=0;
+  if (q<buf) return 0;
+  if (*q==(d>0?'(':')')){
+    do {
+      if (q<buf || !*q) return 0;
+      if (*q=='(') ++k;
+      if (*q==')') --k;
+      q+=d;
+    } while (k);
+  }
+  else while (q>=buf && word_char(*q)) q+=d;
+  if (d<0) ++q;
+  return q==p?0:q;
+}
+// Names as in books and other calculators: lim(, derivative(, integral(, arcsin(; 10 nCr 3; dy/dx=
+static __attribute__((noinline)) void book_names(char * buf,int cap){
+  static const char * const names[]={"lim(","limit(","derivative(","diff(","integral(","integrate(","arcsin(","asin(","arccos(","acos(","arctan(","atan("};
+  for (unsigned k=0;k<sizeof(names)/sizeof(*names);k+=2)
+    for (char * p=strstr(buf,names[k]);p;p=strstr(p+1,names[k]))
+      if ((p==buf || !(isalpha((unsigned char)p[-1]) || p[-1]=='_')) && !line_put(buf,cap,p,p+strlen(names[k]),names[k+1])) return;
+  for (char * p=buf;*p;++p){
+    if (p[0]!='n' || (p[1]!='C' && p[1]!='P') || p[2]!='r' || (p>buf && isalpha((unsigned char)p[-1])) || p[3]=='(') continue;
+    char * l=p,* r=p+3;
+    while (l>buf && l[-1]==' ') --l;
+    while (*r==' ') ++r;
+    char * const a=operand(buf,l,-1),* const b=operand(buf,r,1);
+    if (!a || !b) continue;
+    const std::string t=std::string(p[1]=='C'?"comb(":"perm(")+std::string(a,l-a)+","+std::string(r,b-r)+")";
+    if (!line_put(buf,cap,a,b,t.c_str())) return;
+    p=a+t.size()-1;
+  }
+}
+// y'=2y, y''+y=0, dy/dx=x*y typed alone, y(0)=1 after it: desolve(...) (y' alone was the derivative of a constant, 0)
+static __attribute__((noinline)) void typed_de(char * buf,int cap){
+  if (!strchr(buf,'=') || strstr(buf,"desolve(") || strstr(buf,":=") || strchr(buf,'\n')) return;
+  if (!strncmp(buf,"dy/dx",5)) line_put(buf,cap,buf,buf+5,"y'");
+  char * p=strstr(buf,"y'");
+  if (!p || (p>buf && isalpha((unsigned char)p[-1]) && (p[-1]!='x' || (p>buf+1 && isalpha((unsigned char)p[-2]))))) return; // (xy'=y)
+  int d=0,list=0;
+  for (const char * q=buf;*q;++q){
+    if (*q=='(' || *q=='[') ++d;
+    else if (*q==')' || *q==']') --d;
+    else if (*q==',' && !d) list=1;
+    if (q[0]=='\'' && q[1]=='(' && q[2]!='x') { if (!strchr(q,'=') || !list) return; } // (y'(3): a value; y'(0)=1 a condition)
+  }
+  if ((int)strlen(buf)+13>cap) return;
+  strcat(buf,list?"])":")");
+  line_put(buf,cap,buf,buf,list?"desolve([":"desolve(");
+}
+// Equations typed one after the other, x+y=3,x-y=1 or x+y=3 and x-y=1, or solve([...]) without its letters: a
+// system, solve([...],[x,y]); inequalities in two letters too. Not with more letters than equations, nor values alone (x=5,y=3), nor a sequence's line
+static __attribute__((noinline)) void typed_system(char * buf,int cap){
+  using namespace giac;
+  const int n=strlen(buf);
+  const bool sv=!strncmp(buf,"solve([",7) && n>9 && !strcmp(buf+n-2,"])");
+  if (!strpbrk(buf,"=<>") || (!sv && !strchr(buf,',') && !strstr(buf," and ")) || (!sv && *buf=='[') || strstr(buf,"*(n+1)=")) return; // (a(1)=3,a(n+1)=...: a sequence)
+  std::string t="[";
+  int d=0,eqs=0,eq=0,ineq=0,plain=0;
+  const char * const e=buf+n-(sv?2:0);
+  for (const char * p=buf+(sv?7:0);p<e;++p){
+    const char c=*p;
+    if (strchr(":!'\"\n",c)) return;
+    if (c=='(' || c=='[' || c=='{') ++d;
+    if (c==')' || c==']' || c=='}') if (--d<0) return;
+    const bool an=!d && !strncmp(p," and ",5);
+    if (!d && (c=='<' || c=='>')){ ++eq; ineq=1; }
+    if (!d && c=='=' && !(p>buf && (p[-1]=='<' || p[-1]=='>'))){ ++eq; plain=1; }
+    if (an || (!d && c==',')){
+      if (!eq || (eq>1 && !ineq)) return;
+      ++eqs; eq=0;
+      if (an) p+=4;
+      t+=',';
+    }
+    else t+=c;
+  }
+  if (d || !eq || (eq>1 && !ineq) || (ineq && plain) || ++eqs<2) return;
+  t+=']';
+  const gen g(t,contextptr);
+  if (g.type!=_VECT || int(g._VECTptr->size())!=eqs || contains(g,at_of)) return;
+  bool values=true;
+  for (const_iterateur it=g._VECTptr->begin();it!=g._VECTptr->end();++it)
+    if (ineq) values=false;
+    else if (!isv(*it,at_equal,2)) return;
+    else if (it->_SYMBptr->feuille[0].type!=_IDNT || !lidnt(it->_SYMBptr->feuille[1]).empty()) values=false;
+  if (values && !sv) return;
+  const vecteur ids=lidnt(g);
+  vecteur all,open; // (open: those without a value)
+  for (const_iterateur it=ids.begin();it!=ids.end();++it){
+    if (*it==cst_pi || is_inf(*it) || is_undef(*it)) continue;
+    const gen v=evl(*it);
+    if (v.is_symb_of_sommet(at_program)) return;
+    all.push_back(*it);
+    if (v==*it) open.push_back(*it);
+  }
+  vecteur & u=int(all.size())>(ineq?2:eqs)?open:all;
+  if (u.empty() || int(u.size())>(ineq?2:eqs) || (ineq && u.size()!=2)) return;
+  for (unsigned i=1;i<u.size();++i) // (by name: x, y)
+    for (unsigned j=i;j && strcmp(u[j]._IDNTptr->id_name,u[j-1]._IDNTptr->id_name)<0;--j){ const gen w=u[j]; u[j]=u[j-1]; u[j-1]=w; }
+  t="solve("+t+","+gen(u).print(contextptr)+")";
+  if (int(t.size())<cap) strcpy(buf,t.c_str());
+}
+// for the steps' offer (focus_steps.cc): the call a typed equation, system or book name stands for
+void typed_call(char * buf,int cap){
+  book_names(buf,cap);
+  typed_de(buf,cap);
+  if (strncmp(buf,"desolve(",8) && (strchr(buf,',') || strstr(buf," and "))){
+    khicas_implicit_mult(buf,cap);
+    typed_system(buf,cap);
+  }
+}
 void answer_prepass(char * buf,int cap,bool focus){
+  if (focus){ book_names(buf,cap); typed_de(buf,cap); }
   cases_in(buf,cap);
   // paper notation and TI implicit multiplication (2sinx -> 2*sin(x), f(x)=... -> f(x):=...)
   // here and not in the console, so that the history keeps what the user typed
@@ -4721,6 +4843,7 @@ void answer_prepass(char * buf,int cap,bool focus){
   if (focus){ // TI and textbooks: log is base 10 (giac's log is ln): log(100) is 2
     ti_log10(buf,cap);
     sum_index_i(buf);
+    typed_system(buf,cap);
   }
 }
 
@@ -4808,6 +4931,29 @@ bool answer_simplify_on=true;
 bool answer_simplify(){ // as add_autosimplify, without parsing the setting (~30 ms on the calculator)
   const std::string s=giac::autosimplify(contextptr);
   return answer_simplify_on=!(s.empty() || s=="'nop'" || s=="Nop" || s=="nop");
+}
+// said in the status bar with the answer: "stored in x", or the values the letters of g hold, "with x = 5"; 0: nothing
+const char * answer_note(const giac::gen & g0){
+  using namespace giac;
+  static char b[40];
+  const gen & g=g0.type==_SYMB && g0._SYMBptr->feuille.is_symb_of_sommet(at_sto)?g0._SYMBptr->feuille:g0; // (in autosimplify)
+  if (isv(g,at_sto,2)){
+    const gen & n=g._SYMBptr->feuille[1];
+    if (n.type!=_IDNT || g._SYMBptr->feuille[0].is_symb_of_sommet(at_program) || strlen(n._IDNTptr->id_name)>16) return 0;
+    strcpy(b,"stored in ");
+    strcat(b,n._IDNTptr->id_name);
+    return b;
+  }
+  const vecteur ids=lidnt(g);
+  *b=0;
+  for (const_iterateur it=ids.begin();it!=ids.end();++it){
+    if (!holds(*it)) continue;
+    const std::string v=evl(*it).print(contextptr),n=it->print(contextptr);
+    if (strlen(b)+n.size()+v.size()+10>sizeof(b)) break;
+    strcat(b,*b?", ":"with ");
+    strcat(b,n.c_str()); strcat(b," = "); strcat(b,v.c_str());
+  }
+  return *b?b:0;
 }
 void answer_set_simplify(bool on){
   giac::_autosimplify(giac::gen(on?1:0),contextptr); // giac's default (regroup), or none
@@ -5308,6 +5454,7 @@ static __attribute__((noinline)) giac::gen cases_solve(const giac::gen & g){
   return r;
 }
 static bool not_square(const giac::gen & g); // (below)
+static bool sizes_clash(const giac::gen & g);
 void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   using namespace giac;
   steps_why=0;
@@ -5335,6 +5482,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
     else if (!is_undef(h)) g=sym1(at_quote,h);
   }
   if (!a.appmsg && not_square(g)) a.appmsg="The matrix must be square";
+  if (!a.appmsg && sizes_clash(g)) a.appmsg="The sizes do not match";
   if (cases_gap) a.appmsg="Fill in every piece and its condition";
   if (!a.appmsg && is_undef(g) && first_error_line(contextptr)) a.appmsg="syntax error"; // (sin(1+, 2+*3)
   if (a.appmsg) g=0; // (a call it cannot read: its message instead of an answer)
@@ -5680,6 +5828,41 @@ static bool not_square(const giac::gen & g){
   return not_square(f);
 }
 // x=u is no solution of eq: a logarithm or an even root of a negative number there (ln(x^2-4)=ln(3x) at -1: both sides complex, equal)
+// The rows and columns of g, a matrix or a vector (c 0) in products and sums; false: neither, or not known.
+// clash: two in it whose sizes do not fit (giac multiplied [1,2]*[1,2,3] and added a 2x2 and a 1x3)
+static __attribute__((noinline)) bool mat_size(const giac::gen & g0,int & r,int & c,bool & clash){
+  using namespace giac;
+  const gen g=g0.type==_IDNT?evl(g0):g0;
+  if (g.type==_VECT && g.subtype!=_SEQ__VECT){
+    if (g._VECTptr->empty()) return false;
+    r=g._VECTptr->size();
+    c=ckmatrix(g)?g._VECTptr->front()._VECTptr->size():0;
+    return true;
+  }
+  if (g.type!=_SYMB) return false;
+  const gen & f=g._SYMBptr->feuille;
+  if (g.is_symb_of_sommet(at_neg)) return mat_size(f,r,c,clash);
+  const bool mul=g.is_symb_of_sommet(at_prod);
+  if (f.type!=_VECT || (!mul && !g.is_symb_of_sommet(at_plus))) return false;
+  bool have=false;
+  for (const_iterateur it=f._VECTptr->begin();it!=f._VECTptr->end();++it){
+    int r1=0,c1=0;
+    if (!mat_size(*it,r1,c1,clash)){ if (it->type==_SYMB && mul && !lidnt(*it).empty()) return false; continue; }
+    if (!have){ have=true; r=r1; c=c1; continue; }
+    if (!mul){ if (r!=r1 || c!=c1) clash=true; continue; }
+    if ((c?c:r)!=r1) clash=true;
+    if (!c && !c1) have=false; // (a dot product: a number)
+    else if (!c) r=c1;
+    c=c?c1:0;
+  }
+  return have;
+}
+static __attribute__((noinline)) bool sizes_clash(const giac::gen & g){
+  int r=0,c=0;
+  bool clash=false;
+  mat_size(g,r,c,clash);
+  return clash;
+}
 static __attribute__((noinline)) bool outside(const giac::gen & eq,const giac::gen & x,const giac::gen & u){
   using namespace giac;
   static const unary_function_ptr * const fs[]={at_ln,at_log10,at_sqrt,at_pow};
@@ -5736,6 +5919,20 @@ static __attribute__((noinline)) void without_holes(giac::vecteur & w,const giac
     }
   }
 }
+static giac::gen open_power(const giac::gen & g,const giac::gen & f,const giac::gen &){ // (-3*y)^2: 9*y^2 (expand left it)
+  using namespace giac;
+  if (isv(g,at_pow,2) && f[1].type==_INT_ && f[1].val>1 && (f[0].is_symb_of_sommet(at_prod) || f[0].is_symb_of_sommet(at_neg))){
+    const gen & b=f[0]._SYMBptr->feuille;
+    if (b.type!=_VECT){
+      const gen p=spw(b,f[1]);
+      return spr(f[1].val%2?minus_one:plus_one,b.is_symb_of_sommet(at_prod)?open_power(p,p._SYMBptr->feuille,0):p);
+    }
+    gen r=1;
+    for (const_iterateur it=b._VECTptr->begin();it!=b._VECTptr->end();++it) r=spr(r,spw(*it,f[1]));
+    return r;
+  }
+  return symbolic(g._SYMBptr->sommet,f);
+}
 void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen & graw){
   using namespace giac;
 #if defined FLOWCE_SERIES || defined HOSTGIAC
@@ -5747,6 +5944,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   }
   if (const char * e=error_text(g)){ // (giac's own words are for its programmers)
     if (strstr(e,"Not invertible")){ msg="no inverse (the determinant is 0)"; return; }
+    if (strstr(e,"dotvecteur")){ msg="The sizes do not match"; return; }
     const bool de=a.gin.type==_SYMB && !strcmp(a.gin._SYMBptr->sommet.ptr()->s,"desolve");
     if (a.vars.type==_VECT || de){
       g=de?gen(0):steps_iq_points(a.gin,contextptr); // (two circles: where they cross)
@@ -5768,6 +5966,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   }
   if (a.taylor) g=taylor_form(g,a.tin); // (1-(x-1)-(x-1)^2/2: giac's sum distributed -(x-1) as 1-x+1)
 #endif
+  if (a.gin.is_symb_of_sommet(at_expand)) g=evl(map_nodes(g,open_power,0));
   if (contains(g,at_piecewise)) g=cases_out(g,true);
   if ((is_undef(g) && contains(a.gin,at_piecewise)) || (g.type==_STRNG && !strncmp(g._STRNGptr->c_str(),"// No case",10))){
     msg="undefined (no piece holds there)";

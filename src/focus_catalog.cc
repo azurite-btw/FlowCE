@@ -542,6 +542,7 @@ int focus_catalog(const char * query, char * out, int outsize) {
     GetKey(&k);
     if (k == KEY_CTRL_ALPHA) { lock_alpha(); continue; } // still letters (ALPHA before a letter by habit)
     if (k == KEY_CTRL_SHIFT) { reset_kbd(); plain = 1; continue; } // 2nd: the next key unshifted (digits)
+    if (plain && k == KEY_CTRL_SETUP) break; // (2nd quit)
     if (plain) { plain = 0; lock_alpha(); }
     int ch = (k >= 'a' && k <= 'z') || (k >= '0' && k <= '9') ? k : k >= 'A' && k <= 'Z' ? k + 32 : k == KEY_CHAR_PMINUS || k == '?' ? '_' : 0; // (the (-) key: ? with alpha locked)
     // F1-F5: the tabs (with alpha locked, the keys read as F11-F15)

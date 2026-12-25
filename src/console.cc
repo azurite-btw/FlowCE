@@ -2197,6 +2197,44 @@ static int console_answer_actions(int pick){
   console_prepare_input();
   return Console_NewLine(LINE_TYPE_INPUT,1);
 }
+extern volatile char oom_soft; // allocator_custom.c
+void answer_prepass(char * buf,int cap,bool focus); // answer.cc
+// (DeltaCE) a calculation that failed, by its message (syntax error, Out of memory, The sizes do not match): enter
+// brings its line back
+bool console_error_text(const char * s){
+  return !strcmp(s,"syntax error") || !strcmp(s,"could not be solved") || !strncmp(s,"\"//",3)
+    || (s[0]>='A' && s[0]<='Z' && ((s[1]>='a' && s[1]<='z') || s[1]=='\'') && strcmp(s,"Graph") && !strpbrk(s,"*/^=["));
+}
+static const char * console_input_of(int l){ // what was typed for the answer at line l
+  while (l>=0 && Line[l].type!=LINE_TYPE_INPUT) --l;
+  return l>=0 && Line[l].str?(const char *)Line[l].str:"";
+}
+static void console_put_line(const char * s){ // s on the empty edit line, the caret at its end
+  Console_Input((const Char *)s);
+  const int q=focus_fn_end((const char *)Edit_Line);
+  if (q>=0) console_set_caret(q);
+  Console_Disp(1);
+}
+static char * line_cleared; // the line clear erased: up right after it brings it back
+static __attribute__((noinline)) void console_keep_cleared(){
+  const int n=strlen((const char *)Edit_Line);
+  if (n<3) return;
+  oom_soft=1; line_cleared=(char *)malloc(n+1); oom_soft=0;
+  if (!line_cleared) return;
+  strcpy(line_cleared,(const char *)Edit_Line);
+  focus_status_keep("up: undo");
+}
+static __attribute__((noinline)) bool graph_again(const char * in){ // a graph of the history, open again
+  if (strncmp(in,"plot",4) || strstr(in,"ans()")) return false;
+  const int cap=2*strlen(in)+256;
+  oom_soft=1; char * buf=(char *)malloc(cap); oom_soft=0;
+  if (!buf) return false;
+  strcpy(buf,in);
+  answer_prepass(buf,cap,true);
+  focus_graph_input(buf);
+  free(buf);
+  return true;
+}
 int Console_GetKey(){
   unsigned int key, move_line, move_col;
   Char tmp_str[3];
@@ -2220,6 +2258,14 @@ int Console_GetKey(){
     if (key==KEY_CTRL_SHIFT || key==KEY_CTRL_ALPHA)
       continue;
     focus_status_keep(0); // (a message stays until the next key)
+    if (line_cleared){
+      char * const s=line_cleared;
+      line_cleared=0;
+      const bool back=key==KEY_CTRL_UP && Current_Line==Last_Line && Edit_Line && !Edit_Line[0];
+      if (back) console_put_line(s);
+      free(s);
+      if (back) continue;
+    }
     // (DeltaCE) the action row under an answer has the keys once the right arrow selected an
     // action: left and right move (left of the first: out), enter does it ("more": the list of
     // all); any other key leaves the row, then does what it does (clear: only that)
@@ -2411,6 +2457,12 @@ int Console_GetKey(){
     }
     if (Current_Line<Last_Line && (key==KEY_CTRL_UP || key==KEY_CTRL_DOWN || key==KEY_CTRL_LEFT || key==KEY_CTRL_RIGHT)){
       // history by calculations (focus.cc): up/down one entry, left/right its input or result
+      if (key==KEY_CTRL_RIGHT && Line[Current_Line].type==LINE_TYPE_OUTPUT){ // right again on an answer: its steps
+        const char * sa=0, * st=focus_steps_at(Current_Line,&sa);
+        if (st){ focus_steps(st,sa); Console_Disp(1); }
+        else focus_status_keep("No steps for this one");
+        continue;
+      }
       const int t=focus_hist_line(key==KEY_CTRL_UP?0:key==KEY_CTRL_DOWN?1:key==KEY_CTRL_LEFT?2:3);
       for (int g=0;Current_Line>t && g<4000;++g)
         Console_MoveCursor(CURSOR_UP);
@@ -2666,8 +2718,10 @@ int Console_GetKey(){
     if (key == KEY_SHIFT_RIGHT)	return Console_MoveCursor(CURSOR_SHIFT_RIGHT);
     if (key == KEY_CTRL_EXIT){
       if (Last_Line==Current_Line){
-        if (strlen(Edit_Line))
+        if (strlen(Edit_Line)){
+          console_keep_cleared();
           Console_Clear_EditLine();
+        }
         else if (focus_clear_hero()) // (DeltaCE) an answer shown large: first it goes up into the history
           ;
         else
@@ -2692,6 +2746,7 @@ int Console_GetKey(){
         chk_clearscreen();
         continue;
       }
+      console_keep_cleared();
       Edit_Line[0] = '\0';
       Line[Current_Line].start_col = 0;
       Line[Current_Line].type = LINE_TYPE_INPUT;
@@ -2711,6 +2766,12 @@ int Console_GetKey(){
           Console_Disp(1); // (DeltaCE: the analysis screen; the line stays, to edit or open again)
           continue;
         }
+        const int rl=Edit_Line && !Edit_Line[0]?focus_result_line():-1;
+        if (rl>=0 && console_error_text((const char *)Line[rl].str)){ // enter after an error: its line, to mend
+          console_put_line(console_input_of(rl));
+          continue;
+        }
+        if (rl>=0 && !strcmp((const char *)Line[rl].str,"Graph") && graph_again(console_input_of(rl))){ Console_Disp(1); continue; }
         const char * sa=0, * st=Edit_Line && !Edit_Line[0]?focus_steps_input(&sa):0;
         if (st){ // Enter after a derivative or an integral shown large: its steps (focus_steps.cc)
           focus_steps(st,sa);
@@ -2735,6 +2796,11 @@ int Console_GetKey(){
         return Console_NewLine(LINE_TYPE_INPUT, 1);
       }
       tmp = Line[Current_Line].str;
+      if (Line[Current_Line].type==LINE_TYPE_OUTPUT && tmp){
+        const char * const in=console_input_of(Current_Line);
+        if (!strcmp((const char *)tmp,"Graph") && graph_again(in)){ Console_Disp(1); continue; }
+        if (focus_is_text((const char *)tmp) || !strcmp((const char *)tmp,"Graph")) tmp=(Char *)in; // ("syntax error" is nothing to use again)
+      }
 
       int x=editline_cursor;
       move_line = Last_Line - Current_Line;
@@ -2857,9 +2923,9 @@ int Console_GetKey(){
                                             // typed letter by letter take it (exp, max); the pre-pass in do_run
                                             // does the rest and the input keeps reading 2pi
 #ifdef FLOWCE_SERIES
-        if (key==KEY_CHAR_PMINUS && !Line[Current_Line].readonly){ // (-) right after one letter: a subscript's _ (a_n, s_n, a_(n+1): a sequence, answer.cc)
+        if (key==KEY_CHAR_PMINUS && !Line[Current_Line].readonly){ // (-) right after one letter: a subscript's _ (a_n, s_n, a_(n+1): a sequence, answer.cc); after x: a minus
           const int pos=Console_GetActualPos(Edit_Line,Current_Col);
-          if (pos>0 && isalpha(Edit_Line[pos-1]) && (pos<2 || (!isalpha(Edit_Line[pos-2]) && Edit_Line[pos-2]!='_'))) // (2a_n too)
+          if (pos>0 && Edit_Line[pos-1] && strchr("abcsuST",Edit_Line[pos-1]) && (pos<2 || (!isalpha(Edit_Line[pos-2]) && Edit_Line[pos-2]!='_'))) // (2a_n too)
             ptr="_";
         }
 #endif
