@@ -315,6 +315,11 @@ static NOINL void edgeroots(const gen & u,pts & v){
       for (int q=k;q>0;--q) t*=4;
       const double x=in?(i<0?e[j-1].d+t:e[j].d-t):j?e[j-1].d+t:e[0].d-t;
       if (!realat(u,x,y)){ c=0; continue; }
+      if (!all && (j && i==-K || j<n && i==K)){ // a zero between the edge and the point nearest to it, where u (a numerator) has a value at
+        const double a=e[i<0?j-1:j].d;           // the edge too: exp(7x)-1/(x-2)+50, 0 at 2.0000008 (not where u is 0 there, or x too near to tell)
+        double ya;
+        if (mag(x-a)>0.01*TOL*mag(a) && realat(u,a,ya) && (ya<0)!=(y<0) && mag(ya)>0.2*mag(y)) cross(u,a,ya,x,y,v);
+      }
       if (c==3){ xs[0]=xs[1]; ys[0]=ys[1]; xs[1]=xs[2]; ys[1]=ys[2]; c=2; }
       xs[c]=x; ys[c]=y; ++c;
       if (c>1 && (y<0)!=(ys[c-2]<0)) cross(u,xs[c-2],ys[c-2],x,y,v);
@@ -624,6 +629,17 @@ static NOINL gen intpow(const gen & g,int q){
   return symbolic(g._SYMBptr->sommet,intpow(g._SYMBptr->feuille,q));
 }
 
+// f changes its sign right around d and grows away from it (at a pole it shrinks): a zero so close to a pole that rounding
+// alone gives f a large value, and defat takes it for the pole
+static NOINL bool steep(const gen & f,double d){
+#ifdef TICE
+  const double e=1.2e-7*mag(d); // (the next float)
+#else
+  const double e=1e-12*mag(d);
+#endif
+  double a,b,a2,b2;
+  return realat(f,d-e,a) && realat(f,d+e,b) && (a<0)!=(b<0) && realat(f,d-2*e,a2) && realat(f,d+2*e,b2) && mag(a2)>mag(a) && mag(b2)>mag(b);
+}
 // ---------------------------------------------------------------- the report
 static NOINL void line(int kind,const char * text,const std::string & m,int sep=AN_COMMA){
   an_line l; l.kind=kind; l.sep=sep; l.text=text; l.math=m;
@@ -868,7 +884,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     else rown("y-intercept",std::string());
     pts Z;
     zeros(f,Z);
-    for (unsigned i=0;i<Z.size();++i) if (defat(f,Z[i].v) && real(at(f,Z[i].v),y) && mag(y)<=1000*TOL){ item(m,point(Z[i].v,0)); kp(0,Z[i].v,0); }
+    for (unsigned i=0;i<Z.size();++i) if ((defat(f,Z[i].v) && real(at(f,Z[i].v),y) && mag(y)<=1000*TOL) || (Z[i].v.type==_DOUBLE_ && steep(f,Z[i].d))){ item(m,point(Z[i].v,0)); kp(0,Z[i].v,0); }
     rown("x-intercepts",m); m.clear();
   }
   // symmetry

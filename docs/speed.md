@@ -244,6 +244,20 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - `diffquot(f)`, on the Applications bar (key 0): (f(x+h) − f(x))/h with its steps, by expanding, one fraction or the conjugate (`dq_` in `src/steps.cc`). Other functions (sin x, eˣ, ln x, |x|, sums with a root) stay as the quotient, in one step.
   - Checks: the 1,448 PC answers, 1,339 step texts, 24 intervals and 1,643 cursor texts are unchanged, 270 known answers (six new). Screens differ from the reference by design; compared with build 27, 120 step pages, 120 analyses and the history and graph scenes differ only in the strips, the tabs and missed keys, which build 27 has as often (F1: 4 of 30 on both). Looked at in all ten themes: the Algebra menu; in five, search and a long analysis.
   - Algebra takes 135 ms to open instead of 90, for its ten formulas. Flash: 4.4 KB more.
+- **Build 29:** wrong answers, then slow steps.
+  - Two inequalities together crashed the app in builds 17 to 28 (endless recursion): `solve(1<=2x+3<9,x)`, `solve(x>=2 and x<5,x)`, `solve(abs(x)<3 and x>0,x)`. The original answered them. Fixed in giac's `sym_add` (`kgen.cc`) and `answer_after` (`src/answer.cc`). `-2<x<5` typed alone is now solved too, with its interval.
+  - `csolve(x^5-x=0,x)` and its kind give all their solutions (`ksolve.cc`), `cfactor((x^2-2x+5)^2*(x-1))` no factor twice (`kgausspol.cc`). `solve(z^2-1=0)` takes its only letter; with several letters a message asks for one.
+  - Analyze lists a zero right beside a pole: `exp(7x)-1/(x-2)+50` at 2.0000008 (`steep` in `src/analyze.cc`).
+  - Steps, all ready: 1/(√(x²+1)+1) 29.5 to 16.2 s, x²/(x²+x+1)² 30.4 to 28.5 s, (x³+x)/(x²−2x+5)² 28.0 to 25.1 s, ∫x²·e^(−x³) from 0 to ∞ 7.7 to 7.6 s. The search drops a substitution whose rest is not a function of u before trying it (`halfright` in `src/steps.cc`).
+  - Checks: full, against build 28. Screens, cursor positions, graphs and analyses equal, 282 known answers (12 new), the 1,448 PC answers equal, the emulator sets −0.1% and +0.5% time. Three of 1,339 step texts have terms in another order. Two of 120 step pages differed: the test's F5 landed on the home screen, once in each build. Flash: 2.3 KB more, 10 KB with the notes below.
+  - The user's eight notes on build 28 are in it too:
+    - Menu titles are centered. Value at x and Difference quotient open empty, and the calculus forms keep their inputs. The search's descriptions wrap (4 lines at most, `wrap_desc` in `src/focus_catalog.cc`).
+    - The caret stays inside a line shown by its function's name (`solve(...)` came back after 2nd right). Only functions that give a number can be left, with right at their end: `num` in `FNS`, `src/focus.cc`.
+    - The 2nd and alpha menus show pictures (`fm_lab` in `src/focus_menu.cc`), one of them with λ (`tools/fonts/add_lambda.py`).
+    - floor, ceil, conj, det, tran, matpow, binomial and product are drawn with their symbols, in lines and answers (`spec` in `src/mathinput.cc`).
+    - A typed matrix is a grid in every build. New matrix asks for the size, then shows empty cells (`focus_matrix_new`).
+    - `csolve` has steps: those of `solve`, and the factors without real roots by the formula (`allz_` in `src/steps.cc`).
+    - Checks: full again, and every screen that differs from build 28 is a menu's title, the Value at x card, a 2nd or alpha menu, or the search page. 1,676 cursor texts (16 new, matrices and symbols) and `fncomma.py` are right. The 2nd and alpha menus open in 200 to 220 ms (220 to 300 before).
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -251,7 +265,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 170 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 159 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

@@ -10,7 +10,9 @@ static int width(const char * s, int n, int sm, int st) { // proportional, as th
   return w;
 }
 int main(int argc, char ** argv) {
-  static const char * const extra[] = {"", "x", "sqrt()", "()/()", "integrate(,x)", "integrate(,x,,)", "sum(,k,,)", "limit(,x,)", "ans()+1", "x^()", "[[1,2],[3,4]]",
+  static const char * const extra[] = {
+  "[[1,2],[3,4]]", "[[,],[,]]", "[[],[]]", "1+[[1,,3],[4,5,]]^2", "[[x/2,1],[3", "det([[1,2],[3,4]])+1", "tran([[1,2],[3,4]])*x",
+  "matpow([[1,2],[3,4]],n+1)", "matpow(a+b,2)", "floor(x/2)+ceil(x)", "floor()", "conj(z+1)/2", "binomial(n,k+1)*x", "binomial(,)", "product(1/k,k,1,n)+1", "product(,k,,)","", "x", "sqrt()", "()/()", "integrate(,x)", "integrate(,x,,)", "sum(,k,,)", "limit(,x,)", "ans()+1", "x^()", "[[1,2],[3,4]]",
     "diff(,x)", "2_m", "x<=2", "((x)", "abs(x", "1/2/3", "e^(x^(2))", "log(8,2)", "surd(x,3)", "\xCF\x80x", "sin()^2", ",", "x+y=1,x-y=3", ",,", "x/2=1,,y^2=(3)/(4)",
     "subst(,x=)", "5+subst(x^(2)+1,x=3)+1", "subst(x*y,x=2,y=3)", "2*subst((1)/(x),x=)", "subst(x^(2),x=2,)", "subst(x,x", "subst(subst(x*y,x=2),y=(1)/(2))"};
   mi_metrics M[3];

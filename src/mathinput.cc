@@ -76,7 +76,8 @@ enum { TK_END, TK_NUM, TK_NAME, TK_STR, OP_DEF, OP_IMP, OP_ARR, OP_EQ, OP_NE, OP
 // node kinds; leaves first
 enum { K_TEXT, K_OP, K_OPU, K_SEP, K_DOT, K_BLANK, K_FLAT, K_PI, K_INF, K_THETA,
        K_EMPTY, K_ROW, K_GROUP, K_CALL, K_FRAC, K_POW,
-       K_SQRT, K_SURD, K_ABS, K_INT, K_DEFINT, K_DIFF, K_SUM, K_LIM, K_EXP, K_SER, K_LOGB, K_SUBS, K_AT };
+       K_SQRT, K_SURD, K_ABS, K_INT, K_DEFINT, K_DIFF, K_SUM, K_PROD, K_LIM, K_EXP, K_SER, K_LOGB, K_SUBS, K_AT,
+       K_FLOOR, K_CEIL, K_CONJ, K_DET, K_TRAN, K_MPOW, K_BINOM };
 enum { F_IMPL = 1, F_HID = 2, F_CLOSED = 4, F_NOBOX = 8, F_ARGSEP = 16, F_NAME = 32, F_FN = 64, F_LABEL = 128 };
 
 struct mi_node {
@@ -180,14 +181,12 @@ static void lex(int i) {
   } else if (c == 0xc2 && d == 0xb1) { // the plus-minus sign (the steps' quadratic formula)
     i += 2;
     tt = OP_PM;
-#if defined FLOWCE_VECTORS || defined HOSTGIAC
   } else if (c == 0xc3 && d == 0x97) { // (M3: the cross product's x, an operator as * is: u x v, <1,2,3> x <0,1,1>)
     i += 2;
     tt = OP_X;
   } else if (c == 0xe2 && d == 0x89 && i + 2 < L && (ch(i + 2) == 0xa0 || ch(i + 2) == 0x88 || ch(i + 2) == 0xa4 || ch(i + 2) == 0xa5)) {
     tt = ch(i + 2) == 0xa4 ? OP_LE : ch(i + 2) == 0xa5 ? OP_GE : OP_NE; // (M3: the steps' 10/3 != 16/3, theta ~ 0.6896: relations, not names)
     i += 3;
-#endif
   } else if (sub_at(i)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
              || pword(i)
@@ -335,12 +334,29 @@ static int dw(const char * t, int sm) { // width of a display name, upright
 static int pseq(int stopc);
 static int pfactor();
 
+// a matrix's row ([ inside [): a box in each empty cell, [,] is two; c: its content
+static int cells(int c) {
+  int h = T[c].k == K_ROW ? T[c].kid : c, p = 0, want = 1, n;
+  for (int e = h; ; p = e, e = T[e].nx) {
+    const int sep = !e || (T[e].k == K_SEP && S[T[e].c] == ',');
+    if (sep && want && !over()) {
+      n = box(e ? T[e].a : T[p].b);
+      T[n].nx = e;
+      if (p) T[p].nx = n; else h = n;
+      p = n;
+    }
+    if (!e) break;
+    want = sep;
+  }
+  return wrap(h, p);
+}
 static int pgroup() { // ( [ { : content to the matching closer or the end
   int ty = otype(tt), g = newnode(K_GROUP, ta, 0, 2), c;
   T[g].c = tc;
   lex(tb); ++nopen[ty];
   c = pseq(0);
-  if (!c) { c = box(ta); if (ty) T[c].f |= F_NOBOX; } // () shows a box, [] {} nothing
+  if (!c) { c = box(ta); if (ty && nopen[1] < 2) T[c].f |= F_NOBOX; } // () and a matrix's row [[] show a box, [] {} nothing
+  if (ty == 1 && nopen[1] > 1) c = cells(c);
   --nopen[ty];
   T[g].kid = c;
   if (ctype(tt) == ty) { T[g].f |= F_CLOSED; T[g].b = tb; lex(tb); }
@@ -354,6 +370,8 @@ static const struct { const char * nm; unsigned char na, k; } spec[] = {
   {"sum", 4, K_SUM}, {"limit", 3, K_LIM}, {"exp", 1, K_EXP}, {"series", 4, K_SER},
   {"log", 2, K_LOGB}, {"log10", 2, K_LOGB}, {"logb", 2, K_LOGB}, // (the log key types log10)
   {"subst", 2, K_AT}, {"subst", 3, K_AT}, {"subst", 4, K_AT}, // f | x=2 (and y=3)
+  {"product", 4, K_PROD}, {"floor", 1, K_FLOOR}, {"ceil", 1, K_CEIL}, {"conj", 1, K_CONJ},
+  {"det", 1, K_DET}, {"tran", 1, K_TRAN}, {"matpow", 2, K_MPOW}, {"binomial", 2, K_BINOM},
 };
 
 int mi_drawn_as_template(const char * name, int nlen, int na) {
@@ -386,7 +404,9 @@ static int pcall(int nm) { // name( args ): normal or special call
   // log(8,2 without its ) (typed letter by letter, pasted): as typed until ) closes it (open, the
   // arrows went from the argument back to the base: no way past it)
   if (k == K_LOGB && !(T[cl].f & F_CLOSED)) k = 0;
-  if (k) { T[cl].k = k; T[cl].kid = T[nm].nx; T[cl].c = T[nm].c; } // name is structure
+  if (k) { T[cl].k = k; T[cl].kid = T[nm].nx; T[cl].c = T[nm].c; // name is structure
+    if (k == K_DET && T[T[cl].kid].k == K_GROUP) T[T[cl].kid].f |= F_LABEL; // (a determinant: bars in place of the matrix's brackets)
+  }
   else {
     T[cl].kid = nm;
     T[nm].f |= F_FN; // a function name: upright
@@ -597,7 +617,7 @@ static int slot(int n, int i) { // i-th slot content of a 2D construct (hidden p
 }
 static int sfont(int k, int i, int sm) { // font of slot i (must match the sl() calls in cons)
   if (k == K_POW || k == K_EXP || k == K_SUBS || ((k == K_SURD || k == K_LOGB) && i == 1) || (k == K_DEFINT && i >= 2) ||
-      ((k == K_SUM || k == K_LIM || k == K_SER || k == K_AT) && i >= 1)) return 1;
+      ((k == K_SUM || k == K_PROD || k == K_LIM || k == K_SER || k == K_AT || k == K_MPOW) && i >= 1)) return 1;
   return sm;
 }
 static int infslot(int n) { // the slot n is infinity, +infinity or oo
@@ -702,7 +722,45 @@ static void cons(int n, int x, int y, int sm) {
     sl(0, t + r + 1, 0, sm);
     if (k == K_SURD) sl(1, t + r / 2 - B.w, (cd - ca - g) / 2 - 1 - B.ds, 1);
   } break;
-  case K_ABS:
+  case K_FLOOR: case K_CEIL: { // bars with a foot (floor) or a head (ceil) towards the inside
+    const int b = BAR, y1 = k == K_FLOOR ? cd - b : -ca, ft = h + 1;
+    t = mx(1, h - 1);
+    dec(MI_BAR, sm, 1, -ca, t, ca + cd);
+    dec(MI_HLINE, sm, 1 + t / 2, y1, ft, b);
+    sl(0, ft + 2, 0, sm);
+    cw = 2 * ft + 5 + A.w;
+    dec(MI_BAR, sm, cw - t - 1, -ca, t, ca + cd);
+    dec(MI_HLINE, sm, cw - t - 1 + t / 2 - ft + 1, y1, ft, b);
+  } break;
+  case K_CONJ: { // a bar over it
+    const int b = BAR;
+    dec(MI_HLINE, sm, 1, -ca - b, A.w + 1, b);
+    sl(0, 1, 0, sm);
+    cw = A.w + 3;
+  } break;
+  case K_TRAN: case K_MPOW: { // the matrix, in parentheses if it is not one thing; T, or the power, raised
+    const int kd = T[sn[0]].k;
+    i = kd != K_GROUP && (kd == K_ROW || kd >= K_FRAC);
+    t = 0;
+    if (i) { dec(MI_LPAREN, sm, 0, -ca, h + 1, ca + cd); t = h + 1; }
+    sl(0, t, 0, sm);
+    t += A.w;
+    if (i) { dec(MI_RPAREN, sm, t, -ca, h + 1, ca + cd); t += h + 1; }
+    if (k == K_TRAN) { dtext("T", 1, 1, t + 1, -(ca * 45 / 100)); cw = t + 2 + lw("T", 1, 1); }
+    else { sl(1, t + 1, -(ca * 45 / 100) - B.ds, 1); cw = t + 1 + B.w; }
+  } break;
+  case K_BINOM: { // n over k in parentheses
+    const int g = GAP;
+    u = mx(A.w, B.w);
+    v = mx(f.asc, A.as) + mx(f.desc, A.ds) + g + mx(f.asc, B.as) + mx(f.desc, B.ds); // its height
+    t = -ax - v / 2;
+    dec(MI_LPAREN, sm, 0, t, h + 1, v);
+    dec(MI_RPAREN, sm, h + 1 + u, t, h + 1, v);
+    sl(0, h + 1 + (u - A.w) / 2, t + mx(f.asc, A.as), sm);
+    sl(1, h + 1 + (u - B.w) / 2, t + v - mx(f.desc, B.ds), sm);
+    cw = 2 * h + 2 + u;
+  } break;
+  case K_ABS: case K_DET:
     t = mx(1, h - 1);
     dec(MI_BAR, sm, 0, -ca, t, ca + cd);
     sl(0, t + 1, 0, sm);
@@ -743,11 +801,17 @@ static void cons(int n, int x, int y, int sm) {
     if (i) dec(MI_RPAREN, sm, t + A.w, -ca, h + 1, ca + cd);
     cw = t + A.w + (i ? h + 1 : 2);
   } break;
-  case K_SUM: { // column: b, sigma, k=a; then f
+  case K_SUM: case K_PROD: { // column: b, sigma (or pi), k=a; then f
     int sh = 2 * f.asc, sw = M->wf ? lw("S", 1, sm) : a + 4, st = -ax - sh / 2, bx, bb, ew = lw("=", 1, 1);
     u = B.w + ew + C.w; v = mx(sf.asc, mx(B.as, C.as));
     t = mx(sw, mx(u, D.w));
-    dec(MI_SIGMA, sm, (t - sw) / 2, st, sw, sh);
+    if (k == K_SUM) dec(MI_SIGMA, sm, (t - sw) / 2, st, sw, sh);
+    else { // (two strokes under a bar)
+      const int b = BAR + 1, x0 = (t - sw) / 2, q = mx(1, sw / 6);
+      dec(MI_HLINE, sm, x0, st, sw, b);
+      dec(MI_HLINE, sm, x0 + q, st, b, sh);
+      dec(MI_HLINE, sm, x0 + sw - q - b, st, b, sh);
+    }
     bx = (t - u) / 2; bb = st + sh + 1 + v;
     sl(1, bx, bb, 1);
     dtext("=", 1, 1, bx + B.w, bb);
@@ -844,9 +908,7 @@ static int rd;
 static int kindof(int n) { return rd > RMAX ? (int)K_FLAT : (int)T[n].k; }
 static int corec(int n, int k) { return k == K_FLAT ? T[n].a : T[n].c; }
 
-#if defined FLOWCE_VECTORS || defined HOSTGIAC
 static int grid_measure(int n, int sm);
-#endif
 static void measure(int n, int sm);
 // MI_F_SYSTEM: the equations of the whole text a,b,.. one under the other after a brace, left aligned
 enum { SGAP = 3 };
@@ -902,9 +964,7 @@ static void measure(int n, int sm) {
     d.w = (d.f & F_NOBOX) ? (d.a > 0 && (ch(d.a - 1) == '[' || ch(d.a - 1) == '{') ? f.adv / 3 : 0) // ([]: a gap, not a box)
           : l ? (M->wf ? M->wf(s, l, 1, MI_IT) : l * M->small.adv) + 8 : f.adv;
   }
-#if defined FLOWCE_VECTORS || defined HOSTGIAC
   else if (k == K_GROUP && grid_measure(n, sm)) ; // (a matrix as a grid)
-#endif
   else if (k == K_ROW && sys_measure(n, sm)) ;
   else if (k <= K_CALL) { // row, group, call: items side by side, delimiters as tall as the content
     c = d.kid; w = 0;
@@ -1015,7 +1075,6 @@ static void P(int p, int x, int y, int sm, int d) {
 // ---------------------------------------------------------------- place
 // Draws node n at (x, baseline y); emits positions (a,b] (a itself belongs to the caller,
 // a construct may re-claim it from a deeper slot). dp: slot depth.
-#if defined FLOWCE_VECTORS || defined HOSTGIAC
 // A matrix typed [[a,b],[c,d]] (2 to GMAX rows of the same 1 to GMAX cells, all its
 // brackets closed) drawn as KhiCAS's editor draws it, a grid in tall brackets, the cells centered in
 // their columns; a cell: the nodes between two separators of its row. Its brackets and commas are
@@ -1079,8 +1138,7 @@ static int grid_place(int n, int x, int y, int dp, int sm) {
   short cw[GMAX], ra[GMAX], rds[GMAX];
   grid_geo(rw, nr, nc, cw, ra, rds);
   const int bw = f.adv / 2 + 1, top = y - d.as, h = d.as + d.ds;
-  op(MI_LBRACKET, sm, x, top, bw, h, d.c, 1, 0);
-  op(MI_RBRACKET, sm, x + d.w - bw, top, bw, h, d.b - 1, 1, 0);
+  if (!(d.f & F_LABEL)) { op(MI_LBRACKET, sm, x, top, bw, h, d.c, 1, 0); op(MI_RBRACKET, sm, x + d.w - bw, top, bw, h, d.b - 1, 1, 0); }
   push(n);
   int p = d.a, yy = top; // p: the last position emitted (d.a: the caller's)
   for (int i = 0; i < nr; ++i) {
@@ -1108,7 +1166,6 @@ static int grid_place(int n, int x, int y, int dp, int sm) {
   P(d.b, x + d.w, y, sm, dp);
   return 1;
 }
-#endif
 static void place(int n, int x, int y, int dp, int sm);
 static int sys_place(int n, int x, int y, int dp, int sm) {
   if (!is_system(n)) return 0;
@@ -1178,9 +1235,7 @@ static void place(int n, int x, int y, int dp, int sm) {
       op(MI_BOX, sm, x + 1, top, d.w - 2, bh, d.a, 0, 0);
       op(MI_HINT, 1, x + 4, top + (bh - g.asc - g.desc) / 2 + g.asc, d.w - 8, g.asc + g.desc, d.a, l, s, MI_IT);
     } else if (!(d.f & F_NOBOX)) op(MI_BOX, sm, x + 1, y - f.asc + 2, f.adv - 2, f.asc - 2, d.a, 0, 0);
-#if defined FLOWCE_VECTORS || defined HOSTGIAC
   } else if (k == K_GROUP && grid_place(n, x, y, dp, sm)) { // (a matrix as a grid)
-#endif
   } else if (k == K_ROW && sys_place(n, x, y, dp, sm)) {
   } else if (k <= K_CALL) { // row, visible group, call
     int vis = k != K_ROW && !(d.f & F_HID), code = MI_LPAREN, last;
@@ -1293,7 +1348,7 @@ void mi_build(const char * s, int len, int caret, const mi_metrics & m, mi_layou
 // from beside a construct enters its first drawn slot, out of a slot to the next drawn one, out
 // of the last one beside the construct; left the same, mirrored. vorder: the drawn order.
 static int vorder(int k, int * o) {
-  static const signed char t[][5] = {{K_DEFINT, 2, 3, 0, 1}, {K_SUM, 1, 2, 3, 0}, {K_LIM, 1, 2, 0, -1},
+  static const signed char t[][5] = {{K_DEFINT, 2, 3, 0, 1}, {K_SUM, 1, 2, 3, 0}, {K_PROD, 1, 2, 3, 0}, {K_LIM, 1, 2, 0, -1},
                                      {K_DIFF, 1, 0, -1, -1}, {K_SURD, 1, 0, -1, -1}, {K_SER, 1, 2, 3, 0},
                                      {K_LOGB, 1, 0, -1, -1}};
   for (unsigned i = 0; i < sizeof(t) / sizeof(t[0]); ++i)
@@ -1403,7 +1458,7 @@ int mi_backspace(const char * s, int len, int caret, int & from, int & to, const
       if (!nx) { // hidden structure char of construct n
         for (j = 0; (q = slot(n, j)); ++j) // the default variable x (k for sum) counts as empty
           if (T[q].k != K_EMPTY && !(j == 1 && k >= K_INT && k <= K_LIM && T[q].k == K_TEXT &&
-                                       namei(q, k == K_SUM ? "k" : "x")))
+                                       namei(q, k == K_SUM || k == K_PROD ? "k" : "x")))
             return mi_move(s, len, c, 0, m); // a slot is not empty: act like LEFT
         j = k == K_POW || k == K_SUBS ? T[T[n].kid].b : T[n].a; // empty template: delete it whole
         while (j < L && blank(ch(j))) ++j;

@@ -190,12 +190,11 @@ What was removed and why: [pruning.md](pruning.md).
 
 ## Where the original is better
 
-- **One zero lost:** `exp(7x)-1/(x-2)+50` crosses zero at x = 2.0000008, right beside its pole. The original lists 2.0, ours none since build 14.
-- **One slower steps page:** ∫x²·e^(−x³) from 0 to ∞ has all its steps after 7.7 s instead of 4.8 s. It has been so since build 14 at the latest; the cause was not looked at.
+- **One slower steps page:** ∫x²·e^(−x³) from 0 to ∞ has all its steps after 7.6 s (build 29) instead of 4.8 s. It has been so since build 14 at the latest.
 - **Packs:** its releases have statistics and differential equations. Ours leaves all packs out by default.
 - **KhiCAS + Flow**, French, and installing from a web page exist only there.
 
-Wrong in both: `csolve(x^5-x=0,x)` gives only x=0, and `solve(z^2-1=0)` without `,z` says "no solution".
+Wrong in the original, right here since build 29: `csolve(x^5-x=0,x)` gives only x=0, and `solve(z^2-1=0)` without `,z` says "no solution".
 
 ## Not merged
 

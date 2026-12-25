@@ -1858,6 +1858,7 @@ static __attribute__((noinline)) bool app_call_at(const char * s,int i){
 }
 static __attribute__((noinline)) int console_empty_slot(const char * s){
   const int n=strlen(s);
+  int row=0; // the open [ since the last parenthesis
   bool str=false;
   for (int i=0;i<n;++i){
     const char c=s[i];
@@ -1869,6 +1870,12 @@ static __attribute__((noinline)) int console_empty_slot(const char * s){
       return i+1;
     if (c=='(' && i+1<n && (s[i+1]=='<' || s[i+1]=='>')) // the algebra menu's solve(>,x)
       return i+1;
+    if (c=='(' || c==')') row=0;
+    if ((c=='[' && row) || (c==',' && s[i+1]==']')) // a matrix's empty cell: [[, or ,]
+      if (i+1<n && (s[i+1]==']' || (c=='[' && s[i+1]==',')))
+        return i+1;
+    if (c=='[') ++row;
+    if (c==']') --row;
     if ((c=='(' || c==',') && i+1<n && (s[i+1]==',' || (c==',' && s[i+1]==')')))
       if (!app_call_at(s,i+1))
       return i+1;
@@ -2592,6 +2599,10 @@ int Console_GetKey(){
       Console_Disp(0);
       continue;
     }
+    if (key == KEY_SHIFT_LEFT || key == KEY_SHIFT_RIGHT){ // a call shown by its name: its input's ends, not the call's
+      const int q=Current_Line==Last_Line && Edit_Line ? focus_fn_end((const char *)Edit_Line,key==KEY_SHIFT_LEFT):-1;
+      if (q>=0){ console_set_caret(q); Console_Disp(0); continue; }
+    }
     if (key == KEY_SHIFT_LEFT)	return Console_MoveCursor(CURSOR_SHIFT_LEFT);
     if (key == KEY_SHIFT_RIGHT)	return Console_MoveCursor(CURSOR_SHIFT_RIGHT);
     if (key == KEY_CTRL_EXIT){
@@ -2824,6 +2835,14 @@ int Console_FMenu(int key){
   }
   to_edit_line(); // (the 2D forms below are the edit line's)
   const int l=strlen(s);
+  if (console_input2d() && !strcmp(s,"matrix(")){ // its size, then a grid of empty cells, the caret in the first
+    s=focus_matrix_new();
+    if (!s) return CONSOLE_NO_EVENT;
+    const int r=Console_Input((const Char *)s);
+    for (int k=strlen(s)-2;k>0;--k)
+      Console_MoveCursor(CURSOR_LEFT);
+    return r;
+  }
   if (console_input2d() && l>1 && l<60 && s[l-1]=='(') // 2D: irem( goes in as irem(|,□)
     return console_input_call(s);
   if (console_input2d() && !strcmp(s,"()/()")){ // the misc menu's fraction (ALPHA Y= then ENTER,

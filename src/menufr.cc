@@ -160,7 +160,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"desolve(equation,t,y)", nullptr, D("Exact differential equation solving."), "desolve([y'+y=exp(x),y(0)=1])", "[y'=[[1,2],[2,1]]*y+[x,x+1],y(0)=[1,2]]", CAT_CATEGORY_SOLVE | (CAT_CATEGORY_CALCULUS << 8)},
 #endif
   {"det(A)", nullptr, D("Determinant of matrix A."), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
-  {"diff(f,var,[n])", nullptr, D("Derivative of expression f with respect to var (order n, n=1 by default), for example diff(sin(x),x) or diff(x^3,x,2). For the derivative in x, f' also works. For the gradient of f, var is the list of variables."), "sin(x),x", "sin(x^2),x,3", CAT_CATEGORY_CALCULUS},
+  {"diff(f,var,[n])", nullptr, D("Derivative of f in x, of order n (1 if left out): diff(sin(x),x), diff(x^3,x,2). f' works too. For the gradient, give a list of variables."), "sin(x),x", "sin(x^2),x,3", CAT_CATEGORY_CALCULUS},
   {"diffquot(f)", nullptr, D("The difference quotient (f(x+h)-f(x))/h, simplified. Steps: enter after the answer."), "x^2+3x", "1/x", CAT_CATEGORY_ALGEBRA | (CAT_CATEGORY_CALCULUS << 8)},
   {"draw_arc(x1,y1,rx,ry,theta1,theta2,c)", nullptr, D("Pixelised arc of ellipse."), "100,100,60,80,0,pi,magenta", nullptr, CAT_CATEGORY_PROGCMD},
   {"draw_circle(x1,y1,r,c)", nullptr, D("Pixelised circle. Option: filled"), "100,100,60,cyan+filled", nullptr, CAT_CATEGORY_PROGCMD},
@@ -211,7 +211,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"implicitdiff(eq,x,y)", nullptr, D("dy/dx for y a function of x given by an equation (implicit differentiation). Its steps on the steps screen."), "x^2+y^2=25,x,y", "x^3+y^3=6*x*y,x,y", CAT_CATEGORY_CALCULUS}, // (DeltaCE)
   {"inf", "inf", D("Plus infinity. -inf for minus infinity and infinity for unsigned/complex infinity."), "oo", nullptr, CAT_CATEGORY_CALCULUS},
   {"input()", "input()", D("Read a string from keyboard"), nullptr, nullptr, CAT_CATEGORY_PROG},
-  {"integrate(f,x,[a,b])", nullptr, D("Antiderivative of f with respect to x, like integrate(x*sin(x),x). For definite integral enter optional arguments a and b, like integrate(x*sin(x),x,0,pi). For line integral, integrate([field_x,field_y],[x,y],courbe,tmin,tmax), e.g.. ellipse area G:=plotparam([2*cos(t),sin(t)],t):; integrate([0,x],[x,y],G,0,2*pi)."), "x*sin(x),x", "cos(x)/(1+x^4),x,0,inf", CAT_CATEGORY_CALCULUS},
+  {"integrate(f,x,[a,b])", nullptr, D("Antiderivative of f: integrate(x*sin(x),x). Definite integral, with the bounds: integrate(x*sin(x),x,0,pi). Line integral: integrate([P,Q],[x,y],curve,tmin,tmax)."), "x*sin(x),x", "cos(x)/(1+x^4),x,0,inf", CAT_CATEGORY_CALCULUS},
   {"interp(X,Y)", nullptr, D("Lagrange interpolation at points (xi,yi) where X is the list of xi and Y of yi. If interp is passed as 3rd argument, returns the divided differences list."), "[1,2,3,4,5],[0,1,3,4,4]", "[1,2,3,4,5],[0,1,3,4,4],interp", CAT_CATEGORY_POLYNOMIAL},
   {"inv(A)", nullptr, D("Inverse of A."), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
   {"iquo(a,b)", nullptr, D("Integer quotient of a and b."), "23,13", nullptr, CAT_CATEGORY_ARIT},
@@ -325,7 +325,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
 #ifdef WITH_STATS
   {"variance(l)", nullptr, D("Population variance of the list l (the square of stddev)."), "[2,4,4,4,5,5,7,9]", nullptr, CAT_CATEGORY_LIST},
 #endif
-  {"volume(f,g,a,b,axis)", nullptr, D("Volume of the solid made by turning the region between the curves around the axis y=c or x=c (washers or shells, by the axis). a and b left empty: where the curves meet. One curve: volume(f,a,b,axis)."), "x,x^2,y=0", "sqrt(x),0,4,y=0", CAT_CATEGORY_CALCULUS},
+  {"volume(f,g,a,b,axis)", nullptr, D("Volume of the solid made by turning the region between the curves around y=c or x=c. a and b left empty: where the curves meet. One curve: volume(f,a,b,axis)."), "x,x^2,y=0", "sqrt(x),0,4,y=0", CAT_CATEGORY_CALCULUS},
   {"xstep",nullptr, D("Funciton graph step"), "xstep=0.2", nullptr, CAT_CATEGORY_OPTIONS},
   //{"version", "version()", D("Khicas 1.5.0, (c) B. Parisse et al. www-fourier.ujf-grenoble.fr/~parisse\nLicense GPL version 2. Interface adapted from Eigenmath for Casio, G. Maia, http://gbl08ma.com. Do not use if CAS calculators are forbidden."), 0, 0, CAT_CATEGORY_PROGCMD},
   {"yellow", "yellow", D("Display option"), "#display=yellow", nullptr, CAT_CATEGORY_OPTIONS},

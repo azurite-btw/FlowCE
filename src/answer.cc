@@ -2500,9 +2500,17 @@ giac::gen numeric_hard_integrals(const giac::gen & g){
 // turns f(x)= into a definition). (DeltaCE) An inequality too: 3x-5<7 is x<4 (giac wrote 7>3x-5).
 // Returns the unknown, or 0. No letter free: x, or the only letter, though it holds a value (answer_before
 // sets it aside); a function's name (f(2)=4) is no unknown.
+static bool inequality(const giac::gen & g){
+  using namespace giac;
+  return isv(g,at_inferieur_strict,2) || isv(g,at_inferieur_egal,2) || isv(g,at_superieur_strict,2) || isv(g,at_superieur_egal,2);
+}
+static bool two_inequalities(const giac::gen & g){ // -2<x<5, x>=2 and x<5
+  using namespace giac;
+  return isv(g,at_and,2) && inequality(g._SYMBptr->feuille[0]) && inequality(g._SYMBptr->feuille[1]);
+}
 static giac::gen equation_unknown(const giac::gen & g){
   using namespace giac;
-  if (!g.is_symb_of_sommet(at_equal) && !g.is_symb_of_sommet(at_inferieur_strict) && !g.is_symb_of_sommet(at_inferieur_egal)
+  if (!two_inequalities(g) && !g.is_symb_of_sommet(at_equal) && !g.is_symb_of_sommet(at_inferieur_strict) && !g.is_symb_of_sommet(at_inferieur_egal)
       && !g.is_symb_of_sommet(at_superieur_strict) && !g.is_symb_of_sommet(at_superieur_egal))
     return 0;
   vecteur v=lidnt(g),u,held;
@@ -2520,10 +2528,6 @@ static giac::gen equation_unknown(const giac::gen & g){
   if (u.empty() && !held.empty() && (held.size()==1 || held[0]==held[1]))
     return held[0];
   return u.size()==1?u.front():zero;
-}
-static bool inequality(const giac::gen & g){
-  using namespace giac;
-  return isv(g,at_inferieur_strict,2) || isv(g,at_inferieur_egal,2) || isv(g,at_superieur_strict,2) || isv(g,at_superieur_egal,2);
 }
 static void strip_equation_parens(std::string & s);
 static __attribute__((noinline)) void by_case(std::string & t,const giac::gen & g){ // g's text added to t
@@ -5006,6 +5010,7 @@ static __attribute__((noinline)) giac::gen trig_interval(const giac::gen & g,dou
   if (contains(eq0,at_sec) || contains(eq0,at_csc) || contains(eq0,at_cot)) eq0=evl(eq0); // (in sin and cos)
   trig_of(eq0,x,fs);
   if (x.type!=_IDNT || fs.empty()) return g;
+  if (two_inequalities(eq0)) return string2gen("?",false); // (0<sin(x)<1/2: not solved, giac said "no solution")
   gen t=eq0; // (x only inside them: sin(x) = x/2 is not periodic)
   for (const_iterateur it=fs.begin();it!=fs.end();++it) t=sbs(t,*it,0);
   if (!free_of(t,x)) return g;
@@ -5230,6 +5235,12 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
 #endif
   trace_time("term_integral");
   if (focus) g=steps_fixvar(g,contextptr); // (a sequence's limit typed in the x template: its n)
+  if (focus && (g.is_symb_of_sommet(at_solve) || g.is_symb_of_sommet(at_csolve) || g.is_symb_of_sommet(at_fsolve)) && g._SYMBptr->feuille.type!=_VECT){
+    const vecteur ids=lidnt(g._SYMBptr->feuille); // solve(k*t=2): giac's x is not in it
+    int n=0;
+    for (const_iterateur it=ids.begin();it!=ids.end();++it){ if (has_name(*it,"x")){ n=0; break; } n+=free_name(*it); }
+    if (n>1){ a.appmsg="Write the letter to solve for: solve(k*t=2,t)"; g=0; }
+  }
   trace_time("steps_fixvar");
   // the course's Taylor series in summation notation (series(f,x,a,inf)) and f^(n)(a) from the
   // series' coefficient (-3*95!/30!), by the steps' known series; shown as the steps write them
@@ -5690,7 +5701,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     else {
       const gen & e=a.sol_eq;
       // sin(x)>x/2, both sides 0 at 0: 0<x, not 1.37e-26<x
-      if (e.type==_SYMB && e._SYMBptr->feuille.type==_VECT && e._SYMBptr->feuille._VECTptr->size()==2 && is_zero(evl(sbs(e._SYMBptr->feuille[0]-e._SYMBptr->feuille[1],a.var,0))))
+      if ((inequality(e) || isv(e,at_equal,2)) && is_zero(evl(sbs(e._SYMBptr->feuille[0]-e._SYMBptr->feuille[1],a.var,0))))
         g=map_nodes(g,bound_node,vecteur(1,a.var));
       g=solutions_as_equations(g,a.var);
     }

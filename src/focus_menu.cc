@@ -32,7 +32,7 @@ static const fm_item m_alg[] = { // (each example of what it takes or gives over
   {"expand()", 1, "x^2+x", "Expand", 0, 0},
   {"simplify()", 1, "sqrt(8)", "Simplify", 0, 0},
   {"partfrac()", 1, "1/x-1/(x+1)", "Partial fractions", 0, 0},
-  {"subst(,x=)", 4, "subst(x^2,x=3)", "Value at x", 0, FA_VALUE}, // (DeltaCE; a fraction is the / key)
+  {"subst(,x=)", 4, "f(3)=6", "Value at x", 0, FA_VALUE}, // (DeltaCE; a fraction is the / key)
   {"csolve()", 1, "x^2=-4", "Solve in C", 0, 0},
   // shortcut: the bar opens its one application's form; with a second one, give them a card, as m_apps
   {0, 0, "(f(x+h)-f(x))/h", "Applications", "difference quotient", FA_DQ},
@@ -387,7 +387,7 @@ static void page_bg(const char * t) {
   while (*t == ' ') ++t;
   strncpy(b, t, 39); b[39] = 0;
   if (b[0] >= 'a' && b[0] <= 'z') b[0] -= 32;
-  ui_draw_text(&ui_tr12, b, -1, X0, ST + 15, ui_ramp(1, UC_INK, UC_BG), 0);
+  ui_draw_text(&ui_tr12, b, -1, (UI_W - ui_text_width(&ui_tr12, b, -1)) / 2, ST + 15, ui_ramp(1, UC_INK, UC_BG), 0);
 }
 // a band's end at an item's edge, the last one up to e (an item split between two bands was
 // painted twice), else e
@@ -908,31 +908,37 @@ int focus_prompt(const char * t, const char * sub, std::string & s, bool numeric
 
 // KhiCAS's own F-key menus (their config is in console.cc: the 2nd and alpha layers, plot,
 // matrices, lists...) as a grid of cards: the command drawn in 2D over a short label.
-static const char * const fm_lab[] = { // command, label
-  "mod", "Modulo", "irem", "Remainder", "ifactor", "Prime factors", "gcd", "GCD", "isprime", "Is prime?",
-  "nextprime", "Next prime", "powmod", "Power mod", "iegcd", "Bezout", "exact", "Exact", "approx", "Decimal",
-  "floor", "Floor", "ceil", "Ceiling", "round", "Round", "sign", "Sign", "max", "Maximum", "min", "Minimum",
-  "abs", "Modulus", "arg", "Argument", "re", "Real part", "im", "Imag. part", "conj", "Conjugate",
-  "csolve", "Solve in C", "cfactor", "Factor in C", "cpartfrac", "Partial fr. C", "proot", "Roots",
-  "pcoeff", "From roots", "quo", "Quotient", "rem", "Remainder", "egcd", "Bezout", "resultant", "Resultant",
-  "matrix", "New matrix", "det", "Determinant", "matpow", "Power", "ranm", "Random", "rref", "Row reduce",
-  "tran", "Transpose", "egvl", "Eigenvalues", "egv", "Eigenvectors", "makelist", "New list", "range", "Range",
-  "seq", "Sequence", "len", "Length", "append", "Append", "ranv", "Random", "sort", "Sort", "apply", "Apply",
-  "hex", "Hexadecimal", "bin", "Binary", "f", "Function",
-  "plot", "Function", "plotparam", "Parametric", "plotpolar", "Polar", "plotfield", "Slope field",
-  "plotode", "Solution curve",
-  "draw_pixel", "Pixel", "draw_line", "Line", "draw_rectangle", "Rectangle", "draw_polygon", "Polygon",
-  "draw_circle", "Circle", "draw_string", "Text", "get_pixel", "Read pixel", "clearscreen", "Clear",
-  "rand", "Random", "randint", "Random integer", "binomial", "Binomial", "and", "And", "or", "Or",
+static const char * const fm_lab[] = { // command, label, picture (0: the call with its boxes)
+  "mod", "Modulo", "17 % 5", "irem", "Remainder", "17=3*5+2", "ifactor", "Prime factors", "2^2*3",
+  "gcd", "GCD", "gcd(a,b)", "isprime", "Is prime?", "7 prime?", "nextprime", "Next prime", "7->11",
+  "powmod", "Power mod", "a^n % m", "iegcd", "Bezout", "au+bv=d", "exact", "Exact", "0.5->1/2",
+  "approx", "Decimal", "pi \xe2\x89\x88" "3.14", "floor", "Floor", "floor(x)", "ceil", "Ceiling", "ceil(x)",
+  "round", "Round", "2.7->3", "sign", "Sign", "\xc2\xb1" "1", "max", "Maximum", "max(a,b)",
+  "min", "Minimum", "min(a,b)", "abs", "Modulus", "abs(z)", "arg", "Argument", "arg(z)", "re", "Real part", "re(z)",
+  "im", "Imag. part", "im(z)", "conj", "Conjugate", "conj(z)", "csolve", "Solve in C", "x^2=-4",
+  "cfactor", "Factor in C", "(x-i)(x+i)", "cpartfrac", "Partial fr. C", "1/(x-i)", "proot", "Roots", "p(x)=0",
+  "pcoeff", "From roots", "(x-a)(x-b)", "quo", "Quotient", "p/q", "rem", "Remainder", "p % q",
+  "egcd", "Bezout", "pu+qv=d", "resultant", "Resultant", "Res(p,q)", "matrix", "New matrix", "[[,],[,]]",
+  "det", "Determinant", "det(A)", "matpow", "Power", "A^n", "ranm", "Random", "[[3,1],[4,8]]",
+  "rref", "Row reduce", "[[1,0],[0,1]]", "tran", "Transpose", "tran(A)", "egvl", "Eigenvalues", "\xce\xbb",
+  "egv", "Eigenvectors", "Av=\xce\xbb" "v", "makelist", "New list", "[f(k)]", "range", "Range", "[0,1,2]",
+  "seq", "Sequence", "[f(1),f(2)]", "len", "Length", "n(L)", "append", "Append", "[1,2,x]",
+  "ranv", "Random", "[5,2,9]", "sort", "Sort", "1<=2<=3", "apply", "Apply", "f(L)", "hex", "Hexadecimal", "255->FF",
+  "bin", "Binary", "5->101", "f", "Function", 0, "plot", "Function", "y=f(x)",
+  "plotparam", "Parametric", "(x(t),y(t))", "plotpolar", "Polar", "r=f(theta)",
+  "plotfield", "Slope field", "(dy)/(dx)", "plotode", "Solution curve", "y(x)", "draw_pixel", "Pixel", 0,
+  "draw_line", "Line", 0, "draw_rectangle", "Rectangle", 0, "draw_polygon", "Polygon", 0, "draw_circle", "Circle", 0,
+  "draw_string", "Text", 0, "get_pixel", "Read pixel", 0, "clearscreen", "Clear", 0, "rand", "Random", "0<x<1",
+  "randint", "Random integer", "1<=n<=6", "binomial", "Binomial", "binomial(n,k)", "and", "And", 0, "or", "Or", 0,
 };
 static int namec(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; }
-static const char * fm_label(const char * s) {
+static const char * const * fm_label(const char * s) { // its label, then its picture; 0: none
   while (*s == ' ') ++s;
   int n = 0;
   while (namec(s[n])) ++n;
   if (!n) return 0;
-  for (unsigned i = 0; i < sizeof(fm_lab) / sizeof(fm_lab[0]); i += 2)
-    if (!strncmp(fm_lab[i], s, n) && !fm_lab[i][n]) return fm_lab[i + 1];
+  for (unsigned i = 0; i < sizeof(fm_lab) / sizeof(fm_lab[0]); i += 3)
+    if (!strncmp(fm_lab[i], s, n) && !fm_lab[i][n]) return fm_lab + i + 1;
   return 0;
 }
 // the open menu's tab when the bar shows text (2nd, alpha): bright, in bank 1
@@ -990,8 +996,11 @@ int focus_fmenu(int idx, const char * const * e, int n) {
       if (namec(s[i])) sym = 0;
     }
     it[k].text = s; it[k].back = 0; it[k].pv = 0; it[k].hint = 0; it[k].act = 0;
-    it[k].label = fm_label(s);
+    const char * const * lb = fm_label(s);
+    it[k].label = lb ? lb[0] : 0;
+    if (lb && lb[1]) { it[k].pv = lb[1]; continue; }
     if (!strcmp(s, "()/()")) it[k].label = "Fraction"; // misc (ALPHA Y=): drawn as the template
+    else if (*s == '!') { it[k].pv = "n!"; it[k].label = "Factorial"; }
     else if (s[0] == ' ' || sym) { // an operator ( mod ) or a symbol (: & #): the text alone, upright
       int a = 0, b = L;
       while (s[a] == ' ') ++a;
@@ -1010,11 +1019,45 @@ int focus_fmenu(int idx, const char * const * e, int n) {
   geometry(m);
   prepare(m);
   title = idx >= 5 && idx < 15 ? console_fkey_label(idx / 5, col) : "Plots";
+  while (*title == ' ') ++title;
+  if (!strncmp(title, "arithm", 6)) title = "Arithmetic"; // (their tabs are short)
+  if (!strncmp(title, "lin.", 4)) title = "Linear algebra";
   open_page(m, col, idx / 5, 0);
   cur = idx;
   int res = run_keys(m, 0, fk_kh);
   close_page(1, 1); // 2nd and alpha were used up by the key that opened the menu
   return res;
+}
+
+// New matrix: its size picked on a page, 2 to 4 rows of 1 to 4 columns; its text with empty cells, [[,],[,]], 0 if cancelled
+const char * focus_matrix_new(void) {
+  enum { C = 4, R = 3 };
+  static char c[48];
+  char pv[C * R][5];
+  fm_item it[C * R];
+  for (int k = 0; k < C * R; ++k) {
+    memcpy(pv[k], "2\xc3\x97" "1", 5);
+    pv[k][0] += k / C; pv[k][3] += k % C;
+    it[k].text = it[k].pv = pv[k]; it[k].back = 0; it[k].label = it[k].hint = 0; it[k].act = 0;
+  }
+  const fm_menu m = {1, C, C * R, it};
+  geometry(m);
+  prepare(m);
+  title = "New matrix: rows by columns";
+  open_page(m, 5, 0, 1);
+  const int r = run_keys(m, 1, 0);
+  close_page(1, 1);
+  if (r < 0) return 0;
+  char * p = c;
+  *p++ = '[';
+  for (int i = 0; i < 2 + r / C; ++i) {
+    if (i) *p++ = ',';
+    *p++ = '[';
+    for (int j = 0; j < r % C; ++j) *p++ = ',';
+    *p++ = ']';
+  }
+  *p++ = ']'; *p = 0;
+  return c;
 }
 
 // ------------------------------------------------------------------ the applications' forms
@@ -1259,7 +1302,7 @@ static void af_paint(int y0, int y1, int all) {
 // and math open their menus over it: what they insert
 // goes in the field (sec, abs, a template)
 static signed char af_tab = 1; // (the tab whose card opened the form)
-static const char * app_form(int k) {
+static const char * form_run(int k) {
   if (k != af_last) af_val[AF_X][0] = 0;
   af_last = (signed char)k;
   if (focus_form_line && *focus_form_line && strlen(focus_form_line) < AF_W) strcpy(af_val[AF_F], focus_form_line);
@@ -1331,6 +1374,17 @@ static const char * app_form(int k) {
     }
     if (os != sel || oe || af_err) af_paint(hy, hy + AF_BOT, 0);
   }
+}
+
+// the algebra menu's two open empty, and leave the calculus forms their curve
+static const char * app_form(int k) {
+  if (k != AF_VALUE && k != AF_DQ) return form_run(k);
+  char f[AF_W];
+  strcpy(f, af_val[AF_F]);
+  af_val[AF_F][0] = af_val[AF_V][0] = 0;
+  const char * r = form_run(k);
+  strcpy(af_val[AF_F], f);
+  return r;
 }
 
 // ------------------------------------------------------------------ the themes

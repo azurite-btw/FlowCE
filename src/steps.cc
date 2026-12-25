@@ -1493,9 +1493,9 @@ static NOINL int misfit(const gen & fe,const gen & du,const gen & u){
   gen a=trigarg(u),A,B,C;
   double m=1,c=0,h0,d0,u0,h,d,w;
   int n=4;
-  if (is_zero(a)){ // u of x^2+bx+c: the parabola's other side
+  if (is_zero(a)){ // u of x^2+bx+c: the parabola's other side; else -x (x^4+1)
     n=1;
-    if (!is_quadratic_wrt(u.is_pow()?arg(u,0):u,X,A,B,C,CTX) || is_zero(A) || !at_num(B/A,0,c)) return 0;
+    if (is_quadratic_wrt(u.is_pow()?arg(u,0):u,X,A,B,C,CTX) && !is_zero(A) && !at_num(B/A,0,c)) return 0;
   }
   else if (!is_linear_wrt(a,X,A,B,CTX) || !at_num(A,0,m) || !at_num(B,0,c) || m==0) return 0;
   const double a0=0.7,x0=(a0-(n>1?c:0))/m,pi=3.14159265358979;
@@ -1508,6 +1508,18 @@ static NOINL int misfit(const gen & fe,const gen & du,const gen & u){
     if (fabs(h-h0)>0.01*(fabs(h)+fabs(h0))) return i==0 && n>1?2:1;
   }
   return 0;
+}
+// f dx written g du is not f where x < 0 (u = sqrt(x^2+1)+1 made x of 1/u the root sqrt((u-1)^2-1), |x|): two values, not the whole
+// integral of g and its check
+static NOINL bool halfright(const gen & fe,const gen & du,const gen & u,const gen & g,const gen & t){
+  double h,d,w;
+  for (int i=0;i<2;++i){
+    const double x=i?-2.4:-0.61;
+    if (!at_num(fe,x,h) || !at_num(du,x,d) || !at_num(u,x,w)) continue;
+    const gen y=evf(sub(g,t,w));
+    if (y.type==_DOUBLE_ && fabs(y._DOUBLE_val*d-h)>0.01*(1e-3+fabs(h))) return true;
+  }
+  return false;
 }
 #define SMALLG 12 // taille of 1/(u^2-9)
 static NOINL gen usub(const gen & f,int lev){
@@ -1547,7 +1559,7 @@ static NOINL gen usub(const gen & f,int lev){
     if (!pass && !lin){
       const int mf=misfit(fe,du,u);
       if (mf==2 && !atrig(fe)) continue;
-      if (mf && !fr && !is_zero(trigarg(u))) continue; // (a root where there was none)
+      if (mf && !fr && (!is_zero(trigarg(u)) || shape(fe,SH_FRAC))) continue; // (a root where there was none)
       if (mf){ later.push_back(u); continue; }
     }
     gen g=rewrite(fe,du,u,uu);
@@ -1589,6 +1601,7 @@ static NOINL gen usub(const gen & f,int lev){
     gen u=ok[b],g=gs[b]; int s=sz[b]%5000; // (the penalties off)
     ok.erase(ok.begin()+b); gs.erase(gs.begin()+b); sz.erase(sz.begin()+b);
     if (s>int(taille(fe,1000))+6) continue; // not simpler (taille is unsigned)
+    if (fr && !lo_ && halfright(fe,D(u,X),u,g,uu)) continue;
     const bool ol=linu_; linu_=ol || !s;
     gen F=subs(f,uu,u,D(u,X),g,lev);
     linu_=ol;
@@ -4618,8 +4631,8 @@ static NOINL gen one_(const gen & op){
   }
   fail_=0; okf_=0; simf_=0;
   if (interrupted) return undef; // (ON, or too long: giac's state after an interruption is fragile)
-  // F checked inside [a,b] too; only there if |g| was written g there (sqtan's: a formula, nojump looks at it)
-  if (is_undef(F) || (!((v.size()==2 || dec_) && F==okf) && !same_num(D(F,x),ev(v[0]),x,fin?&a:0,fin?&b:0,absi_))){
+  // F checked inside [a,b] too; only there if |g| was written g there (sqtan's: a formula, nojump looks at it); to infinity: subs' points, once)
+  if (is_undef(F) || (!((v.size()==2 || dec_ || (!fin && !absi_)) && F==okf) && !same_num(D(F,x),ev(v[0]),x,fin?&a:0,fin?&b:0,absi_))){
     cut(m0);
     if (v.size()!=4) return undef;
     const gen h=numeric_hard_integrals(op); // (as the answer: giac searched sqrt(1+sin(x)^4*cos(x)^6) for over 4 minutes)
@@ -5005,7 +5018,7 @@ gen steps_problem(const gen & input0,GIAC_CONTEXT){
     if (poly_quo(e,n,d)) return SYM2(at_prod,n,SYM(at_inv,d));
   }
   if (input.is_symb_of_sommet(at_factor) || input.is_symb_of_sommet(at_canonical_form) || input.is_symb_of_sommet(at_propfrac) || input.is_symb_of_sommet(at_partfrac)){ ctx_=contextptr; return ev(arg(input).type==_VECT?arg(input,0):arg(input)); } // (the polynomial; F4's forms: the expression)
-  if (input.is_symb_of_sommet(at_solve) && lop(input,at_derive).empty() && lop(input,at_integrate).empty() && lop(input,at_limit).empty() && lop(input,at_sum).empty()){ // the equation, its sides as giac writes them
+  if (input.is_symb_of_sommet(at_csolve) || (input.is_symb_of_sommet(at_solve) && lop(input,at_derive).empty() && lop(input,at_integrate).empty() && lop(input,at_limit).empty() && lop(input,at_sum).empty())){ // the equation, its sides as giac writes them
     ctx_=contextptr;
     gen e=arg(input).type==_VECT?arg(input,0):arg(input);
     if (!lop(e,at_log10).empty() || !lop(e,at_logb).empty()) return el_norm(e); // (DeltaCE: log(x) as typed, not ln(x)/ln(10))
@@ -5560,6 +5573,7 @@ static NOINL bool factor_steps(const gen & input){
   if (ok && out_->size()>m && (*out_)[m].rule!=R_FPRIME && (*out_)[m].rule!=R_FPRIME2) S(R_FCHECK,SYM2(at_equal,prodq(*F_),*P0_)); // (the factors multiplied back)
   return ok && !out_->empty();
 }
+static bool allz_; // csolve: the factors without real roots are solved too
 // degree 3 and more: one side, factored, each factor 0, each solved (a quadratic factor left has
 // no real root: the factoring goes as far as the real roots)
 static NOINL bool eq_factor(const gen & L,const gen & R){
@@ -5583,7 +5597,10 @@ static NOINL bool eq_factor(const gen & L,const gen & R){
   }
   S(R_FZERO,txt(z));
   if (!v.empty()) S(R_FSOLVE,txt(v));
-  EACH(it,none) S(R_FNOREAL,*it);
+  EACH(it,none){
+    if (!allz_) S(R_FNOREAL,*it);
+    else if (degx(*it)!=2 || !eq_quadratic(*it,0)) return false;
+  }
   return true;
 }
 // a polynomial equation L = R in x (numeric coefficients): its steps by its degree
@@ -7561,6 +7578,12 @@ gen steps_seqval(const gen & g,GIAC_CONTEXT){
 gen steps_fixvar(const gen & g,GIAC_CONTEXT){
   if (g.type!=_SYMB) return g;
   if (is(g,at_series) && arg(g).type==_VECT && arg(g)._VECTptr->size()>=1){ vecteur v=*arg(g)._VECTptr; v[0]=steps_fixvar(v[0],contextptr); return symbolic(at_series,gen(v,_SEQ__VECT)); } // (the integral inside: its t)
+  if ((is(g,at_solve) || is(g,at_csolve) || is(g,at_fsolve)) && arg(g).type!=_VECT){ // solve(z^2=1): its only letter, when that is not x
+    const vecteur ids=lidnt(arg(g));
+    gen w=0;
+    EACH(it,ids) if (evalf(*it,1,contextptr).type!=_DOUBLE_){ if (!is_zero(w) || !strcmp(it->_IDNTptr->id_name,"x")) return g; w=*it; }
+    return is_zero(w)?g:symbolic(g._SYMBptr->sommet,makesequence(arg(g),w));
+  }
   const bool in=is(g,at_integrate) && arg(g).type==_VECT && arg(g)._VECTptr->size()==4; // (integrate(t^4 sin(t^2),x,0,x): t, the bounds as typed)
   if (!(is(g,at_limit) || is(g,at_sum) || in) || arg(g).type!=_VECT || arg(g)._VECTptr->size()<3) return g;
   vecteur v=*arg(g)._VECTptr;
@@ -7677,7 +7700,7 @@ static NOINL void letters(const gen & g,const vecteur & in,vecteur & vs,vecteur 
       letters(arg(g,1),i1,vs,o);
       return;
     }
-  const bool dv=is(g,at_derive) || is(g,at_implicitdiff),all=dv || is(g,at_solve);
+  const bool dv=is(g,at_derive) || is(g,at_implicitdiff),all=dv || is(g,at_solve) || is(g,at_csolve);
   if (!all && !is(g,at_integrate) && !is(g,at_limit) && !is(g,at_sum) && !is(g,at_series) && !is(g,at_taylor) && !is(g,at_subst)){ letters(arg(g),in,vs,o); return; }
   const vecteur v=arg(g).type==_VECT?*arg(g)._VECTptr:vecteur(1,arg(g));
   vecteur i1=in;
@@ -7819,6 +7842,12 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
     return eq_steps(SYM2(at_solve,input,X)) && !out.empty();
   if (input.is_symb_of_sommet(at_solve) && lop(input,at_derive).empty() && lop(input,at_integrate).empty() && lop(input,at_limit).empty() && lop(input,at_sum).empty())
     return eq_steps(input) && !out.empty(); // (an equation; solve(diff(f,x)=0,x): its derivative's steps first, below)
+  if (input.is_symb_of_sommet(at_csolve)){
+    allz_=true;
+    const bool ok=eq_steps(symbolic(at_solve,arg(input))) && !out.empty();
+    allz_=false;
+    return ok;
+  }
   if (input.is_symb_of_sommet(at_factor)) return factor_steps(input);
   if (input.is_symb_of_sommet(at_implicitdiff)) return impl_steps(input) && !out.empty();
   if (input.is_symb_of_sommet(at_canonical_form)) return cs_steps(input) && !out.empty();

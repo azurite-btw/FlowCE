@@ -23,8 +23,9 @@
 // 63 a row, 64 footer, 65 tabs, 66 updating; 0 waiting for a key
 extern "C" volatile unsigned char focus_phase;
 
-enum { ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB, CH = 20, LT = ST + CH, RH = 24, ROWS = 5, LB = LT + ROWS * RH, // (under the rows: the selected command's panel)
-       DY = LB + 16, EY = DY + 5, EH = SBOT - 3 - EY, QMAX = 15, SEL = 0x4000 };
+enum { ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB, CH = 20, LT = ST + CH, RH = 22, ROWS = 5, LB = LT + ROWS * RH, // (under the rows: the selected command's panel)
+       DY = LB + 15, DH = 14, // (the description's lines, DL at most, the example under them)
+       DL = 4, QMAX = 15, SEL = 0x4000 };
 
 // the search, on the heap while it is open (KhiCAS's static data is nearly full)
 struct cat_state {
@@ -284,6 +285,7 @@ void focus_entry_help(int e, char * desc, int dsize, char * ex, int esize) {
   if (!example_text(c, ex, esize)) ex[0] = 0;
 }
 
+static int ex_top();
 // the selected entry's example, laid out
 static void example() {
   cat_state & s = *S;
@@ -292,7 +294,8 @@ static void example() {
   int k = example_text(s.C[s.idx[s.sel]], s.ex, sizeof(s.ex));
   if (!k) return;
   focus_phase = 61;
-  s.exlv = ui_math_fit(s.ex, k, -1, 5, 230, EH, 0, s.L);
+  const int h = SBOT - 3 - ex_top();
+  if (h > 12) s.exlv = ui_math_fit(s.ex, k, -1, 5, 230, h, 0, s.L); // (a long description: no room)
 }
 
 // ------------------------------------------------------------------ painting
@@ -344,8 +347,28 @@ static void row_draw(int r) { // row r of the view: the name; the selected one, 
   const catalogFunc & c = s.C[s.idx[i]];
   const int on = i == s.sel, n = name_len(c.name);
   if (on) ui_mark(y, RH, 0);
-  const int w = text_cut(&ui_tr12, c.name, n, 14, y + 16, 288, ramp(on ? UC_ACC : UC_INK, UC_BG));
-  if (on && w < 260) text_cut(&ui_tr12, c.name + n, -1, 14 + w, y + 16, 288 - w, ramp(UC_SUB, UC_BG));
+  const int w = text_cut(&ui_tr12, c.name, n, 14, y + 15, 288, ramp(on ? UC_ACC : UC_INK, UC_BG));
+  if (on && w < 260) text_cut(&ui_tr12, c.name + n, -1, 14 + w, y + 15, 288 - w, ramp(UC_SUB, UC_BG));
+}
+
+// s's words on lines of width w from base y (draw), the last of DL cut: the lines it takes
+static int wrap_desc(const char * s, int y, int w, int last, int draw) {
+  int n = 0;
+  while (*s && n < DL) {
+    int j = 0, sp = 0;
+    while (s[j] && s[j] != '\n' && ui_text_width(&ui_tr12, s, j + 1) <= w) { if (s[j] == ' ') sp = j; ++j; }
+    if (s[j] && s[j] != '\n' && s[j] != ' ' && sp) j = sp;
+    if (!j && s[j] != '\n') j = 1;
+    if (++n == DL) { if (draw) text_cut(&ui_tr12, s, -1, 14, y, last, ramp(UC_INK, UC_CARD)); break; }
+    if (draw) ui_draw_text(&ui_tr12, s, j, 14, y, ramp(UC_INK, UC_CARD), 0);
+    y += DH;
+    for (s += j; *s == ' ' || *s == '\n'; ++s) ;
+  }
+  return n;
+}
+static int ex_top() { // the example's top, under the selected entry's description
+  const catalogFunc & c = S->C[S->idx[S->sel]];
+  return LB + 7 + DH * (c.desc ? wrap_desc(catalog_desc(c.desc), 0, 292, 0, 0) : 0);
 }
 
 static void footer_draw() { // the selected entry: what it does, its example, the key
@@ -354,11 +377,12 @@ static void footer_draw() { // the selected entry: what it does, its example, th
   ui_fill(0, LB, UI_W, 1, col(UC_SUB));
   if (!s.ni) return;
   const catalogFunc & c = s.C[s.idx[s.sel]];
-  if (c.desc) text_cut(&ui_tr12, catalog_desc(c.desc), -1, 14, DY, 292, ramp(UC_INK, UC_CARD));
   const int w = ui_text_width(&ui_tb9, "enter", -1) + 4 + ui_text_width(&ui_tr9, "insert", -1), x = 306 - w;
+  if (c.desc) wrap_desc(catalog_desc(c.desc), DY, 292, x - 22, 1);
   const int x1 = x + 4 + ui_draw_text(&ui_tb9, "enter", -1, x, SBOT - 7, ramp(UC_ACC, UC_CARD), 0);
   ui_draw_text(&ui_tr9, "insert", -1, x1, SBOT - 7, ramp(UC_ACC, UC_CARD), 0);
   if (s.exlv < 0) return;
+  const int EY = ex_top(), EH = SBOT - 3 - EY;
   int y0 = ui_cy0, y1 = ui_cy1; // the band's rows; a tall example stays in its place
   ui_clip(0, y0 > EY ? y0 : EY, x - 8, y1 < SBOT ? y1 : SBOT);
   ui_math_draw(s.L, s.ex, s.exlv, 14, EY + (EH - (s.L.asc + s.L.desc)) / 2 + s.L.asc, 0, UC_SUB, UC_CARD, UC_ACC);

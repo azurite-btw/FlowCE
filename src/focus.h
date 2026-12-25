@@ -57,6 +57,7 @@ void focus_table(const char * const * head, int ncol, const char * const * cells
 // KhiCAS's F-key menus (console_menu) as cards: idx = key - F1 after console_menu's renumbering.
 // Returns the entry chosen, -1 if cancelled, -2 - j to open menu j instead.
 int focus_fmenu(int idx, const char * const * entries, int n);
+const char * focus_matrix_new(void); // its size asked: [[,],[,]], 0 if cancelled
 int focus_screen();                     // 1 if the screen shows the Focus console (menus open over it)
 extern int focus_view;                  // 1 while another view (the graph) owns the screen: popovers
                                         // do not repaint the console when they close
@@ -96,7 +97,7 @@ extern const char * focus_form_line;
 int focus_move(const char * s, int caret, int dir); // mi_move on it
 bool focus_fn_key(char * s, int cap, int * caret, int key); // a comma or a closing bracket where
 bool focus_fn_del(char * s, int * caret); // ... DEL where only it knows the line as drawn
-int focus_fn_end(const char * s);      // s such a call: the end of its argument, else -1
+int focus_fn_end(const char * s, bool start = false);      // s such a call: the end of its argument, else -1
 int focus_theme();                     // the theme (of ui_themes, ui_gfx.h)
 void focus_set_theme(int i);           // theme i at once (the palette), saved in the appvar FocusUI
 int focus_popover(int key, const char ** text, int * back);

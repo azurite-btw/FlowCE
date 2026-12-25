@@ -1,4 +1,4 @@
-# Left to fix after build 28
+# Left to fix after build 29
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,22 +6,19 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **Wrong answers:** items 4 to 7 under Fixes.
-2. **Slow steps:** under Slow.
-3. **Math packs:** put off by the user, as the largest hurdle. Make them fit without losing the speed, then test them.
+1. **Math packs:** put off by the user, as the largest hurdle. Make them fit without losing the speed, then test them.
 
-Decided: the plain app (`p0000`) stays the default, and the freed flash goes to speed (`LTOINL=50`), not to the packs. 170 KB is free. After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
+Decided: the plain app (`p0000`) stays the default, and the freed flash goes to speed (`LTOINL=50`), not to the packs. 159 KB is free. After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
 
 ## Fixes
 
 1. **Five test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They are rare and have no method in common: x⁴+5 below the bar, sign(x) without bounds, two integrals that are not real or diverge on their interval, a sum with (−x)ⁿ.
 2. **`a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` stay as typed.** `letter_inequality` in `src/answer.cc` gives the cases for x alone and for one function of x (`a*sin(x)>1`), not for powers.
 3. **sin(xy)=1/2 and its kind still take 5 to 13 s to draw** (tan(xy)=1: 8 s). What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
-4. **A double inequality typed alone is only rewritten:** `-2<x<5` answers `((x>-2) and (5>x))`, and `x>=2 and x<5` likewise, so no interval notation under it. `chain_inequalities` in `src/answer.cc` misses a bound written before the letter (`5>x`).
-5. **Analyze loses a zero right beside a pole:** `exp(7x)-1/(x-2)+50` is 0 at 2.0000008 and has no x-intercept listed. The original and build 13 list 2.0; lost in build 14. In `src/analyze.cc`, near `edgeroots` and `cross`.
-6. **`csolve(x^5-x=0,x)` and `csolve(x^7-x=0,x)` give only x=0**, in the original too. Its branch `pr7` says it fixes the first ([fork.md](fork.md), Not merged).
-7. **`solve(z^2-1=0)` says "no solution"** when the letter is not x and not named; `z^2-1=0` alone and `solve(z^2-1=0,z)` are right. In the original too.
-8. **Steps of ∫x²·e^(−x³) from 0 to ∞ are all ready after 7.7 s**, 4.8 s in the original. Not looked at; so since build 14 or before.
+4. **`or` is not solved:** `x<-2 or x>5` answers `(((-2)>x) or (x>5))` and `solve(x<-2 or x>5,x)` "could not be solved"; `solve(x=2 or x=3,x)` says "all x in the domain", which is wrong. In the original too. `and` and `-2<x<5` are solved (`two_inequalities` in `src/answer.cc`); `0<sin(x)<1/2` says "could not be solved", and none of them has steps.
+5. **csolve of a polynomial of degree 7 with several factors can give decimals off in the 5th digit** (-0.500011+0.866023i): `8x^7+12x^6-136x^5-2x^4-82x^3+136x^2-6x+70`. In the original too. Branch `pr7` solves each rational factor alone (`poly_all` in its `answer.cc`).
+6. **`desolve(y'=y,x,y)` in the plain app answers `defsolve(0=y,x,y)`:** differential equations are in a pack that is left out, and nothing says so.
+7. **csolve offers steps it does not have** when the polynomial does not factor over the rational numbers: `x^4+x+1`, `x^4+4` (the difference of squares with a middle term added is not tried). `eq_factor` in `src/steps.cc`; the same with `solve`.
 
 ## Interface
 
@@ -60,16 +57,16 @@ Measured on build 21 and not needed now. Sizes are estimates.
 
 ## Slow
 
-Times on the emulator, build 22. "First screen": the first steps can be read, the rest is still being laid out (a key pressed meanwhile is kept and acts when all is ready).
+Times on the emulator, steps of build 29, answers and analyses of build 22. "First screen": the first steps can be read, the rest is still being laid out (a key pressed meanwhile is kept and acts when all is ready).
 
 | What | First screen | All ready | What is known |
 |---|---|---|---|
-| Steps of 1/(x⁴+1) | 33.1 s | 50.7 s | 30 parts |
-| Steps of 1/(√(x²+1)+1) and its kind | 25.5 s | 26.4 s | few steps, long search |
-| Steps of x²/(x²+x+1)² | 20.6 s | 30.2 s | about 60% search, 30% text and layout. Checking the substitutions' results again and again is only 5 to 10%: not worth the risk of leaving it out |
-| Steps of (x³+x)/(x²−2x+5)² | 20.3 s | 27.8 s | the same |
+| Steps of 1/(x⁴+1) | 31.8 s | 50.0 s | 39 steps. 7 s: factoring x⁴+1 over Q(√2), giac's. 18 s: laying out the formulas |
+| Steps of x²/(x²+x+1)² | 18.7 s | 28.5 s | about 60% search, 30% text and layout. Checking the substitutions' results again and again is only 5 to 10%: not worth the risk of leaving it out |
+| Steps of (x³+x)/(x²−2x+5)² | 17.3 s | 25.1 s | the same |
 | Steps of ∫cot⁵(2x) from π/8 to π/4 | 13.6 s | 17.8 s | |
-| Steps of ∫√(tan x) from 0 to 1 | 9.2 s | 16.1 s | |
+| Steps of ∫√(tan x) from 0 to 1 | 11.6 s | 16.2 s | |
+| Steps of 1/(√(x²+1)+1) and its kind | 15.7 s | 16.2 s | build 28: 29.0 s |
 | Analyze ln(x)²−√x+1, then x·arcsin x | | 32 s together | not profiled since build 19 |
 | Answer of `cos(x/2)<cos(x)` | | 15 s | spread over giac's basic operations, no single slow function |
 | Answer of ∫tan x/√(9−cos²x) | | 13 s | |

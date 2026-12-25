@@ -286,6 +286,7 @@ static int ineq_able(const char * s) {
   if (!strchr(s, '<') && !strchr(s, '>') && !strstr(s, "abs(")) return -1;
   if (trig_ineq(s)) return strpbrk(s, "<>") != 0;
   if (refused(s, NI)) return 0;
+  if (const char * r = strpbrk(s, "<>")) if (strstr(s, " and ") || strpbrk(r + 1, "<>")) return 0; // (-2<2x<5: an answer only)
   if (const char * a = strstr(s, "abs(")) if (strstr(a + 4, "abs(") || strchr(s, '^')) return 0; // (one absolute value, linear)
   const char * v = 0; // one name besides solve( and abs(
   int vn = 0;
@@ -397,6 +398,7 @@ static int steps_able(const char * s, const char * ans) {
   if (isalpha((unsigned char)*s) && (s[1] == '(' || s[1] == '_') && strchr(ti_seq_names, *s)) return 1; // (a_3 of a recurrence: its terms one by one)
 #endif
   if (starts(s, "implicitdiff(")) return 1;
+  if (starts(s, "csolve(")) return !strpbrk(s, "<>[") && !strstr(s, "sqrt(") && alg_able(s + 1); // (a polynomial's, as solve(...)'s, its complex solutions too)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   { // (M3: vectors, typed or the answer one; their computations and the lines' and curves' forms)
     static const char * const vops[] = {"\xc3\x97", "\xc2\xb7", "proj_", "scal_", "angle(", "pn(", "cross(", "lines(", "tanline(",

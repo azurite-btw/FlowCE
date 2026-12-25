@@ -120,10 +120,10 @@ static void draw_math(const char * s, const fitc & c, int x, int base, int ink, 
 // function being named apart (the status bar while it is typed, the strip over an answer, the history):
 // solve(x^2=4,x) is x^2=4, "Solve for x"; solve([a,b],[x,y]) the equations after a brace, "Solve for x,y";
 // subst(f,x=2) is f, "Value at x=2". The text itself stays the call.
-struct fnview { const char * s; int off, n; const char * name, * sep; int vo, vn, fl, extra; const char * want; }; // s[off, off+n): the argument;
+struct fnview { const char * s; int off, n; const char * name, * sep; int vo, vn, fl, extra, num; const char * want; }; // s[off, off+n): the argument;
   // sep: the word before a second one, s[vo, vo+vn), shown with the name (0: none); fl: MI_F_SYSTEM; extra: it has more commas than it needs
   // (subst: s[off, off+n) is the whole call, drawn as f | x=2)
-struct fndef { const char * f, * name, * sep; char c0; const char * want; }; // c0: its commas (sep 0: any number, all shown); want: what to type (0: an expression)
+struct fndef { const char * f, * name, * sep; char c0; const char * want; char num; }; // c0: its commas (sep 0: any number, all shown); want: what to type (0: an expression); num: it gives a number, a sum may go on after it: right at its end leaves it
   // (Not here: a function of 3 arguments and more, whose boxes name them.)
 static const char T_MAT[] = "Type a matrix, like [[1,2],[3,4]]", T_LIST[] = "Type a list, like [3,1,2]", T_INT[] = "Type a whole number",
   T_NUM[] = "Type a number", T_CPX[] = "Type a complex number, like 2+3i", T_NUMS[] = "Type two numbers or more";
@@ -137,26 +137,26 @@ static const fndef FNS[] = {
   {"analyze(", "Analyze", 0, 0, "Type a function of x"},
   {"diffquot(", "Difference quotient", 0, 0, "Type a function of x"},
   {"implicitdiff(", "Implicit dy/dx", " in ", 2, "Type an equation in x and y"},
-  {"irem(", "Remainder", 0, 1, "Type a number, then its divisor"},
+  {"irem(", "Remainder", 0, 1, "Type a number, then its divisor", 1},
   {"ifactor(", "Prime factors", 0, 0, T_INT},
-  {"gcd(", "GCD", 0, 1, "Type two numbers or polynomials"},
+  {"gcd(", "GCD", 0, 1, "Type two numbers or polynomials", 1},
   {"isprime(", "Is prime?", 0, 0, T_INT},
-  {"nextprime(", "Next prime", 0, 0, T_INT},
+  {"nextprime(", "Next prime", 0, 0, T_INT, 1},
   {"iegcd(", "Bezout", 0, 1, "Type two whole numbers"},
   {"egcd(", "Bezout", 0, 1, "Type two polynomials"},
-  {"exact(", "Exact", 0, 0, "Type a decimal"},
-  {"approx(", "Decimal", 0, 0, 0},
+  {"exact(", "Exact", 0, 0, "Type a decimal", 1},
+  {"approx(", "Decimal", 0, 0, 0, 1},
   {"floor(", "Floor", 0, 0, T_NUM},
   {"ceil(", "Ceiling", 0, 0, T_NUM},
-  {"round(", "Round", 0, 0, T_NUM},
-  {"sign(", "Sign", 0, 0, T_NUM},
-  {"max(", "Maximum", 0, 1, T_NUMS},
-  {"min(", "Minimum", 0, 1, T_NUMS},
-  {"arg(", "Argument", 0, 0, T_CPX},
-  {"re(", "Real part", 0, 0, T_CPX},
-  {"im(", "Imaginary part", 0, 0, T_CPX},
+  {"round(", "Round", 0, 0, T_NUM, 1},
+  {"sign(", "Sign", 0, 0, T_NUM, 1},
+  {"max(", "Maximum", 0, 1, T_NUMS, 1},
+  {"min(", "Minimum", 0, 1, T_NUMS, 1},
+  {"arg(", "Argument", 0, 0, T_CPX, 1},
+  {"re(", "Real part", 0, 0, T_CPX, 1},
+  {"im(", "Imaginary part", 0, 0, T_CPX, 1},
   {"conj(", "Conjugate", 0, 0, T_CPX},
-  {"csolve(", "Solve in C", 0, 0, "Type an equation"},
+  {"csolve(", "Solve in C", " for ", 1, "Type an equation"},
   {"cfactor(", "Factor in C", 0, 0, 0},
   {"cpartfrac(", "Partial fractions in C", 0, 0, 0},
   {"proot(", "Roots", 0, 0, "Type a polynomial"},
@@ -168,10 +168,10 @@ static const fndef FNS[] = {
   {"tran(", "Transpose", 0, 0, T_MAT},
   {"egvl(", "Eigenvalues", 0, 0, T_MAT},
   {"egv(", "Eigenvectors", 0, 0, T_MAT},
-  {"randint(", "Random integer", 0, 1, "Type the lowest number, then the highest"},
+  {"randint(", "Random integer", 0, 1, "Type the lowest number, then the highest", 1},
   {"binomial(", "Binomial", 0, 1, "Type n, then k: ways to choose k of n"},
   {"range(", "Range", 0, 0, "Type the start, then the end (left out)"},
-  {"len(", "Length", 0, 0, T_LIST},
+  {"len(", "Length", 0, 0, T_LIST, 1},
   {"append(", "Append", 0, 1, "Type a list, then the item to add"},
   {"ranv(", "Random list", 0, 0, "Type how many numbers"},
   {"sort(", "Sort", 0, 0, T_LIST},
@@ -192,14 +192,15 @@ static bool fn_view(const char * s, fnview & v) {
       else if (s[i] == ')' || s[i] == ']' || s[i] == '}') { if (!d--) break; if (!d && !z) z = i; }
       else if (s[i] == ',' && !d && !c++) at = i;
     }
-    v.sep = f.sep;
+    v.sep = c ? f.sep : 0; // (solve(z^2=1), without its letter)
+    v.num = f.num;
     if (s[i] != ')' || s[i + 1]) return false;
     // shortcut: a second argument too long for the status bar shows the call: draw its end there if it ever matters
     if (v.sep && (c != f.c0 || (int)(strlen(f.name) + strlen(f.sep)) + i - at > FNW - 4)) return false;
     v.extra = c > f.c0;
     v.s = s; v.off = l; v.n = (v.sep ? at : i) - l; v.name = f.name; v.want = f.want ? f.want : "Type an expression"; v.vo = v.sep ? at + 1 : i; v.vn = i - v.vo; v.fl = 0;
-    if (*f.name == 'V') { v.off = v.extra = v.vn = 0; v.vo = v.n = i + 1; }
-    if (!k && s[l] == '[') { // a system
+    if (mi_drawn_as_template(f.f, l - 1, c + 1)) { v.off = v.extra = v.vn = 0; v.vo = v.n = i + 1; }
+    if (!k && c && s[l] == '[') { // a system
       if (z != at - 1 || s[at + 1] != '[' || s[i - 1] != ']' || i - at < 3) return false;
       ++v.off; v.n -= 2; ++v.vo; v.vn -= 2; v.fl = MI_F_SYSTEM;
     }
@@ -216,21 +217,21 @@ static void fn_words(const fnview & v, char * b) {
 static bool fn_edit(const char * s, int caret, fnview & v) {
   return s && fn_view(s, v) && (caret < 0 || (caret >= v.off && caret <= v.off + v.n) || (v.sep && caret >= v.vo && caret <= v.vo + v.vn));
 }
-int focus_fn_end(const char * s) { fnview v; return fn_view(s, v) ? v.off + v.n : -1; }
+int focus_fn_end(const char * s, bool start) { fnview v; return !fn_view(s, v) ? -1 : start ? v.off : v.off + v.n; }
 int focus_move(const char * s, int caret, int dir) { // mi_move on the line as drawn
   fnview v;
   const int len = strlen(s);
   if (fn_edit(s, caret, v)) {
     if (caret > v.off + v.n) { // (the second argument, in the status bar)
       if (dir >= 2) return -1;
-      if (caret == (dir ? v.vo + v.vn : v.vo)) return dir ? len : v.off + v.n;
+      if (caret == (dir ? v.vo + v.vn : v.vo)) return dir ? caret : v.off + v.n;
       return caret + (dir ? 1 : -1);
     }
     const int p = caret - v.off, q = mi_move(s + v.off, v.n, p, dir, focus_metrics());
     if (q < 0) return q;
     if (q != p) return q + v.off;
     if (dir >= 2) return caret;
-    return !dir ? 0 : v.sep ? v.vo + v.vn : len; // (off its end: to the second argument's, or after the call; off its start: before it)
+    return dir && v.sep ? v.vo + v.vn : !v.num ? caret : dir ? len : 0; // (off its end: to the second argument's; out of the call only where a number may go on)
   }
   if (dir < 2 && fn_view(s, v)) { // back into it, not between its brackets
     if (dir && caret < v.off) return v.off;
@@ -275,7 +276,7 @@ bool focus_fn_key(char * s, int cap, int * caret, int key) {
     for (int k = 0; (k += bracket(s[p])) >= 0; ++p) ; // out of the exponent, the denominator, sin(
     ++p;
   }
-  if (*v.name != 'S') { *caret = v.vo + v.vn; return true; }
+  if (*s != 's') { *caret = v.vo + v.vn; return true; }
   if (v.fl && s[p] == ',' && (p + 1 == end || s[p + 1] == ',')) { *caret = p + 1; return true; } // (the next one is empty)
   std::string let(s + v.vo, v.vn);
   if (v.vn && items(s + v.off, v.n) == items(let.c_str(), v.vn)) { // x,y: then z; x,y,z: then t
@@ -307,6 +308,7 @@ bool focus_fn_del(char * s, int * caret) {
     }
     if (!v.fl && v.extra) { memmove(s + p - 1, s + p, strlen(s + p) + 1); *caret = p - 1; return true; }
   }
+  if (*s == 'c' && v.sep && p == v.vo && !v.vn) { memmove(s + p - 1, s + p, strlen(s + p) + 1); *caret = p - 1; return true; } // (csolve(8,): its letter is optional)
   if (!v.fl) return false;
   if (p == v.vo) { *caret = v.off + v.n; return true; }
   if (p != v.off) return false;
