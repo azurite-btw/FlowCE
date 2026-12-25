@@ -31,7 +31,7 @@ static const fm_item m_alg[] = { // (each name with an example of what it takes 
   {"expand()", 1, "x^2+x", "Expand", 0, 0},
   {"simplify()", 1, "sqrt(8)", "Simplify", 0, 0},
   {"partfrac()", 1, "1/x-1/(x+1)", "Partial fractions", 0, 0},
-  {"subst(,x=)", 4, "subst(x^2,x=3)", "Value at x =", 0, 0}, // (DeltaCE; a fraction is the / key)
+  {"subst(,x=)", 4, "subst(x^2,x=3)", "Value at x", 0, FA_VALUE}, // (DeltaCE; a fraction is the / key)
 };
 static const fm_item m_calc[] = {
   {"integrate(,x)", 3, 0, "Antiderivative", 0, 0},
@@ -327,27 +327,32 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
   const fm_item & it = m.items[k];
   int x, y, w, h;
   item_box(m, k, x, y, w, h);
-  const int on = k == sel, bg = on ? UC_ACCSOFT : UC_BG, fg = on ? UC_ACC : UC_INK, sub = on ? UC_ACC : UC_SUB;
+  const int on = k == sel, bg = UC_BG, fg = on ? UC_ACC : UC_INK, sub = on ? UC_ACC : UC_SUB;
   const int bar = m.grid && m.wide && k == m.n - 1, line = ui_col(1, UC_LINE);
   const char * const t = it.pv ? it.pv : it.text;
   ui_clip(x, y, x + w, y + h);
   ui_fill(x, y, w, h, ui_col(1, UC_BG));
-  // the thin lines: under a row (not under the last, on the key bar), between a grid's columns
-  if (y + h < SBOT - 3) ui_fill(m.grid ? 0 : X0, y + h - 1, m.grid ? UI_W : X1 - X0, 1, line);
-  if (m.grid && !bar && x + w < UI_W - 4) ui_fill(x + w - 1, y, 1, h, line);
-  if (on) ui_rrect(1, m.grid && !bar ? x + 2 : 6, y + 2, m.grid && !bar ? w - 5 : w - 12, h - 5, 6, bg, UC_BG);
+  // the thin lines: under a row (not under the last, on the key bar), over a grid's bar
+  if (!m.grid && y + h < SBOT - 3) ui_fill(X0, y + h - 1, X1 - X0, 1, line);
+  if (bar) ui_fill(X0, y, X1 - X0, 1, line);
+  if (on && (!m.grid || bar)) ui_mark(y, h, 1);
+  if (on && m.grid && !bar) { // a cell: a line under its name, or its formula
+    const int lw = it.label ? ui_text_width(PLV[k] < 0 ? &ui_tr12 : &ui_tr10, it.label, -1) : PLV[k] < 0 ? 0 : PL[k].width;
+    const int u = lw < 20 ? 20 : lw;
+    ui_fill(x + (w - u) / 2, y + h - 4, u, 2, ui_col(1, UC_ACC));
+  }
   if (bar) { // the bar: its preview, the label over the hint, a chevron
     preview(k, t, X0, y + h / 2, 64, fg, bg, 0);
-    ui_draw_text(on ? &ui_tb12 : &ui_tr12, it.label, -1, 88, y + 15, ui_ramp(1, fg, bg), 0);
+    ui_draw_text(&ui_tr12, it.label, -1, 88, y + 15, ui_ramp(1, fg, bg), 0);
     if (it.hint) ui_draw_text(&ui_tr10, it.hint, -1, 88, y + 28, ui_ramp(1, sub, bg), 0);
     for (int i = 0; i < 4; ++i) ui_fill(X1 - 4 + 3 - i, y + h / 2 - i, 1, 2 * i + 1, ui_col(1, sub));
   }
   else if (m.grid == 2) { // a cell: the preview, its label under it (a label alone: centered)
     const int alone = PLV[k] < 0;
-    preview(k, t, x + 4, y + (h - 14) / 2, w - 8, fg, bg, 1);
+    preview(k, t, x + 4, y + (h - 18) / 2, w - 8, fg, bg, 1);
     if (it.label) {
-      const ui_face * f = alone ? (on ? &ui_tb12 : &ui_tr12) : on ? &ui_tb10 : &ui_tr10;
-      ui_draw_text(f, it.label, -1, x + (w - ui_text_width(f, it.label, -1)) / 2, alone ? y + h / 2 + 5 : y + h - 8, ui_ramp(1, alone ? fg : sub, bg), 0);
+      const ui_face * f = alone ? &ui_tr12 : &ui_tr10;
+      ui_draw_text(f, it.label, -1, x + (w - ui_text_width(f, it.label, -1)) / 2, alone ? y + h / 2 + 4 : y + h - 9, ui_ramp(1, alone ? fg : sub, bg), 0);
     }
   }
   else if (m.grid) preview(k, t, x + 4, y + h / 2, w - 8, fg, bg, 1);
@@ -364,7 +369,7 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
     }
     if (named(it)) preview(k, t, xr - (PLV[k] < 0 ? 0 : PL[k].width), y + h / 2, 0, sub, bg, 0);
     else if (it.pv) { sym_text(it.pv, lx + 20, y + h / 2, fg, bg); lx += 50; } // the symbol column
-    ui_draw_text(on ? &ui_tb12 : &ui_tr12, it.label, -1, lx, b + 1, ui_ramp(1, fg, bg), 0);
+    ui_draw_text(&ui_tr12, it.label, -1, lx, b, ui_ramp(1, fg, bg), 0);
     if (it.hint) ui_draw_text(&ui_tr10, it.hint, -1, xr - ui_text_width(&ui_tr10, it.hint, -1), b, ui_ramp(1, sub, bg), 0);
   }
   ui_noclip();
@@ -934,9 +939,11 @@ static void tab_text(int i, const char * w, int fg) {
   while (w[n] && n < 15) { b[n] = w[n]; ++n; }
   while (n && b[n - 1] == ' ') --n;
   b[n] = 0;
-  int cx = 32 + 64 * i, tw = ui_text_width(&ui_tb10, b, -1);
-  focus_tab_open_box(i);
-  ui_draw_text(&ui_tb10, b, -1, cx - tw / 2, SBOT + 15, ui_ramp(1, fg, UC_ACCSOFT), 0);
+  if (b[0] >= 'a' && b[0] <= 'z') b[0] -= 32;
+  const ui_face * f = fg == UC_ACC && ui_text_width(&ui_tr12, b, -1) < 62 ? // (2nd and alpha: as in the bar)
+                      &ui_tr12 : &ui_tr10;
+  focus_tab_ground(i, 1, 1);
+  ui_draw_text(f, b, -1, 32 + 64 * i - ui_text_width(f, b, -1) / 2, SBOT + 16, ui_ramp(1, fg, UC_BAR), 0);
   ui_noclip();
 }
 // (DeltaCE) a list on F-key col's tab (word: the tab's), its items' math (or 0) and words, 6 rows
@@ -1016,8 +1023,9 @@ int focus_fmenu(int idx, const char * const * e, int n) {
 // one, the applications' card again. The values stay for the next form (the volume of the region
 // whose area was just found); a line typed before the menu goes in the first field.
 const char * focus_form_line;
-enum { AF_F, AF_G, AF_A, AF_B, AF_X, AF_W = 64, AF_TOP = PT + 8, AF_RH = 28, AF_BOT = 20, AF_FX = 100 };
-static char af_val[5][AF_W];     // the curve, the other curve, the bounds, the axis
+enum { AF_F, AF_G, AF_A, AF_B, AF_X, AF_V, AF_W = 64, AF_BOT = 20 };
+static short af_rh, af_top, af_fx, af_fw; // the form shown: its rows' height, the first one's top; its boxes' left and width (af_place)
+static char af_val[6][AF_W];     // the curve, the other curve, the bounds, the axis, the value of x
 static signed char af_last = -1; // the application the axis was typed for (each has its own)
 static const char * af_err;      // why enter could not compute (the field to fill is selected)
 struct af_field { char role; const char * word, * var, * empty, * hint; }; // empty: an empty field's meaning (0: needed)
@@ -1025,9 +1033,9 @@ struct af_field { char role; const char * word, * var, * empty, * hint; }; // em
 // curve, A B its bounds, y x its axis (empty: y = 0, x = 0)
 static const af_field & af_field_of(char c) {
 #ifdef FLOWCE_VECTORS
-  static const char codes[] = "12abcfAByxuvLMrpsqdiwSPQE";
+  static const char codes[] = "12abcfAByxnuvLMrpsqdiwSPQE";
 #else
-  static const char codes[] = "12abcfAByx";
+  static const char codes[] = "12abcfAByxn";
 #endif
   static const af_field F[] = {
     {AF_F, "between", "y", 0, "a curve, in x"},
@@ -1040,6 +1048,7 @@ static const af_field & af_field_of(char c) {
     {AF_B, "to", "x", 0, "where it ends"},
     {AF_X, "around", 0, "y = 0: the x-axis", "the axis: y = c, or x = c"},
     {AF_X, "around", 0, "x = 0: the y-axis", "the axis: x = c, or y = c"},
+    {AF_V, 0, "x", 0, "the value of x"},
 #ifdef FLOWCE_VECTORS
     {AF_F, "split", "u", 0, "the vector: (a,b,c), or its name"},
     {AF_G, "along", "v", 0, "the direction: (a,b,c), or its name"},
@@ -1064,16 +1073,18 @@ static const af_field & af_field_of(char c) {
 #ifdef FLOWCE_VECTORS
 enum { AF_VEC = 6 };
 static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB",
-  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r"};
+  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "fn"};
 static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(",
-  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr("};
-#define AF_LABEL(k) ((k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
+  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "subst("};
+#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
 #else
 enum { AF_VEC = 99 };
-static const char * const AF_SPEC[6] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB"};
-static const char * const AF_NAME[6] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average("};
-#define AF_LABEL(k) (m_apps[k].label)
+static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn"};
+static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "subst("};
+#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : m_apps[k].label)
 #endif
+
+enum { AF_VALUE = sizeof(AF_SPEC) / sizeof(*AF_SPEC) - 1 }; // (the last one: the algebra menu's value at x)
 
 // application k's call from its fields; 0 (*bad: the field to fill first, af_err why) if one is missing
 static const char * af_call(int k, int * bad) {
@@ -1089,6 +1100,7 @@ static const char * af_call(int k, int * bad) {
     }
   }
   strcpy(c, AF_NAME[k]);
+  if (k == AF_VALUE) { strcat(c, af_val[AF_F]); strcat(c, ",x="); strcat(c, af_val[AF_V]); strcat(c, ")"); return c; }
 #ifdef FLOWCE_VECTORS
   if (k >= AF_VEC) for (int i = 0;; ++i) {
     if (!sp[i]) { strcat(c, ")"); return c; } // (a point typed (4,0,-3): [4,0,-3]; an empty optional box: 0)
@@ -1156,45 +1168,63 @@ static mi_layout AFL[5]; // the fields laid out
 static signed char AFV[5], af_k, af_sel; // (af_k, af_sel: the form shown, its field typed)
 static void af_layout(const char * sp, int i, int caret) {
   const char * s = af_val[af_field_of(sp[i]).role];
-  AFV[i] = (signed char)ui_math_fit(s, strlen(s), caret, 4, 2 * (X1 - AF_FX - 12), AF_RH - 8, MI_F_CALLBOX, AFL[i]);
+  AFV[i] = (signed char)ui_math_fit(s, strlen(s), caret, 4, 2 * (af_fw - 12), af_rh - 10, MI_F_CALLBOX, AFL[i]);
   key_latch(); // (the form opens in half a second: a key typed meanwhile is kept)
+}
+// a field's name, right-aligned at x (the word, the variable in math, =); its width. by 0: only that
+static int af_name(const af_field & f, int x, int by) {
+  int lx = x;
+  if (f.var) { // (= apart: alone after it, the layout's = shows an empty box)
+    mi_layout V;
+    const int lv = ui_math_fit(f.var, strlen(f.var), -1, 4, 60, 20, 0, V);
+    lx -= ui_text_width(&ui_mu17, "=", -1);
+    if (by) ui_draw_text(&ui_mu17, "=", -1, lx, by, ui_ramp(1, UC_SUB, UC_BG), 0);
+    lx -= V.width + 4;
+    if (by) ui_math_draw(V, f.var, lv, lx, by, 1, UC_SUB, UC_BG, UC_ACC);
+    if (f.word) lx -= 6;
+  }
+  if (f.word) {
+    lx -= ui_text_width(&ui_tr12, f.word, -1);
+    if (by) ui_draw_text(&ui_tr12, f.word, -1, lx, by, ui_ramp(1, UC_SUB, UC_BG), 0);
+  }
+  return x - lx;
+}
+// where a form's fields go: the rows share the page's height, the names and boxes together are centered
+static void af_place(const char * sp) {
+  const int n = strlen(sp), room = SBOT - AF_BOT - PT;
+  int nw = 0;
+  for (int i = 0; i < n; ++i) { const int w = af_name(af_field_of(sp[i]), 0, 0); if (w > nw) nw = w; }
+  af_rh = (short)(room / n < 44 ? room / n : 44);
+  af_top = (short)(PT + (room - n * af_rh) / 2);
+  af_fw = (short)(X1 - X0 - nw - 10 < 200 ? X1 - X0 - nw - 10 : 200);
+  af_fx = (short)((UI_W - nw - 10 - af_fw) / 2 + nw + 10);
 }
 // the form's rows [b, e) in the band being drawn (all: with the card)
 static void af_band(int b, int e, int all) {
   const int k = af_k, sel = af_sel;
   const char * sp = AF_SPEC[k];
-  const int n = strlen(sp), fx = AF_FX, fw = X1 - AF_FX, hy = SBOT - AF_BOT;
+  const int n = strlen(sp), fx = af_fx, fw = af_fw, rh = af_rh, hy = SBOT - AF_BOT;
   if (all) page_bg(AF_LABEL(k)); // the page, the application's name
-  for (int i = 0; i < n; ++i) { // a field: its label, right-aligned (the word, the variable in math), its box
-    const int y = AF_TOP + i * AF_RH, by = y + AF_RH / 2 + 4, on = i == sel, bg = on ? UC_ACCSOFT : UC_CARD;
-    if (y >= e || y + AF_RH <= b) continue;
+  for (int i = 0; i < n; ++i) { // a field: its name, its text over a thin line (the one typed in: thicker, the accent color)
+    const int y = af_top + i * rh, my = y + rh / 2, by = my + 5, on = i == sel;
+    if (y >= e || y + rh <= b) continue;
     const af_field & f = af_field_of(sp[i]);
     const char * s = af_val[f.role];
-    ui_clip(0, y, UI_W, y + AF_RH);
-    ui_fill(0, y, UI_W, AF_RH, ui_col(1, UC_BG));
-    int lx = fx - 8;
-    if (f.var) { // (= apart: alone after it, the layout's = shows an empty box)
-      mi_layout V;
-      const int lv = ui_math_fit(f.var, strlen(f.var), -1, 4, 60, 20, 0, V);
-      lx -= ui_text_width(&ui_mu17, "=", -1);
-      ui_draw_text(&ui_mu17, "=", -1, lx, by, ui_ramp(1, UC_INK, UC_BG), 0);
-      lx -= V.width + 4;
-      ui_math_draw(V, f.var, lv, lx, by, 1, UC_INK, UC_BG, UC_ACC);
-      lx -= 6;
-    }
-    if (f.word) ui_draw_text(&ui_tr12, f.word, -1, lx - ui_text_width(&ui_tr12, f.word, -1), by, ui_ramp(1, UC_SUB, UC_BG), 0);
-    ui_rrect(1, fx, y + 2, fw, AF_RH - 4, 6, bg, UC_BG);
-    ui_clip(fx + 3, y + 2, fx + fw - 3, y + AF_RH - 2);
+    ui_clip(0, y, UI_W, y + rh);
+    ui_fill(0, y, UI_W, rh, ui_col(1, UC_BG));
+    af_name(f, fx - 10, by);
+    ui_fill(fx, y + rh - 4 - on, fw, 1 + on, ui_col(1, on ? UC_ACC : UC_LINE));
+    ui_clip(fx, y, fx + fw, y + rh - 5);
     if (*s) {
       const mi_layout & L = AFL[i];
-      int x = fx + 8;
-      if (on && x + L.cx > fx + fw - 10) x = fx + fw - 10 - L.cx; // (long: scrolled to the caret)
-      const int base = y + AF_RH / 2 - (L.asc + L.desc) / 2 + L.asc;
-      ui_math_draw(L, s, AFV[i], x, base, 1, UC_INK, bg, UC_ACC);
+      int x = fx + 4;
+      if (on && x + L.cx > fx + fw - 6) x = fx + fw - 6 - L.cx; // (long: scrolled to the caret)
+      const int base = L.asc + L.desc > 26 ? my - 2 - (L.asc + L.desc) / 2 + L.asc : by; // (on its name's line, unless tall)
+      ui_math_draw(L, s, AFV[i], x, base, 1, UC_INK, UC_BG, UC_ACC);
       if (on) ui_math_caret(L, x, base, 1, UC_ACC);
     } else {
-      if (f.empty) ui_draw_text(&ui_tr10, f.empty, -1, fx + 13, by - 1, ui_ramp(1, UC_SUB, bg), 0);
-      if (on) ui_fill(fx + 8, y + 7, 2, AF_RH - 14, ui_col(1, UC_ACC));
+      if (f.empty) ui_draw_text(&ui_tr10, f.empty, -1, fx + 9, by - 1, ui_ramp(1, UC_SUB, UC_BG), 0);
+      if (on) ui_fill(fx + 4, by - 13, 2, 16, ui_col(1, UC_ACC));
     }
     ui_noclip();
   }
@@ -1237,6 +1267,7 @@ static const char * app_form(int k) {
   for (int i = 0; i < n; ++i) caret[i] = strlen(af_val[af_field_of(sp[i]).role]);
   af_k = (signed char)k;
   af_sel = 0;
+  af_place(sp);
   for (int i = 0; i < n; ++i) af_layout(sp, i, i ? -1 : caret[0]);
   af_err = 0;
   af_paint(ST, SBOT, 1);
@@ -1289,11 +1320,11 @@ static const char * app_form(int k) {
     else if (!af_edit(s, &caret[sel], key, m)) continue;
     af_sel = (signed char)sel;
     af_layout(sp, sel, caret[sel]);
-    const int y = AF_TOP + sel * AF_RH, hy = SBOT - AF_BOT;
-    af_paint(y, y + AF_RH, 0);
+    const int y = af_top + sel * af_rh, hy = SBOT - AF_BOT;
+    af_paint(y, y + af_rh, 0);
     if (os != sel) {
       af_layout(sp, os, -1);
-      af_paint(AF_TOP + os * AF_RH, AF_TOP + (os + 1) * AF_RH, 0);
+      af_paint(af_top + os * af_rh, af_top + (os + 1) * af_rh, 0);
     }
     if (os != sel || oe || af_err) af_paint(hy, hy + AF_BOT, 0);
   }
@@ -1303,35 +1334,28 @@ static const char * app_form(int k) {
 // more > Themes: the themes as a grid in the more card's place, each tile in its own colors
 // (palette entries lent by KhiCAS's screens: ui_borrow): its name, four of its colors; the one
 // selected shows at once, on the whole screen. enter or its digit keeps it, clear the one before.
-enum { TW = 100, THH = 54, TX = (UI_W - 3 * TW) / 2, TY = PT + 8 };
-static void theme_inks() { // the tiles' lent entries; their corners on the card of the theme shown
-  const unsigned char * card = ui_theme_now()->rgb[UC_BG];
+enum { TW = 150, THH = 36, TY = PT };
+static void theme_inks() { // the tiles' lent entries
   static const unsigned char dot[4] = {UC_ACC, UC_RED, UC_ORANGE, UC_GREEN};
   for (int k = 0; k < UI_NTHEMES; ++k) {
     const ui_theme & t = *ui_themes[k];
-    const int b = 32 + 10 * k;
+    const int b = 32 + 8 * k;
     ui_borrow(b, t.rgb[UC_BG]);
-    ui_borrow_mix(b + 1, card, t.rgb[UC_BG], 1); ui_borrow_mix(b + 2, card, t.rgb[UC_BG], 2);
-    ui_borrow_mix(b + 3, t.rgb[UC_BG], t.rgb[UC_INK], 1); ui_borrow_mix(b + 4, t.rgb[UC_BG], t.rgb[UC_INK], 2);
-    ui_borrow(b + 5, t.rgb[UC_INK]);
-    for (int j = 0; j < 4; ++j) ui_borrow(b + 6 + j, t.rgb[dot[j]]);
+    ui_borrow_mix(b + 1, t.rgb[UC_BG], t.rgb[UC_INK], 1); ui_borrow_mix(b + 2, t.rgb[UC_BG], t.rgb[UC_INK], 2);
+    ui_borrow(b + 3, t.rgb[UC_INK]);
+    for (int j = 0; j < 4; ++j) ui_borrow(b + 4 + j, t.rgb[dot[j]]);
   }
 }
 static void theme_tile(int k, int on) {
-  const int x = TX + k % 3 * TW, y = TY + k / 3 * THH, b = 32 + 10 * k;
-  const unsigned char fill[4] = {ui_col(1, UC_BG), (unsigned char)(b + 1), (unsigned char)(b + 2), (unsigned char)b};
-  const unsigned char ink[4] = {(unsigned char)b, (unsigned char)(b + 3), (unsigned char)(b + 4), (unsigned char)(b + 5)};
-  ui_clip(x, y, x + TW, y + THH);
-  ui_fill(x, y, TW, THH, ui_col(1, UC_BG));
-  ui_rrect_r(x + 3, y + 3, TW - 6, THH - 6, 7, fill);
-  ui_rframe(1, x + 3, y + 3, TW - 6, THH - 6, 7, on ? UC_ACC : UC_LINE, UC_BG);
-  if (on) ui_rframe(1, x + 2, y + 2, TW - 4, THH - 4, 8, UC_ACC, UC_BG); // (the one shown: 2 px)
-  ui_draw_text(&ui_tb12, ui_theme_names[k], -1, x + 13, y + 24, ink, 0);
-  for (int j = 0; j < 4; ++j) { // accent, red, orange, green: 7 px squares, their corners cut
-    const int dx = x + 13 + 12 * j, dy = y + 32;
-    ui_fill(dx + 1, dy, 5, 7, (unsigned char)(b + 6 + j));
-    ui_fill(dx, dy + 1, 7, 5, (unsigned char)(b + 6 + j));
-  }
+  const int x = X0 + (k & 1) * TW, y = TY + k / 2 * THH, b = 32 + 8 * k, w = TW - 8, x1 = x;
+  const unsigned char ink[4] = {(unsigned char)b, (unsigned char)(b + 1), (unsigned char)(b + 2), (unsigned char)(b + 3)};
+  ui_clip(x, y, x + w, y + THH);
+  ui_fill(x, y, w, THH, ui_col(1, UC_BG));
+  ui_fill(x1, y + 4, w, THH - 8, ui_col(1, on ? UC_ACC : UC_LINE)); // (its frame; the one shown: 2 px)
+  ui_fill(x1 + 1 + on, y + 5 + on, w - 2 - 2 * on, THH - 10 - 2 * on, (unsigned char)b);
+  ui_draw_text(&ui_tr12, ui_theme_names[k], -1, x1 + 12, y + THH / 2 + 4, ink, 0);
+  for (int j = 0; j < 4; ++j) // accent, red, orange, green
+    ui_fill(x1 + w - 60 + 13 * j, y + THH / 2 - 4, 8, 8, (unsigned char)(b + 4 + j));
   ui_noclip();
 }
 static void theme_paint(int sel, int y0, int y1, int all) { // rows [y0, y1): the card (all), its tiles
@@ -1342,7 +1366,7 @@ static void theme_paint(int sel, int y0, int y1, int all) { // rows [y0, y1): th
     else ui_clip(0, b, UI_W, e);
     if (all) page_bg("Themes");
     for (int k = 0; k < UI_NTHEMES; ++k) {
-      const int y = TY + k / 3 * THH;
+      const int y = TY + k / 2 * THH;
       if (y < e && y + THH > b) theme_tile(k, k == sel);
     }
     if (rows) ui_band_end();
@@ -1364,15 +1388,15 @@ static void theme_card(int id) {
     int ns = sel, done = 0;
     if (key == KEY_CTRL_EXIT || key == KEY_CTRL_AC || key == KEY_CTRL_F5 || key == KEY_CTRL_QUIT) { ns = k0; done = 1; }
     else if (key == KEY_CTRL_EXE || key == KEY_CTRL_OK) done = 2;
-    else if (key >= KEY_CHAR_1 && key < KEY_CHAR_1 + UI_NTHEMES) { ns = key - KEY_CHAR_1; done = 2; }
-    else if (key == KEY_CTRL_LEFT) ns = sel % 3 ? sel - 1 : sel + 2;
-    else if (key == KEY_CTRL_RIGHT) ns = sel % 3 < 2 ? sel + 1 : sel - 2;
-    else if (key == KEY_CTRL_UP) ns = sel >= 3 ? sel - 3 : sel + 6;
-    else if (key == KEY_CTRL_DOWN) ns = sel < 6 ? sel + 3 : sel - 6;
-    if (ns != sel) { // that theme at once, everywhere (the tiles' corners on its card)
+    else if (key >= KEY_CHAR_1 && key <= KEY_CHAR_9) { ns = key - KEY_CHAR_1; done = 2; }
+    else if (key == KEY_CHAR_0) { ns = 9; done = 2; }
+    else if (key == KEY_CTRL_LEFT || key == KEY_CTRL_RIGHT) ns = sel ^ 1;
+    else if (key == KEY_CTRL_UP) ns = sel >= 2 ? sel - 2 : sel + UI_NTHEMES - 2;
+    else if (key == KEY_CTRL_DOWN) ns = sel + 2 < UI_NTHEMES ? sel + 2 : sel & 1;
+    if (ns != sel) { // that theme at once, everywhere
       ui_set_theme(ui_themes[ns]);
       theme_inks();
-      const int o = TY + sel / 3 * THH, n = TY + ns / 3 * THH;
+      const int o = TY + sel / 2 * THH, n = TY + ns / 2 * THH;
       sel = ns;
       if (!done) { theme_paint(sel, o, o + THH, 0); if (n != o) theme_paint(sel, n, n + THH, 0); }
     }
@@ -1408,8 +1432,18 @@ int focus_popover(int key, const char ** text, int * back) {
     if (r >= 0) {
       if (sub) sub_last[ss] = (signed char)r; else pop_last[id] = (signed char)r;
       const fm_item & it = m.items[r];
-      if (it.act) res = it.act;
-      else { *text = it.text; *back = it.back; res = FA_INSERT; }
+      *text = it.text; *back = it.back;
+      res = it.act ? it.act : FA_INSERT;
+    }
+    if (res == FA_VALUE) { // the value at x: its form on an empty line; in a longer one, its text there
+      res = FA_INSERT;
+      if (!af_nest && !focus_view && focus_form_line && !*focus_form_line) {
+        drop_pl();
+        af_tab = (signed char)id;
+        if (!(*text = app_form(AF_VALUE))) { focus_form_line = ""; continue; }
+        close_page(0, 1);
+        return FA_RUN;
+      }
     }
     if ((sub == &M_APPS || ss == 2) && r >= 0) { // an application: its form in the card's place; closed, the
       drop_pl();                  // applications' card again

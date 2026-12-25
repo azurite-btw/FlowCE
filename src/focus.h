@@ -72,7 +72,7 @@ void focus_splash_exit();               // the start screen's way out (then the 
 void focus_fade_in();                   // focus_disp: the console faded in after focus_splash_exit
 extern bool focus_hold;                 // no console painting (the start screen while the session loads)
 void focus_status_label(const char * s); // a view's label in the status bar ("COMMANDS"); 0: the console's
-void focus_tab_open_box(int i);           // tab i drawn as an open menu's
+void focus_tab_ground(int i, int on, int bank); // tab i without its word; on: as an open menu's
 int focus_card_list(int col, const char * word, const char * const * maths, const char * const * labels, const char * const * hints, int n, int sel);
 void focus_graph_points(const float * x, const float * y, int n); // (DeltaCE) data points the next graph draws with its curves (a copy; n = 0: none)
 void focus_stats();                     // (DeltaCE) statistics: data, a column's statistics, fitted curves (focus_stats.cc)
@@ -88,7 +88,7 @@ void focus_text_wrapped(const char * s, int top, int bot, int w); // a text cent
 // focus_menu.cc: F1-F5 and the math key open a page over the stage. Returns FA_NONE
 // (closed), FA_INSERT with the template to insert (*text, then the caret back *back chars), or
 // an action for the console.
-enum { FA_NONE, FA_INSERT, FA_CATALOG, FA_PLOT, FA_FILE, FA_CLEAR, FA_GRAPH, FA_THEME, FA_STATS, FA_PROB, FA_APPS, FA_VEC, FA_VAPPS, FA_QUIT, FA_RUN };
+enum { FA_NONE, FA_INSERT, FA_CATALOG, FA_PLOT, FA_FILE, FA_CLEAR, FA_GRAPH, FA_THEME, FA_STATS, FA_PROB, FA_APPS, FA_VEC, FA_VAPPS, FA_QUIT, FA_RUN, FA_VALUE };
 // FA_RUN: *text is a calculation to run (an application's form, the calculus card's Applications),
 // which took the line typed when the menu opened (focus_form_line, set by the console)
 extern const char * focus_form_line;

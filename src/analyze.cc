@@ -8,6 +8,8 @@
 // window, a factor mixing x with sin(x), or sin with cos, is solved numerically (numroots: giac took
 // 14 to 100 s on the calculator), its zeros written k pi/12 when they are exactly.
 #include "analyze.h"
+#include "answer.h"
+#include "mathinput.h"
 #include <string.h>
 using namespace giac;
 #define NOINL __attribute__((noinline))
@@ -708,7 +710,7 @@ static NOINL std::string family(const char * op,const gen & a){
   return s;
 }
 // the intervals where the chart s has sign c, merged across the points in the domain (dp): as
-// inequalities ("x<-1", "-1<x<1"), with the ends in the domain (closed) for the domain itself
+// intervals ("(-oo,-1)", "(-1,1)"), with the ends in the domain (closed) for the domain itself
 static NOINL std::string runs(const pts & v,const std::vector<signed char> & s,const std::vector<char> & dp,int c,bool closed,int & n){
   std::string m;
   n=0;
@@ -717,15 +719,10 @@ static NOINL std::string runs(const pts & v,const std::vector<signed char> & s,c
     if (s[j]!=c){ ++j; continue; }
     int e=j;
     while (e<k && dp[e] && (s[e+1]==c || empty_iv(v,e+1))) ++e;
-    std::string t;
     const bool left=j || win_, right=e<k || win_;
     const gen & a=j?v[j-1].v:*wlo_, & b=e<k?v[e].v:*whi_;
     const bool ca=closed && (j?dp[j-1]:win_ && defat(*f_,a)), cb=closed && (e<k?dp[e]:win_ && defat(*f_,b));
-    if (!left && !right) t="\1all real numbers";
-    else if (!left) t=xop(cb?"<=":"<",b);
-    else if (!right) t=xop(ca?">=":">",a);
-    else { t=P(backx(a)); t+=ca?"<=":"<"; t+=P(X); t+=cb?"<=":"<"; t+=P(backx(b)); }
-    item(m,t); ++n;
+    item(m,interval_of(left?P(backx(a)):std::string("-oo"),right?P(backx(b)):std::string("oo"),ca,cb)); ++n;
     j=e+1;
   }
   return m;
@@ -845,12 +842,12 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   if (!n){ zm_=0; back(en); return win_ && !per_ && hi_<6?"Oscillates too fast":"No real values"; } // (none in the smaller window)
   if (!win_ && B.size()>1 && sd[0]==2 && sd[B.size()]==2){ ends_=true; lo_=B[0].d; hi_=B.back().d; }
   if (!win_) dom_=&B;
-  lone(AN_SECTION,"DOMAIN");
+  lone(AN_SECTION,"Domain");
   {
     bool holes=true,all=true; // only points missing: x != a, b; none
     for (unsigned j=0;j<sd.size();++j) if (sd[j]==2 && !empty_iv(B,j)) holes=all=false;
     for (unsigned i=0;i<B.size();++i){ if (dp[i]) holes=false; else all=false; }
-    if (all && win_ && !per_ && hi_<6) { m=P(backx(wlo)); m+="<="; m+=P(x); m+="<="; m+=P(backx(whi)); } // (a smaller window: sin(tan(x)) has gaps past it)
+    if (all && win_ && !per_ && hi_<6) { m=interval_of(P(backx(wlo)),P(backx(whi)),true,true); } // (a smaller window: sin(tan(x)) has gaps past it)
     else if (all) m="\1all real numbers";
     else if (holes && B.size() && per_){ for (unsigned i=0;i<B.size();++i) if (B[i].d<hi_-TOL) item(m,family("!=",B[i].v)); }
     else if (holes && B.size() && !win_){ for (unsigned i=0;i<B.size();++i)item(m,xop("!=",B[i].v)); }
@@ -860,10 +857,10 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
       for (unsigned j=0;j<in.size();++j) in[j]=in[j]!=2;
       m=runs(B,in,dp,1,true,n);
     }
-    line(AN_ROW,"",m,holes?AN_COMMA:AN_OR); m.clear();
+    line(AN_ROW,"",m,holes?AN_COMMA:AN_CUP); m.clear();
   }
   // intercepts
-  lone(AN_SECTION,"INTERCEPTS");
+  lone(AN_SECTION,"Intercepts");
   {
     double y;
     const gen f0_=inwin(0)?at(f,0):undef;
@@ -888,14 +885,14 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
       if (mag(a+b)>100*TOL*(1+mag(a))) od=0;
     }
     if (both){
-      lone(AN_SECTION,"SYMMETRY");
+      lone(AN_SECTION,"Symmetry");
       line(AN_ROW,ev_?"Even: symmetric about the y-axis":od?"Odd: symmetric about the origin":"Neither even nor odd",m);
     }
   }
   if (stop()) goto done;
   // asymptotes and holes
   if (!kp_){
-    lone(AN_SECTION,"ASYMPTOTES");
+    lone(AN_SECTION,"Asymptotes");
     std::string va,ho;
     int k=0;
     gen N,D;
@@ -972,7 +969,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
       if (kind[0] && kind[1] && side[0]==side[1]){ line(AN_ROW,kind[0],side[0]); ++k; }
       else for (int s=0;s<2;++s) if (kind[s]){ // the side: as x -> oo, as x -> -oo
         std::string t=side[s];
-        t+="\n\1as "; t+=P(x); t+=s?" \xe2\x86\x92 \xe2\x88\x9e":" \xe2\x86\x92 \xe2\x88\x92\xe2\x88\x9e";
+        t+="\n\1as\n"; t+=P(x); t+=s?"->oo":"->-oo"; // (math: the text faces have no arrow, no infinity)
         line(AN_ROW,kind[s],t,AN_SPACE); ++k;
       }
     }
@@ -986,7 +983,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     if (o==1) d1=d;
     if (taille(dn,100)<100){ gen fd=TIMED("factor",_factor(dn,CTX)); if (taille(fd,200)<=2*taille(dn,200)+4) dn=fd; } // (factored: its sign is read off)
     if (o==1) d1n=dn;
-    lone(AN_SECTION,o==1?"INCREASING / DECREASING":"CONCAVITY");
+    lone(AN_SECTION,o==1?"Slope":"Concavity");
     gen sh=dn;
     if ((deg_ || turn_) && !kp_){ // (as Degrees has it: pi*cos(x)/180)
       angle_radian(!deg_,CTX);
@@ -1021,7 +1018,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     if (o==2) for (unsigned i=0;i<Q.size();++i) if (!defat(d1,Q[i].v)) qm[i]=0;
     for (int c=1;c>=-1;c-=2){
       m=runs(Q,s,qm,c,false,n);
-      line(AN_ROW,o==1?(c>0?"Increasing":"Decreasing"):(c>0?"Concave up":"Concave down"),n?m:std::string("\1nowhere"),AN_OR);
+      line(AN_ROW,o==1?(c>0?"Increasing":"Decreasing"):(c>0?"Concave up":"Concave down"),n?m:std::string("\1nowhere"),AN_CUP);
     }
     m.clear();
     // where the sign changes (a period's window: its end is its start)
@@ -1037,7 +1034,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
       else item(a>0?mx:mn,t);
     }
     if (o==1){
-      lone(AN_SECTION,"EXTREMA");
+      lone(AN_SECTION,"Extrema");
       if (!mx.empty()) line(AN_ROW,"Local max",mx);
       if (!mn.empty()) line(AN_ROW,"Local min",mn);
       if (mx.empty() && mn.empty()) lone(AN_ROW,"None");

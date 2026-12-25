@@ -18,6 +18,7 @@ int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int f
 int ui_math_refit(const char * s, int n, int caret, int maxlv, int lv0, int w, int h, int flags, mi_layout & L);
 // draws L (built at level lv) with its baseline at y and left edge at x; ink over bg in bank;
 // placeholders in acc
+void ui_math_ink(const mi_layout & L, const char * s, int lv, int & t, int & b); // the rows of its ink, from the baseline
 void ui_math_draw(const mi_layout & L, const char * s, int lv, int x, int y, int bank, int ink, int bg, int acc);
 // s (a number, x = 1.5, (-1, 2)) at level lv without a layout: digits as in the answers, letters
 // italic, - the minus sign; drawn with ramp r at x, baseline y (r 0: only measured). Its width

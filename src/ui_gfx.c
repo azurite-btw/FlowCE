@@ -152,8 +152,14 @@ static const ui_theme T_forest = {{
   {14, 22, 18}, {30, 60, 41}, {25, 54, 36}, {157, 182, 169}, {150, 209, 78},
   {14, 22, 18}, {254, 99, 112}, {188, 151, 254}, {253, 159, 103}, {118, 161, 255},
   {21, 47, 31}, {83, 212, 143}, {154, 179, 165}, {49, 85, 63}, {43, 77, 56}}};
-const ui_theme * const ui_themes[UI_NTHEMES] = {&ui_theme_paper, &ui_theme_night, &T_sand, &T_mint, &T_arctic, &T_ember, &T_rose, &T_grape, &T_forest};
-const char * const ui_theme_names[UI_NTHEMES] = {"Paper", "Night", "Sand", "Mint", "Arctic", "Ember", "Rose", "Grape", "Forest"};
+// Coal: near-black grays and a clay orange, after the first sketch of the steps (the same level in all three: others turn green)
+static const ui_theme T_coal = {{
+  {33, 33, 33}, {244, 242, 236}, {168, 164, 154}, {66, 66, 66}, {232, 140, 92}, {70, 52, 42},
+  {24, 20, 18}, {49, 49, 49}, {33, 33, 33}, {168, 164, 154}, {132, 194, 124},
+  {24, 20, 18}, {240, 104, 92}, {188, 154, 236}, {244, 186, 92}, {124, 176, 236},
+  {33, 33, 33}, {232, 140, 92}, {168, 164, 154}, {66, 66, 66}, {54, 54, 50}}};
+const ui_theme * const ui_themes[UI_NTHEMES] = {&ui_theme_paper, &ui_theme_night, &T_sand, &T_mint, &T_arctic, &T_ember, &T_rose, &T_grape, &T_forest, &T_coal};
+const char * const ui_theme_names[UI_NTHEMES] = {"Paper", "Night", "Sand", "Mint", "Arctic", "Ember", "Rose", "Grape", "Forest", "Coal"};
 #define TH0 &ui_theme_paper // (the starting theme)
 
 // bank 0 (the scene) is entries 128 to 128 + BANK0 - 1, bank 1 (popovers) the rest. Ramps shown at
@@ -466,6 +472,9 @@ void ui_rrect_r(int x, int y, int w, int h, int r, const unsigned char * ramp) {
   }
 }
 
+// rows [y, y + h) are the selected item's: a line in the accent color at the screen's left edge
+void ui_mark(int y, int h, int bank) { ui_fill(0, y, 3, h, ui_col(bank, UC_ACC)); }
+
 void ui_rframe(int bank, int x, int y, int w, int h, int r, int c, int bg) {
   const unsigned char * ramp = ui_ramp(bank, c, bg);
   unsigned char k = ramp[3];
@@ -479,41 +488,6 @@ void ui_rframe(int bank, int x, int y, int w, int h, int r, int c, int bg) {
 // The stroke across one line of pixels (d: its first; steep: a row, else a column), from v - hw to
 // v + hw (1/256 px), in the pixels p0 to p1 - 1: each shaded by the part of it that is covered
 typedef union { int v; struct __attribute__((packed)) { unsigned char f; short p; } s; } px8; // 1/256 px: the part, the pixel (>> 8 is a helper call)
-RAMFUNC unsigned char * ui_map(unsigned char * p, const unsigned char * e, const unsigned char * to) {
-  for (; p != e; ++p) {
-    const unsigned char v = to[*p];
-    if (!v) break;
-    *p = v;
-  }
-  return p;
-}
-#if defined TICE && __clang_major__ >= 19
-// (ramcode.c) ui_map on n > 0 groups of 3 pixels, a group of the color f (3 times) at once: to t (3 times)
-unsigned char * ui_map3(unsigned char * p, const unsigned char * to, unsigned f, unsigned t, unsigned char n);
-#else
-#define ui_map3(p, to, f, t, n) ui_map(p, p + 3 * (n), to)
-#endif
-void ui_rebase(int x0, int y0, int x1, int y1, int from, int to) {
-  unsigned char map[256]; // filled as the colors come: a ramp is allocated on first use
-  const int n3 = (x1 - x0) / 3; // (a division is a slow helper call: not one a row)
-  memset(map, 0, sizeof map);
-  for (int y = y0; y < y1; ++y) {
-    unsigned char * p = ui_fb + y * UI_W + x0, * p0 = p, * e = p + (x1 - x0);
-    for (;;) {
-      if (e - p > 2) {
-        const unsigned char n = (unsigned char)(p == p0 ? n3 : (e - p) / 3), * g = p + 3 * n;
-        if ((p = ui_map3(p, map, (128 + from) * 0x10101u, (128 + to) * 0x10101u, n)) == g) p = ui_map(p, e, map);
-      }
-      else p = ui_map(p, e, map);
-      if (p == e) break;
-      const int v = *p, s = v - 128, k = (s - UC_COUNT) >> 1;
-      if (!v) { ++p; continue; }
-      map[v] = (unsigned char)v;
-      if (s == from) map[v] = (unsigned char)(128 + to);
-      else if (s >= UC_COUNT && k < nr[0] && rbg[0][k] == from) map[v] = ui_ramp(0, rfg[0][k], to)[1 + ((s - UC_COUNT) & 1)];
-    }
-  }
-}
 RAMFUNC void ui_stroke(unsigned char * d, unsigned char steep, int v, int hw, int p0, int p1, const unsigned char * r) {
   px8 lo, hi;
   lo.v = v - hw; hi.v = v + hw - 1;

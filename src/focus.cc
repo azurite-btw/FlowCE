@@ -39,6 +39,7 @@ const char * console_form_steps(const char * s); // main.cc: F4's form on line s
 extern const char * console_approx_for; // main.cc: the decimal value of that printed result
 extern bool answer_simplify_on;     // answer.cc: Simplify answers (mode) is on, as last read
 const char * console_approx();
+std::string interval_text(const char * s); // answer.cc: an inequality's answer in interval notation
 int console_answer_row(const char ** lab, signed char * idx); // console.cc: the answer's likeliest actions (the row under it)
 
 // what a result line shows: giac prints the lists of solve as list[a,b], shown [a,b]
@@ -526,8 +527,8 @@ static __attribute__((noinline)) void draw_result(const fent & e, int right, int
 }
 
 static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel, int selout, int rule) {
-  const int bg = sel ? UC_ACCSOFT : UC_BG, ibg = bg, obg = bg, ic = sel && !selout ? UC_ACC : UC_SUB, oc = sel && selout ? UC_ACC : UC_INK;
-  if (sel) ui_rrect(0, 6, y + 2, UI_W - 12, e.h - 4, 6, UC_ACCSOFT, UC_BG);
+  const int bg = UC_BG, ibg = bg, obg = bg, ic = sel && !selout ? UC_ACC : UC_SUB, oc = sel && selout ? UC_ACC : UC_INK;
+  if (sel) ui_mark(y, e.h - 1, 0);
   int b = y + 7;
   if (e.in >= 0 && !HIST2D) { // KhiCAS's text history: the line as typed, in its colors
     ui_text(&ui_tr12, Line[e.in].str, 14, b + 12, ic, ibg, 0);
@@ -564,7 +565,7 @@ static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel,
       draw_result(e, UI_W - 14, b + a, oc, obg);
     }
   }
-  if (!sel && rule) ui_fill(14, y + e.h - 1, UI_W - 28, 1, col(UC_LINE));
+  if (rule) ui_fill(14, y + e.h - 1, UI_W - 28, 1, col(UC_LINE));
 }
 
 // ------------------------------------------------------------------ hero (the edit line)
@@ -885,20 +886,43 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
         draw_math(v.s + v.off, c, sx, sb, UC_INK, UC_CARD, fl, v.n);
         ui_cx1 = cx1;
       }
-      top += sh + 6;
+      top += sh;
     }
-    const int na = act_n, ab = y0 + h - 6, cy = ab - 21; // the baselines of the line of keys and of the value over it
-    const int bot = cy - 12;
-    if (!in_band(top - 4, bot + 4)) ;
+    // the decimal value of an exact result, or the form shown (F4 cycles them, main.cc
+    // console_cycle_form) when it is not the exact one: under the answer, centered with it
+    const bool st = steps_input(e) != 0, check = e.in >= 0 && is_antideriv(Line[e.in].str);
+    char val[80] = "";
+    if (!is_text(r)) {
+      const char * fn = console_form_of((const char *)Line[e.out].str) ? console_form_name : "";
+      const char * ap = !strcmp((const char *)Line[e.out].str, console_approx_for) ? console_approx() : "";
+      if (*ap) { strcpy(val, "\xe2\x89\x88 "); strncat(val, ap, 32); } // ≈ value
+      if (strcmp(fn, "exact")) { if (*val && *fn) strcat(val, "   "); strncat(val, fn, 40); }
+    }
+    // an inequality's answer: the same in interval notation, there
+    const std::string iv = *val || is_text(r) ? std::string() : interval_text(r);
+    fitc ic = {0};
+    if (!iv.empty()) ic = fitted(iv.c_str(), 4, RW, 34, MI_F_IMPLDOT);
+    const bool ivs = ic.p && ic.w <= RW;
+    enum { VH = 20 }; // (that line's room)
+    const int na = act_n, ab = y0 + h - 6; // the baseline of the line of keys
+    const int end = na || st ? ab - 14 : y0 + h, vh = *val ? VH : ivs ? ic.a + ic.d + 12 : 0;
+    int cy = end - 8; // that value's baseline
+    const int bot = end - 5 - vh;
+    top += 5;
+    if (!in_band(top - 4, end)) ;
     else if (is_text(r)) focus_text_wrapped(r, top, bot, RW);
     else if (hero_matrix(r, top, bot, RW)) ;
     else {
       int anti = e.in >= 0 && is_antideriv(Line[e.in].str) && !console_form_check((const char *)Line[e.out].str);
       fitc c = fitted(r, HERO_LV, anti ? RW - 36 : RW, bot - top > 18 ? bot - top : 18, MI_F_IMPLDOT);
       int cw = anti ? ui_text_width(&ui_mu24, "+ ", -1) + ui_text_width(&ui_mi24, "C", -1) + 6 : 0;
-      int x = (UI_W - c.w - cw) / 2, base = top + (bot - top - (c.a + c.d)) / 2 + c.a;
+      int x = (UI_W - c.w - cw) / 2, base, it, ib;
+      ui_math_ink(layout_of(r, c.lv, MI_F_IMPLDOT, -1), r, c.lv, it, ib);
+      base = top + (bot - top - (ib - it)) / 2 - it; // (its ink in the middle)
+      cy = base + ib + VH - 2;
       if ((c.w > (anti ? RW - 36 : RW) || c.lv >= 5) && wrapped(r, RW - cw, bot - top, c.w > (anti ? RW - 36 : RW) ? UI_NSIZES : c.lv)) { // on several lines
-        int bx = (UI_W - wl_w - cw) / 2, b0 = top + (bot - top - wl_n * wl_h) / 2 + wl_a + 2; // (deep fractions of the last line reached the chips)
+        int bx = (UI_W - wl_w - cw - 10) / 2, // (the lines after the first 10 further in)
+            b0 = top + (bot - top - wl_n * wl_h) / 2 + wl_a + 2; cy = b0 + (wl_n - 1) * wl_h + wl_d + VH - 4; // (deep fractions of the last line reached the chips)
         for (int k = 0; k < wl_n; ++k) {
           const char * t = WB + wl_at[k];
           fitc lc = fitted(t, wl_lv, 600, 200, MI_F_IMPLDOT);
@@ -919,17 +943,11 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
         ui_draw_text(&ui_mi24, "C", -1, cx, base, ramp(UC_SUB, UC_BG), 0);
       }
     }
-    // the decimal value of an exact result, or the form shown (F4 cycles them, main.cc
-    // console_cycle_form) when it is not the exact one
-    const bool st = steps_input(e) != 0, check = e.in >= 0 && is_antideriv(Line[e.in].str);
-    if (in_band(cy - 12, cy + 5) && !is_text(r)) {
-      const char * fn = console_form_of((const char *)Line[e.out].str) ? console_form_name : "";
-      const char * ap = !strcmp((const char *)Line[e.out].str, console_approx_for) ? console_approx() : "";
-      char b[80] = "";
-      if (*ap) { strcpy(b, "\xe2\x89\x88 "); strncat(b, ap, 32); } // ≈ value
-      if (strcmp(fn, "exact")) { if (*b && *fn) strcat(b, "   "); strncat(b, fn, 40); }
-      if (*b) ui_text(&ui_tr10, b, UI_W / 2, cy, UC_SUB, UC_BG, 1);
+    if (ivs && in_band(top - 4, end)) { // (cy, set above: a baseline for small text, 9 px high)
+      cy += ic.a - 4;
+      if (in_band(cy - ic.a, cy + ic.d)) draw_math(iv.c_str(), ic, (UI_W - ic.w) / 2, cy, UC_SUB, UC_BG, MI_F_IMPLDOT);
     }
+    if (*val && in_band(cy - 12, cy + 5)) ui_text(&ui_tr10, val, UI_W / 2, cy, UC_SUB, UC_BG, 1);
     // the keys: enter its steps, F4 an antiderivative's check, the right arrow what to do next: then the
     // actions (console.cc, the likeliest first, "more" the whole list) take the line, left and right
     // move, enter does the one selected
@@ -944,13 +962,13 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       }
       else for (int k = 0; k <= na; ++k) {
         const int on = act_sel == k, bw = k < na ? act_w[k] : ui_text_width(&ui_tb9, "more", -1) + 12;
-        if (on) ui_rrect(0, x - 6, ab - 11, bw, 15, 6, UC_ACCSOFT, UC_BG);
-        ui_text(&ui_tb9, k < na ? act_lab[k] : "more", x, ab, on ? UC_ACC : UC_SUB, on ? UC_ACCSOFT : UC_BG, 0);
+        if (on) ui_fill(x, ab + 3, bw - 12, 2, col(UC_ACC));
+        ui_text(&ui_tb9, k < na ? act_lab[k] : "more", x, ab, on ? UC_ACC : UC_SUB, UC_BG, 0);
         x += bw + 8;
       }
     }
   } else {
-    int m = y0 + h / 2 - 2, b = m + 20;
+    int m = y0 + h / 2 - 6, b = m + 20;
     // the prompt on the empty console only: not under the history, nor when a calculation starts
     // (its entry is in the history: painting it there cost 70 ms a calculation). (DeltaCE's tip
     // under it is gone: "2nd then down, on the steps: jump to the answer" puzzled the user.)
@@ -983,18 +1001,14 @@ static void hero_peek_paint(int y) { // history mode: the edit line, small, at t
 // up to three times); full redraws pass force.
 static int hist_sel = -1; // entry selected in the history, -1 in edit mode
 // the status bar in 3 zones redrawn separately: mode label | message | 2nd/alpha chip, battery
-enum { SZ_L = 112, SZ_R = 226 };
+enum { SZ_R = 226 }; // (where the right zone starts: the app's name, or the 2nd/alpha chip)
+static int stat_x0; // where the label ends
 static char stat_l[32], stat_m[sizeof(smsg)];
 static int stat_r = -1;
 static const char * stat_view; // a full-screen view's label (focus_status_label), 0: the console's
 static char stat_f[FNW];       // the function's name shown (fn_lab)
 static int stat_x = SZ_R;      // where the right zone starts (further left with a function's name)
 static int stat_chip;          // the view shows the 2nd/alpha chip (the program editor types with them)
-
-// text with extra letter spacing (the status label)
-static void spaced_text(const ui_face * f, const char * s, int x, int base, const unsigned char * rp, int sp) {
-  for (; *s; ++s) x += ui_draw_glyph(f, (unsigned char)*s, x, base, rp, 0) + sp;
-}
 
 // battery level 0-4: boot_GetBatteryStatus takes about 150 ms, during which a key is not seen, so it
 // is read at startup, then when the calculator has been idle for a few seconds (focus_idle) at most
@@ -1018,39 +1032,47 @@ static void status_draw(int force) {
   char buf[sizeof(stat_l)];
   if (stat_view) { strncpy(buf, stat_view, sizeof(buf) - 1); buf[sizeof(buf) - 1] = 0; }
   else if (hist_sel >= 0) {
-    strcpy(buf, "HISTORY  ");
+    strcpy(buf, "History \xc2\xb7 ");
     int n = hist_sel + 1, t = NE, k = strlen(buf);
     if (n >= 10) buf[k++] = '0' + n / 10;
-    buf[k++] = '0' + n % 10; buf[k++] = ' '; buf[k++] = '/'; buf[k++] = ' ';
+    buf[k++] = '0' + n % 10; memcpy(buf + k, " of ", 4); k += 4;
     if (t >= 10) buf[k++] = '0' + t / 10;
     buf[k++] = '0' + t % 10; buf[k] = 0;
-  } else strcpy(buf, os_get_angle_unit() ? "RAD    EXACT" : "DEG    EXACT");
+  } else strcpy(buf, os_get_angle_unit() ? "Radians \xc2\xb7 Exact" : "Degrees \xc2\xb7 Exact");
   // a view types letters directly (the command search locks alpha): no 2nd/alpha chip there
   int fl = stat_view && !stat_chip ? 0 : os_key_flags() & 15, lv = battery_lv, r = fl | lv << 4;
   // the middle: a message, else the modes go on as on a TI ("SIMPLIFY OFF", mode's setting)
-  const char * mid = smsg[0] || stat_view || answer_simplify_on ? smsg : "\1SIMPLIFY OFF";
+  const char * mid = smsg[0] || stat_view || answer_simplify_on ? smsg : "\1Simplify off";
   const char * fnl = stat_view || hist_sel >= 0 ? "" : fn_lab;
   const int df = strcmp(fnl, stat_f);
   int dl = force || strcmp(buf, stat_l), dm = force || df || strcmp(mid, stat_m), dr = force || df || r != stat_r;
-  const ui_face * const lf = &ui_tb9;
+  const ui_face * const lf = &ui_tb10;
   const int c2 = fl & 1, cw = fl & 3 ? ui_text_width(lf, CHIP(fl), -1) + 10 : 0; // (the 2nd / alpha chip)
-  const int fx = UI_W - 30 - ui_text_width(lf, fnl, -1) - 2 * (strchr(fnl, 1) != 0), zx = *fnl ? fx - cw - 14 : SZ_R; // (the name; the zone)
+  enum { BX = UI_W - 30 }; // (the battery: it ends with the page's lines)
+  const int fx = BX - 8 - ui_text_width(lf, fnl, -1) - 2 * (strchr(fnl, 1) != 0), zx = *fnl ? fx - cw - 14 : SZ_R; // (the name; the zone)
   if (dr && zx != stat_x) { stat_x = zx; dm = true; }
   if (!dl && !dm && !dr) { focus_phase = ph; return; }
   focus_phase = 13;
   if (dl) {
     strcpy(stat_l, buf);
-    ui_clip(0, 0, SZ_L, SB);
-    ui_fill(0, 0, SZ_L, SB, col(UC_HEAD));
-    spaced_text(&ui_tb9, buf, 8, 12, ramp(UC_HEADSUB, UC_HEAD), 1);
+    stat_x0 = 14 + ui_text_width(&ui_tr10, buf, -1) + 6;
+    dm = true;
+    ui_clip(0, 0, stat_x0, SB);
+    ui_fill(0, 0, stat_x0, SB, col(UC_HEAD));
+    ui_text(&ui_tr10, buf, 14, 12, UC_HEADSUB, UC_HEAD, 0);
   }
   if (dm) {
     strcpy(stat_m, mid);
-    ui_clip(SZ_L, 0, stat_x, SB);
-    ui_fill(SZ_L, 0, UI_W, SB, col(UC_HEAD));
-    if (mid[0] == 1) spaced_text(&ui_tb9, mid + 1, SZ_L + 4, 12, ramp(UC_HEADSUB, UC_HEAD), 1);
-    else if (mid[0] == 2) ui_text(&ui_tb9, mid + 1, (SZ_L + stat_x) / 2, 12, UC_HEADSUB, UC_HEAD, 1); // (the clock)
-    else if (mid[0]) ui_text(&ui_tb9, mid, (SZ_L + stat_x) / 2, 12, UC_HEADINK, UC_HEAD, 1);
+    ui_clip(stat_x0, 0, stat_x, SB);
+    ui_fill(stat_x0, 0, stat_x - stat_x0, SB, col(UC_HEAD));
+    const int cl = (unsigned char)mid[0] < 3; // (1: after the label; 2: the clock)
+    const ui_face * mf = mid[0] == 1 ? &ui_tr10 : &ui_tb9;
+    const char * mt = mid[0] && cl ? mid + 1 : mid;
+    const int mw = ui_text_width(mf, mt, -1);
+    int mx = mid[0] == 1 ? stat_x0 + 4 : (UI_W - mw) / 2; // the middle of the screen, unless it would touch the texts beside it
+    if (mx + mw > stat_x - 4) mx = stat_x - 4 - mw;
+    if (mx < stat_x0 + 4) mx = stat_x0 + 4;
+    ui_text(mf, mt, mx, 12, mid[0] && cl ? UC_HEADSUB : UC_HEADINK, UC_HEAD, 0);
   }
   if (dr) {
     stat_r = r;
@@ -1063,18 +1085,14 @@ static void status_draw(int force) {
       if (q) { ui_fill(x, 3, 1, 11, col(UC_HEADINK)); ui_draw_text(lf, q + 1, -1, x + 2, 12, ramp(UC_HEADINK, UC_HEAD), 0); }
     }
     if (cw) {
-      const int c = c2 ? UC_BLUE : UC_GREEN, x = (*fnl ? fx - 4 : UI_W - 34) - cw;
+      const int c = c2 ? UC_BLUE : UC_GREEN, x = (*fnl ? fx : BX) - 8 - cw;
       ui_rrect(0, x, 2, cw, 12, 4, c, UC_HEAD);
       ui_text(lf, CHIP(fl), x + cw / 2, 11, UC_WHITE, c, 1);
     }
-    else if (!*fnl) { // the app's name and version by the battery (the 2nd/alpha chip takes its place)
-      const int vw = ui_text_width(&ui_tr9, "v" FLOWCE_VERSION, -1) + 3;
-      int x = UI_W - 30 - vw - ui_text_width(&ui_tb9, "FlowCE", -1);
-      x += ui_text(&ui_tb9, "Flow", x, 12, UC_HEADSUB, UC_HEAD, 0);
-      x += ui_text(&ui_tb9, "CE", x, 12, UC_HEADINK, UC_HEAD, 0);
-      ui_text(&ui_tr9, "v" FLOWCE_VERSION, x + 3, 12, UC_HEADSUB, UC_HEAD, 0);
+    else if (!*fnl) { // the app's name by the battery (the 2nd/alpha chip takes its place)
+      ui_text(&ui_tr10, "FlowCE", BX - 8, 12, UC_HEADSUB, UC_HEAD, 2);
     }
-    int bx = UI_W - 24; // battery
+    const int bx = BX;
     ui_rframe(0, bx, 4, 15, 8, 2, UC_HEADSUB, UC_HEAD);
     ui_fill(bx + 15, 6, 1, 4, col(UC_HEADSUB));
     ui_fill(bx + 2, 6, lv > 0 ? (lv * 11 + 3) / 4 : 1, 4, col(lv <= 1 ? UC_ACC : UC_HEADSUB));
@@ -1127,28 +1145,22 @@ extern "C" void focus_status_msg(const char * msg) {
 }
 
 static int forms_key(); // F4 shows forms (a result is selected, or shown large)
-static const char * const tab_word[5] = {"algebra", "calculus", "trig", "symbols", "more"};
-enum { LB = 15 }; // the labels' baseline under SBOT
+static const char * const tab_word[5] = {"Algebra", "Calculus", "Trig", "Symbols", "More"};
+enum { LB = 16 }; // the labels' baseline under SBOT
 
-// an open menu's tab: a soft blue pill, as whatever is selected
-void focus_tab_open_box(int i) {
-  const int cx = 32 + 64 * i;
-  ui_clip(cx - 32, SBOT + 1, cx + 32, UI_H);
-  ui_fill(cx - 32, SBOT + 1, 64, MB - 1, ui_col(1, UC_BAR));
-  ui_rrect(1, cx - 31, SBOT + 3, 62, MB - 5, 6, UC_ACCSOFT, UC_BAR);
+// tab i's ground; on, an open menu's: a line in the accent color over it
+void focus_tab_ground(int i, int on, int bank) {
+  const int x = 64 * i;
+  ui_clip(x, SBOT, x + 64, UI_H);
+  ui_fill(x, SBOT, 64, MB, ui_col(bank, UC_BAR));
+  ui_fill(x, SBOT, 64, on ? 2 : 1, ui_col(bank, on ? UC_ACC : UC_BARLINE));
 }
-// The key bar: a word per key, the menus' names (focus_menu.cc; F4: forms with an answer); 2nd and
+// The key bar: a word per key, the menus' names (focus_menu.cc; F4: an answer's forms); 2nd and
 // alpha show KhiCAS's own menus. The tab of F-key i in the standard layer; on: its menu is open
 void focus_tab(int i, int on, int bank) {
-  const int cx = 32 + 64 * i;
-  if (on) focus_tab_open_box(i);
-  else {
-    ui_clip(cx - 32, SBOT + 1, cx + 32, UI_H);
-    ui_fill(cx - 32, SBOT + 1, 64, MB - 1, ui_col(bank, UC_BAR));
-  }
-  const ui_face * f = on ? &ui_tb10 : &ui_tr10;
-  const char * w = i == 3 && forms_key() ? "forms" : tab_word[i];
-  ui_draw_text(f, w, -1, cx - ui_text_width(f, w, -1) / 2, SBOT + LB, ui_ramp(bank, on ? UC_ACC : UC_BARINK, on ? UC_ACCSOFT : UC_BAR), 0);
+  focus_tab_ground(i, on, bank);
+  const char * w = i == 3 && forms_key() ? "Forms" : tab_word[i];
+  ui_draw_text(&ui_tr12, w, -1, 32 + 64 * i - ui_text_width(&ui_tr12, w, -1) / 2, SBOT + LB, ui_ramp(bank, on ? UC_ACC : UC_BARINK, UC_BAR), 0);
   ui_noclip();
 }
 
@@ -1171,6 +1183,7 @@ static void bar_draw(int keyflag, int force) {
     while (n && p[n - 1] == ' ') --n;
     if (n > 19) n = 19;
     memcpy(lab[i], p, n); lab[i][n] = 0;
+    if (lab[i][0] >= 'a' && lab[i][0] <= 'z') lab[i][0] -= 32;
     if (k + n + 2 < (int)sizeof(sig)) { memcpy(sig + k, lab[i], n); k += n; sig[k++] = '|'; }
   }
   sig[k] = 0;
@@ -1212,9 +1225,8 @@ void focus_bar_tabs(const char * const * labels, int on) {
   ui_fill(0, SBOT, UI_W, MB, col(UC_BAR));
   ui_fill(0, SBOT, UI_W, 1, col(UC_BARLINE));
   for (int i = 0; i < 5; ++i) {
-    int cx = 32 + 64 * i, bg = i == on ? UC_ACCSOFT : UC_BAR;
-    if (i == on) ui_rrect(0, cx - 30, SBOT + 3, 60, MB - 5, 6, UC_ACCSOFT, UC_BAR);
-    ui_text(i == on ? &ui_tb10 : &ui_tr10, labels[i], cx, SBOT + 15, i == on ? UC_ACC : UC_BARINK, bg, 1);
+    focus_tab_ground(i, i == on, 0);
+    ui_text(&ui_tr12, labels[i], 32 + 64 * i, SBOT + LB, i == on ? UC_ACC : UC_BARINK, UC_BAR, 1);
   }
   ui_noclip();
   if (band) ui_band_end();

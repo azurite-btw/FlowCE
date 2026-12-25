@@ -1,4 +1,4 @@
-# Left to fix after build 26
+# Left to fix after build 27
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -15,10 +15,11 @@ Decided: the plain app (`p0000`) stays the default, and the freed flash goes to 
 1. **Five test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They are rare and have no method in common: x⁴+5 below the bar, sign(x) without bounds, two integrals that are not real or diverge on their interval, a sum with (−x)ⁿ.
 2. **`a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` stay as typed.** `letter_inequality` in `src/answer.cc` gives the cases for x alone and for one function of x (`a*sin(x)>1`), not for powers.
 3. **sin(xy)=1/2 and its kind still take 5 to 13 s to draw** (tan(xy)=1: 8 s). What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
+4. **A double inequality typed alone is only rewritten:** `-2<x<5` answers `((x>-2) and (5>x))`, and `x>=2 and x<5` likewise, so no interval notation under it. `chain_inequalities` in `src/answer.cc` misses a bound written before the letter (`5>x`).
 
 ## Interface
 
-The look (build 24): one thing on a screen, thin lines instead of tiles and cards, the subject in the gray strip at the top, blue only for what is selected or comes next, the keys in one line at the bottom.
+The look (builds 24 and 27): one thing on a screen, no filled or rounded blocks, the subject in the gray strip at the top, the keys in one line at the bottom. The accent color marks only what is selected or comes next: a line at the screen's left edge in a list, under the name in a grid, under the text in a form, over the tab of an open menu. Text starts at 14 and ends at 306.
 
 1. **The largest math font (34 px) out:** 14 KB; short expressions show one size smaller. Advice: only if the packs need the room, since it changes what the user sees most.
 2. **Curve colors weak on their page:** orange in Rose (contrast 1.6), Sand, Mint and Paper (2.5 to 3), red in Rose and Arctic (2.2). In the tables of `src/ui_gfx.c`.

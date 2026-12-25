@@ -1,0 +1,25 @@
+# an inequality's answer as printed<TAB>its interval notation, as hostgiac -I prints it (nothing: not one)
+x<3	(-oo,3)
+x>=-1/2	[-1/2,oo)
+x<-2, x>2	(-oo,-2)U(2,oo)
+x<-2, x>=1	(-oo,-2)U[1,oo)
+-2<=x<=4	[-2,4]
+x<1, 2<x<3	(-oo,1)U(2,3)
+0<=x<=pi/4, pi/2<x<=5*pi/4, 3*pi/2<x<2*pi	[0,pi/4]U(pi/2,5*pi/4]U(3*pi/2,2*pi)
+x<=0, x>=0	(-oo,oo)
+0<=x<=1, x>=1	[0,oo)
+x<0, x>0	(-oo,0)U(0,oo)
+x=0, x>=1	{0}U[1,oo)
+x<1, x=5	(-oo,1)U{5}
+x<=(-sqrt(5)+1)/2, x>=(sqrt(5)+1)/2	(-oo,(-sqrt(5)+1)/2]U[(sqrt(5)+1)/2,oo)
+-3<t<3	(-3,3)
+x<3-a	(-oo,3-a)
+x=0, x=pi	
+y<x+1	
+x>2-y	
+a>0: x>1/a; a<0: x<1/a	
+x^2+a>0	
+((x>-2) and (5>x))	
+no solution	
+all x in the domain	
+x>1, y<2	

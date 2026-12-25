@@ -122,7 +122,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - **Highlights:** the row left and the row reached are drawn in one strip when it holds both.
 - **History moves:** the pixels move once, when the new entry is ready to be shown. Each row is drawn once.
 - **Enter:** the line moves into the history together with its answer. If the calculation takes more than 0.1 s, it moves then. Factorials and powers of 2 digits and up move at once, because giac may work on them without calling back.
-- **Steps page:** a move shifts the pixels already drawn and recolors the highlight (`ui_rebase`, its loop is 80 bytes of RAM). Only the rows uncovered are drawn, and a key pressed meanwhile keeps what is done.
+- **Steps page:** a move shifts the pixels already drawn and moves the line that marks the step. Only the rows uncovered are drawn, and a key pressed meanwhile keeps what is done.
 - **Start:** the session loads while the start screen is held. The animation itself is unchanged, by choice.
 
 ## Bugs fixed on the way
@@ -227,6 +227,15 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - A comma in a function of one argument (`sin(x`) goes out of it first (`me_one`); it added an empty box there.
   - Enter with the value missing goes to its box; it was "syntax error". Solve in C and Partial fractions in C open with one box, `rand()` with none.
   - Cost: 3.3 KB of flash. Checks: full, answers equal to build 25, the emulator sets 1.5% slower (short problems) and 2% faster (long ones), cause not looked at; the screens equal but for the menu previews and the hints; `fncomma.py` 139 cases, now with longer lines; the value bar added to `caret_test.cc`.
+- **Build 27:** no filled shapes, everything centered, a tenth theme.
+  - What is selected has a line in the accent color instead of a filled, rounded block (`ui_mark` in `src/ui_gfx.c`, `focus_tab_ground` in `src/focus.cc`), in menus, history, command list, forms, tabs, statistics and the long pages. The code that recolored the block is out (`ui_rebase`, `ui_map`, `ui_map3`).
+  - Answers are centered by their ink, with the decimal value under them (`ui_math_ink`): the room kept for letters below the line put them 6 to 19 pixels too high. Messages in the top bar are centered on the screen and move aside only to clear the texts beside them. The version number is in About only.
+  - "Value at x" opens a form (f(x) and x) on an empty line; in a longer line its text goes there as before. All forms share the page's height among their fields and are centered (`af_place`).
+  - The command list shows names, and a panel explains the selected one. The long pages of steps and analyses have the strip and the line of keys; an analysis is a table (names left, values right).
+  - Coal: near-black grays and orange, after the first sketch of the steps. The Themes page has two columns, `0` picks the tenth.
+  - Interval notation: an analysis writes its domain, slope and concavity in it (missing points stay x ≠ 2), and an inequality's answer has it underneath, on the answer screen and in its steps (`interval_text`, `interval_of` in `src/answer.cc`; pieces that touch are joined). `[`, `]` and ∪ are characters of their own in `src/mathinput.h`, because a bracket may face a parenthesis; ∪ came into the math fonts with `tools/fonts/add_union.py`. Not shown: regions (y < x+1), and an interval too wide for the screen. 5 KB.
+  - "as x → −∞" beside a horizontal asymptote is drawn as math: the text font has no arrow or ∞, and "as x −" was shown.
+  - Checks: full, against build 25, before the intervals and again on the packed build. The 1,448 PC answers, the 264 known ones, the emulator sets (+0.3% and −0.4% time), 1,339 step texts, 1,637 cursor texts and `fncomma.py` equal, no session stuck; every screen differs by design, a sample of each kind looked at. 179,846 B of flash free (build 26: 179,750). After them: analyses of 1,000 functions equal to the old inequalities rewritten as intervals (3,996 lines), 24 cases in `tools/hostgiac/intervals.txt` (`hostgiac -I`), and the answers, step texts and cursor texts again; 174,486 B of flash free. Times over the emulator sets: +2.2% and +0.3% against build 25 (short answers 10 to 20 ms longer).
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -234,7 +243,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 180 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 174 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

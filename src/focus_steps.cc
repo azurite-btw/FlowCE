@@ -429,14 +429,14 @@ static int steps_able(const char * s, const char * ans) {
 // Labels, names and rules at the margin X; the math in groups (an equation and the lines going
 // on with it, the working of a step), each centered as a block.
 enum { Y0 = FOCUS_SB, X = 14, XR = 306, W = XR - X, LVMIN = 6, LVWRAP = 5 };
-enum { K_HEAD, K_LINE, K_LABEL, K_TITLE, K_FORM, K_WORK, K_EQ, K_BOX, K_ANS, K_TEXT, K_MATH, K_TABLE, K_CHIP };
+enum { K_HEAD, K_LINE, K_LABEL, K_TITLE, K_FORM, K_WORK, K_EQ, K_ANS, K_TEXT, K_MATH, K_TABLE, K_CHIP };
 // (K_TEXT: a text of the analysis, num 0 gray (a label, " or "), 1 ink; K_MATH: its math beside a label;
-// K_TABLE: a synthetic division's table, steps_table's text; K_CHIP: the method, F4 the next one)
+// K_TABLE: a synthetic division's table, steps_table's text; K_CHIP: the method's name)
 struct item {
   char * s;      // its text (malloc), or 0
   int x, y, w, h, base, eqx; // box; base: the baseline below y; eqx: an equation's = after x, -1
   int kind, lv, num, grp, sec; // num: K_EQ 1, a line going on (= first); K_WORK 2, the second
-};                             // item of its line; K_LABEL 1, "back to"; K_ANS: + C after it
+};                             // item of its line; K_LABEL 0 a step's (its number is shown), 1 text, 2 only over a part shown alone, 3 over its rows; K_ANS: + C after it
 static item * P;
 static char * HEAD; // the problem's text, for the line over a step shown alone (malloc)
 static bool report_; // the page is an analysis
@@ -596,13 +596,13 @@ static void finish(int k0) {
     p = q;
   }
 }
-static void section(const char * label, int back, int & y) { // a line, then the label
+// a part: a thin line, then its label (kind: K_LABEL's num) in the row of what comes next
+static void section(const char * label, int kind, int & y) {
   ++SEC;
-  put(K_LINE, 0, X - 8, y, W + 16, 1, 0, 0);
-  y += 14;
-  item * it = put(K_LABEL, dup(label, strlen(label)), X, y, 0, 10, 8, 0);
-  if (it) it->num = back;
-  y += 16;
+  put(K_LINE, 0, X, y, W, 1, 0, 0);
+  y += 11;
+  item * it = put(K_LABEL, dup(label, strlen(label)), X, y, 0, 14, 11, 0);
+  if (it) it->num = kind;
 }
 
 // (DeltaCE) a table's cells (steps_table's text) at level lv: the columns' widths cw, the rows'
@@ -686,7 +686,7 @@ static bool card(int cur, int off, int methods);
 // screen of it seen); a key pressed meanwhile is kept, and read when all is done
 static bool early_; // done
 static void first_screen() {
-  early_ = true;
+  early_ = cards = true;
   focus_phase = 138;
   focus_busy(0);
   focus_status_msg(0);
@@ -702,10 +702,9 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
   early_ = false;
   HEAD = dup(head, strlen(head));
   y += add_math(head, strlen(head), X, y, W, 2, K_HEAD) + 16;
-  if (steps_methods > 1 && *steps_method_name) { // (DeltaCE) the method, F4 the next: a chip under the problem
-    const int w = ui_text_width(&ui_tb9, steps_method_name, -1) + ui_text_width(&ui_tb9, "F4", -1) + 20;
-    put(K_CHIP, dup(steps_method_name, strlen(steps_method_name)), X + (W - w) / 2, y - 8, w, 13, 10, 0);
-    y += 14;
+  if (steps_methods > 1 && *steps_method_name) { // (DeltaCE) the method, under the problem (F4: the next)
+    put(K_CHIP, dup(steps_method_name, strlen(steps_method_name)), X, y - 4, 0, 14, 11, 0);
+    y += 18;
   }
   giac::gen sa;
   const unsigned nv = ans && *ans && steps_answer(v, sa) ? v.size() - 1 : v.size(); // (DeltaCE: the steps' answer, in the box only)
@@ -726,7 +725,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
     if (*title || (d < prevd && last[d])) { // a part: a step, or back to the one a part was for
       finish(k0);
       char lb[24];
-      strcpy(lb, *title ? "STEP " : "BACK TO STEP ");
+      strcpy(lb, *title ? "Step " : "Back to step ");
       digits(lb + strlen(lb), *title ? (last[d] = ++num) : last[d]);
       k0 = NP;
 #ifndef HOSTGIAC
@@ -736,6 +735,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
       }
 #endif
       section(lb, !*title, y);
+      if (!*title) y += 22;
       if (NP > k0 && P[k0].kind == K_LINE) { P[k0].lv = d; P[k0].num = last[d]; }
       if (*title) {
         put(K_TITLE, dup(title, strlen(title)), X, y, 0, 14, 11, 0); // (steps_title's text lasts till its next call)
@@ -808,24 +808,27 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
     free(s);
   }
   finish(k0);
-  if (ans && *ans) { // the answer, in a box (instead of a last line "= the answer")
+  if (ans && *ans) { // the answer, a part of its own (instead of a last line "= the answer")
     if (NP && ((P[NP - 1].kind == K_EQ && P[NP - 1].num == 1) || P[NP - 1].kind == K_WORK) && !strcmp(P[NP - 1].s, ans)) { y = P[NP - 1].y; free(P[--NP].s); }
     k0 = NP;
-    section("ANSWER", 0, y);
-    const int b = NP;
-    if (put(K_BOX, 0, X - 4, y, W + 8, 0, 0, 0)) {
+    section("Answer", 1, y);
+    y += 22;
+    ++GRP;
+    static const char DNE[] = "does not exist", DIV[] = "diverges", CNV[] = "converges", NOS[] = "no solution"; // (a limit's, a series', an equation's text answer)
+    const char * tx = starts(ans, DNE) || starts(ans, "no limit") ? DNE : starts(ans, DIV) ? DIV : starts(ans, CNV) ? CNV : starts(ans, NOS) ? NOS : 0; // (sin(1/x) at 0: "no limit (it oscillates)")
+    const int b = NP, h = tx ? (put(K_TITLE, dup(tx, strlen(tx)), X + (W - ui_text_width(&ui_tb12, tx, -1)) / 2, y, 0, 16, 13, 0), 16)
+                             : add_math(ans, strlen(ans), X, y, W - 12 - (plusc ? 44 : 0), 2, K_ANS);
+    if (plusc && NP > b) { // + C after the last line
+      item & l = P[NP - 1];
+      l.num = ui_text_width(FACE[0][l.lv], "+ ", -1) + ui_text_width(FACE[1][l.lv], "C", -1);
+      l.w += 8 + l.num;
+    }
+    y += h;
+    const std::string iv = interval_text(ans); // (an inequality's: the same in interval notation, under it)
+    mi_layout L;
+    if (!iv.empty() && ui_math_fit(iv.c_str(), iv.size(), -1, 4, W, 60, MI_F_IMPLDOT | MI_F_SIZE, L) <= LVMIN && L.width <= W) {
       ++GRP;
-      static const char DNE[] = "does not exist", DIV[] = "diverges", CNV[] = "converges", NOS[] = "no solution"; // (a limit's, a series', an equation's text answer)
-      const char * tx = starts(ans, DNE) || starts(ans, "no limit") ? DNE : starts(ans, DIV) ? DIV : starts(ans, CNV) ? CNV : starts(ans, NOS) ? NOS : 0; // (sin(1/x) at 0: "no limit (it oscillates)")
-      const int h = tx ? (put(K_TITLE, dup(tx, strlen(tx)), X + (W - ui_text_width(&ui_tb12, tx, -1)) / 2, y + 14, 0, 16, 13, 0), 16)
-                       : add_math(ans, strlen(ans), X, y + 14, W - 12 - (plusc ? 44 : 0), 2, K_ANS);
-      if (plusc && NP > b + 1) { // + C after the last line
-        item & l = P[NP - 1];
-        l.num = ui_text_width(FACE[0][l.lv], "+ ", -1) + ui_text_width(FACE[1][l.lv], "C", -1);
-        l.w += 8 + l.num;
-      }
-      P[b].h = h + 28;
-      y += h + 28;
+      y += 10 + add_math(iv.c_str(), iv.size(), X, y + 10, W, 4, K_WORK);
     }
     finish(k0);
   }
@@ -860,33 +863,31 @@ static const mi_layout & item_layout(const item & it) {
   if (cl_p != &it) { lay(it.s, strlen(it.s), it.lv, *CL); cl_p = &it; }
   return *CL;
 }
-static void draw_item(const item & it, int y, int bg) { // y: its top on the screen; bg: the page's
+static const item * line_of(int sec) {
+  for (const item * p = P; p < P + NP; ++p) if (p->kind == K_LINE && p->sec == sec) return p;
+  return P;
+}
+enum { NX = 18 }; // the long page: a step's title and formula, after its number
+static void draw_item(const item & it, int y, bool lit) { // y: its top on the screen; lit: of the part selected
+  const int bg = UC_BG;
   const int b = y + it.base, ink = it.kind == K_FORM ? UC_SUB : UC_INK;
   const bool alone = cards && report_;
   int x = it.x + (alone && !it.grp ? c_dx : 0);
+  if (!cards && it.x == X && (it.kind == K_TITLE || (it.kind == K_FORM && it.w + NX <= W))) x += NX;
   switch (it.kind) {
   case K_LINE: ui_fill(x, y, it.w, 1, ui_col(0, UC_LINE)); return;
   case K_LABEL:
-    if (alone) { // (DOMAIN: as a step's title, Domain)
-      char t[32];
-      int i = 0;
-      for (; it.s[i] && i < 31; ++i) t[i] = i && it.s[i] >= 'A' && it.s[i] <= 'Z' ? it.s[i] + 32 : it.s[i];
-      t[i] = 0;
-      ui_draw_text(&ui_tb12, t, -1, it.x, b + 3, ui_ramp(0, UC_INK, bg), 0);
-      return;
+    if (alone) ui_draw_text(&ui_tb12, it.s, -1, X, b, ui_ramp(0, UC_INK, bg), 0); // (as a step's title)
+    else if (it.num != 2) {
+      char n[6];
+      if (!it.num && !report_) digits(n, line_of(it.sec)->num);
+      ui_draw_text(it.num || report_ ? &ui_tr12 : &ui_tb12, it.num || report_ ? it.s : n, -1, x, b, ui_ramp(0, lit ? UC_ACC : UC_SUB, bg), 0);
     }
-    ui_draw_text(&ui_tb9, it.s, -1, x, b, ui_ramp(0, it.num ? UC_SUB : UC_ACC, bg), 0); return;
+    return;
   case K_TITLE: ui_draw_text(&ui_tb12, it.s, -1, x, b, ui_ramp(0, UC_INK, bg), 0); return;
   case K_TEXT: ui_draw_text(&ui_tr12, it.s, -1, x, b, ui_ramp(0, it.num ? UC_INK : UC_SUB, bg), 0); return;
-  case K_BOX: ui_rrect(0, x, y, it.w, it.h, 8, UC_ACCSOFT, bg); return;
   case K_TABLE: draw_table(it, y, bg); return;
-  case K_CHIP: { // (as the console's forms chip)
-    ui_rrect(0, x, y, it.w, it.h, 6, UC_ACCSOFT, bg);
-    const int w1 = ui_draw_text(&ui_tb9, it.s, -1, x + 6, y + it.base, ui_ramp(0, UC_ACC, UC_ACCSOFT), 0);
-    ui_draw_text(&ui_tb9, "F4", -1, x + 12 + w1, y + it.base, ui_ramp(0, UC_SUB, UC_ACCSOFT), 0);
-    return;
-  }
-  case K_ANS: if (!cards) bg = UC_ACCSOFT; break;
+  case K_CHIP: ui_draw_text(&ui_tr12, it.s, -1, x, b, ui_ramp(0, UC_SUB, bg), 0); return;
   case K_WORK: // (a working line broken at its =: the = too)
   case K_EQ:
     if (it.num == 1) { // a line going on: its = first
@@ -908,40 +909,46 @@ static void part(int sec, int & y0, int & y1) {
   for (const item * p = P; p < P + NP; ++p)
     if (p->kind == K_LINE) { if (p->sec == sec) y0 = p->y; else if (p->sec == sec + 1) { y1 = p->y; break; } }
 }
-// part cur's page rows when highlighted, h0 -1 for the answer (it is not)
-static void lit(int cur, int & h0, int & h1) {
-  part(cur, h0, h1);
-  if (cur == SEC && P[NP - 1].kind == K_ANS) h0 = -1;
+// The long page's window: under the strip with the problem, over the line of keys (the whole page while the
+// steps are worked out). It starts at the page's row top0: the problem is in the strip
+static int VT = Y0, VB = UI_H;
+static int top0() {
+  int y = 0;
+  for (const item * p = P; p < P + NP; ++p) {
+    if (p->kind == K_LINE) return y ? y - 8 : p->y + 1;
+    if (p->kind != K_HEAD && (!y || p->y < y)) y = p->y; // (lines before the first part, a tall one's top)
+  }
+  return 0;
 }
 static void scroll_bar(int top) { // where we are
-  const int vis = UI_H - Y0;
-  if (PH <= vis) return;
-  const int th = vis - 8, bh = th * vis / PH > 8 ? th * vis / PH : 8;
-  ui_fill(UI_W - 5, Y0 + 4, 2, th, ui_col(0, UC_LINE));
-  ui_fill(UI_W - 5, Y0 + 4 + (th - bh) * top / (PH - vis), 2, bh, ui_col(0, UC_SUB));
+  const int vis = VB - VT, t0 = VT > Y0 ? top0() : 0, ph = PH - t0;
+  if (ph <= vis) return;
+  const int th = vis - 8, bh = th * vis / ph > 8 ? th * vis / ph : 8;
+  ui_fill(UI_W - 5, VT + 4, 2, th, ui_col(0, UC_LINE));
+  ui_fill(UI_W - 5, VT + 4 + (th - bh) * (top - t0) / (ph - vis), 2, bh, ui_col(0, UC_SUB));
 }
-// the page from its row top, on the screen's rows Y0..: rows [y0, y1); part cur highlighted;
+// the page from its row top, in its window: rows [y0, y1); part cur marked at the left;
 // stops: at a key (kept for the next getkey); returns the row it reached
-static int paint(int top, int cur, bool stops = false, int y0 = Y0, int y1 = UI_H) {
+static int paint(int top, int cur, bool stops, int y0, int y1) {
   cl_p = 0;
   int h0, h1, b = y0;
-  lit(cur, h0, h1);
+  part(cur, h0, h1);
   const int rows = ui_band_open(48);
   for (int e; b < y1; b = e) {
     if (stops && b > y0 && key_waiting()) break;
     e = rows && b + rows < y1 ? b + rows : y1;
     if (e < y1) // the band ends over the first formula its end would cut (drawn twice, its signs' lines each time)
       for (const item * p = P; p < P + NP; ++p) {
-        const int y = Y0 + p->y - top - 2;
-        if (y < e && y > b + 8 && y + p->h + 8 > e && p->kind != K_BOX && p->kind != K_TABLE && p->kind != K_LINE && p->h + 8 <= rows) e = y;
+        const int y = VT + p->y - top - 2;
+        if (y < e && y > b + 8 && y + p->h + 8 > e && p->kind != K_TABLE && p->kind != K_LINE && p->h + 8 <= rows) e = y;
       }
     if (rows) ui_band_begin(b, e);
     ui_fill(0, b, UI_W, e - b, ui_col(0, UC_BG));
     ui_clip(0, b, UI_W, e);
-    if (h0 >= 0) ui_rrect(0, X - 8, Y0 + h0 + 5 - top, W + 16, h1 - h0 - 9, 6, UC_ACCSOFT, UC_BG);
+    if (h0 >= 0) ui_mark(VT + h0 + 1 - top, h1 - h0 - 1, 0);
     for (const item * p = P; p < P + NP; ++p) {
-      const int y = Y0 + p->y - top, on = h0 >= 0 && (p->sec == cur || (p->kind == K_LINE && p->sec == cur + 1));
-      if (y < e && y + p->h + 4 > b && !(on && p->kind == K_LINE)) draw_item(*p, y, on ? UC_ACCSOFT : UC_BG);
+      const int y = VT + p->y - top;
+      if (y < e && y + p->h + 4 > b) draw_item(*p, y, p->sec == cur);
     }
     ui_noclip();
     scroll_bar(top);
@@ -951,11 +958,23 @@ static int paint(int top, int cur, bool stops = false, int y0 = Y0, int y1 = UI_
   delete CL; CL = 0;
   return b;
 }
-// ------------------------------------------------------------------ one step at a time
-static const item * line_of(int sec) {
-  for (const item * p = P; p < P + NP; ++p) if (p->kind == K_LINE && p->sec == sec) return p;
-  return P;
+// the strip over a part or the long page: what is worked on
+struct strip { mi_layout H; const char * tag, * s; int n, lv, x, h, base; };
+static void strip_fit(strip & t, const char * tag, const char * s, int n) {
+  int fl = MI_F_TIDY | MI_F_IMPLDOT;
+  if (n > 2 && *s == '[' && strchr(s, '=') && strchr(s, ',') && s[n - 1] == ']') { ++s; n -= 2; fl = MI_F_TIDY | MI_F_SYSTEM; } // (a system: after a brace)
+  t.tag = tag; t.s = s ? s : ""; t.n = n;
+  t.x = X + ui_text_width(&ui_tr12, tag, -1) + 10;
+  t.lv = ui_math_fit(t.s, n, -1, 5, XR - t.x, 34, fl, t.H);
+  t.h = t.H.asc + t.H.desc + 6 > 20 ? t.H.asc + t.H.desc + 6 : 20;
+  t.base = Y0 + (t.h + t.H.asc - t.H.desc) / 2;
 }
+static void strip_draw(const strip & t, int ink) {
+  ui_fill(0, Y0, UI_W, t.h, ui_col(0, UC_CARD));
+  ui_draw_text(&ui_tr12, t.tag, -1, X, t.base, ui_ramp(0, UC_SUB, UC_CARD), 0);
+  ui_math_draw(t.H, t.s, t.lv, t.x, t.base, 0, ink, UC_CARD, UC_ACC);
+}
+// ------------------------------------------------------------------ one step at a time
 // what part sec works out: the left side of its first equation, or of the next part's at its depth
 static bool goal(int sec, const char *& s, int & n) {
   static const char * const ops[] = {"integrate(", "diff(", "int(", "derive(", "limit(", "sum("};
@@ -976,13 +995,13 @@ static bool inner(int cur, const char *& s, int & n) {
 enum { CB = 220 }; // the row of the keys' line
 static int c_y, c_in, c_sh, c_max; // the step's first row on the screen, its first item's row on the page,
                                    // the shift of its math (centered in the room left), the rows to scroll
-static bool c_head(const item & p) { return p.kind == K_FORM || (p.kind == K_TITLE && line_of(p.sec)->num); }
+static bool c_head(const item & p) { return p.kind == K_FORM || (report_ && p.kind == K_LABEL) || (p.kind == K_TITLE && line_of(p.sec)->num); }
 static bool c_skip(const item & p, int cur) { // not drawn: the status bar says it
   if (report_) return p.kind == K_LINE || p.kind == K_HEAD || (p.sec != cur && (p.sec || cur != 1));
-  return p.sec != cur || p.kind == K_LINE || p.kind == K_BOX || p.kind == K_LABEL;
+  return p.sec != cur || p.kind == K_LINE || p.kind == K_LABEL;
 }
 static int c_low; // an analysis' lines before its first part (the period, the window shown) go under that part's: down by so much
-static int c_row(const item & p) { return p.y + (p.sec ? 0 : c_low); } // an item's row of the page, as shown alone
+static int c_row(const item & p) { return p.y + (p.sec ? 0 : c_low) - (report_ && p.kind == K_LABEL ? p.num == 3 ? 4 : 26 : 0); } // an item's row of the page, as shown alone (a part's name over its rows)
 static void c_place(int cur, int y0) {
   int t = -1, h = 0, m = -1, b = 0, x0 = XR, x1 = X;
   if (report_ && cur == 1) {
@@ -1032,13 +1051,10 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
     strcpy(tag, "Inside step "); digits(tag + 12, line_of(q)->num);
     s = in; n = nin;
   }
-  int fl = MI_F_TIDY | MI_F_IMPLDOT;
-  if (n > 2 && *s == '[' && strchr(s, '=') && strchr(s, ',') && s[n - 1] == ']') { ++s; n -= 2; fl = MI_F_TIDY | MI_F_SYSTEM; } // (a system: after a brace)
-  const int tw = ui_text_width(&ui_tr12, tag, -1), sx = X + tw + 10;
-  mi_layout H;
-  const int hl = ui_math_fit(s ? s : "", n, -1, 5, XR - sx, 34, fl, H);
+  strip H;
+  strip_fit(H, tag, s, n);
   key_latch(); // (here and below: each formula takes 50 to 200 ms, a quick press was lost)
-  const int sh = H.asc + H.desc + 6 > 20 ? H.asc + H.desc + 6 : 20, sb = Y0 + (sh + H.asc - H.desc) / 2;
+  const int sh = H.h;
   c_place(cur, Y0 + sh);
   const item * bl = 0; // the equation with the integral worked out next, from x0 to BL's caret
   mi_layout BL;
@@ -1071,18 +1087,14 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
     if (rows) ui_band_begin(b, e);
     ui_fill(0, b, UI_W, e - b, ui_col(0, UC_BG));
     ui_clip(0, b, UI_W, e);
-    if (b < Y0 + sh) {
-      ui_fill(0, Y0, UI_W, sh, ui_col(0, UC_CARD));
-      ui_draw_text(&ui_tr12, tag, -1, X, sb, ui_ramp(0, UC_SUB, UC_CARD), 0);
-      if (s) ui_math_draw(H, s, hl, sx, sb, 0, s && s == in ? UC_ACC : UC_INK, UC_CARD, UC_ACC);
-    }
+    if (b < Y0 + sh) strip_draw(H, s && s == in ? UC_ACC : UC_INK);
     const int t0 = b > Y0 + sh ? b : Y0 + sh, t1 = e < CB ? e : CB;
     for (const item * p = P; p < P + NP && t0 < t1; ++p) {
       if (c_skip(*p, cur)) continue;
       const int y = c_y + c_row(*p) - c_in - off + (c_head(*p) ? 0 : c_sh);
       if (y >= t1 || y + p->h + 4 <= t0) continue;
       ui_clip(0, t0, UI_W, t1);
-      draw_item(*p, y, UC_BG);
+      draw_item(*p, y, false);
       key_latch();
       if (p == bl) {
         const int x = p->x + (p->num == 1 ? eqw(p->lv) : 0);
@@ -1098,7 +1110,7 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
       int x = c_hint(X + 12, "", report_ ? "part" : "step");
       if (c_max) { c_arrow(x, 0, -1); c_arrow(x + 10, 0, 1); x = c_hint(x + 17, "", "scroll"); }
       if (methods > 1) c_hint(x, "F4", "method");
-      const char * const all = report_ ? "whole report" : "all steps";
+      const char * const all = report_ ? "full report" : "all steps";
       c_hint(XR - ui_text_width(&ui_tb9, "F5", -1) - 4 - ui_text_width(&ui_tr9, all, -1), "F5", all);
     }
     ui_noclip();
@@ -1108,21 +1120,22 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
   delete CL; CL = 0; cl_p = 0;
   return b == UI_H;
 }
-static const char * card_label(int cur) { // STEP 3 / 8, BACK TO STEP 2, ANSWER
-  static char lbl[24];
+static char * put_s(char * q, const char * s) { strcpy(q, s); return q + strlen(q); }
+static const char * card_label(int cur) { // Step 3 of 8, Back to step 2, Answer; the long page: All steps, 3 of 8
+  static char lbl[32];
   for (const item * p = line_of(cur); p < P + NP; ++p)
     if (p->kind == K_LABEL) {
-      strncpy(lbl, p->s, 15); lbl[15] = 0;
-      if (starts(lbl, "STEP")) { char * q = lbl + strlen(lbl); strcpy(q, " / "); digits(q + 3, NSTEP); }
+      const bool st = !p->num;
+      char * q = put_s(lbl, st && !cards ? "All steps \xc2\xb7 " : "");
+      q = put_s(q, p->s + (st && !cards ? 5 : 0));
+      if (st) digits(put_s(q, " of "), NSTEP);
       break;
     }
   return lbl;
 }
-static const char * where(const char * name, int cur) { // STEPS  3 / 8
-  static char lbl[24];
-  char * q = lbl;
-  strcpy(q, name); q += strlen(q); *q++ = ' '; *q++ = ' ';
-  q = digits(q, cur); strcpy(q, " / "); digits(q + 3, SEC);
+static const char * where(int cur) { // an analysis' part: Analysis, 3 of 8
+  static char lbl[32];
+  digits(put_s(digits(put_s(lbl, cards ? "Analysis \xc2\xb7 " : "Full report \xc2\xb7 "), cur), " of "), SEC);
   return lbl;
 }
 // up/down: the rest of a step taller than the screen, then the next one
@@ -1135,51 +1148,62 @@ static void card_move(int dir, int & cur, int & off) {
   else if (cur + dir >= 1 && cur + dir <= SEC) { cur += dir; off = 0; }
 }
 
-// part cur's highlight on or off in the screen's rows [v0, v1), its pixels recolored (as paint draws them)
-static void light(int top, int cur, bool on, int v0, int v1) {
+// part cur's mark on or off in the screen's rows [v0, v1) (its number or name too)
+static void light(int top, int cur, int part_, int v0, int v1) {
   int h0, h1;
-  lit(cur, h0, h1);
+  part(part_, h0, h1);
   if (h0 < 0) return;
-  const int a = Y0 + h0 + 5 - top, b = Y0 + h1 - 4 - top;
-  ui_rebase(X - 8, a > v0 ? a : v0, X + W + 8, b < v1 ? b : v1, on ? UC_BG : UC_ACCSOFT, on ? UC_ACCSOFT : UC_BG);
-  for (int c = 0; c < 4; ++c) { // its corners
-    const int x = c & 1 ? X + W : X - 8, y = c & 2 ? b - 8 : a;
-    if (y >= v1 || y + 8 <= v0) continue;
-    ui_clip(x, y > v0 ? y : v0, x + 8, y + 8 < v1 ? y + 8 : v1);
-    ui_fill(x, y, 8, 8, ui_col(0, UC_BG));
-    if (on) ui_rrect(0, X - 8, a, W + 16, b - a, 6, UC_ACCSOFT, UC_BG);
-  }
-  ui_clip(0, v0, UI_W, v1);
-  for (const item * p = P; p < P + NP; ++p) // the lines over and under it
-    if (p->kind == K_LINE && (p->sec == cur || p->sec == cur + 1))
-      ui_fill(p->x, Y0 + p->y - top, p->w, 1, ui_col(0, on ? UC_BG : UC_LINE));
+  int a = VT + h0 + 1 - top, b = VT + h1 - top;
+  if (a < v0) a = v0;
+  if (b > v1) b = v1;
+  if (a >= b) return;
   ui_noclip();
+  if (part_ == cur) ui_mark(a, b - a, 0); else ui_fill(0, a, 3, b - a, ui_col(0, UC_BG));
+  const int l = VT + h0 + 28 - top; // (its label's rows)
+  if (a < l) paint(top, cur, false, a, l < b ? l : b);
 }
 // the page on screen (its rows [v0, v1) are right: from row ptop, part pcur lit) turned to row top,
 // part cur: its pixels moved and recolored, the rows uncovered painted; v0, v1: the rows right after
 static void turn(int top, int cur, int ptop, int pcur, int & v0, int & v1) {
   const int d = top - ptop;
   if (v0 < v1) {
-    if (v0 - d < Y0) v0 = Y0 + d; // (the rows that stay on the screen)
-    if (v1 - d > UI_H) v1 = UI_H + d;
+    if (v0 - d < VT) v0 = VT + d; // (the rows that stay on the screen)
+    if (v1 - d > VB) v1 = VB + d;
   }
-  if (v1 - v0 < 40) { v0 = Y0; v1 = paint(top, cur, true); return; }
+  if (v1 - v0 < 40) { v0 = VT; v1 = paint(top, cur, true, VT, VB); return; }
   if (d) memmove(ui_fb + (v0 - d) * UI_W, ui_fb + v0 * UI_W, (v1 - v0) * UI_W);
   v0 -= d; v1 -= d;
-  if (cur != pcur) { light(top, pcur, false, v0, v1); light(top, cur, true, v0, v1); }
+  if (cur != pcur) { light(top, cur, pcur, v0, v1); light(top, cur, cur, v0, v1); }
   ui_noclip();
-  ui_fill(0, Y0, UI_W, v0 - Y0, ui_col(0, UC_BG));
-  ui_fill(0, v1, UI_W, UI_H - v1, ui_col(0, UC_BG));
-  ui_fill(UI_W - 5, Y0, 2, UI_H - Y0, ui_col(0, UC_BG)); // (the old bar, moved)
+  ui_fill(0, VT, UI_W, v0 - VT, ui_col(0, UC_BG));
+  ui_fill(0, v1, UI_W, VB - v1, ui_col(0, UC_BG));
+  ui_fill(UI_W - 5, VT, 2, VB - VT, ui_col(0, UC_BG)); // (the old bar, moved)
   scroll_bar(top);
-  if (v0 > Y0 && paint(top, cur, true, Y0, v0) >= v0) v0 = Y0;
-  if (v1 < UI_H && !key_waiting()) v1 = paint(top, cur, true, v1, UI_H);
+  if (v0 > VT && paint(top, cur, true, VT, v0) >= v0) v0 = VT;
+  if (v1 < VB && !key_waiting()) v1 = paint(top, cur, true, v1, VB);
+}
+// the last row the long page can start at
+static int last_top() { const int t0 = top0(); return PH - t0 > VB - VT ? PH - (VB - VT) : t0; }
+// the long page's frame: the strip, the keys; its window set
+static void frame(int methods) {
+  strip H;
+  strip_fit(H, report_ ? "Function" : "Problem", HEAD, HEAD ? strlen(HEAD) : 0);
+  ui_noclip();
+  strip_draw(H, UC_INK);
+  VT = Y0 + H.h; VB = CB;
+  ui_fill(0, CB, UI_W, UI_H - CB, ui_col(0, UC_BG));
+  ui_fill(0, CB, UI_W, 1, ui_col(0, UC_LINE));
+  c_arrow(X, 0, -1); c_arrow(X + 10, 0, 1);
+  const int x = c_hint(X + 17, "", report_ ? "part" : "step");
+  if (methods > 1) c_hint(x, "F4", "method");
+  static const char one[] = "one at a time";
+  c_hint(XR - ui_text_width(&ui_tb9, "F5", -1) - 4 - ui_text_width(&ui_tr9, one, -1), "F5", one);
 }
 // where the page starts when part sec is read: its line near the top (the problem above part 1)
 static int stop(int sec, int maxtop) {
   int y0, y1;
   part(sec, y0, y1);
-  y0 = sec <= 1 ? 0 : y0 - 8;
+  y0 = sec <= 1 ? top0() : y0 + 1;
   return y0 < maxtop ? y0 : maxtop;
 }
 
@@ -1190,7 +1214,7 @@ static void waiting(const char * head, const char * T = "Working out the steps")
   SEC = 0; GRP = 1;
   const int wait_y = (Y0 + 10 + add_math(head, strlen(head), X, 10, W, 2, K_HEAD) + UI_H) / 2;
   finish(0);
-  if (NP) paint(0, 0);
+  if (NP) paint(0, 0, false, VT, VB);
   clear_page();
   ui_fill(0, FOCUS_SB, UI_W, Y0 - FOCUS_SB, ui_col(0, UC_BG)); // (the page starts under them: a graph's rows stayed)
   ui_draw_text(&ui_tr12, T, -1, (UI_W - ui_text_width(&ui_tr12, T, -1)) / 2, wait_y, ui_ramp(0, UC_SUB, UC_BG), 0);
@@ -1261,24 +1285,26 @@ static __attribute__((noinline)) const char * build(const char * in, const char 
 }
 
 // ---------------------------------------------------------------- the analysis (DeltaCE)
-// A row of the report: its label (gray) on the left, its items beside it, on as many lines as
-// they need (a line's items on one baseline); no label: the items centered.
+// A row of the report, a table of two columns: its label (gray), its items from COL, on as many lines as
+// they need (a line's items on one baseline); no label: its part's name is there.
+enum { COL = X + 108 };
 static int row(const an_line & l, int y) {
   const bool lab = l.text && *l.text;
   const int lw = lab ? ui_text_width(&ui_tr12, l.text, -1) : 0;
   if (lab && l.math.empty()) { // a sentence
     const int k = NP;
-    if (put(K_TEXT, dup(l.text, strlen(l.text)), X, y, lw, 14, 11, 0)) P[k].num = 1;
+    if (put(K_TEXT, dup(l.text, strlen(l.text)), COL + lw > XR ? XR - lw : COL, y, lw, 14, 11, 0)) P[k].num = 1;
     return y + 14;
   }
-  if (!lab) ++GRP;
-  const char * sep = l.sep == AN_OR ? " or " : l.sep == AN_SPACE ? " " : ", ";
-  const int sw = ui_text_width(&ui_tr12, sep, -1) + (l.sep == AN_SPACE ? 0 : 5), x0 = lab ? (lw + 10 < 120 ? X + lw + 10 : X + 16) : X;
+  static const char CUP[] = {MI_CUP, 0};
+  const char * sep = l.sep == AN_CUP ? CUP : l.sep == AN_SPACE ? " " : ", ";
+  mi_layout SL; // the union sign: math, at the intervals' largest size
+  if (l.sep == AN_CUP) ui_math_fit(CUP, 1, -1, 4, 40, 40, MI_F_IMPLDOT | MI_F_SIZE, SL);
+  const int sw = l.sep == AN_CUP ? SL.width : ui_text_width(&ui_tr12, sep, -1) + (l.sep == AN_SPACE ? 0 : 5), x0 = COL;
   struct ent { const char * s; int n, x, w, asc, desc, lv, text; } e[16];
   int ne = 0, x = x0, top = y;
   if (lab) { // the label: the first line's first item
     e[ne].s = l.text; e[ne].n = strlen(l.text); e[ne].x = X; e[ne].w = lw; e[ne].asc = 11; e[ne].desc = 3; e[ne].lv = 0; e[ne].text = 2; ++ne;
-    if (x0 == X + 16) x = XR + 1; // (a long label: its items on the next line)
   }
   const char * m = l.math.c_str();
   for (int first = 1;; first = 0) {
@@ -1291,23 +1317,25 @@ static int row(const an_line & l, int y) {
     else { lv = ui_math_fit(m, n, -1, 4, XR - x0, 60, MI_F_IMPLDOT | MI_F_SIZE, L); w = L.width; asc = L.asc; desc = L.desc; }
     const int need = (first ? 0 : sw) + w;
     if ((x + need > XR && x > x0) || ne > 13) { // the line is full: placed on its baseline (a comma
-      if (!first && l.sep == AN_COMMA) { // ends it, "or" starts the next one)
-        e[ne].s = ","; e[ne].n = 1; e[ne].x = x; e[ne].w = ui_text_width(&ui_tr12, ",", 1); e[ne].asc = 11; e[ne].desc = 3; e[ne].lv = 0; e[ne].text = 2; ++ne;
+      if (!first && l.sep == AN_COMMA) { // ends it, a union sign starts the next one)
+        e[ne].s = ","; e[ne].n = 1; e[ne].x = x + 2; e[ne].w = ui_text_width(&ui_tr12, ",", 1); e[ne].asc = 11; e[ne].desc = 3; e[ne].lv = 0; e[ne].text = 2; ++ne;
       }
       int a = 0, d = 0;
       for (int i = 0; i < ne; ++i) { if (e[i].asc > a) a = e[i].asc; if (e[i].desc > d) d = e[i].desc; }
       for (int i = 0; i < ne; ++i) {
         const int k = NP;
         const bool t = e[i].text;
-        if (put(t ? K_TEXT : lab ? K_MATH : K_WORK, dup(e[i].s, e[i].n), e[i].x, top + a - e[i].asc, e[i].w, e[i].asc + e[i].desc, e[i].asc, e[i].lv)) {
+        if (put(t ? K_TEXT : K_MATH, dup(e[i].s, e[i].n), e[i].x, top + a - e[i].asc, e[i].w, e[i].asc + e[i].desc, e[i].asc, e[i].lv)) {
           P[k].num = e[i].text == 1;
-          if (!lab) P[k].grp = GRP;
         }
       }
       top += a + d + 6; ne = 0; x = x0;
       if (l.sep == AN_COMMA) first = 1;
     }
-    if (!first) { e[ne].s = sep; e[ne].n = strlen(sep); e[ne].x = l.sep == AN_OR && ne ? x + 3 : x; e[ne].w = sw; e[ne].asc = 11; e[ne].desc = 3; e[ne].lv = 0; e[ne].text = 2; ++ne; x += sw; }
+    if (!first) { e[ne].s = sep; e[ne].n = strlen(sep); e[ne].x = l.sep == AN_SPACE || !ne ? x : l.sep == AN_CUP ? x : x + 2; // (a comma apart from a bracket)
+      e[ne].w = sw; e[ne].asc = 11; e[ne].desc = 3; e[ne].lv = 0; e[ne].text = 2;
+      if (l.sep == AN_CUP) { e[ne].w = SL.width; e[ne].asc = SL.asc; e[ne].desc = SL.desc; e[ne].lv = 4; e[ne].text = 0; }
+      ++ne; x += sw; }
     e[ne].s = tx ? m + 1 : m; e[ne].n = tx ? n - 1 : n; e[ne].x = x; e[ne].w = w; e[ne].asc = asc; e[ne].desc = desc; e[ne].lv = lv; e[ne].text = tx; ++ne;
     x += w;
     if (!nl) break;
@@ -1318,9 +1346,8 @@ static int row(const an_line & l, int y) {
   for (int i = 0; i < ne; ++i) {
     const int k = NP;
     const bool t = e[i].text;
-    if (put(t ? K_TEXT : lab ? K_MATH : K_WORK, dup(e[i].s, e[i].n), e[i].x, top + a - e[i].asc, e[i].w, e[i].asc + e[i].desc, e[i].asc, e[i].lv)) {
+    if (put(t ? K_TEXT : K_MATH, dup(e[i].s, e[i].n), e[i].x, top + a - e[i].asc, e[i].w, e[i].asc + e[i].desc, e[i].asc, e[i].lv)) {
       P[k].num = e[i].text == 1;
-      if (!lab) P[k].grp = GRP;
     }
   }
   return top + a + d;
@@ -1335,11 +1362,16 @@ static __attribute__((noinline)) void lay_report(const std::vector<an_line> & v)
       HEAD = dup(l.math.c_str(), l.math.size());
       y += add_math(l.math.c_str(), l.math.size(), X, y, W, 2, K_HEAD) + 14;
     }
-    else if (l.kind == AN_SECTION) section(l.text, 0, y);
-    else y = row(l, y) + 9;
+    else if (l.kind == AN_SECTION) { // (its name on its first row, unless that has a label of its own)
+      const an_line * q = i + 1 < v.size() ? &v[i + 1] : 0;
+      const int own = q && q->text && *q->text && !q->math.empty(), as = own && starts(l.text, "Asym"); // (Vertical, Horizontal: of what is said over them)
+      section(l.text, as ? 3 : own ? 2 : 0, y);
+      if (as) y += 22;
+    }
+    else y = row(l, y) + 8;
   }
   finish(0);
-  PH = y + 8;
+  PH = y;
 }
 // the analysis of the function typed as in (a calculation's text): computed (the waiting screen,
 // ON stops) and laid out; 0 if done, else why not
@@ -1391,7 +1423,7 @@ static __attribute__((noinline)) const char * build_report(const char * in) {
 
 // up/down from part cur at top: within a part taller than the screen, else to the next part
 static void move(int dir, int & cur, int & top, int maxtop) {
-  const int vis = UI_H - Y0;
+  const int vis = VB - VT;
   int y0, y1;
   part(cur, y0, y1);
   if (dir > 0 && y1 > top + vis && top < maxtop) { // the rest of the part, a screen at most
@@ -1402,28 +1434,28 @@ static void move(int dir, int & cur, int & top, int maxtop) {
   else if (cur + dir >= 1 && cur + dir <= SEC) { cur += dir; top = stop(cur, maxtop); }
 }
 
-static int show(const char * why, const char * name, int methods);
+static int show(const char * why, int methods);
 void focus_steps(const char * in, const char * ans) {
   steps_method = 0;
   for (;;) { // (DeltaCE) F4: the problem's next method (a division: long, synthetic, factor and cancel)
-    focus_status_label("STEPS");
+    focus_status_label("Steps");
     const char * why = build(in, ans);
     if (why && !strcmp(why, "No steps for this one")) focus_steps_none(in);
-    if (show(why, "STEPS", steps_methods) != KEY_CTRL_F4) break;
+    if (show(why, steps_methods) != KEY_CTRL_F4) break;
     ++steps_method;
   }
   steps_method = 0;
 }
 // DeltaCE: a function's analysis (analyze.cc), on the steps' page
 void focus_analyze(const char * in) {
-  focus_status_label("ANALYSIS");
-  show(build_report(in), "ANALYSIS", 0);
+  focus_status_label("Analysis");
+  show(build_report(in), 0);
 }
 // (DeltaCE) the page's keys: up/down read on (a part taller than the screen a screen at a time),
 // left/right a whole part, 2nd up/down the first part and the answer; the status bar says where.
 // F4 with methods (more than one) leaves for the next. A part at a time first, F5 changes between that
 // and the page. Returns the key that left
-static int show(const char * why, const char * name, int methods) {
+static int show(const char * why, int methods) {
   focus_status_msg(0);
   int key;
   if (why && !strcmp(why, "No steps for this one")) { // (not an error: said in the status bar, the console back)
@@ -1440,12 +1472,11 @@ static int show(const char * why, const char * name, int methods) {
     key = 0; // (a key after an error leaves)
   }
   else {
-    const int vis = UI_H - Y0, maxtop = PH > vis ? PH - vis : 0;
-    int top = 0, cur = 1, ptop = 0, pcur = 1, v0 = Y0, v1 = Y0, off = 0; // (ptop, pcur: the page on screen, its rows [v0, v1) finished)
+    int maxtop = 0, top = 0, cur = 1, ptop = 0, pcur = 1, v0 = 0, v1 = 0, off = 0; // (ptop, pcur: the page on screen, its rows [v0, v1) finished)
     cards = SEC;
     for (;;) {
       if (cards) {
-        focus_status_label(report_ ? where(name, cur) : card_label(cur));
+        focus_status_label(report_ ? where(cur) : card_label(cur));
         bool whole = true, out = false;
         if (!early_) whole = card(cur, off, methods);
         else c_place(1, c_y - 10); // (drawn before the rest was laid out)
@@ -1464,23 +1495,28 @@ static int show(const char * why, const char * name, int methods) {
         if (!out) continue;
         if (key != KEY_CTRL_F5) break;
         cards = false;
-        top = stop(cur, maxtop); v0 = v1 = Y0;
       }
-      if (SEC > 1) focus_status_label(report_ ? where(name, cur) : card_label(cur));
-      if (top != ptop || cur != pcur || v0 > Y0 || v1 < UI_H) turn(top, cur, ptop, pcur, v0, v1);
+      if (VB != CB) { // (the long page, now shown)
+        frame(methods);
+        maxtop = last_top();
+        ptop = top = stop(cur, maxtop); v0 = v1 = VT;
+      }
+      if (SEC > 1) focus_status_label(report_ ? where(cur) : card_label(cur));
+      if (top != ptop || cur != pcur || v0 > VT || v1 < VB) turn(top, cur, ptop, pcur, v0, v1);
       ptop = top; pcur = cur;
       GetKey(&key);
       if (key == KEY_CTRL_EXIT || key == KEY_CTRL_AC || key == KEY_CTRL_EXE || key == KEY_CTRL_OK || (key == KEY_CTRL_F4 && methods > 1)) break;
-      if (key == KEY_CTRL_F5 && SEC) { cards = true; off = 0; continue; }
+      if (key == KEY_CTRL_F5 && SEC) { cards = true; VT = Y0; VB = UI_H; off = 0; continue; }
       if (key == KEY_CTRL_DOWN) move(1, cur, top, maxtop);
       if (key == KEY_CTRL_UP) move(-1, cur, top, maxtop);
       if (key == KEY_CTRL_RIGHT && cur < SEC) top = stop(++cur, maxtop);
       if (key == KEY_CTRL_LEFT && cur > 1) top = stop(--cur, maxtop);
       if (key == KEY_CTRL_PAGEDOWN) top = stop(cur = SEC, maxtop);
-      if (key == KEY_CTRL_PAGEUP) { cur = 1; top = 0; }
+      if (key == KEY_CTRL_PAGEUP) top = stop(cur = 1, maxtop);
     }
   }
   cards = false;
+  VT = Y0; VB = UI_H;
   clear_page();
   focus_status_label(0);
   focus_invalidate();
@@ -1492,15 +1528,18 @@ static int show(const char * why, const char * name, int methods) {
 // of down, drawn off screen; the number of parts, -1 if none
 static int preview(const char * why, int stop) {
   if (why) { clear_page(); return -1; }
-  const int vis = UI_H - Y0, maxtop = PH > vis ? PH - vis : 0;
   int top = 0, cur = 1;
   cards = SEC && !getenv("LONG"); // (LONG=1: the long page)
   if (cards) for (int i = 0; card(cur, top, steps_methods), i < stop; ++i) card_move(1, cur, top);
   else {
+    frame(steps_methods);
+    const int maxtop = last_top();
+    top = top0();
     for (int i = 0; i < stop; ++i) move(1, cur, top, maxtop);
-    paint(top, cur);
+    paint(top, cur, false, VT, VB);
   }
   cards = false;
+  VT = Y0; VB = UI_H;
   const int n = SEC;
   clear_page();
   return n;

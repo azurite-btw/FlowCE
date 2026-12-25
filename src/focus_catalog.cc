@@ -2,7 +2,8 @@
 // drawCatalog in notes/ui): KhiCAS's catalog (menufr.cc) as a full-screen list filtered while
 // the query is typed (names starting with it, then names containing it, then descriptions
 // containing it), F1-F5 choosing a category, the selected entry's signature and example below.
-// The look of the menus' pages: the query in the gray strip, thin lines, blue only for the selected row.
+// The look of the menus' pages: the query in the gray strip, names alone, the selected one explained in a gray
+// panel under them.
 // Speed: a key repaints only what changed (the field's text, the rows whose entry or selection
 // changed, the footer when the selected entry changed), each region through its own band (no
 // blank frame, no glyph drawn twice), and painting stops as soon as another key is pressed
@@ -22,8 +23,8 @@
 // 63 a row, 64 footer, 65 tabs, 66 updating; 0 waiting for a key
 extern "C" volatile unsigned char focus_phase;
 
-enum { ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB, CH = 20, LT = ST + CH, RH = 20, ROWS = ST > 16 ? 6 : 7, LB = LT + ROWS * RH,
-       SY = SBOT - 6, EY = LB + 2, EH = SBOT - 20 - EY, DX = 104, QMAX = 15, SEL = 0x4000 };
+enum { ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB, CH = 20, LT = ST + CH, RH = 24, ROWS = 5, LB = LT + ROWS * RH, // (under the rows: the selected command's panel)
+       DY = LB + 16, EY = DY + 5, EH = SBOT - 3 - EY, QMAX = 15, SEL = 0x4000 };
 
 // the search, on the heap while it is open (KhiCAS's static data is nearly full)
 struct cat_state {
@@ -44,7 +45,7 @@ struct cat_state {
 };
 static cat_state * S;
 
-static const char * const TABS[5] = {"all", "algebra", "calculus", "trig", "numbers"};
+static const char * const TABS[5] = {"All", "Algebra", "Calculus", "Trig", "Numbers"};
 static const unsigned char TCAT[4][3] = { // the categories of tabs F2-F5 (menuGUI.h)
   {CAT_CATEGORY_ALGEBRA, CAT_CATEGORY_POLYNOMIAL, CAT_CATEGORY_SOLVE}, {CAT_CATEGORY_CALCULUS, 0, 0},
   {CAT_CATEGORY_TRIG, 0, 0}, {CAT_CATEGORY_ARIT, CAT_CATEGORY_REAL, CAT_CATEGORY_COMPLEXNUM}};
@@ -291,7 +292,7 @@ static void example() {
   int k = example_text(s.C[s.idx[s.sel]], s.ex, sizeof(s.ex));
   if (!k) return;
   focus_phase = 61;
-  s.exlv = ui_math_fit(s.ex, k, -1, 5, 296, EH, 0, s.L);
+  s.exlv = ui_math_fit(s.ex, k, -1, 5, 230, EH, 0, s.L);
 }
 
 // ------------------------------------------------------------------ painting
@@ -325,40 +326,41 @@ static void field_text() { // the strip: the query and caret (or the placeholder
   ui_fill(0, ST, UI_W, CH, col(UC_CARD));
   int x = 14, base = ST + 15;
   if (s.ql) x += ui_draw_text(&ui_tb12, s.q, -1, x, base, ramp(UC_INK, UC_CARD), 0) + 1;
-  else ui_draw_text(&ui_tr12, "Search commands", -1, x + 5, base, ramp(UC_SUB, UC_CARD), 0);
+  else ui_draw_text(&ui_tr12, "Type to search", -1, x + 5, base, ramp(UC_SUB, UC_CARD), 0);
   ui_fill(x, ST + 4, 1, CH - 7, col(UC_ACC));
   char m[20], d[8];
   int k = 0, j = 0, n = s.ni;
   do d[k++] = (char)('0' + n % 10); while (n /= 10);
   while (k) m[j++] = d[--k];
-  strcpy(m + j, s.ni == 1 ? " match" : " matches");
+  m[j] = 0;
   ui_draw_text(&ui_tr10, m, -1, 306 - ui_text_width(&ui_tr10, m, -1), base, ramp(UC_SUB, UC_CARD), 0);
 }
 
-static void row_draw(int r) { // row r of the view: the name in bold, the description cut
+static void row_draw(int r) { // row r of the view: the name; the selected one, its arguments too
   cat_state & s = *S;
   int i = s.top + r, y = LT + r * RH;
-  if (i < s.ni || r == ROWS - 1) ui_fill(14, y + RH - 1, 292, 1, col(UC_LINE)); // (the last row's: over the footer)
   if (i >= s.ni) return;
+  if (i < s.ni - 1) ui_fill(14, y + RH - 1, 292, 1, col(UC_LINE));
   const catalogFunc & c = s.C[s.idx[i]];
-  const int on = i == s.sel, bg = on ? UC_ACCSOFT : UC_BG;
-  if (on) ui_rrect(0, 6, y + 1, s.ni > ROWS ? 302 : 308, RH - 3, 6, UC_ACCSOFT, UC_BG);
-  int w = text_cut(&ui_tb12, c.name, name_len(c.name), 14, y + 14, 200, ramp(on ? UC_ACC : UC_INK, bg));
-  int dx = 14 + w + 10 > DX ? 14 + w + 10 : DX;
-  if (c.desc) text_cut(&ui_tr10, catalog_desc(c.desc), -1, dx, y + 14, 306 - dx, ramp(on ? UC_ACC : UC_SUB, bg));
+  const int on = i == s.sel, n = name_len(c.name);
+  if (on) ui_mark(y, RH, 0);
+  const int w = text_cut(&ui_tr12, c.name, n, 14, y + 16, 288, ramp(on ? UC_ACC : UC_INK, UC_BG));
+  if (on && w < 260) text_cut(&ui_tr12, c.name + n, -1, 14 + w, y + 16, 288 - w, ramp(UC_SUB, UC_BG));
 }
 
-static void footer_draw() { // the selected entry: its example, then the line of keys, its signature at the right
+static void footer_draw() { // the selected entry: what it does, its example, the key
   cat_state & s = *S;
+  ui_fill(0, LB, UI_W, SBOT - LB, col(UC_CARD));
   if (!s.ni) return;
   const catalogFunc & c = s.C[s.idx[s.sel]];
-  ui_fill(0, SBOT - 20, UI_W, 1, col(UC_LINE));
-  const int x = focus_key_hint(14, SY, "enter", "insert", UC_ACC), w = ui_text_width(&ui_tb10, c.name, -1);
-  text_cut(&ui_tb10, c.name, -1, w < 306 - x ? 306 - w : x, SY, 306 - x, ramp(UC_INK, UC_BG));
+  if (c.desc) text_cut(&ui_tr12, catalog_desc(c.desc), -1, 14, DY, 292, ramp(UC_INK, UC_CARD));
+  const int w = ui_text_width(&ui_tb9, "enter", -1) + 4 + ui_text_width(&ui_tr9, "insert", -1), x = 306 - w;
+  const int x1 = x + 4 + ui_draw_text(&ui_tb9, "enter", -1, x, SBOT - 7, ramp(UC_ACC, UC_CARD), 0);
+  ui_draw_text(&ui_tr9, "insert", -1, x1, SBOT - 7, ramp(UC_ACC, UC_CARD), 0);
   if (s.exlv < 0) return;
-  int y0 = ui_cy0, y1 = ui_cy1; // the band's rows; a tall example stays between the lines
-  ui_clip(0, y0 > EY ? y0 : EY, 312, y1 < SBOT - 20 ? y1 : SBOT - 20);
-  ui_math_draw(s.L, s.ex, s.exlv, 14, EY + (EH - (s.L.asc + s.L.desc)) / 2 + s.L.asc, 0, UC_INK, UC_BG, UC_ACC);
+  int y0 = ui_cy0, y1 = ui_cy1; // the band's rows; a tall example stays in its place
+  ui_clip(0, y0 > EY ? y0 : EY, x - 8, y1 < SBOT ? y1 : SBOT);
+  ui_math_draw(s.L, s.ex, s.exlv, 14, EY + (EH - (s.L.asc + s.L.desc)) / 2 + s.L.asc, 0, UC_SUB, UC_CARD, UC_ACC);
   ui_clip(0, y0, UI_W, y1);
 }
 
@@ -406,7 +408,7 @@ static int sb_of(const cat_state & s) {
   return (LT + (tr - tl) * s.top / (s.ni - ROWS)) << 8 | tl;
 }
 
-// the list moved by one row (d = 1: down) as the selection crossed an edge: the 5 rows that stay
+// the list moved by one row (d = 1: down) as the selection crossed an edge: the rows that stay
 // move as pixels, and the 2 rows at that end (the new entry, the one losing the selection) are
 // composed in the strip first, copied right after the move; the scrollbar is redrawn in place
 static __attribute__((noinline)) void scroll(int d) {
@@ -493,7 +495,7 @@ int focus_catalog(const char * query, char * out, int outsize) {
   for (; query && *query && s.ql < QMAX; ++query) s.q[s.ql++] = low(*query);
   s.q[s.ql] = 0;
   s.sn = -1; s.sb = -2; s.sf = -2; // nothing on screen yet
-  focus_status_label("COMMANDS");
+  focus_status_label("Commands");
   lock_alpha(); // plain keys type letters
   focus_phase = 65;
   focus_bar_tabs(TABS, 0);

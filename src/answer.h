@@ -107,4 +107,8 @@ void result_approx(const giac::gen & g);
 void set_approx_for(const std::string & s);
 const char * console_approx();
 extern const char * console_approx_for;
+// an inequality's answer s (x<-2, x>=2) in interval notation (mathinput.h's characters); empty: not one
+std::string interval_text(const char * s);
+// the interval between a and b, closed (ca, cb) or not
+std::string interval_of(const std::string & a,const std::string & b,bool ca,bool cb);
 #endif

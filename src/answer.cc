@@ -8,6 +8,7 @@
 #include <time.h> // (before giac: first.h defines a clock macro)
 #endif
 #include "answer.h"
+#include "mathinput.h"
 #include <giac/kdisplay.h>
 
 using namespace std;
@@ -3093,6 +3094,70 @@ static __attribute__((noinline)) void chain_inequalities(std::string & str){
   out[k]=0;
   str=out;
   free(out);
+}
+
+std::string interval_of(const std::string & a,const std::string & b,bool ca,bool cb){
+  std::string t(1,ca?char(MI_LCLOSED):'(');
+  t+=a; t+=','; t+=b; t+=cb?char(MI_RCLOSED):')';
+  return t;
+}
+// the name s[i..) starts with: its length (0: none)
+static int name_len(const char * s){
+  int n=0;
+  if (isalpha((unsigned char)*s)) while (isalnum((unsigned char)s[n]) || s[n]=='_') ++n;
+  return n;
+}
+// a bound that is a number, or has other letters than the plane's (y<x+1: a region, not an interval)
+static bool plain_bound(const std::string & b,const std::string & v){
+  if (b.empty()) return false;
+  for (const char * p=b.c_str();*p;){
+    const int n=name_len(p);
+    if (n==1 && strchr("xyzt",*p)) return false;
+    if (n && v==std::string(p,n)) return false;
+    p+=n?n:1;
+  }
+  return true;
+}
+__attribute__((noinline)) std::string interval_text(const char * s){
+  std::string out,var,lo,hi; // the interval being written: lo, hi, their ends
+  bool cl=false,ch=false,open=false,any=false;
+  if (!strpbrk(s,"<>") || strpbrk(s,":![]\"")) return out;
+  while (true){
+    while (*s==' ') ++s;
+    std::string part[3]; // a piece: its parts, the relations between them
+    char rel[2]; bool eq[2];
+    int k=0,d=0;
+    for (;*s && (d || *s!=',');++s){
+      if (*s=='(') ++d;
+      else if (*s==')') --d;
+      if (!d && strchr("<>=",*s)){
+        if (k==2) return std::string();
+        rel[k]=*s; eq[k]=*s!='=' && s[1]=='='; s+=eq[k]; ++k;
+      }
+      else part[k]+=*s;
+    }
+    const std::string & v=part[k==2];
+    std::string a="-oo",b="oo";
+    bool ca=false,cb=false;
+    if (!k || (k==2 && (rel[0]!='<' || rel[1]!='<')) || name_len(v.c_str())!=(int)v.size() || (!var.empty() && v!=var)) return std::string();
+    var=v;
+    if (k==2){ a=part[0]; b=part[2]; ca=eq[0]; cb=eq[1]; }
+    else if (rel[0]=='<'){ b=part[1]; cb=eq[0]; }
+    else { a=part[1]; ca=eq[0]; }
+    if (!plain_bound(k==1 && rel[0]=='<'?b:a,v) || (k==2 && !plain_bound(b,v))) return std::string();
+    const bool pt=k==1 && rel[0]=='=';
+    any=any || !pt;
+    if (open && hi==a && (ch || ca) && !pt){ hi=b; ch=cb; } // (they touch: x<=0, x>=0 is every x)
+    else {
+      if (open){ out+=interval_of(lo,hi,cl,ch); out+=char(MI_CUP); open=false; }
+      if (pt){ out+='{'; out+=a; out+='}'; if (*s) out+=char(MI_CUP); }
+      else { lo=a; hi=b; cl=ca; ch=cb; open=true; }
+    }
+    if (!*s) break;
+    ++s;
+  }
+  if (open) out+=interval_of(lo,hi,cl,ch);
+  return any?out:std::string();
 }
 
 // ---- F4's forms: helpers ----

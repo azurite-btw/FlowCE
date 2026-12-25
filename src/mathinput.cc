@@ -217,7 +217,7 @@ static void lex(int i) {
     tt = TK_STR;
   } else {
     static const char two[] = ":==>->==!=<=>=**";
-    tt = c < 32 ? TK_OTHER : c;
+    tt = c < 32 && !(c >= MI_LCLOSED && c <= MI_CUP) ? TK_OTHER : c;
     ++i;
     for (int j = 0; j < 16; j += 2)
       if (c == two[j] && d == two[j + 1]) { tt = OP_DEF + j / 2; ++i; break; }
@@ -230,16 +230,16 @@ static int binlev(int t) { // binary operator precedence level, 0: none
   case ';': case ',': return 1;
   case OP_DEF: case OP_IMP: case OP_ARR: return 2;
   case '=': case OP_EQ: case OP_NE: case '<': case '>': case OP_LE: case OP_GE: return 3;
-  case '+': case '-': case OP_PM: return 4;
+  case '+': case '-': case OP_PM: case MI_CUP: return 4;
   case '*': case '/': case OP_X: return 5;
   }
   return 0;
 }
-static int prim(int t) { return t == TK_NUM || t == TK_NAME || t == TK_STR || t == '(' || t == '[' || t == '{'; }
+static int prim(int t) { return t == TK_NUM || t == TK_NAME || t == TK_STR || t == '(' || t == '[' || t == '{' || t == MI_LCLOSED; }
 static int prefix(int t) { return t == '-' || t == '+' || t == '!' || t == '\'' || t == OP_PM; }
 static int powop(int t) { return t == '^' || t == OP_POW; }
-static int otype(int t) { return t == '(' ? 0 : t == '[' ? 1 : t == '{' ? 2 : -1; }
-static int ctype(int t) { return t == ')' ? 0 : t == ']' ? 1 : t == '}' ? 2 : -1; }
+static int otype(int t) { return t == '(' || t == MI_LCLOSED ? 0 : t == '[' ? 1 : t == '{' ? 2 : -1; }
+static int ctype(int t) { return t == ')' || t == MI_RCLOSED ? 0 : t == ']' ? 1 : t == '}' ? 2 : -1; }
 
 // ---------------------------------------------------------------- parser
 static int newnode(int k, int a, int b, int ops) {
@@ -499,7 +499,7 @@ static int prow(int stopc) {
       continue;
     }
     if (!lv) break;
-    if (need && (nb || k != ';')) { n = box(ta); add(h, t, n, n); } // missing left operand
+    if (need && (nb || k != ';') && k != MI_CUP) { n = box(ta); add(h, t, n, n); } // missing left operand
     if (k == '/') { // numerator = current term
       int first = tp ? T[tp].nx : h, last = t, num, fr, den;
       if (tp) T[tp].nx = 0; else h = 0;
@@ -526,7 +526,7 @@ static int prow(int stopc) {
     add(h, t, n, n); lex(tb);
     pk = k;
     if (lv < 5 || ff) tp = n;
-    need = 1; nb = k != ';';
+    need = 1; nb = k != ';' && k != MI_CUP; // (a union sign alone: a line's first interval is on the line above)
   }
   if (need && nb) { n = box(ta); add(h, t, n, n); } // missing right operand
   rtail = t;
@@ -1192,7 +1192,7 @@ static void place(int n, int x, int y, int dp, int sm) {
       if (code == MI_LBRACKET) code = MI_LANGLE; // (M3: a vector as the course writes it, <1,-1,0>; a matrix stays a grid in [ ])
 #endif
       for (++p; p < T[c].a; ++p) { xx += h; P(p, xx, y, sm, dp); }
-      op(code, sm, xx, y - d.as, h + 1, d.as + d.ds, T[c].a - 1, 1, 0);
+      op(ch(T[c].a - 1) == MI_LCLOSED ? MI_LBRACKET : code, sm, xx, y - d.as, h + 1, d.as + d.ds, T[c].a - 1, 1, 0);
       xx += h + 1;
       P(T[c].a, xx, y, sm, dp);
     }
@@ -1203,7 +1203,7 @@ static void place(int n, int x, int y, int dp, int sm) {
     }
     if (vis && (d.f & F_CLOSED)) {
       for (p = T[last].b + 1; p < d.b; ++p) { xx += h; P(p, xx, y, sm, dp); }
-      op(code + 1, sm, xx, y - d.as, h + 1, d.as + d.ds, d.b - 1, 1, 0);
+      op(ch(d.b - 1) == MI_RCLOSED ? MI_RBRACKET : code + 1, sm, xx, y - d.as, h + 1, d.as + d.ds, d.b - 1, 1, 0);
       P(d.b, xx + h + 1, y, sm, dp);
     } else if (!vis && k == K_CALL) { alias(pp + 1, d.b); P(d.b, xx, y, sm, dp); } // (Ans: its () are not drawn)
   } else { // 2D construct: decorations, [base], slots in buffer order, structure between

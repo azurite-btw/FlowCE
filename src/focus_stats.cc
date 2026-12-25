@@ -118,7 +118,7 @@ static int sr, sc, top;     // the cell selected (row, 0: x, 1: y), the first ro
 static char edb[24];        // the value being typed (editing), edn characters
 static int edn, editing;
 static const char * emsg;   // a message in the footer until the next key ("Not a number")
-static const char * const DATA_TABS[5] = {"x stats", "y stats", "fit", "plot", "edit"};
+static const char * const DATA_TABS[5] = {"x stats", "y stats", "Fit", "Plot", "Edit"};
 
 static NOINL void paint_data() {
   const int rows = ui_band_open(48), n0 = D_[0].size(), n1 = D_[1].size(), nr = nrows();
@@ -126,11 +126,11 @@ static NOINL void paint_data() {
     const int e = rows && b + rows < SBOT ? b + rows : SBOT;
     if (rows) ui_band_begin(b, e); else ui_clip(0, b, UI_W, e);
     ui_fill(0, Y0, UI_W, SBOT - Y0, col(UC_BG));
-    ui_fill(0, Y0, UI_W, HH, col(UC_ACCSOFT));
+    ui_fill(0, Y0, UI_W, HH, col(UC_CARD));
     for (int k = 0; k < 2; ++k) { // x  L1 | y  L2
       const int x = CX[k] + 14;
-      const int w = text(&ui_mi17, k ? "y" : "x", x, Y0 + 17, UC_ACC, UC_ACCSOFT);
-      text(&ui_tr10, LNAME[k], x + w + 6, Y0 + 16, UC_SUB, UC_ACCSOFT);
+      const int w = text(&ui_mi17, k ? "y" : "x", x, Y0 + 17, UC_INK, UC_CARD);
+      text(&ui_tr10, LNAME[k], x + w + 6, Y0 + 16, UC_SUB, UC_CARD);
     }
     for (int r = 0; r < NV; ++r) {
       const int i = top + r, y = Y0 + HH + r * RH, bg = r & 1 ? UC_CARD : UC_BG;
@@ -141,15 +141,14 @@ static NOINL void paint_data() {
       for (int k = 0; k < 2; ++k) {
         const bool on = i == sr && k == sc, has = i < (k ? n1 : n0);
         const int x0 = CX[k] + 4, w = CX[k + 1] - CX[k] - 8;
-        int cbg = bg;
-        if (on) { cbg = editing ? UC_ACCSOFT : UC_ACC; ui_rrect(0, x0, y + 1, w, RH - 2, 5, cbg, bg); } // (as a menu's item: filled; soft while typed into)
+        if (on) ui_fill(x0, y + RH - 3, w, 2, col(UC_ACC)); // (as a form's field: a line under it)
         if (on && editing) { // the value as typed, the caret after it
-          num(edb, CX[k + 1] - 14, y + 14, 5, UC_INK, cbg, 2);
+          num(edb, CX[k + 1] - 14, y + 14, 5, UC_INK, bg, 2);
           ui_fill(CX[k + 1] - 13, y + 4, 2, RH - 8, col(UC_ACC));
         } else if (has) {
           char c[24]; shown(D_[k][i], c, sizeof c);
-          num(c, CX[k + 1] - 14, y + 14, 5, on ? UC_ONACC : UC_INK, cbg, 2);
-        } else if (i == nr) num("+", CX[k + 1] - 14, y + 14, 5, on ? UC_ONACC : UC_LINE, cbg, 2); // (the row to add)
+          num(c, CX[k + 1] - 14, y + 14, 5, on ? UC_ACC : UC_INK, bg, 2);
+        } else if (i == nr) num("+", CX[k + 1] - 14, y + 14, 5, on ? UC_ACC : UC_LINE, bg, 2); // (the row to add)
       }
     }
     char f[24]; // the footer: how many points, the keys
@@ -264,8 +263,8 @@ static NOINL void paint_one(int k, const onevar & o) {
 static NOINL void one_var(int k) {
   onevar o;
   if (!stats1(D_[k], o)) { focus_note("No data", k ? "Type some values in the y column first." : "Type some values in the x column first."); key_(); return; }
-  focus_status_label(k ? "STATS  y" : "STATS  x");
-  static const char * const tabs[5] = {"x", "y", "", "", "back"};
+  focus_status_label(k ? "Statistics \xc2\xb7 y" : "Statistics \xc2\xb7 x");
+  static const char * const tabs[5] = {"x", "y", "", "", "Back"};
   for (;;) {
     focus_bar_tabs(tabs, k);
     paint_one(k, o);
@@ -273,7 +272,7 @@ static NOINL void one_var(int k) {
     if ((key == KEY_CTRL_F1 || key == KEY_CTRL_F2) && (key == KEY_CTRL_F2) != k) {
       const int j = key == KEY_CTRL_F2;
       onevar p;
-      if (stats1(D_[j], p)) { k = j; o = p; focus_status_label(k ? "STATS  y" : "STATS  x"); }
+      if (stats1(D_[j], p)) { k = j; o = p; focus_status_label(k ? "Statistics \xc2\xb7 y" : "Statistics \xc2\xb7 x"); }
       continue;
     }
     if (key == KEY_CTRL_EXIT || key == KEY_CTRL_F5 || key == KEY_CTRL_EXE || key == KEY_CTRL_AC) break;
@@ -397,7 +396,7 @@ static NOINL void paint_fit(const fitr & o) {
     strcat(np, " points");
     mixed(&ui_tr10, np, 16, y - 6, UC_SUB, UC_BG);
     // the mini plot, on a soft tile: the curve, the points as dots
-    ui_rrect(0, PL - 6, PT - 6, PR - PL + 12, PB - PT + 12, 8, UC_TILE, UC_BG);
+    ui_fill(PL - 6, PT - 6, PR - PL + 12, PB - PT + 12, col(UC_TILE));
     ui_clip(PL - 2, b > PT - 2 ? b : PT - 2, PR + 2, e < PB + 2 ? e : PB + 2);
     for (int j = 0; j < 32; ++j)
       if (cy[j] > -9999 && cy[j + 1] > -9999)
@@ -420,15 +419,15 @@ static NOINL void show_fit(int m) {
     key_();
     return;
   }
-  focus_status_label("FIT");
-  static const char * const tabs[5] = {"graph", "predict", "", "", "back"};
+  focus_status_label("Fit");
+  static const char * const tabs[5] = {"Graph", "Predict", "", "", "Back"};
   for (;;) {
     focus_bar_tabs(tabs, -1);
     paint_fit(o);
     const int key = key_();
     if (key == KEY_CTRL_F1 || key == KEY_CTRL_EXE) { // the points and the curve on the graph screen
       plot_points(o.f.print(contextptr).c_str());
-      focus_status_label("FIT");
+      focus_status_label("Fit");
       continue;
     }
     if (key == KEY_CTRL_F2) { // y at an x: exact when the curve is
@@ -443,7 +442,7 @@ static NOINL void show_fit(int m) {
         focus_note("Predict y", t);
         key_();
       }
-      focus_status_label("FIT");
+      focus_status_label("Fit");
       continue;
     }
     if (key == KEY_CTRL_EXIT || key == KEY_CTRL_F5 || key == KEY_CTRL_AC) break;
@@ -521,7 +520,7 @@ void focus_stats() {
   sr = sc = top = 0; editing = edn = 0; emsg = 0;
   const int view0 = focus_view;
   focus_view = 1;
-  focus_status_label("DATA");
+  focus_status_label("Data");
   for (;;) {
     focus_bar_tabs(DATA_TABS, -1);
     paint_data();
@@ -547,15 +546,15 @@ void focus_stats() {
       continue;
     }
     if (editing && (key == KEY_CTRL_UP || key == KEY_CTRL_DOWN || key == KEY_CTRL_LEFT || key == KEY_CTRL_RIGHT) && !commit()) continue;
-    if (key == KEY_CTRL_F1 || key == KEY_CTRL_F2) { one_var(key == KEY_CTRL_F2); focus_status_label("DATA"); continue; }
+    if (key == KEY_CTRL_F1 || key == KEY_CTRL_F2) { one_var(key == KEY_CTRL_F2); focus_status_label("Data"); continue; }
     if (key == KEY_CTRL_F3) {
       const int m = focus_card_list(2, "fit", FIT_FORM, FIT_NAME, 0, 6, 0);
-      if (m >= 0) { show_fit(m); focus_status_label("DATA"); }
+      if (m >= 0) { show_fit(m); focus_status_label("Data"); }
       continue;
     }
     if (key == KEY_CTRL_F4) {
       if (npts() < 1) { emsg = "No points yet: x and y in a row"; continue; }
-      plot_points(0); focus_status_label("DATA");
+      plot_points(0); focus_status_label("Data");
       continue;
     }
     if (key == KEY_CTRL_F5) { edit_menu(); continue; }
@@ -754,8 +753,8 @@ static NOINL int pchip(int i, int x, int y) { // field i, its box's top at y: it
   char v[24];
   if (on && editing) strcpy(v, edb); else sig4(v, *PF[i].v);
   const int tw = ui_math_text(v, 5, 0, 0, 0), bw = tw + 14 > 30 ? tw + 14 : 30;
-  ui_rrect(0, x + w, y, bw, 19, 5, on ? UC_ACCSOFT : UC_TILE, UC_BG); // (a soft tile, as the forms' fields)
-  num(v, x + w + bw / 2, y + 14, 5, on ? UC_ACC : UC_INK, on ? UC_ACCSOFT : UC_TILE, 1);
+  ui_fill(x + w, y + 18 - on, bw, 1 + on, col(on ? UC_ACC : UC_LINE)); // (a line under it, as the forms' fields)
+  num(v, x + w + bw / 2, y + 14, 5, on ? UC_ACC : UC_INK, UC_BG, 1);
   if (on && editing) ui_fill(x + w + bw / 2 + tw / 2 + 1, y + 4, 2, 11, col(UC_ACC));
   return w + bw + 10;
 }
@@ -893,8 +892,8 @@ static NOINL void pcompute() {
 static NOINL void ptabs() {
   static const char * const REG[4] = {"a\xe2\x89\xa4X\xe2\x89\xa4" "b", "X\xe2\x89\xa4x", "X\xe2\x89\xa5x", "X=k"}, * const INV[3] = {"left", "right", "middle"};
   static const char * tabs[5];
-  if (ptest >= 0) { tabs[0] = ptest & 1 ? (talt == 0 ? "Ha: \xe2\x89\xa0" : talt == 1 ? "Ha: <" : "Ha: >") : ""; tabs[1] = ptest >= 2 ? "from L1" : ""; tabs[2] = tabs[3] = ""; tabs[4] = "back"; }
-  else { tabs[0] = "dist"; tabs[1] = pinv ? INV[ptail] : REG[ptail]; tabs[2] = p_discrete(pd) ? "" : pinv ? "area" : "inverse"; tabs[3] = "tests"; tabs[4] = "back"; }
+  if (ptest >= 0) { tabs[0] = ptest & 1 ? (talt == 0 ? "Ha: \xe2\x89\xa0" : talt == 1 ? "Ha: <" : "Ha: >") : ""; tabs[1] = ptest >= 2 ? "from L1" : ""; tabs[2] = tabs[3] = ""; tabs[4] = "Back"; }
+  else { tabs[0] = "Dist."; tabs[1] = pinv ? INV[ptail] : REG[ptail]; tabs[2] = p_discrete(pd) ? "" : pinv ? "area" : "Inverse"; tabs[3] = "Tests"; tabs[4] = "Back"; }
   focus_bar_tabs(tabs, -1);
 }
 static NOINL bool pcommit() { // the value typed into the field selected
@@ -931,7 +930,7 @@ static NOINL void ploop() { // the distribution screen or a test's: keys until b
       else if (!emsg) emsg = pcmsg;
     }
     if (full) {
-      focus_status_label(ptest >= 0 ? (ptest < 2 ? "TEST  1-proportion z" : "TEST  1-sample t") : "PROBABILITY");
+      focus_status_label(ptest >= 0 ? (ptest < 2 ? "1-proportion z" : "1-sample t") : "Probability");
       ptabs();
       paint_prob();
     } else { paint_prob(Y0, PTOP1); paint_prob(PBOT0, PBOT1); }
@@ -965,7 +964,7 @@ static NOINL void ploop() { // the distribution screen or a test's: keys until b
     full = true; // (the keys below: a card over the page, the tabs, the region)
     if (key == KEY_CTRL_F1) {
       static const char * const hint[PD_N] = {"\xce\xbc, \xcf\x83", "df", "df", "n, p", "\xce\xbb"};
-      const int c = focus_card_list(0, "dist", 0, PNAME, hint, PD_N, pd); // (on its key's tab, F1)
+      const int c = focus_card_list(0, "Dist.", 0, PNAME, hint, PD_N, pd); // (on its key's tab, F1)
       if (c >= 0 && c != pd) { pd = c; ptail = 0; psel = 0; if (p_discrete(pd)) pinv = 0; pq[PD_BIN][0] = 10; pa = pd >= PD_BIN ? 2 : -1; pb = pd >= PD_BIN ? 5 : 1; }
     }
     if (key == KEY_CTRL_F2) ptail = (ptail + 1) % (pinv ? (pd == PD_CHI ? 2 : 3) : p_discrete(pd) ? 4 : 3);
@@ -974,7 +973,7 @@ static NOINL void ploop() { // the distribution screen or a test's: keys until b
       static const char * const TN[4] = {"1-proportion z interval", "1-proportion z test", "1-sample t interval", "1-sample t test"};
       static const char * const TH[4] = {"x, n, C", "p0, x, n", "mean, s, n, C", ("\xce\xbc" "0, mean, s, n")};
       focus_bar_tabs(0, -1); paint_prob(); // (the card over a repainted view)
-      const int c = focus_card_list(3, "tests", 0, TN, TH, 4, 0);
+      const int c = focus_card_list(3, "Tests", 0, TN, TH, 4, 0);
       if (c >= 0) { ptest = c; talt = 0; psel = 0; ploop(); ptest = -1; psel = 0; }
     }
   }

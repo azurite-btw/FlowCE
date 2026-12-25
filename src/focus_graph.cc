@@ -1080,7 +1080,7 @@ static NOINL int text_at(const char * s, int w, int x, int base, int c, int b, i
 // a key point's coordinates: on a tile by the point
 static NOINL void chip_at(const char * s, int w, int x, int base, int b, int e) {
   if (base + 3 < b || base - 11 >= e) return;
-  ui_rrect(0, x - 4, base - 11, w + 8, 15, 5, UC_TILE, UC_BG);
+  ui_fill(x - 4, base - 11, w + 8, 15, ui_col(0, UC_TILE));
   ui_math_text(s, NL, x, base, ui_ramp(0, UC_INK, UC_TILE));
 }
 static bool tang_on() { return (tang || nrm || (osc && KIND_ != 3)) && mode && (KIND_ || tf < NF); } // (DeltaCE: not on data points)
@@ -1125,18 +1125,18 @@ static void readout(int b, int e) {
   const int lw = mode ? 12 + ui_math_text(FR->ln, LV, 0, 0, 0) + (u ? ui_text_width(&ui_tr10, "undefined", -1) : 0) : 0;
   const int w = (lw > nw ? lw : nw) + 20, h = 12 + (mode ? 14 : 0) + (mode && n ? 6 : 0) + (n ? asc + desc : 0), yy = GB - h - 6;
   if (yy + h > b && yy < e) {
-    ui_rrect(0, X0, yy, w, h, 8, UC_ACCSOFT, UC_BG);
+    ui_fill(X0, yy, w, h, ui_col(0, UC_CARD));
     int y = yy + 6;
     if (mode) {
-      ui_rrect(0, X0 + 10, y + 4, 6, 6, 3, ccol(tf), UC_ACCSOFT);
-      const int x = X0 + 22 + ui_math_text(FR->ln, LV, X0 + 22, y + 11, ui_ramp(0, UC_INK, UC_ACCSOFT));
-      if (u) ui_draw_text(&ui_tr10, "undefined", -1, x, y + 11, ui_ramp(0, UC_SUB, UC_ACCSOFT), 0);
+      ui_rrect(0, X0 + 10, y + 4, 6, 6, 3, ccol(tf), UC_CARD);
+      const int x = X0 + 22 + ui_math_text(FR->ln, LV, X0 + 22, y + 11, ui_ramp(0, UC_INK, UC_CARD));
+      if (u) ui_draw_text(&ui_tr10, "undefined", -1, x, y + 11, ui_ramp(0, UC_SUB, UC_CARD), 0);
       y += 20;
     }
-    if (ln) ui_math_text(nt, LV, X0 + 22, y + 11, ui_ramp(0, UC_INK, UC_ACCSOFT)); // (under x and y)
+    if (ln) ui_math_text(nt, LV, X0 + 22, y + 11, ui_ramp(0, UC_INK, UC_CARD)); // (under x and y)
     else if (n) {
-      ui_draw_text(&ui_tb10, nt, m ? (int)(m - nt) : -1, X0 + 10, y + asc, ui_ramp(0, UC_ACC, UC_ACCSOFT), 0);
-      if (m) ui_math_draw(L, m + 1, lv, X0 + 16 + tw, y + asc, 0, UC_INK, UC_ACCSOFT, UC_ACC);
+      ui_draw_text(&ui_tb10, nt, m ? (int)(m - nt) : -1, X0 + 10, y + asc, ui_ramp(0, UC_ACC, UC_CARD), 0);
+      if (m) ui_math_draw(L, m + 1, lv, X0 + 16 + tw, y + asc, 0, UC_INK, UC_CARD, UC_ACC);
     }
   }
   if (u) *u = '\x02';
@@ -1687,12 +1687,12 @@ static NOINL void paint(bool fast) {
   ui_band_close();
 }
 static NOINL void tabs(int on) { // (on: the mode's, or an open menu's)
-  static const char * const lab[2][5] = {{"pan", "zoom", "points", "table", "more"}, {"trace", "zoom", "points", "table", "more"}};
+  static const char * const lab[2][5] = {{"Pan", "Zoom", "Points", "Table", "More"}, {"Trace", "Zoom", "Points", "Table", "More"}};
   focus_bar_tabs(lab[mode], on);
 }
 static NOINL void bar() {
   tabs(0);
-  focus_status_label(mode ? "GRAPH  TRACE" : "GRAPH  PAN");
+  focus_status_label(mode ? "Graph \xc2\xb7 Trace" : "Graph \xc2\xb7 Pan");
 }
 
 // ---------------------------------------------------------------- moving
@@ -1813,7 +1813,7 @@ static void square_view() { const float m = (vy0 + vy1) / 2, h = (vx1 - vx0) * G
 static NOINL void zoom_menu() {
   static const char * const lab[] = {"Zoom in", "Zoom out", "Fit the curve", "Standard", "Trig", "Square", "Window..."};
   const char * hint[] = {"+", "-", 0, "-10 to 10", ang_ == 1 ? "x: -2pi to 2pi" : "x: -360 to 360", "equal units", 0};
-  const int c = menu(1, "zoom", 0, lab, hint, 7, 0);
+  const int c = menu(1, "Zoom", 0, lab, hint, 7, 0);
   float cx, cy;
   zcenter(cx, cy);
   switch (c) {
@@ -1918,7 +1918,7 @@ static NOINL void solve_for() {
       mth[j] = pool + 48 * j; lab[j] = pool + 48 * j + 32;
       if (fabsf(v - mid) < fabsf(fl(r[sel]) - mid)) sel = j; // (opens on the one nearest the middle)
     }
-    k = menu(2, "points", mth, lab, 0, n, sel);
+    k = menu(2, "Points", mth, lab, 0, n, sel);
     free(pool);
     if (k < 0) return;
   }
@@ -1962,7 +1962,7 @@ static NOINL void extrema_on() {
   char ms[2][48];
   const char * mth[2] = {ms[0], ms[1]}, * lab[2] = {"Absolute max", "Absolute min"};
   for (int q = 0; q < 2; ++q) gtext(ms[q], 48, bx[q], &by[q]);
-  const int k = menu(2, "points", mth, lab, 0, 2, 0);
+  const int k = menu(2, "Points", mth, lab, 0, 2, 0);
   if (k >= 0) point_at(tf, bx[k], by[k], lab[k]);
 }
 static NOINL void jump_to(int k) { // the trace cursor on key point k
@@ -1990,7 +1990,7 @@ static NOINL void pvalue_at() {
 // F3 for a slope field: the solution through a point typed (four), or none
 static NOINL void fpoints_menu() {
   static const char * const lab[2] = {"Solution through a point", "Clear the solutions"};
-  const int c = menu(2, "points", 0, lab, 0, NC_ ? 2 : 1, 0);
+  const int c = menu(2, "Points", 0, lab, 0, NC_ ? 2 : 1, 0);
   if (c == 1) { NC_ = 0; mode = 0; tang = nrm = osc = false; return; }
   if (c) return;
   if (NC_ >= NGRP) { focus_status_msg("Four solutions at most"); return; }
@@ -2017,7 +2017,7 @@ static NOINL void points_menu() {
   }
   if (KIND_ == 2) lab[0] = "Value at \xce\xb8";
   hint[nt - 1] = klabels ? "on" : "off";
-  const int c = menu(2, "points", mth, lab, hint, n, 0);
+  const int c = menu(2, "Points", mth, lab, hint, n, 0);
   if (c >= nt) { jump_to(c - nt); return; }
   if (c < 0 || c == nt - 1) { if (c == nt - 1) klabels = !klabels; return; }
   redraw();
@@ -2243,7 +2243,7 @@ static NOINL void pmore_menu() {
     l[k] = lab[i];
     hint[k] = i == TAN ? onoff(tang) : i == NRM ? onoff(nrm) : i == OSC ? onoff(osc) : i == PAREA ? "1/2 r^2" : i == GRID ? onoff(grid) : 0;
   }
-  const int k = menu(4, "more", 0, l, hint, n, 0);
+  const int k = menu(4, "More", 0, l, hint, n, 0);
   if (k < 0) return;
   const int c = id[k] == ARC ? 1 : id[k] == PAREA ? 2 : -1;
   if (id[k] == GRID) grid = !grid;
@@ -2270,7 +2270,7 @@ static NOINL void pmore_menu() {
 static NOINL void more_menu() {
   static const char * const lab[] = {"Tangent line here", "Normal line here", "Osculating circle", "Area under the curve", "Graph f' too", "Analyze f(x)", "Point coordinates", "Grid"};
   const char * hint[8] = {onoff(tang), onoff(nrm), onoff(osc), 0, 0, "the report", onoff(coords), onoff(grid)};
-  int c = menu(4, "more", 0, lab, hint, 8, 0);
+  int c = menu(4, "More", 0, lab, hint, 8, 0);
   if (c >= 0 && c <= 2) { feature(c == 0 ? tang : c == 1 ? nrm : osc, c + 1, (vx0 + vx1) / 2); return; } // (drawn at the trace point, the equation in the readout: paint)
   if (c > 2) c -= 2; // (then as before the two)
   if (c == 1) { // from a to b: shaded, its value (giac: exact when it can)

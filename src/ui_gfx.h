@@ -48,7 +48,7 @@ enum { UC_BG, UC_INK, UC_SUB, UC_LINE, UC_ACC, UC_ACCSOFT, UC_ONACC, UC_CARD, UC
        UC_HEAD, UC_HEADINK, UC_HEADSUB, UC_BARLINE, UC_TILE, UC_COUNT };
 typedef struct { unsigned char rgb[UC_COUNT][3]; } ui_theme;
 extern const ui_theme ui_theme_paper, ui_theme_night;
-#define UI_NTHEMES 9
+#define UI_NTHEMES 10
 extern const ui_theme * const ui_themes[UI_NTHEMES]; // more > Themes, in its grid's order
 extern const char * const ui_theme_names[UI_NTHEMES];
 const ui_theme * ui_theme_now(void);
@@ -68,12 +68,10 @@ void ui_rrect_r(int x, int y, int w, int h, int r, const unsigned char * ramp); 
 void ui_borrow(int i, const unsigned char * rgb);
 void ui_borrow_mix(int i, const unsigned char * a, const unsigned char * b, int t); // a, t/3 of the way to b
 void ui_borrow_end(void);
+void ui_mark(int y, int h, int bank); // the line at the left of the item selected, rows [y, y + h)
 // 1 px rounded outline in color c over background bg
 void ui_rframe(int bank, int x, int y, int w, int h, int r, int c, int bg);
 // anti-aliased thick segment / polyline; coordinates and thickness in 1/16 pixel
-unsigned char * ui_map(unsigned char * p, const unsigned char * e, const unsigned char * to); // [p, e): each c becomes to[c]; stops at the first c with to[c] 0
-// the scene's pixels in [x0, x1) x [y0, y1) on background from: as if drawn on background to
-void ui_rebase(int x0, int y0, int x1, int y1, int from, int to);
 void ui_stroke(unsigned char * d, unsigned char steep, int v, int hw, int p0, int p1, const unsigned char * ramp); // one line of it
 void ui_seg16(int ax, int ay, int bx, int by, int th, const unsigned char * ramp);
 void ui_poly16(const int * xy, int n, int th, const unsigned char * ramp);

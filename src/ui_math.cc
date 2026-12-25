@@ -35,6 +35,7 @@ static unsigned next_cp(const char * s, int n, int & i) {
     if ((c == '-' || c == '=') && d == '>') { i += 2; return 0x2192; } // -> and => (store, as a TI's STO arrow)
   }
   if (c == '-') { ++i; return 0x2212; }
+  if (c == MI_CUP) { ++i; return 0x222a; }
   const char * p = s + i;
   unsigned cp = ui_utf8(&p, s + n);
   if (p == s + i) ++p; // never stall
@@ -146,6 +147,13 @@ int ui_math_refit(const char * s, int n, int caret, int maxlv, int lv0, int w, i
   return lv;
 }
 
+// a glyph drawn, its width; r 0: only its rows, kept in ink0, ink1 (ui_math_ink)
+static int ink0, ink1;
+static int put_glyph(const ui_face * f, const ui_glyph * g, unsigned cp, int x, int y, const unsigned char * r) {
+  if (r) return ui_draw_glyph(f, cp, x, y, r, 0);
+  if (g->h) { if (y + g->oy < ink0) ink0 = y + g->oy; if (y + g->oy + g->h > ink1) ink1 = y + g->oy + g->h; }
+  return g->adv;
+}
 static void draw_text(const mi_op & o, const char * s, int lv, int x, int y, const unsigned char * r) {
   const ui_face * f;
   const ui_glyph * g;
@@ -155,7 +163,7 @@ static void draw_text(const mi_op & o, const char * s, int lv, int x, int y, con
     while (o.lit[n]) ++n;
     for (int i = 0; i < n;) {
       unsigned cp = next_cp(o.lit, n, i);
-      if ((g = glyph(l, o.style == MI_IT, cp, &f))) x += ui_draw_glyph(f, cp, x, y, r, 0);
+      if ((g = glyph(l, o.style == MI_IT, cp, &f))) x += put_glyph(f, g, cp, x, y, r);
     }
     return;
   }
@@ -166,13 +174,13 @@ static void draw_text(const mi_op & o, const char * s, int lv, int x, int y, con
     unsigned cp[6];
     int it, k = sym(t, n, cp, it);
     for (int j = 0; j < k; ++j)
-      if ((g = glyph(l, it, cp[j], &f))) x += ui_draw_glyph(f, cp[j], x, y, r, 0);
+      if ((g = glyph(l, it, cp[j], &f))) x += put_glyph(f, g, cp[j], x, y, r);
     return;
   }
   const char * t = s + o.pos;
   for (int i = 0; i < o.len;) {
     unsigned cp = next_cp(t, o.len, i);
-    if ((g = glyph(l, o.style == MI_IT, cp, &f))) x += ui_draw_glyph(f, cp, x, y, r, 0);
+    if ((g = glyph(l, o.style == MI_IT, cp, &f))) x += put_glyph(f, g, cp, x, y, r);
   }
 }
 
@@ -216,6 +224,17 @@ static void bezier(int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y
   ui_poly16(p, N + 1, th, r);
 }
 
+// the rows L's ink covers, from its baseline: [t, b) (its asc and desc leave room for letters it may not have)
+void ui_math_ink(const mi_layout & L, const char * s, int lv, int & t, int & b) {
+  ink0 = 999; ink1 = -999;
+  for (unsigned k = 0; k < L.ops.size(); ++k) {
+    const mi_op & o = L.ops[k];
+    if (o.code == MI_TEXT) draw_text(o, s, lv, 0, o.y, 0);
+    else { if (o.y < ink0) ink0 = o.y; if (o.y + o.h > ink1) ink1 = o.y + o.h; }
+  }
+  if (ink0 > ink1) { ink0 = -L.asc; ink1 = L.desc; }
+  t = ink0; b = ink1;
+}
 void ui_math_draw(const mi_layout & L, const char * s, int lv, int x, int y, int bank, int ink, int bg, int acc) {
   const unsigned char * r = ui_ramp(bank, ink, bg), * ra = ui_ramp(bank, acc, bg);
   const mi_metrics & m = ui_math_metrics(lv, 0);

@@ -139,6 +139,7 @@ extern void answer_prepass(char * buf,int cap,bool focus);
 // -S: the step-by-step solution of each input (src/steps.cc), then FlowCE's answer. Each step: its
 // depth, its rule's title, the formula it applies, its math line; then the time and the result.
 #include "../../src/steps.h"
+#include "../../src/answer.h"
 #include <signal.h>
 #include <unistd.h>
 #include <sys/time.h>
@@ -178,6 +179,11 @@ static void print_steps(const char * s){
 double hg_now_ms(){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec*1e3+t.tv_nsec/1e6; }
 // -A: the analysis of each input (src/analyze.cc, DeltaCE): its report, line by line
 #include "../../src/analyze.h"
+// intervals as text: their own characters (src/mathinput.h) as [ ] U
+static std::string plain_iv(std::string m){
+  for (unsigned k=0;k<m.size();++k) if (m[k]>=0x11 && m[k]<=0x13) m[k]="[]U"[m[k]-0x11];
+  return m;
+}
 static void print_analysis(const char * s){
   signal(SIGALRM,steps_alarm);
   steps_timer(getenv("STEPS_ALARM_MS")?atol(getenv("STEPS_ALARM_MS")):20000);
@@ -198,7 +204,7 @@ static void print_analysis(const char * s){
     std::string m=v[i].math;
     for (unsigned k=0;k<m.size();++k){ if (m[k]=='\n') m[k]='|'; else if (m[k]=='\1') m[k]='~'; }
     if (v[i].kind==AN_SECTION) printf("  %s\n",v[i].text);
-    else printf("    %s%s%s\n",v[i].text?v[i].text:"",v[i].text && *v[i].text && !m.empty()?":  ":"",m.c_str());
+    else printf("    %s%s%s\n",v[i].text?v[i].text:"",v[i].text && *v[i].text && !m.empty()?":  ":"",plain_iv(m).c_str());
   }
   fflush(stdout);
 }
@@ -289,7 +295,7 @@ static std::string eval_one(const char * s,bool autosimp,bool prepass){
 
 int main(int argc,char ** argv){
   int N=1,trace_round=0;
-  bool autosimp=false,print=false,measure=false,prepass=false,dorun=false,timing=false,forms=false,steps=false; bool analysis=false,able=false;
+  bool autosimp=false,print=false,measure=false,prepass=false,dorun=false,timing=false,forms=false,steps=false; bool analysis=false,able=false,ivs=false;
   const char * viewdir=0; const char * aviewdir=0;
   const char * file=0;
   static const char * exprs[8192]; int ne=0;
@@ -310,6 +316,7 @@ int main(int argc,char ** argv){
     else if (!strcmp(argv[i],"-S")) steps=true;
     else if (!strcmp(argv[i],"-A")) analysis=true;
     else if (!strcmp(argv[i],"-Q")) able=true;
+    else if (!strcmp(argv[i],"-I")) ivs=true;
     else if (!strcmp(argv[i],"-V") && i+1<argc) viewdir=argv[++i];
     else if (!strcmp(argv[i],"-W") && i+1<argc) aviewdir=argv[++i];
     else if (!strcmp(argv[i],"-t") && i+1<argc) trace_round=atoi(argv[++i]);
@@ -340,6 +347,10 @@ int main(int argc,char ** argv){
   giac::epsilon(contextptr)=1e-5;
   angle_radian(1,contextptr);
   { char c; giac::stack_floor=(size_t)&c-(6<<20); } // as main.cc's stack_floor: 6 MB of the 8 MB stack
+  if (ivs){ // -I: each input, an inequality's answer as printed, in interval notation (src/answer.cc)
+    for (int k=0;k<ne;++k) printf("%s -> %s\n",exprs[k],plain_iv(interval_text(exprs[k])).c_str());
+    return 0;
+  }
   if (able){ // -Q: the steps chip for each input (focus_steps_able, as typed)
     for (int k=0;k<ne;++k) printf("%d  %s\n",focus_steps_able(exprs[k]),exprs[k]);
     return 0;
