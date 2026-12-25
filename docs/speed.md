@@ -214,6 +214,19 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - The old text menu is gone: `doMenu` opens the list page at any length (Load session, over 40 variables), left and right move a page. 8.4 KB of flash free.
   - Checks: `fntest.py` (left, right and delete from every place of nineteen lines, against build 23). On purpose, the arrows skip the places between the call's hidden brackets, where delete left `solv(` or half a system.
   - `check.py full` against build 19: answers, steps, analyses, cursor and long graph sessions equal; every scene of the interface and the history, and the last one of each graph, differs by the new look (all looked at).
+- **Build 25:** the fixes of a review of every page and theme.
+  - Comma in a function shown by name (`focus_fn_key`, `focus_fn_del` in `src/focus.cc`). It turned the line back into the typed call (`subst(`). Now it goes to the next input: in "Value at x=" from the expression to the value, there it adds one (x=2,y=3); in "Solve for x" it makes a system, in a system it adds an equation and the next letter. DEL on an empty input takes both back. The functions without a second input show all they are given. A closing bracket does not leave the function either. Check: `fncomma.py` (125 cases over all the functions, 100 wrong in build 24).
+  - "Clear the history?" selects Cancel: clear, clear, enter erased it.
+  - Colors: Paper's strip is gray (it was 1.01 to 1 against the page); stronger accents and selections in Rose, Sand, Mint and Arctic, 2nd and alpha labels that can be read. `rgb565` sets green's lowest bit (bit 15 of a palette entry): without it white was slightly pink. All of it judged on the emulator only.
+  - The same everywhere: line of keys 20 rows high with enter at its left, selection from 6 to 314 with radius 6, scroll bar of 2 px, margins of 14. Shortcuts, About and the graph's table have the strip and the line of keys. The steps start at the row the answer's strip has, and both strips draw the problem alike (`MI_F_TIDY | MI_F_IMPLDOT`).
+  - The long page of steps counts as the steps one at a time do ("STEP 1 / 2"). The graph lights only the open menu's tab. Lists in an analysis have a gap after each comma and around "or".
+  - Checks: the 1,448 PC answers, the 264 known ones and the emulator sets equal; 9% and 7% faster than build 19, as build 24. All screens differ from build 19 by the colors and the layout: the interface, history and graph ones looked at, the 120 steps pages equal to build 24 moved up by 2 pixels, the 120 analyses to build 19 but for the gaps.
+- **Build 26:** menu functions a new user can work out.
+  - "Value at x =" is drawn as f | x=2, as in a textbook (`K_AT` in `src/mathinput.cc`): the value was typed in the status bar, and in a longer line (`5+` before it) the call `subst(` came back, since only a function alone on the line was shown by name. Comma and the right arrow go to the value, a comma in the value adds one (x=2, y=3), DEL on an empty one takes it back (`src/mathedit.cc`). Factor, Solve and the others still show their call in a longer line: they have no such notation.
+  - Each function says what it takes while a box is empty ("Type a matrix, like [[1,2],[3,4]]", `FNS` in `src/focus.cc`), then "Press comma for the next box". It replaces the description and the typed example under the two-box functions.
+  - A comma in a function of one argument (`sin(x`) goes out of it first (`me_one`); it added an empty box there.
+  - Enter with the value missing goes to its box; it was "syntax error". Solve in C and Partial fractions in C open with one box, `rand()` with none.
+  - Cost: 3.3 KB of flash. Checks: full, answers equal to build 25, the emulator sets 1.5% slower (short problems) and 2% faster (long ones), cause not looked at; the screens equal but for the menu previews and the hints; `fncomma.py` 139 cases, now with longer lines; the value bar added to `caret_test.cc`.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -221,7 +234,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 186 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 180 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

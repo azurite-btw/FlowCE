@@ -51,7 +51,7 @@ void focus_splash(int first);           // the start screen (first: tips, "press
 // the watched variables watch[nw]; its keys on the bar
 void focus_debug(const char * const * lines, int n, int cur, const char * const * watch, int nw);
 // the graph's table of values: head[ncol], cells row by row, hint on the last line
-void focus_table(const char * const * head, int ncol, const char * const * cells, int nrow, const char * hint);
+void focus_table(const char * const * head, int ncol, const char * const * cells, int nrow, const char * = 0); // (the last: giac's kdisplay names its keys, not shown)
 // focus_prompt(title, label, std::string & s, numeric): a value prompt (KhiCAS's inputline) as
 // a page, KEY_CTRL_EXE or KEY_CTRL_EXIT (declared where std::string is known: console.cc)
 // KhiCAS's F-key menus (console_menu) as cards: idx = key - F1 after console_menu's renumbering.
@@ -94,7 +94,8 @@ enum { FA_NONE, FA_INSERT, FA_CATALOG, FA_PLOT, FA_FILE, FA_CLEAR, FA_GRAPH, FA_
 extern const char * focus_form_line;
 // the edit line as drawn (a menu function's argument, its name in the status bar: focus.cc fn_view)
 int focus_move(const char * s, int caret, int dir); // mi_move on it
-bool focus_fn_del(char * s, int * caret); // DEL where only it knows the line as drawn
+bool focus_fn_key(char * s, int cap, int * caret, int key); // a comma or a closing bracket where
+bool focus_fn_del(char * s, int * caret); // ... DEL where only it knows the line as drawn
 int focus_fn_end(const char * s);      // s such a call: the end of its argument, else -1
 int focus_theme();                     // the theme (of ui_themes, ui_gfx.h)
 void focus_set_theme(int i);           // theme i at once (the palette), saved in the appvar FocusUI

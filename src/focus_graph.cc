@@ -1686,9 +1686,12 @@ static NOINL void paint(bool fast) {
   }
   ui_band_close();
 }
-static NOINL void bar() {
+static NOINL void tabs(int on) { // (on: the mode's, or an open menu's)
   static const char * const lab[2][5] = {{"pan", "zoom", "points", "table", "more"}, {"trace", "zoom", "points", "table", "more"}};
-  focus_bar_tabs(lab[mode], 0);
+  focus_bar_tabs(lab[mode], on);
+}
+static NOINL void bar() {
+  tabs(0);
   focus_status_label(mode ? "GRAPH  TRACE" : "GRAPH  PAN");
 }
 
@@ -1800,12 +1803,17 @@ static NOINL bool ask(const char * t, const char * sub, float & v, gen * exact =
   return fin(v);
 }
 static void bar();
+static void tabs(int);
+static NOINL int menu(int col, const char * word, const char * const * maths, const char * const * labels, const char * const * hints, int n, int sel) {
+  tabs(col);
+  return focus_card_list(col, word, maths, labels, hints, n, sel);
+}
 static void redraw() { bar(); paint(false); } // (a menu closed: gone before a prompt)
 static void square_view() { const float m = (vy0 + vy1) / 2, h = (vx1 - vx0) * GH / UI_W; vy0 = m - h / 2; vy1 = m + h / 2; } // (equal units)
 static NOINL void zoom_menu() {
   static const char * const lab[] = {"Zoom in", "Zoom out", "Fit the curve", "Standard", "Trig", "Square", "Window..."};
   const char * hint[] = {"+", "-", 0, "-10 to 10", ang_ == 1 ? "x: -2pi to 2pi" : "x: -360 to 360", "equal units", 0};
-  const int c = focus_card_list(1, "zoom", 0, lab, hint, 7, 0);
+  const int c = menu(1, "zoom", 0, lab, hint, 7, 0);
   float cx, cy;
   zcenter(cx, cy);
   switch (c) {
@@ -1910,7 +1918,7 @@ static NOINL void solve_for() {
       mth[j] = pool + 48 * j; lab[j] = pool + 48 * j + 32;
       if (fabsf(v - mid) < fabsf(fl(r[sel]) - mid)) sel = j; // (opens on the one nearest the middle)
     }
-    k = focus_card_list(2, "points", mth, lab, 0, n, sel);
+    k = menu(2, "points", mth, lab, 0, n, sel);
     free(pool);
     if (k < 0) return;
   }
@@ -1954,7 +1962,7 @@ static NOINL void extrema_on() {
   char ms[2][48];
   const char * mth[2] = {ms[0], ms[1]}, * lab[2] = {"Absolute max", "Absolute min"};
   for (int q = 0; q < 2; ++q) gtext(ms[q], 48, bx[q], &by[q]);
-  const int k = focus_card_list(2, "points", mth, lab, 0, 2, 0);
+  const int k = menu(2, "points", mth, lab, 0, 2, 0);
   if (k >= 0) point_at(tf, bx[k], by[k], lab[k]);
 }
 static NOINL void jump_to(int k) { // the trace cursor on key point k
@@ -1982,7 +1990,7 @@ static NOINL void pvalue_at() {
 // F3 for a slope field: the solution through a point typed (four), or none
 static NOINL void fpoints_menu() {
   static const char * const lab[2] = {"Solution through a point", "Clear the solutions"};
-  const int c = focus_card_list(2, "points", 0, lab, 0, NC_ ? 2 : 1, 0);
+  const int c = menu(2, "points", 0, lab, 0, NC_ ? 2 : 1, 0);
   if (c == 1) { NC_ = 0; mode = 0; tang = nrm = osc = false; return; }
   if (c) return;
   if (NC_ >= NGRP) { focus_status_msg("Four solutions at most"); return; }
@@ -2009,7 +2017,7 @@ static NOINL void points_menu() {
   }
   if (KIND_ == 2) lab[0] = "Value at \xce\xb8";
   hint[nt - 1] = klabels ? "on" : "off";
-  const int c = focus_card_list(2, "points", mth, lab, hint, n, 0);
+  const int c = menu(2, "points", mth, lab, hint, n, 0);
   if (c >= nt) { jump_to(c - nt); return; }
   if (c < 0 || c == nt - 1) { if (c == nt - 1) klabels = !klabels; return; }
   redraw();
@@ -2052,7 +2060,7 @@ static NOINL void table() { // x around the trace point (the middle) by steps of
         else strcpy(t, "undefined");
         c[r * nc + k] = t;
       }
-    focus_table(head, nc, c, 9, "up/down: more   other keys: back");
+    focus_table(head, nc, c, 9);
     int key;
     GetKey(&key);
     if (key == KEY_CTRL_UP) x0 -= 4 * st;
@@ -2235,7 +2243,7 @@ static NOINL void pmore_menu() {
     l[k] = lab[i];
     hint[k] = i == TAN ? onoff(tang) : i == NRM ? onoff(nrm) : i == OSC ? onoff(osc) : i == PAREA ? "1/2 r^2" : i == GRID ? onoff(grid) : 0;
   }
-  const int k = focus_card_list(4, "more", 0, l, hint, n, 0);
+  const int k = menu(4, "more", 0, l, hint, n, 0);
   if (k < 0) return;
   const int c = id[k] == ARC ? 1 : id[k] == PAREA ? 2 : -1;
   if (id[k] == GRID) grid = !grid;
@@ -2262,7 +2270,7 @@ static NOINL void pmore_menu() {
 static NOINL void more_menu() {
   static const char * const lab[] = {"Tangent line here", "Normal line here", "Osculating circle", "Area under the curve", "Graph f' too", "Analyze f(x)", "Point coordinates", "Grid"};
   const char * hint[8] = {onoff(tang), onoff(nrm), onoff(osc), 0, 0, "the report", onoff(coords), onoff(grid)};
-  int c = focus_card_list(4, "more", 0, lab, hint, 8, 0);
+  int c = menu(4, "more", 0, lab, hint, 8, 0);
   if (c >= 0 && c <= 2) { feature(c == 0 ? tang : c == 1 ? nrm : osc, c + 1, (vx0 + vx1) / 2); return; } // (drawn at the trace point, the equation in the readout: paint)
   if (c > 2) c -= 2; // (then as before the two)
   if (c == 1) { // from a to b: shaded, its value (giac: exact when it can)

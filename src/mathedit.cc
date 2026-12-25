@@ -151,6 +151,19 @@ static int term(const char * s, int a, int p) {
   return st == 1 ? t : -1;
 }
 
+// the ( at o belongs to the call of name nm; me_one: to a function of one argument, a denominator or an exponent
+static int call(const char * s, int o, const char * nm) {
+  const int l = strlen(nm);
+  return o >= l && s[o] == '(' && !strncmp(s + o - l, nm, l) && (o == l || !idc(C(o - l - 1)) || dig(C(o - l - 1)));
+}
+int me_one(const char * s, int o) {
+  static const char * const f[] = {"sqrt", "abs", "exp", "ln", "sin", "cos", "tan", "sec", "csc", "cot", "asin", "acos", "atan", "sinh", "cosh", "tanh"};
+  if (o < 1 || s[o] != '(') return 0;
+  if (s[o - 1] == '/' || s[o - 1] == '^') return 1;
+  for (unsigned i = 0; i < sizeof(f) / sizeof(*f); ++i) if (call(s, o, f[i])) return 1;
+  return 0;
+}
+
 // loosest operator at the top level of s[a,b): 0 none looser than * / ^ (operands, implicit
 // multiplication, postfix ! '), 3 + -, 4 anything else (= < >, blanks, a leading sign), 5 , ;
 static int lvl(const char * s, int a, int b) {
@@ -198,12 +211,17 @@ int me_key(char * s, int cap, int * caret, int key) {
   o = grp(s, p, &a);
   i = j = p;
   if (key == ',' || key == '=' || key == '<' || key == '>' || key == ']' || key == '}') {
-    for (t = 0; o > 0 && s[o] == '(' && (s[o - 1] == '/' || s[o - 1] == '^') && (e = mt(s, o)) >= p; t = 1)
-      o = grp(s, p = e + 1, &a); // leave the denominator / exponent (p only grows)
+    for (t = 0; o > 0 && s[o] == '(' && (s[o - 1] == '/' || s[o - 1] == '^' || (key == ',' && me_one(s, o))) && (e = mt(s, o)) >= p; t = 1)
+      o = grp(s, p = e + 1, &a); // leave the denominator / exponent; with a comma, a function of one argument too (p only grows)
     if (key == ']' || key == '}') { // a closer of that kind right there is stepped over
       t = C(p) == key;
       *caret = p + t;
       return t;
+    }
+    if (key == ',' && a == o + 1 && call(s, o, "subst") && C(e = slend(s, p)) == ',') { // f | x=2: from f to the value
+      for (p = ++e; idc(C(p)); ++p) {}
+      *caret = C(p) == '=' ? p + 1 : e;
+      return 1;
     }
     // a comma before an empty argument (a template's next box: irem(17|,)) is stepped over;
     // before an empty list (linsolve([..]|,[])), into it
@@ -257,6 +275,11 @@ int me_key(char * s, int cap, int * caret, int key) {
 int me_backspace(char * s, int * caret) {
   int n = strlen(s), p = *caret, a, o, e, f, b, u = -1, w = 0; // finally unwrap the group at u
   if ((unsigned)p - 1 >= (unsigned)n || instr(s, p) || (o = grp(s, p, &a)) < 0) return 0; // p in [1,n]
+  if (call(s, o, "subst") && a > o + 1) {
+    const int first = grp(s, a - 1, &b) == o && b == o + 1; // f | x=2, y=3: in the first value
+    if (first && s[p - 1] == '=') { *caret = a - 1; return 1; } // at its start: back to f
+    if (!first && p == a && (C(p) == ',' || C(p) == ')')) { del(s, p - 1, 1); *caret = p - 1; return 1; } // an empty one goes
+  }
   if (s[p - 1] == ',') { // a group's comma: f(a,|b) -> f(a|,b); a list's before an empty item
     if (s[o] != '(' && (C(p) == ',' || cls(C(p)))) del(s, p - 1, 1); // goes: [1,|] -> [1|]
     *caret = p - 1;

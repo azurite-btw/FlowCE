@@ -31,7 +31,7 @@ static const fm_item m_alg[] = { // (each name with an example of what it takes 
   {"expand()", 1, "x^2+x", "Expand", 0, 0},
   {"simplify()", 1, "sqrt(8)", "Simplify", 0, 0},
   {"partfrac()", 1, "1/x-1/(x+1)", "Partial fractions", 0, 0},
-  {"subst(,x=)", 4, "f(2)", "Value at x =", 0, 0}, // (DeltaCE; a fraction is the / key)
+  {"subst(,x=)", 4, "subst(x^2,x=3)", "Value at x =", 0, 0}, // (DeltaCE; a fraction is the / key)
 };
 static const fm_item m_calc[] = {
   {"integrate(,x)", 3, 0, "Antiderivative", 0, 0},
@@ -340,7 +340,7 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
     preview(k, t, X0, y + h / 2, 64, fg, bg, 0);
     ui_draw_text(on ? &ui_tb12 : &ui_tr12, it.label, -1, 88, y + 15, ui_ramp(1, fg, bg), 0);
     if (it.hint) ui_draw_text(&ui_tr10, it.hint, -1, 88, y + 28, ui_ramp(1, sub, bg), 0);
-    ui_draw_text(&ui_tb12, ">", -1, X1 - 8, y + h / 2 + 4, ui_ramp(1, sub, bg), 0);
+    for (int i = 0; i < 4; ++i) ui_fill(X1 - 4 + 3 - i, y + h / 2 - i, 1, 2 * i + 1, ui_col(1, sub));
   }
   else if (m.grid == 2) { // a cell: the preview, its label under it (a label alone: centered)
     const int alone = PLV[k] < 0;
@@ -415,8 +415,8 @@ static int paint_rows(const fm_menu & m, int y0, int y1, int sel, int all) {
     if (!m.grid && m.n > vis) { // a long list's scroll bar
       const int th = vis * rh, tx = UI_W - 5;
       if (rows) ui_noclip(); else ui_clip(0, b, UI_W, e);
-      ui_fill(tx, PT, 3, th, ui_col(1, UC_LINE));
-      ui_fill(tx, PT + th * top / m.n, 3, th * vis / m.n, ui_col(1, UC_SUB));
+      ui_fill(tx, PT, 2, th, ui_col(1, UC_LINE));
+      ui_fill(tx, PT + th * top / m.n, 2, th * vis / m.n, ui_col(1, UC_SUB));
     }
     if (rows) ui_band_end();
   }
@@ -561,7 +561,8 @@ static int list_card(const char * t, const char * const * labels, int n, int sel
   return res;
 }
 
-int focus_choose(const char * t, const char * const * labels, int n) { return focus_list(t, labels, n, 0, 0); }
+// a question before something is erased: the last choice, Cancel, is selected (clear, clear, enter erased the history)
+int focus_choose(const char * t, const char * const * labels, int n) { return focus_list(t, labels, n, n - 1, 0); }
 static int choose_yk;
 
 // a page to read or to type on: the name t in the strip, s centered under it (note) or s over the line
@@ -590,8 +591,7 @@ void focus_note(const char * t, const char * s) {
   focus_invalidate();
 }
 
-// the graph's table of values in the Focus look: a header row (head[ncol]), nrow rows of cells
-// (row by row), alternate rows shaded, the keys on the last line. Drawn in bands (no flicker).
+// the graph's table of values: head[ncol], nrow rows of cells (row by row). Drawn in bands (no flicker).
 // a column's name: its letter in italics (17 px), its number as an index (y1); its width
 static int head_name(const char * h, int x, int y, const unsigned char * r) {
   char a[8];
@@ -606,10 +606,19 @@ static int cell(const char * t, int lv, int x, int y, const unsigned char * r) {
   if (t[0] >= 'a' && t[0] <= 'z') return r ? ui_draw_text(&ui_tr10, t, -1, x, y, r, 0) : ui_text_width(&ui_tr10, t, -1);
   return ui_math_text(t, lv, x, y, r);
 }
-// the graph's table: the names on a soft band, each column's values right-aligned, the widest in
-// the column's middle, rows striped (no rules)
-void focus_table(const char * const * head, int ncol, const char * const * cells, int nrow, const char * hint) {
-  const int y0 = ST, hh = 26, rh2 = 18, cwid = UI_W / ncol, lv = ncol > 3 ? 6 : 5; // (14 px, 12 with 4 columns)
+// a whole page, the F-key bar's rows too: its name t in the strip, its keys on the last line
+enum { KEYS = UI_H - 20 }; // (that line's rule)
+static void full_page(const char * t, const char * scroll, const char * label) {
+  page_bg(t);
+  ui_fill(0, SBOT, UI_W, UI_H - SBOT, ui_col(1, UC_BG));
+  ui_fill(0, KEYS, UI_W, 1, ui_col(1, UC_LINE));
+  if (scroll) { focus_key_hint(X0, KEYS + 14, "^", ""); focus_key_hint(X0 + 10, KEYS + 14, "v", scroll); }
+  focus_key_hint(UI_W - focus_key_hint(0, 0, "clear", label, 0, 0), KEYS + 14, "clear", label);
+}
+// the graph's table: the names in the strip, each column's values right-aligned, the widest in
+// the column's middle, a thin line under each row
+void focus_table(const char * const * head, int ncol, const char * const * cells, int nrow, const char *) {
+  const int rh2 = 20, cwid = UI_W / ncol, lv = ncol > 3 ? 6 : 5; // (14 px, 12 with 4 columns)
   short R[5];
   for (int c = 0; c < ncol && c < 5; ++c) {
     int w = 0;
@@ -617,33 +626,31 @@ void focus_table(const char * const * head, int ncol, const char * const * cells
     R[c] = (short)(c * cwid + (cwid + w) / 2);
   }
   int rows = ui_band_open(48);
-  for (int b = y0; b < UI_H; b += rows ? rows : UI_H - y0) {
+  for (int b = ST; b < UI_H; b += rows ? rows : UI_H - ST) {
     int e = rows && b + rows < UI_H ? b + rows : UI_H;
     if (rows) ui_band_begin(b, e);
     else ui_clip(0, b, UI_W, e);
-    ui_fill(0, y0, UI_W, UI_H - y0, ui_col(0, UC_BG));
-    ui_fill(0, y0, UI_W, hh, ui_col(0, UC_ACCSOFT));
+    full_page("", "more", "back");
     for (int c = 0; c < ncol; ++c)
-      head_name(head[c], c * cwid + (cwid - head_name(head[c], 0, 0, 0)) / 2, y0 + 18, ui_ramp(0, UC_ACC, UC_ACCSOFT));
+      head_name(head[c], c * cwid + (cwid - head_name(head[c], 0, 0, 0)) / 2, ST + 14, ui_ramp(0, UC_SUB, UC_CARD));
     for (int r = 0; r < nrow; ++r) {
-      int y = y0 + hh + r * rh2, bg = r & 1 ? UC_CARD : UC_BG;
-      if (r & 1) ui_fill(0, y, UI_W, rh2, ui_col(0, UC_CARD));
+      const int y = PT + r * rh2;
+      if (r < nrow - 1) ui_fill(X0, y + rh2 - 1, X1 - X0, 1, ui_col(0, UC_LINE));
       for (int c = 0; c < ncol; ++c) {
         const char * t = cells[r * ncol + c];
-        cell(t, lv, R[c] - cell(t, lv, 0, 0, 0), y + 13, ui_ramp(0, c ? UC_INK : UC_SUB, bg));
+        cell(t, lv, R[c] - cell(t, lv, 0, 0, 0), y + 14, ui_ramp(0, c ? UC_INK : UC_SUB, UC_BG));
       }
     }
-    ui_draw_text(&ui_tr10, hint, -1, 10, UI_H - 5, ui_ramp(0, UC_SUB, UC_BG), 0);
     if (rows) ui_band_end();
   }
   ui_noclip();
 }
 
-// a text to read (About, Shortcuts): t in the status bar, s word-wrapped (\n: a new paragraph,
+// a text to read (About, Shortcuts): t in the strip, s word-wrapped (\n: a new paragraph,
 // a line starting with a word ending in ':' bold), up/down scroll, EXIT/EXE close (fk: F1-F5 too,
 // any layer). The caller repaints the console afterwards. Returns the key that closed it.
 int focus_text(const char * t, const char * s, int fk) {
-  enum { LMAX = 120, LH = 17, W = 296, Y0 = 20 };
+  enum { LMAX = 120, LH = 17, W = X1 - X0, Y0 = PT + 4 };
   static short ls[LMAX], ll[LMAX];
   int n = 0, i = 0;
   while (s[i] && n < LMAX) { // greedy wrap at spaces
@@ -654,24 +661,23 @@ int focus_text(const char * t, const char * s, int fk) {
     i = j;
     if (s[i] == ' ' || s[i] == '\n') ++i;
   }
-  const int vis = (UI_H - Y0 - 4) / LH;
+  const int vis = (KEYS - Y0) / LH;
   int top = 0, key;
-  focus_status_label(t);
   for (;;) {
     int rows = ui_band_open(48);
-    for (int b = Y0 - 4; b < UI_H; b += rows ? rows : UI_H) {
+    for (int b = ST; b < UI_H; b += rows ? rows : UI_H) {
       int e = rows && b + rows < UI_H ? b + rows : UI_H;
       if (rows) ui_band_begin(b, e);
-      ui_fill(0, Y0 - 4, UI_W, UI_H - Y0 + 4, ui_col(0, UC_BG));
+      full_page(t, n > vis ? "scroll" : 0, "back");
       for (int k = 0; k < vis && top + k < n; ++k) {
         const char * l = s + ls[top + k];
         const int bold = ll[top + k] > 1 && l[ll[top + k] - 1] == ':' && (!l[ll[top + k]] || l[ll[top + k]] == '\n'); // (a whole line)
-        ui_draw_text(bold ? &ui_tb12 : &ui_tr12, l, ll[top + k], 12, Y0 + 12 + k * LH, ui_ramp(0, bold ? UC_ACC : UC_INK, UC_BG), 0);
+        ui_draw_text(bold ? &ui_tb12 : &ui_tr12, l, ll[top + k], X0, Y0 + 12 + k * LH, ui_ramp(0, UC_INK, UC_BG), 0);
       }
       if (n > vis) { // scroll bar
         int th = vis * LH;
-        ui_fill(UI_W - 6, Y0, 3, th, ui_col(0, UC_LINE));
-        ui_fill(UI_W - 6, Y0 + th * top / n, 3, th * vis / n, ui_col(0, UC_SUB));
+        ui_fill(UI_W - 5, Y0, 2, th, ui_col(0, UC_LINE));
+        ui_fill(UI_W - 5, Y0 + th * top / n, 2, th * vis / n, ui_col(0, UC_SUB));
       }
       if (rows) ui_band_end();
     }
@@ -683,7 +689,6 @@ int focus_text(const char * t, const char * s, int fk) {
     if (key == KEY_CTRL_RIGHT) top = top + 2 * vis < n ? top + vis : n > vis ? n - vis : 0;
     if (key == KEY_CTRL_LEFT) top = top > vis ? top - vis : 0;
   }
-  focus_status_label(0);
   focus_invalidate();
   return key;
 }
@@ -995,7 +1000,7 @@ int focus_fmenu(int idx, const char * const * e, int n) {
   int col = idx < 5 ? 4 : idx < 15 ? idx % 5 : 5;
   geometry(m);
   prepare(m);
-  title = idx >= 5 && idx < 15 ? console_fkey_label(idx / 5, col) : "Commands";
+  title = idx >= 5 && idx < 15 ? console_fkey_label(idx / 5, col) : "Plots";
   open_page(m, col, idx / 5, 0);
   cur = idx;
   int res = run_keys(m, 0, fk_kh);
@@ -1011,7 +1016,7 @@ int focus_fmenu(int idx, const char * const * e, int n) {
 // one, the applications' card again. The values stay for the next form (the volume of the region
 // whose area was just found); a line typed before the menu goes in the first field.
 const char * focus_form_line;
-enum { AF_F, AF_G, AF_A, AF_B, AF_X, AF_W = 64, AF_TOP = PT + 8, AF_RH = 28, AF_BOT = 21, AF_FX = 100 };
+enum { AF_F, AF_G, AF_A, AF_B, AF_X, AF_W = 64, AF_TOP = PT + 8, AF_RH = 28, AF_BOT = 20, AF_FX = 100 };
 static char af_val[5][AF_W];     // the curve, the other curve, the bounds, the axis
 static signed char af_last = -1; // the application the axis was typed for (each has its own)
 static const char * af_err;      // why enter could not compute (the field to fill is selected)
@@ -1197,11 +1202,9 @@ static void af_band(int b, int e, int all) {
     ui_clip(0, hy, UI_W, SBOT);
     ui_fill(0, hy, UI_W, AF_BOT, ui_col(1, UC_BG));
     ui_fill(0, hy, UI_W, 1, ui_col(1, UC_LINE));
-    ui_draw_text(&ui_tr10, af_err ? af_err : af_field_of(sp[sel]).hint, -1, X0, hy + 14, ui_ramp(1, af_err ? UC_RED : UC_SUB, UC_BG), 0);
-    const char * w = sel < n - 1 ? "next" : "compute";
-    const int kw = ui_text_width(&ui_tb10, "enter", -1), ww = ui_text_width(&ui_tr10, w, -1);
-    ui_draw_text(&ui_tr10, w, -1, X1 - ww, hy + 14, ui_ramp(1, UC_SUB, UC_BG), 0);
-    ui_draw_text(&ui_tb10, "enter", -1, X1 - ww - 4 - kw, hy + 14, ui_ramp(1, UC_ACC, UC_BG), 0);
+    focus_key_hint(X0, hy + 14, "enter", sel < n - 1 ? "next" : "compute", UC_ACC);
+    const char * const w = af_err ? af_err : af_field_of(sp[sel]).hint;
+    ui_draw_text(&ui_tr10, w, -1, X1 - ui_text_width(&ui_tr10, w, -1), hy + 14, ui_ramp(1, af_err ? UC_RED : UC_SUB, UC_BG), 0);
     ui_noclip();
   }
 }

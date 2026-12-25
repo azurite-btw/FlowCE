@@ -1865,6 +1865,8 @@ static __attribute__((noinline)) int console_empty_slot(const char * s){
       str=!str;
     if (str)
       continue;
+    if (c=='=' && i+1<n && (s[i+1]==')' || s[i+1]==',')) // x=2's value
+      return i+1;
     if ((c=='(' || c==',') && i+1<n && (s[i+1]==',' || (c==',' && s[i+1]==')')))
       if (!app_call_at(s,i+1))
       return i+1;
@@ -2312,7 +2314,7 @@ int Console_GetKey(){
       if (mk){
         char * s=(char *)Edit_Line;
         int p=Current_Col;
-        const int done=me_key(s,EDIT_LINE_MAX,&p,mk); // EDIT_LINE_MAX: Console_Input's limit
+        const int done=((mk==',' || mk==')' || mk==']' || mk=='}') && focus_fn_key(s,EDIT_LINE_MAX,&p,mk)) || me_key(s,EDIT_LINE_MAX,&p,mk); // EDIT_LINE_MAX: Console_Input's limit
         console_set_caret(p); // on 0 the caret may have left a denominator or an exponent
         if (done){
           Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
@@ -2374,7 +2376,7 @@ int Console_GetKey(){
       smallmenu.height=12;
       smallmenu.scrollbar=1;
       smallmenu.scrollout=1;
-      //smallmenu.title = "KhiCAS";
+      smallmenu.title = (char*)"File";
       smallmenuitems[0].text = (char *) "Save session ";
       smallmenuitems[1].text = (char *) "Save session as";
       smallmenuitems[2].text = (char*) "Load session";

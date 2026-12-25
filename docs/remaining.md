@@ -1,4 +1,4 @@
-# Left to fix after build 24
+# Left to fix after build 26
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -8,7 +8,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 1. **Math packs:** make them fit without losing the speed, then test them.
 
-Decided: the plain app (`p0000`) stays the default, and the freed flash goes to speed (`LTOINL=50`), not to the packs. 186 KB is free. After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
+Decided: the plain app (`p0000`) stays the default, and the freed flash goes to speed (`LTOINL=50`), not to the packs. 180 KB is free. After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
 
 ## Fixes
 
@@ -21,6 +21,8 @@ Decided: the plain app (`p0000`) stays the default, and the freed flash goes to 
 The look (build 24): one thing on a screen, thin lines instead of tiles and cards, the subject in the gray strip at the top, blue only for what is selected or comes next, the keys in one line at the bottom.
 
 1. **The largest math font (34 px) out:** 14 KB; short expressions show one size smaller. Advice: only if the packs need the room, since it changes what the user sees most.
+2. **Curve colors weak on their page:** orange in Rose (contrast 1.6), Sand, Mint and Paper (2.5 to 3), red in Rose and Arctic (2.2). In the tables of `src/ui_gfx.c`.
+3. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
 
 ## Math packs
 

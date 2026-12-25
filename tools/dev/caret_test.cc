@@ -11,7 +11,8 @@ static int width(const char * s, int n, int sm, int st) { // proportional, as th
 }
 int main(int argc, char ** argv) {
   static const char * const extra[] = {"", "x", "sqrt()", "()/()", "integrate(,x)", "integrate(,x,,)", "sum(,k,,)", "limit(,x,)", "ans()+1", "x^()", "[[1,2],[3,4]]",
-    "diff(,x)", "2_m", "x<=2", "((x)", "abs(x", "1/2/3", "e^(x^(2))", "log(8,2)", "surd(x,3)", "\xCF\x80x", "sin()^2", ",", "x+y=1,x-y=3", ",,", "x/2=1,,y^2=(3)/(4)"};
+    "diff(,x)", "2_m", "x<=2", "((x)", "abs(x", "1/2/3", "e^(x^(2))", "log(8,2)", "surd(x,3)", "\xCF\x80x", "sin()^2", ",", "x+y=1,x-y=3", ",,", "x/2=1,,y^2=(3)/(4)",
+    "subst(,x=)", "5+subst(x^(2)+1,x=3)+1", "subst(x*y,x=2,y=3)", "2*subst((1)/(x),x=)", "subst(x^(2),x=2,)", "subst(x,x", "subst(subst(x*y,x=2),y=(1)/(2))"};
   mi_metrics M[3];
   M[0] = mi_default_metrics; M[1] = mi_default_metrics;
   M[1].wf = width; M[1].big.asc = 20; M[1].big.desc = 6; M[1].flags = MI_F_CALLBOX | MI_F_HINTS;

@@ -90,8 +90,8 @@ const mi_metrics & ui_math_metrics(int lv, int flags) {
   if (lv < 0) lv = 0;
   if (lv >= UI_NSIZES) lv = UI_NSIZES - 1;
   if (!met_ready) {
-    MET = (mi_metrics (*)[UI_NSIZES])calloc(7 * UI_NSIZES, sizeof(mi_metrics));
-    for (int k = 0; k < 7; ++k)
+    MET = (mi_metrics (*)[UI_NSIZES])calloc(8 * UI_NSIZES, sizeof(mi_metrics));
+    for (int k = 0; k < 8; ++k)
       for (int l = 0; l < UI_NSIZES; ++l) {
         mi_metrics & m = MET[k][l];
         int s = ui_math_sizes[l], ss = ui_math_sizes[script(l)];
@@ -103,11 +103,11 @@ const mi_metrics & ui_math_metrics(int lv, int flags) {
         m.gap = (short)(rnd(s, 13) < 2 ? 2 : rnd(s, 13));
         m.rad = (short)rnd(s, 56);
         m.isw = (short)rnd(s, 50);
-        m.flags = (short)(k == 1 ? MI_F_IMPLDOT : k == 2 ? MI_F_CALLBOX : k == 3 ? MI_F_TIDY : k == 4 ? MI_F_CALLBOX | MI_F_HINTS : k == 5 ? MI_F_CALLBOX | MI_F_HINTS | MI_F_SYSTEM : k == 6 ? MI_F_TIDY | MI_F_SYSTEM : 0);
+        m.flags = (short)(k == 1 ? MI_F_IMPLDOT : k == 2 ? MI_F_CALLBOX : k == 3 ? MI_F_TIDY : k == 4 ? MI_F_CALLBOX | MI_F_HINTS : k == 5 ? MI_F_CALLBOX | MI_F_HINTS | MI_F_SYSTEM : k == 6 ? MI_F_TIDY | MI_F_SYSTEM : k == 7 ? MI_F_TIDY | MI_F_IMPLDOT : 0);
       }
     met_ready = 1;
   }
-  return MET[(flags & MI_F_SYSTEM) ? ((flags & MI_F_HINTS) ? 5 : 6) : (flags & MI_F_IMPLDOT) ? 1 : (flags & MI_F_HINTS) ? 4 : (flags & MI_F_CALLBOX) ? 2 : (flags & MI_F_TIDY) ? 3 : 0][lv];
+  return MET[(flags & MI_F_SYSTEM) ? ((flags & MI_F_HINTS) ? 5 : 6) : (flags & MI_F_IMPLDOT) ? ((flags & MI_F_TIDY) ? 7 : 1) : (flags & MI_F_HINTS) ? 4 : (flags & MI_F_CALLBOX) ? 2 : (flags & MI_F_TIDY) ? 3 : 0][lv];
 }
 
 int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int flags, mi_layout & L) {

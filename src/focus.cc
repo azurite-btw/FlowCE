@@ -14,6 +14,7 @@
 #include "ui_font.h"
 #include "ui_fontdata.h"
 #include "ui_math.h"
+#include "mathedit.h"          // me_key
 #ifdef TICE
 #include <sys/power.h>
 #include <sys/lcd.h>             // (the palette)
@@ -51,8 +52,8 @@ static int matrix_grid(const char * r, int top, int maxh, int maxw, int lv0, int
 enum { TOP_KH = 0, GT = 0, NMSG = 2 };
 #define HIST2D 1
 
-enum { SB = 16, MB = 22, ST = SB, SBOT = UI_H - MB, SH = SBOT - ST, PEEK = 30, MAXE = 64,
-       IN_LV = 5, OUT_LV = 3, HERO_LV = 0, W_IN = 286, W_OUT = 292, IN_MAXH = 34, TOP = 0, HX = 12 };
+enum { SB = 16, MB = 22, ST = SB, SBOT = UI_H - MB, SH = SBOT - ST, PEEK = 20, MAXE = 64,
+       IN_LV = 5, OUT_LV = 3, HERO_LV = 0, W_IN = 284, W_OUT = 292, IN_MAXH = 34, TOP = 0, HX = 12 };
 
 static int hero_last;      // the last result is shown large (until edited or cleared)
 static int hero_lv = HERO_LV;
@@ -118,21 +119,65 @@ static void draw_math(const char * s, const fitc & c, int x, int base, int ink, 
 // function being named apart (the status bar while it is typed, the strip over an answer, the history):
 // solve(x^2=4,x) is x^2=4, "Solve for x"; solve([a,b],[x,y]) the equations after a brace, "Solve for x,y";
 // subst(f,x=2) is f, "Value at x=2". The text itself stays the call.
-struct fnview { const char * s; int off, n; const char * name, * sep; int vo, vn, fl; }; // s[off, off+n): the argument;
-  // sep: the word before a second one, s[vo, vo+vn), shown with the name (0: none); fl: MI_F_SYSTEM
-struct fndef { const char * f, * name, * sep; char c0, c1; }; // c0-c1: the commas it may have (3 arguments and more: the call, with its arguments' names)
+struct fnview { const char * s; int off, n; const char * name, * sep; int vo, vn, fl, extra; const char * want; }; // s[off, off+n): the argument;
+  // sep: the word before a second one, s[vo, vo+vn), shown with the name (0: none); fl: MI_F_SYSTEM; extra: it has more commas than it needs
+  // (subst: s[off, off+n) is the whole call, drawn as f | x=2)
+struct fndef { const char * f, * name, * sep; char c0; const char * want; }; // c0: its commas (sep 0: any number, all shown); want: what to type (0: an expression)
+  // (Not here: a function of 3 arguments and more, whose boxes name them.)
+static const char T_MAT[] = "Type a matrix, like [[1,2],[3,4]]", T_LIST[] = "Type a list, like [3,1,2]", T_INT[] = "Type a whole number",
+  T_NUM[] = "Type a number", T_CPX[] = "Type a complex number, like 2+3i", T_NUMS[] = "Type two numbers or more";
 static const fndef FNS[] = {
-  {"solve(", "Solve", " for ", 1, 1}, {"subst(", "Value", " at ", 1, 1}, {"factor(", "Factor"}, {"expand(", "Expand"},
-  {"simplify(", "Simplify"}, {"partfrac(", "Partial fractions"}, {"analyze(", "Analyze"}, {"implicitdiff(", "Implicit dy/dx", " in ", 2, 2},
-  {"irem(", "Remainder", 0, 1, 1}, {"ifactor(", "Prime factors"}, {"gcd(", "GCD", 0, 1, 8}, {"isprime(", "Is prime?"},
-  {"nextprime(", "Next prime"}, {"iegcd(", "Bezout", 0, 1, 1}, {"egcd(", "Bezout", 0, 1, 1}, {"exact(", "Exact"}, {"approx(", "Decimal", 0, 0, 1},
-  {"floor(", "Floor"}, {"ceil(", "Ceiling"}, {"round(", "Round", 0, 0, 1}, {"sign(", "Sign"}, {"max(", "Maximum", 0, 1, 8}, {"min(", "Minimum", 0, 1, 8},
-  {"arg(", "Argument"}, {"re(", "Real part"}, {"im(", "Imaginary part"}, {"conj(", "Conjugate"}, {"csolve(", "Solve in C", 0, 1, 1},
-  {"cfactor(", "Factor in C"}, {"cpartfrac(", "Partial fractions in C", 0, 0, 1}, {"proot(", "Roots"}, {"pcoeff(", "From roots"},
-  {"det(", "Determinant"}, {"matpow(", "Matrix power", 0, 1, 1}, {"ranm(", "Random matrix", 0, 1, 1}, {"rref(", "Row reduce"}, {"tran(", "Transpose"},
-  {"egvl(", "Eigenvalues"}, {"egv(", "Eigenvectors"}, {"randint(", "Random integer", 0, 1, 1}, {"binomial(", "Binomial", 0, 1, 1},
-  {"range(", "Range", 0, 0, 1}, {"len(", "Length"}, {"append(", "Append", 0, 1, 1}, {"ranv(", "Random list"}, {"sort(", "Sort"},
-  {"apply(", "Apply", 0, 1, 1}, {"hex(", "Hexadecimal"}, {"bin(", "Binary"}};
+  {"solve(", "Solve", " for ", 1, "Type an equation; a comma adds another"},
+  {"subst(", "Value", 0, 1, "Type an expression, then the value of x"},
+  {"factor(", "Factor", 0, 0, 0},
+  {"expand(", "Expand", 0, 0, 0},
+  {"simplify(", "Simplify", 0, 0, 0},
+  {"partfrac(", "Partial fractions", 0, 0, "Type a fraction, like 1/(x^2-1)"},
+  {"analyze(", "Analyze", 0, 0, "Type a function of x"},
+  {"implicitdiff(", "Implicit dy/dx", " in ", 2, "Type an equation in x and y"},
+  {"irem(", "Remainder", 0, 1, "Type a number, then its divisor"},
+  {"ifactor(", "Prime factors", 0, 0, T_INT},
+  {"gcd(", "GCD", 0, 1, "Type two numbers or polynomials"},
+  {"isprime(", "Is prime?", 0, 0, T_INT},
+  {"nextprime(", "Next prime", 0, 0, T_INT},
+  {"iegcd(", "Bezout", 0, 1, "Type two whole numbers"},
+  {"egcd(", "Bezout", 0, 1, "Type two polynomials"},
+  {"exact(", "Exact", 0, 0, "Type a decimal"},
+  {"approx(", "Decimal", 0, 0, 0},
+  {"floor(", "Floor", 0, 0, T_NUM},
+  {"ceil(", "Ceiling", 0, 0, T_NUM},
+  {"round(", "Round", 0, 0, T_NUM},
+  {"sign(", "Sign", 0, 0, T_NUM},
+  {"max(", "Maximum", 0, 1, T_NUMS},
+  {"min(", "Minimum", 0, 1, T_NUMS},
+  {"arg(", "Argument", 0, 0, T_CPX},
+  {"re(", "Real part", 0, 0, T_CPX},
+  {"im(", "Imaginary part", 0, 0, T_CPX},
+  {"conj(", "Conjugate", 0, 0, T_CPX},
+  {"csolve(", "Solve in C", 0, 0, "Type an equation"},
+  {"cfactor(", "Factor in C", 0, 0, 0},
+  {"cpartfrac(", "Partial fractions in C", 0, 0, 0},
+  {"proot(", "Roots", 0, 0, "Type a polynomial"},
+  {"pcoeff(", "From roots", 0, 0, "Type a list of roots, like [1,2]"},
+  {"det(", "Determinant", 0, 0, T_MAT},
+  {"matpow(", "Matrix power", 0, 1, "Type a matrix, then the power"},
+  {"ranm(", "Random matrix", 0, 1, "Type the rows, then the columns"},
+  {"rref(", "Row reduce", 0, 0, T_MAT},
+  {"tran(", "Transpose", 0, 0, T_MAT},
+  {"egvl(", "Eigenvalues", 0, 0, T_MAT},
+  {"egv(", "Eigenvectors", 0, 0, T_MAT},
+  {"randint(", "Random integer", 0, 1, "Type the lowest number, then the highest"},
+  {"binomial(", "Binomial", 0, 1, "Type n, then k: ways to choose k of n"},
+  {"range(", "Range", 0, 0, "Type the start, then the end (left out)"},
+  {"len(", "Length", 0, 0, T_LIST},
+  {"append(", "Append", 0, 1, "Type a list, then the item to add"},
+  {"ranv(", "Random list", 0, 0, "Type how many numbers"},
+  {"sort(", "Sort", 0, 0, T_LIST},
+  {"apply(", "Apply", 0, 1, "Type a function, then a list"},
+  {"hex(", "Hexadecimal", 0, 0, T_INT},
+  {"bin(", "Binary", 0, 0, T_INT},
+};
+enum { FNW = 40 }; // ("Implicit dy/dx in ", 17 letters, the caret)
 static bool fn_view(const char * s, fnview & v) {
   for (unsigned k = 0; k < sizeof(FNS) / sizeof(*FNS); ++k) {
     const fndef & f = FNS[k];
@@ -146,8 +191,12 @@ static bool fn_view(const char * s, fnview & v) {
       else if (s[i] == ',' && !d && !c++) at = i;
     }
     v.sep = f.sep;
-    if (s[i] != ')' || s[i + 1] || c < f.c0 || c > f.c1 || (v.sep && i - at > 17)) return false;
-    v.s = s; v.off = l; v.n = (v.sep ? at : i) - l; v.name = f.name; v.vo = v.sep ? at + 1 : i; v.vn = i - v.vo; v.fl = 0;
+    if (s[i] != ')' || s[i + 1]) return false;
+    // shortcut: a second argument too long for the status bar shows the call: draw its end there if it ever matters
+    if (v.sep && (c != f.c0 || (int)(strlen(f.name) + strlen(f.sep)) + i - at > FNW - 4)) return false;
+    v.extra = c > f.c0;
+    v.s = s; v.off = l; v.n = (v.sep ? at : i) - l; v.name = f.name; v.want = f.want ? f.want : "Type an expression"; v.vo = v.sep ? at + 1 : i; v.vn = i - v.vo; v.fl = 0;
+    if (*f.name == 'V') { v.off = v.extra = v.vn = 0; v.vo = v.n = i + 1; }
     if (!k && s[l] == '[') { // a system
       if (z != at - 1 || s[at + 1] != '[' || s[i - 1] != ']' || i - at < 3) return false;
       ++v.off; v.n -= 2; ++v.vo; v.vn -= 2; v.fl = MI_F_SYSTEM;
@@ -157,7 +206,6 @@ static bool fn_view(const char * s, fnview & v) {
   return false;
 }
 // the function's name as words ("Solve for x"): b of FNW
-enum { FNW = 40 }; // ("Implicit dy/dx in ", 16 letters, the caret)
 static void fn_words(const fnview & v, char * b) {
   strcpy(b, v.name);
   if (v.sep) { strcat(b, v.sep); strncat(b, v.s + v.vo, v.vn); }
@@ -188,13 +236,78 @@ int focus_move(const char * s, int caret, int dir) { // mi_move on the line as d
   }
   return mi_move(s, len, caret, dir, focus_metrics());
 }
-// DEL in a system, where me_backspace would leave half of the call: at the start of the equations they stay
-// alone, at the start of the letters the caret goes back to the equations. false: not there
+static int bracket(char c) { return c == '(' || c == '[' || c == '{' ? 1 : c == ')' || c == ']' || c == '}' ? -1 : 0; }
+static int items(const char * s, int n) { // of the list s[0, n), its brackets left out
+  int c = 1, d = 0;
+  for (int i = 0; i < n; ++i) { d += bracket(s[i]); c += s[i] == ',' && !d; }
+  return c;
+}
+static void put_solve(char * s, const std::string & eq, const std::string & let) { // one equation: without the lists
+  const bool sys = items(eq.c_str(), eq.size()) > 1;
+  strcpy(s, ((sys ? "solve([" : "solve(") + eq + (sys ? "],[" : ",") + let + (sys ? "])" : ")")).c_str());
+}
+// a comma or a closing bracket typed in such a line, where me_key would leave the function or make it a call that is
+// not one of these. A comma: the next input. Solve: one more equation, and a letter for it; implicitdiff: the
+// letters. A bracket never goes out of the function. false: not handled
+bool focus_fn_key(char * s, int cap, int * caret, int key) {
+  fnview v;
+  int p = *caret;
+  if (!fn_edit(s, p, v)) return false;
+  const int end = v.off + v.n;
+  if (key != ',') {
+    const int n = strlen(s), hi = p <= end ? end : v.vo + v.vn;
+    if (!me_key(s, cap, caret, key)) return false;
+    if ((int)strlen(s) == n && *caret > hi) *caret = hi;
+    return true;
+  }
+  if (!v.sep) return false;
+  if (p > end) {
+    if (*v.name == 'I') return true; // (its two letters only)
+    if (v.fl) return false;
+    p = end;
+  }
+  for (int i = p - 1, d = 0; i >= v.off; --i) {
+    const int b = bracket(s[i]);
+    if (b <= 0 || d) { d -= b; continue; }
+    if (i == v.off || !me_one(s, i)) return false; // (in a call or a list: its comma)
+    for (int k = 0; (k += bracket(s[p])) >= 0; ++p) ; // out of the exponent, the denominator, sin(
+    ++p;
+  }
+  if (*v.name != 'S') { *caret = v.vo + v.vn; return true; }
+  if (v.fl && s[p] == ',' && (p + 1 == end || s[p + 1] == ',')) { *caret = p + 1; return true; } // (the next one is empty)
+  std::string let(s + v.vo, v.vn);
+  if (v.vn && items(s + v.off, v.n) == items(let.c_str(), v.vn)) { // x,y: then z; x,y,z: then t
+    char c = let[v.vn - 1];
+    if (c < 'a' || c > 'z') c = 'w';
+    for (int k = 0; k < 26 && (strchr(let.c_str(), c) || c == 'e' || c == 'i'); ++k) c = c == 'z' ? 't' : c == 'w' && k > 3 ? 'a' : c + 1;
+    let += ','; let += c;
+  }
+  if (v.n + (int)let.size() + 16 >= cap) return true;
+  put_solve(s, std::string(s + v.off, p - v.off) + "," + std::string(s + p, end - p), let);
+  *caret = 7 + p - v.off + 1;
+  return true;
+}
+// DEL where me_backspace would leave half of the call: an empty input goes with its comma (an equation with its
+// letter, down to a single one); at the start of a system's equations they stay alone, at the start of the letters
+// the caret goes back to the equations. false: not there
 bool focus_fn_del(char * s, int * caret) {
   fnview v;
-  if (!fn_edit(s, *caret, v) || !v.fl) return false;
-  if (*caret == v.vo) { *caret = v.off + v.n; return true; }
-  if (*caret != v.off) return false;
+  const int p = *caret;
+  if (!fn_edit(s, p, v)) return false;
+  const int lo = v.sep && p > v.off + v.n ? v.vo : v.off, hi = lo == v.vo ? v.vo + v.vn : v.off + v.n;
+  if (p > lo && s[p - 1] == ',' && (p == hi || s[p] == ',') && items(s + lo, p - lo) > items(s + lo, p - 1 - lo)) {
+    if (v.fl && lo == v.off) {
+      int l = v.vn;
+      if (items(s + lo, v.n) == items(s + v.vo, l)) while (l && s[v.vo + --l] != ',') ;
+      put_solve(s, std::string(s + lo, p - 1 - lo) + std::string(s + p, hi - p), std::string(s + v.vo, l));
+      *caret = (strncmp(s, "solve([", 7) ? 6 : 7) + p - 1 - lo;
+      return true;
+    }
+    if (!v.fl && v.extra) { memmove(s + p - 1, s + p, strlen(s + p) + 1); *caret = p - 1; return true; }
+  }
+  if (!v.fl) return false;
+  if (p == v.vo) { *caret = v.off + v.n; return true; }
+  if (p != v.off) return false;
   memmove(s, s + v.off, v.n);
   s[(int)strspn(s, ",") >= v.n ? 0 : v.n] = 0;
   *caret = 0;
@@ -412,25 +525,25 @@ static __attribute__((noinline)) void draw_result(const fent & e, int right, int
   draw_math(s, c, right - cw - c.w, base, ink, bg, MI_F_IMPLDOT);
 }
 
-static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel, int selout) {
+static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel, int selout, int rule) {
   const int bg = sel ? UC_ACCSOFT : UC_BG, ibg = bg, obg = bg, ic = sel && !selout ? UC_ACC : UC_SUB, oc = sel && selout ? UC_ACC : UC_INK;
-  if (sel) ui_rrect(0, 5, y + 2, UI_W - 10, e.h - 4, 7, UC_ACCSOFT, UC_BG);
+  if (sel) ui_rrect(0, 6, y + 2, UI_W - 12, e.h - 4, 6, UC_ACCSOFT, UC_BG);
   int b = y + 7;
   if (e.in >= 0 && !HIST2D) { // KhiCAS's text history: the line as typed, in its colors
-    ui_text(&ui_tr12, Line[e.in].str, 12, b + 12, ic, ibg, 0);
+    ui_text(&ui_tr12, Line[e.in].str, 14, b + 12, ic, ibg, 0);
     b += e.inh;
   } else if (e.in >= 0) {
     fnview v;
     int tw;
     in_view(e, v, tw);
     fitc c = fitted(v.s + v.off, IN_LV, W_IN - tw, IN_MAXH, MI_F_TIDY | v.fl, v.n);
-    if (tw) { char w[FNW]; fn_words(v, w); ui_text(&ui_tr10, w, 12, b + c.a, ic, ibg, 0); }
+    if (tw) { char w[FNW]; fn_words(v, w); ui_text(&ui_tr10, w, 14, b + c.a, ic, ibg, 0); }
     const int cx1 = ui_cx1;
-    if (c.w > UI_W - 24 - tw) { // too long even small: its start, "..." after it (it ran off the right edge)
-      ui_draw_text(&ui_tr10, "...", 3, UI_W - 18, b + c.a, ramp(ic, ibg), 0);
-      ui_cx1 = UI_W - 22;
+    if (c.w > UI_W - 28 - tw) { // too long even small: its start, "..." after it (it ran off the right edge)
+      ui_draw_text(&ui_tr10, "...", 3, UI_W - 20, b + c.a, ramp(ic, ibg), 0);
+      ui_cx1 = UI_W - 24;
     }
-    draw_math(v.s + v.off, c, 12 + tw, b + c.a, ic, ibg, MI_F_TIDY | v.fl, v.n);
+    draw_math(v.s + v.off, c, 14 + tw, b + c.a, ic, ibg, MI_F_TIDY | v.fl, v.n);
     ui_cx1 = cx1;
     b += e.inh;
   }
@@ -438,20 +551,20 @@ static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel,
   for (int l = e.m0, n = 0; l >= 0 && l < e.out && n < NMSG; ++l)
     if (Line[l].type != LINE_TYPE_CONT) {
       b += 11;
-      if (TOP_KH) ui_text(&ui_tr9, Line[l].str, 12, b - 2, UC_SUB, bg, 0); // (KhiCAS: notes from the left, all of them)
-      else ui_text(&ui_tr9, Line[l].str, UI_W - 12, b - 2, UC_SUB, bg, 2);
+      if (TOP_KH) ui_text(&ui_tr9, Line[l].str, 14, b - 2, UC_SUB, bg, 0); // (KhiCAS: notes from the left, all of them)
+      else ui_text(&ui_tr9, Line[l].str, UI_W - 14, b - 2, UC_SUB, bg, 2);
       ++n;
     }
   if (e.out >= 0) {
     const char * s = shown(Line[e.out].str);
-    if (!HIST2D) ui_text(&ui_tr12, s, UI_W - 12, b + 12, oc, obg, 2); // (as giac prints it)
-    else if (TOP_KH && matrix_grid(s, b, 120, W_OUT, OUT_LV, UI_W - 12, 1)) ;
+    if (!HIST2D) ui_text(&ui_tr12, s, UI_W - 14, b + 12, oc, obg, 2); // (as giac prints it)
+    else if (TOP_KH && matrix_grid(s, b, 120, W_OUT, OUT_LV, UI_W - 14, 1)) ;
     else {
       int a = is_text(s) ? 11 : fitted(s, OUT_LV, W_OUT, 64, MI_F_IMPLDOT).a;
-      draw_result(e, UI_W - 12, b + a, oc, obg);
+      draw_result(e, UI_W - 14, b + a, oc, obg);
     }
   }
-  if (!sel) ui_fill(12, y + e.h - 1, UI_W - 24, 1, col(UC_LINE));
+  if (!sel && rule) ui_fill(14, y + e.h - 1, UI_W - 28, 1, col(UC_LINE));
 }
 
 // ------------------------------------------------------------------ hero (the edit line)
@@ -485,6 +598,7 @@ enum { HELP_H = 32 };    // ... at the bottom of the hero
 
 static bool fn_on;     // HM_MATH: the line is shown as a function's argument (FN), its name in the status bar
 static fnview FN;
+static int fn_empty; // a box of it is empty: what to type is said under it
 static char fn_lab[FNW]; // that name, \1 where the caret is in the letter; empty: none
 
 static void hero_prepare(int y0, int h) {
@@ -528,9 +642,11 @@ static void hero_prepare(int y0, int h) {
       if (hx + L.width < UI_W - 12) hx = UI_W - 12 - L.width;
     }
     hb_y0 = hbase - L.asc - 4; hb_y1 = hbase + L.desc + 4;
-    if (fn_on && !FN.n) hb_y1 += 30; // (what to type, under the caret)
+    fn_empty = fn_on && (!FN.n || *s == ',' || s[FN.n - 1] == ',' || !strncmp(s, "subst(,", 7) || strstr(s, "=)"));
+    if (fn_empty) hb_y1 += 30; // (what to type, under the caret)
+    if (fn_empty && c0 > 0 && !(strchr("([,=", s0[c0 - 1]) && strchr(",)]", s0[c0]))) FN.want = "Press comma for the next box"; // (this one is filled)
     // in a command of several arguments: what it does and an example, under the line if it fits
-    if ((!fn_on || (!FN.sep && memchr(s, ',', FN.n))) && hcaret >= 0 && hb_y1 + 4 <= y0 + h - HELP_H && (help_e = focus_call_entry(s0, c0)) >= 0) hb_y1 = y0 + h;
+    if (!fn_on && hcaret >= 0 && hb_y1 + 4 <= y0 + h - HELP_H && (help_e = focus_call_entry(s0, c0)) >= 0) hb_y1 = y0 + h;
     hm = HM_MATH;
   } else if (s && *s) hm = HM_TEXT; // Python: plain text
   else if (hero_last && NE && E[NE - 1].out >= 0) hm = HM_RESULT;
@@ -726,7 +842,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     if (fn_on) s += FN.off;
     ui_math_draw(*HL, s, hero_lv, hx, hbase, 0, UC_INK, UC_BG, UC_ACC);
     focus_phase = 5;
-    if (fn_on && !FN.n) ui_text(&ui_tr12, !strncmp(FN.name, "Solve", 5) || (FN.sep && *FN.name == 'I') ? "Type an equation" : "Type an expression", UI_W / 2, hb_y1 - 4, UC_SUB, UC_BG, 1);
+    if (fn_empty) ui_text(&ui_tr12, FN.want, UI_W / 2, hb_y1 - 4, UC_SUB, UC_BG, 1);
     if (hcaret >= 0) ui_math_caret(*HL, hx, hbase, 0, UC_ACC);
     if (GT) { // as KhiCAS's 2D editor: the line's giac text under it, small (its end when too long)
       const int n = strlen(s), w = ui_text_width(&ui_tr9, s, n);
@@ -755,8 +871,8 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       in_view(e, v, tw);
       if (tw) fn_words(v, tag); else strcpy(tag, "Problem");
       tw = ui_text_width(&ui_tr12, tag, -1) + 10;
-      const int sx = x0 + tw, sw = RW - tw;
-      const fitc c = fitted(v.s + v.off, 5, sw, 34, MI_F_TIDY | v.fl, v.n);
+      const int sx = x0 + tw, sw = RW - tw, fl = MI_F_TIDY | (v.fl ? v.fl : MI_F_IMPLDOT); // (as over the steps)
+      const fitc c = fitted(v.s + v.off, 5, sw, 34, fl, v.n);
       const int sh = c.a + c.d + 6 > 20 ? c.a + c.d + 6 : 20, sb = top + (sh + c.a - c.d) / 2;
       if (in_band(top, top + sh)) {
         ui_fill(0, top, UI_W, sh, col(UC_CARD));
@@ -766,7 +882,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
           ui_text(&ui_tr10, "...", UI_W - 14, sb, UC_SUB, UC_CARD, 2);
           ui_cx1 = UI_W - 28;
         }
-        draw_math(v.s + v.off, c, sx, sb, UC_INK, UC_CARD, MI_F_TIDY | v.fl, v.n);
+        draw_math(v.s + v.off, c, sx, sb, UC_INK, UC_CARD, fl, v.n);
         ui_cx1 = cx1;
       }
       top += sh + 6;
@@ -828,7 +944,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       }
       else for (int k = 0; k <= na; ++k) {
         const int on = act_sel == k, bw = k < na ? act_w[k] : ui_text_width(&ui_tb9, "more", -1) + 12;
-        if (on) ui_rrect(0, x - 6, ab - 11, bw, 15, 7, UC_ACCSOFT, UC_BG);
+        if (on) ui_rrect(0, x - 6, ab - 11, bw, 15, 6, UC_ACCSOFT, UC_BG);
         ui_text(&ui_tb9, k < na ? act_lab[k] : "more", x, ab, on ? UC_ACC : UC_SUB, on ? UC_ACCSOFT : UC_BG, 0);
         x += bw + 8;
       }
@@ -850,10 +966,10 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
 }
 
 static void hero_peek_paint(int y) { // history mode: the edit line, small, at the bottom
-  if (M.sel == M.col_n - 1) ui_fill(12, y - 1, UI_W - 24, 1, col(UC_LINE)); // (else that entry's own)
+  ui_fill(0, y, UI_W, 1, col(UC_LINE));
   const char * s = (const char *)Console_GetEditLine();
-  int b = y + 20;
-  if (s && *s && console_edit2d()) { fitc c = fitted(s, 5, 230, 22, MI_F_CALLBOX); draw_math(s, c, 14, b, UC_SUB, UC_BG, MI_F_CALLBOX); }
+  int b = y + 14;
+  if (s && *s && console_edit2d()) { fitc c = fitted(s, 5, 230, 16, MI_F_CALLBOX); draw_math(s, c, 14, b, UC_SUB, UC_BG, MI_F_CALLBOX); }
   else { // how to reuse a calculation (B. Parisse looked for the way to paste an entry)
     int x = focus_key_hint(14, b, "enter", "paste", UC_ACC);
     x = focus_key_hint(x, b, "<", "entry");
@@ -1120,7 +1236,7 @@ static void stage_paint(int y0, int y1) { // rows [y0, y1) of the stage, in the 
     const fent & e = E[k];
     if (yy + e.h > y0 && yy < y1 && yy < bot) {
       ui_clip(0, y0 > ST ? y0 : ST, UI_W, y1 < bot ? y1 : bot);
-      draw_entry(e, yy, k == M.sel, M.selout);
+      draw_entry(e, yy, k == M.sel, M.selout, !M.hist || k < M.col_n - 1);
     }
     yy += e.h;
   }
@@ -1334,7 +1450,7 @@ void focus_disp(int mode) {
     if (!M.hist) hero_prepare(M.hero_y, SBOT - M.hero_y);
     const int k = M.hist ? M.sel : PM.sel;
     if (k >= 0 && k < M.col_n) { const int t = entry_top(k); stage_rows(t, t + E[k].h); }
-    stage_rows(entry_top(M.col_n), SBOT);
+    stage_rows(entry_top(M.col_n) - 1, SBOT); // (the last entry's line: not in the history)
     ui_band_close();
     status_draw(0);
     bar_draw(bar_keyflag, 0);

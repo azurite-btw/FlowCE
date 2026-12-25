@@ -23,7 +23,7 @@
 extern "C" volatile unsigned char focus_phase;
 
 enum { ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB, CH = 20, LT = ST + CH, RH = 20, ROWS = ST > 16 ? 6 : 7, LB = LT + ROWS * RH,
-       SY = LB + 15, EY = SY + 3, EH = SBOT - EY, DX = 104, QMAX = 15, SEL = 0x4000 };
+       SY = SBOT - 6, EY = LB + 2, EH = SBOT - 20 - EY, DX = 104, QMAX = 15, SEL = 0x4000 };
 
 // the search, on the heap while it is open (KhiCAS's static data is nearly full)
 struct cat_state {
@@ -325,7 +325,7 @@ static void field_text() { // the strip: the query and caret (or the placeholder
   ui_fill(0, ST, UI_W, CH, col(UC_CARD));
   int x = 14, base = ST + 15;
   if (s.ql) x += ui_draw_text(&ui_tb12, s.q, -1, x, base, ramp(UC_INK, UC_CARD), 0) + 1;
-  else ui_draw_text(&ui_tr12, "Search commands", -1, x + 2, base, ramp(UC_SUB, UC_CARD), 0);
+  else ui_draw_text(&ui_tr12, "Search commands", -1, x + 5, base, ramp(UC_SUB, UC_CARD), 0);
   ui_fill(x, ST + 4, 1, CH - 7, col(UC_ACC));
   char m[20], d[8];
   int k = 0, j = 0, n = s.ni;
@@ -342,22 +342,22 @@ static void row_draw(int r) { // row r of the view: the name in bold, the descri
   if (i >= s.ni) return;
   const catalogFunc & c = s.C[s.idx[i]];
   const int on = i == s.sel, bg = on ? UC_ACCSOFT : UC_BG;
-  if (on) ui_rrect(0, 6, y + 1, 306, RH - 3, 6, UC_ACCSOFT, UC_BG);
+  if (on) ui_rrect(0, 6, y + 1, s.ni > ROWS ? 302 : 308, RH - 3, 6, UC_ACCSOFT, UC_BG);
   int w = text_cut(&ui_tb12, c.name, name_len(c.name), 14, y + 14, 200, ramp(on ? UC_ACC : UC_INK, bg));
   int dx = 14 + w + 10 > DX ? 14 + w + 10 : DX;
   if (c.desc) text_cut(&ui_tr10, catalog_desc(c.desc), -1, dx, y + 14, 306 - dx, ramp(on ? UC_ACC : UC_SUB, bg));
 }
 
-static void footer_draw() { // the selected entry: signature, "enter insert", example
+static void footer_draw() { // the selected entry: its example, then the line of keys, its signature at the right
   cat_state & s = *S;
   if (!s.ni) return;
   const catalogFunc & c = s.C[s.idx[s.sel]];
-  const int hx = UI_W - focus_key_hint(0, 0, "enter", "insert", 0, 0);
-  focus_key_hint(hx, SY, "enter", "insert", UC_ACC);
-  text_cut(&ui_tb10, c.name, -1, 14, SY, hx - 24, ramp(UC_INK, UC_BG));
+  ui_fill(0, SBOT - 20, UI_W, 1, col(UC_LINE));
+  const int x = focus_key_hint(14, SY, "enter", "insert", UC_ACC), w = ui_text_width(&ui_tb10, c.name, -1);
+  text_cut(&ui_tb10, c.name, -1, w < 306 - x ? 306 - w : x, SY, 306 - x, ramp(UC_INK, UC_BG));
   if (s.exlv < 0) return;
-  int y0 = ui_cy0, y1 = ui_cy1; // the band's rows; a tall example stays under the signature
-  ui_clip(0, y0 > EY ? y0 : EY, 312, y1);
+  int y0 = ui_cy0, y1 = ui_cy1; // the band's rows; a tall example stays between the lines
+  ui_clip(0, y0 > EY ? y0 : EY, 312, y1 < SBOT - 20 ? y1 : SBOT - 20);
   ui_math_draw(s.L, s.ex, s.exlv, 14, EY + (EH - (s.L.asc + s.L.desc)) / 2 + s.L.asc, 0, UC_INK, UC_BG, UC_ACC);
   ui_clip(0, y0, UI_W, y1);
 }

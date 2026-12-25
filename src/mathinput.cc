@@ -76,7 +76,7 @@ enum { TK_END, TK_NUM, TK_NAME, TK_STR, OP_DEF, OP_IMP, OP_ARR, OP_EQ, OP_NE, OP
 // node kinds; leaves first
 enum { K_TEXT, K_OP, K_OPU, K_SEP, K_DOT, K_BLANK, K_FLAT, K_PI, K_INF, K_THETA,
        K_EMPTY, K_ROW, K_GROUP, K_CALL, K_FRAC, K_POW,
-       K_SQRT, K_SURD, K_ABS, K_INT, K_DEFINT, K_DIFF, K_SUM, K_LIM, K_EXP, K_SER, K_LOGB, K_SUBS };
+       K_SQRT, K_SURD, K_ABS, K_INT, K_DEFINT, K_DIFF, K_SUM, K_LIM, K_EXP, K_SER, K_LOGB, K_SUBS, K_AT };
 enum { F_IMPL = 1, F_HID = 2, F_CLOSED = 4, F_NOBOX = 8, F_ARGSEP = 16, F_NAME = 32, F_FN = 64, F_LABEL = 128 };
 
 struct mi_node {
@@ -353,6 +353,7 @@ static const struct { const char * nm; unsigned char na, k; } spec[] = {
   {"integrate", 4, K_DEFINT}, {"int", 2, K_INT}, {"int", 4, K_DEFINT}, {"diff", 2, K_DIFF},
   {"sum", 4, K_SUM}, {"limit", 3, K_LIM}, {"exp", 1, K_EXP}, {"series", 4, K_SER},
   {"log", 2, K_LOGB}, {"log10", 2, K_LOGB}, {"logb", 2, K_LOGB}, // (the log key types log10)
+  {"subst", 2, K_AT}, {"subst", 3, K_AT}, {"subst", 4, K_AT}, // f | x=2 (and y=3)
 };
 
 int mi_drawn_as_template(const char * name, int nlen, int na) {
@@ -389,7 +390,7 @@ static int pcall(int nm) { // name( args ): normal or special call
   else {
     T[cl].kid = nm;
     T[nm].f |= F_FN; // a function name: upright
-    if (na == 1 && T[t].k == K_EMPTY && (!(M->flags & MI_F_CALLBOX) || namei(nm, "ans"))) T[t].f |= F_NOBOX; // f(), ans(): no box
+    if (na == 1 && T[t].k == K_EMPTY && (!(M->flags & MI_F_CALLBOX) || namei(nm, "ans") || namei(nm, "rand"))) T[t].f |= F_NOBOX; // f(), ans(), rand(): no box
     if (na == 1 && T[t].k == K_EMPTY && namei(nm, "ans") && (T[cl].f & F_CLOSED)) T[cl].f |= F_HID; // ans(): Ans, as on a TI
     if (na == 1 && namei(nm, "_") && (T[cl].f & F_CLOSED) && (M->flags & (MI_F_IMPLDOT | MI_F_TIDY))) T[cl].f |= F_HID; // (DeltaCE) 0.5_(m/s): m/s without parentheses (not while typed)
     if ((M->flags & MI_F_HINTS) && mi_arg_label) { // its empty arguments show their names
@@ -596,7 +597,7 @@ static int slot(int n, int i) { // i-th slot content of a 2D construct (hidden p
 }
 static int sfont(int k, int i, int sm) { // font of slot i (must match the sl() calls in cons)
   if (k == K_POW || k == K_EXP || k == K_SUBS || ((k == K_SURD || k == K_LOGB) && i == 1) || (k == K_DEFINT && i >= 2) ||
-      ((k == K_SUM || k == K_LIM || k == K_SER) && i >= 1)) return 1;
+      ((k == K_SUM || k == K_LIM || k == K_SER || k == K_AT) && i >= 1)) return 1;
   return sm;
 }
 static int infslot(int n) { // the slot n is infinity, +infinity or oo
@@ -802,6 +803,25 @@ static void cons(int n, int x, int y, int sm) {
     sl(0, t, 0, sm);
     if (i) { dec(MI_RPAREN, sm, t + A.w, -ca, h + 1, ca + cd); t += h + 1; }
     cw = t + A.w + 2;
+  } break;
+  case K_AT: { // f (in parens if it is a sum in a longer line), a bar down to the values: x=2, y=3 (small)
+    const int cm = lw(",", 1, 1) + h / 2, bw = mx(1, h - 1);
+    i = needp(sn[0]) && (T[n].a || T[n].b != L);
+    v = mx(B.as, mx(C.as, D.as)); u = mx(cd, v - cd); // the values' baseline
+    t = 0;
+    if (i) { dec(MI_LPAREN, sm, 0, -ca, h + 1, ca + cd); t = h + 1; }
+    sl(0, t, 0, sm);
+    t += A.w;
+    if (i) { dec(MI_RPAREN, sm, t, -ca, h + 1, ca + cd); t += h + 1; }
+    t += h;
+    dec(MI_BAR, sm, t, -ca, bw, ca + u + mx(sf.desc, mx(B.ds, mx(C.ds, D.ds))));
+    t += bw + h / 2 + 1;
+    for (i = 1; i < 4 && sn[i]; ++i) {
+      if (i > 1) { dtext(",", 1, 1, t, u); t += cm; }
+      sl(i, t, u, 1);
+      t += T[sn[i]].w;
+    }
+    cw = t + 2;
   } break;
   case K_LOGB: { // "log", the base small and lowered (a tall one lower still: its top near mid-letter), then (u)
     const int lg = lw("log", 3, sm);
@@ -1284,7 +1304,19 @@ static int vorder(int k, int * o) {
     }
   return 0;
 }
+// f | x=2: the first value's start, after its "x="
+static int value_at(int n) {
+  const int s = slot(n, 1);
+  int i = T[s].a;
+  while (i < T[s].b && namec(ch(i))) ++i;
+  return i < T[s].b && ch(i) == '=' ? i + 1 : T[s].a;
+}
 static int vmove(int c, int right) { // the caret's new position, -1: buffer order applies
+  for (int n = 1; n < nn; ++n)
+    if (T[n].k == K_AT) { // from f to the value and back, over the x=
+      const int e = T[slot(n, 0)].b, v = value_at(n);
+      if (c == (right ? e : v)) return right ? v : e;
+    }
   int o[4], m, best = -1, bs = 0, bi = 0, n, i, s;
   for (n = 1; n < nn; ++n) // in the text of such a construct (name, commas, parens): where it is drawn
     if (vorder(T[n].k, o) && T[n].a < c && c < T[n].b && (best < 0 || T[n].b - T[n].a < bs)) {
@@ -1349,6 +1381,8 @@ int mi_move(const char * s, int len, int caret, int dir, const mi_metrics & m) {
   res = bk[4] = -1; rx = -30000;
   run(r, MD_LEFT + dir, c);
   if (dir < 2) return res < 0 ? c : res;
+  for (int n = 1; n < nn; ++n) // (up, down: to the value, not into its x=)
+    if (T[n].k == K_AT && bk[4] >= T[slot(n, 1)].a && bk[4] < value_at(n)) return value_at(n);
   return bk[4];
 }
 
