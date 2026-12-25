@@ -731,6 +731,8 @@ __attribute__((noinline)) static int wrapped(const char * r, int maxw, int maxh,
   int n = strlen(r), nc = 0, d = 0;
   short cut[48], tw[48];
   const bool num = n == (int)strspn(r, "0123456789"); // 50!: cut anywhere
+  bool list = r[0] == '[' && r[1] != '['; // ([1,2,3], not [x=1,y=2],[x=2,y=1])
+  for (int k = 0, e = 0; list && k < n - 1; ++k) { e += r[k] == '[' ? 1 : r[k] == ']' ? -1 : 0; if (!e) list = false; }
   cut[nc++] = 0;
   int i = 0;
   for (; i < n && nc < 47; ++i) { // the terms: r[cut[k], cut[k+1]) (from 0: a ( there counts,
@@ -738,7 +740,7 @@ __attribute__((noinline)) static int wrapped(const char * r, int maxw, int maxh,
     if (c == '(' || c == '[') ++d;
     else if (c == ')' || c == ']') --d;
     else if (i && !d && (c == '+' || c == '-') && !strchr("^*/(e=,", r[i - 1])) cut[nc++] = (short)i;
-    else if (d == (r[0] == '[' && r[1] != '[') && c == ',' && i + 1 < n) cut[nc++] = (short)(i + 1); // (a list's too)
+    else if (d == list && c == ',' && i + 1 < n) cut[nc++] = (short)(i + 1); // (a list's too)
     else if (num && i && i % 12 == 0) cut[nc++] = (short)i;
   }
   cut[nc] = (short)n;
@@ -940,16 +942,17 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     const char * const why = steps_why && !strcmp((const char *)Line[e.out].str, console_approx_for) ? steps_why : 0;
     const bool dom = why && !strncmp(why, "domain: ", 8); // (f and g combined: its domain, in that place)
     const bool st = steps_input(e) != 0, check = e.in >= 0 && is_antideriv(Line[e.in].str);
-    char val[80] = "";
+    char val[112] = "";
     if (!is_text(r)) {
       const char * fn = console_form_of((const char *)Line[e.out].str) ? console_form_name : "";
       const char * ap = !strcmp((const char *)Line[e.out].str, console_approx_for) ? console_approx() : "";
       if (*ap) { strcpy(val, "\xe2\x89\x88 "); strncat(val, ap, 32); } // ≈ value
-      if (why && (!dom || is_text(why + 8))) { if (*val) strcat(val, ", "); strncat(val, steps_why, 40); }
+      if (why && (!dom || is_text(why + 8))) { if (*val) strcat(val, ", "); strncat(val, steps_why, 64); }
       if (strcmp(fn, "exact")) { if (*val && *fn) strcat(val, "   "); strncat(val, fn, 40); }
     }
     // an inequality's answer: the same in interval notation, there
-    const std::string iv = *val || is_text(r) ? std::string() : dom && !is_text(why + 8) ? std::string(why + 8) : interval_text(r);
+    const std::string iv = *val || is_text(r) || (e.in >= 0 && strstr((const char *)Line[e.in].str, "],[")) ? // (a system: y<-2 is no interval)
+      std::string() : dom && !is_text(why + 8) ? std::string(why + 8) : interval_text(r);
     fitc ic = {0};
     if (!iv.empty()) ic = fitted(iv.c_str(), 4, RW, 34, MI_F_IMPLDOT);
     const bool ivs = ic.p && ic.w <= RW;
@@ -964,13 +967,13 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     else if (hero_matrix(r, top, bot, RW)) ;
     else {
       int anti = e.in >= 0 && is_antideriv(Line[e.in].str) && !console_form_check((const char *)Line[e.out].str);
-      fitc c = fitted(r, HERO_LV, anti ? RW - 36 : RW, bot - top > 18 ? bot - top : 18, MI_F_IMPLDOT);
-      int cw = anti ? ui_text_width(&ui_mu24, "+ ", -1) + ui_text_width(&ui_mi24, "C", -1) + 6 : 0;
+      const int cw = anti ? ui_text_width(&ui_mu24, "+ ", -1) + ui_text_width(&ui_mi24, "C", -1) + 6 : 0;
+      fitc c = fitted(r, HERO_LV, RW - cw, bot - top > 18 ? bot - top : 18, MI_F_IMPLDOT);
       int x = (UI_W - c.w - cw) / 2, base, it, ib;
       ui_math_ink(layout_of(r, c.lv, MI_F_IMPLDOT, -1), r, c.lv, it, ib);
       base = top + (bot - top - (ib - it)) / 2 - it; // (its ink in the middle)
       cy = base + ib + VH - 2;
-      if ((c.w > (anti ? RW - 36 : RW) || c.lv >= 5) && wrapped(r, RW - cw, bot - top, c.w > (anti ? RW - 36 : RW) ? UI_NSIZES : c.lv)) { // on several lines
+      if ((c.w > RW - cw || c.lv >= 5) && wrapped(r, RW - cw, bot - top, c.w > RW - cw ? UI_NSIZES : c.lv)) { // on several lines
         int bx = (UI_W - wl_w - cw - 10) / 2, // (the lines after the first 10 further in)
             b0 = top + (bot - top - wl_n * wl_h) / 2 + wl_a + 2; cy = b0 + (wl_n - 1) * wl_h + wl_d + VH - 4; // (deep fractions of the last line reached the chips)
         for (int k = 0; k < wl_n; ++k) {

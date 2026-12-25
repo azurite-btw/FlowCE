@@ -113,11 +113,6 @@ void vGL_putString(int x0, int y0, const char *s, unsigned char fg, unsigned cha
       font_w = 7;
       font_h = 14;
       break;
-    case 16:
-      font_w = 8;
-      font_h = 16;
-      charptrbase=VGA_Ascii_8x16;
-      break;
     default:
       font_w = 7;
       font_h = 14;

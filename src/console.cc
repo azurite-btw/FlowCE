@@ -757,7 +757,8 @@ int confirm(const char * msg1,const char * msg2,bool acexit){
 }
 
 bool confirm_overwrite(){
-  return do_confirm("Clear the variables?");
+  static const char * const yesno[]={"Clear variables","Cancel"};
+  return focus_choose("Clear the variables?",yesno,2)==0;
 }
 
 void invalid_varname(){
@@ -863,9 +864,9 @@ void menu_setup(){
       }
       if (c==TIME){
 	int h,m; get_time(&h,&m);
-	double d=h+m/100.;
 	char buf[64]="Time as HH.mm, now ";
-	sprint_double(buf+strlen(buf),d);
+	sprintf(buf+strlen(buf),"%02d.%02d",h,m);
+	double d=0;
 	if (inputdouble(buf,d) && d>=0 && d<24){
 	  h=floor(d);
 	  m=100*(d-h)+0.5; // (1.01 is 1.00999 as a float)
@@ -2285,6 +2286,7 @@ int Console_GetKey(){
           g=(const char *)Edit_Line;
         else {
           int l=Current_Line<Last_Line?Current_Line:focus_result_line();
+          if (l<0 && Current_Line==Last_Line) l=Last_Line-1; // (the last answer, its page closed)
           if (l>0 && Line[l].str && !strcmp((const char *)Line[l].str,"Graph")) // (a graph's: its input again)
             while (--l>0 && Line[l].type!=LINE_TYPE_INPUT);
           if (l>=0 && Line[l].str)
@@ -2295,8 +2297,8 @@ int Console_GetKey(){
         if (g.compare(0,2,"y=")==0) // y=x^2: its right side
           g=g.substr(2,g.size()-2);
         // nothing, or not something to draw: a definition, a test (DeltaCE: equations in x and y are,
-        // x^2+y^2=25 a circle; x=2 a vertical line)
-        if (g.empty() || g.find(":=")!=string::npos || (g.find("cases(")==string::npos && (g.find("==")!=string::npos || g.find("=>")!=string::npos || g.find("<=")!=string::npos || g.find(">=")!=string::npos || g.find("!=")!=string::npos))){
+        // x^2+y^2=25 a circle; x=2 a vertical line; y<2x and more after a comma, the region)
+        if (g.empty() || g.find(":=")!=string::npos || (g.find("cases(")==string::npos && (g.find("==")!=string::npos || g.find("=>")!=string::npos || g.find("!=")!=string::npos))){
           focus_status_msg(g.empty()?"Type a function of x first":"Not a function of x");
           continue;
         }
@@ -2339,9 +2341,9 @@ int Console_GetKey(){
     }
     //if (1){ char buf1[32],buf2[32]; sprint_double(buf1,key),sprint_double(buf2,KEY_CTRL_F7); confirm(buf1,buf2); }
     if (key==KEY_CHAR_MAT) key=KEY_CTRL_F10;
-    if (key==KEY_CTRL_STATS) {
-      key=KEY_CTRL_F16;
-    }
+#ifdef WITH_STATS
+    if (key==KEY_CTRL_STATS){ focus_stats(); Console_Disp(1); continue; }
+#endif
     if (key==KEY_CHAR_LIST)
       return Console_FMenu(KEY_CTRL_F12);
     if (key>=KEY_LIST1 && key<=KEY_LIST9){

@@ -495,6 +495,12 @@ static int fk_pop(int k) {
   int nk = k == KEY_CTRL_SYMB ? 5 : (k >= KEY_CTRL_F1 && k <= KEY_CTRL_F5) ? k - KEY_CTRL_F1 : -1;
   return nk < 0 ? 1 : nk == cur ? -1 : -2 - nk;
 }
+int focus_card_key; // focus_card_list closed by another tab's key: that key (the graph opens it)
+static int fk_tab(int k) {
+  if (k < KEY_CTRL_F1 || k > KEY_CTRL_F5) return 1;
+  if (k - KEY_CTRL_F1 != cur) focus_card_key = k;
+  return -1;
+}
 static int fk_kh(int k) {
   int j = k >= KEY_CTRL_F1 && k <= KEY_CTRL_F6 ? k - KEY_CTRL_F1 : k >= KEY_CTRL_F7 && k <= KEY_CTRL_F20 ? k - KEY_CTRL_F7 + 6 : -1;
   return j < 0 ? 1 : (j == cur || j < 5) ? -1 : -2 - j;
@@ -984,7 +990,8 @@ int focus_card_list(int col, const char * word, const char * const * maths, cons
   }
   open_page(m, col, 0, sel);
   cur = col;
-  const int r = run_keys(m, sel, 0);
+  focus_card_key = 0;
+  const int r = run_keys(m, sel, fk_tab);
   close_page(0, 0);
   tab_word_ = 0; vis = 99; top = 0;
   free(it);

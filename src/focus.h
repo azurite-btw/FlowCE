@@ -74,6 +74,7 @@ void focus_fade_in();                   // focus_disp: the console faded in afte
 extern bool focus_hold;                 // no console painting (the start screen while the session loads)
 void focus_status_label(const char * s); // a view's label in the status bar ("COMMANDS"); 0: the console's
 void focus_tab_ground(int i, int bank); // tab i without its word
+extern int focus_card_key; // the tab's key it was closed by, 0: none
 int focus_card_list(int col, const char * word, const char * const * maths, const char * const * labels, const char * const * hints, int n, int sel);
 void focus_graph_points(const float * x, const float * y, int n); // (DeltaCE) data points the next graph draws with its curves (a copy; n = 0: none)
 void focus_stats();                     // (DeltaCE) statistics: data, a column's statistics, fitted curves (focus_stats.cc)

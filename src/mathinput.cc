@@ -525,7 +525,7 @@ static int prow(int stopc) {
       int first = tp ? T[tp].nx : h, last = t, num, fr, den;
       if (tp) T[tp].nx = 0; else h = 0;
       t = tp;
-      if (M->wf && first != last && T[first].k == K_OPU && S[T[first].c] == '-') { // -a/b: minus before the bar
+      if (M->wf && first != last && T[first].k == K_OPU && (S[T[first].c] == '-' || S[T[first].c] == '+')) { // -a/b: minus before the bar (+: a long sum's next line)
         int m = first;
         first = T[m].nx; T[m].nx = 0;
         add(h, t, m, m);
@@ -1266,6 +1266,7 @@ static __attribute__((noinline)) int list_at(int q) {
     const int c = S[i];
     d += (c == '(' || c == '[' || c == '{') - (c == ')' || c == ']' || c == '}');
     if (c == ',' && !d) ++n;
+    if ((c == '=' || c == '<' || c == '>') && !d) return 1; // (equations: [y'=2y, y(0)=3])
   }
   if (n > 2) return 1;
   for (d = 0, i = q - 1; i > 2; --i) { // back to the call around it

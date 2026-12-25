@@ -358,8 +358,14 @@ static void row_draw(int r) { // row r of the view: the name; the selected one, 
 static int wrap_desc(const char * s, int y, int w, int last, int draw) {
   int n = 0;
   while (*s && n < DL) {
-    int j = 0, sp = 0;
-    while (s[j] && s[j] != '\n' && ui_text_width(&ui_tr12, s, j + 1) <= w) { if (s[j] == ' ') sp = j; ++j; }
+    int j = 0, sp = 0, tw = 0;
+    while (s[j] && s[j] != '\n') { // (the width so far, not measured again for every letter)
+      const char * e = s + j;
+      const ui_glyph * g = ui_glyph_of(&ui_tr12, ui_utf8(&e, 0));
+      if (g && (tw += g->adv) > w) break;
+      if (s[j] == ' ') sp = j;
+      j = e - s;
+    }
     if (s[j] && s[j] != '\n' && s[j] != ' ' && sp) j = sp;
     if (!j && s[j] != '\n') j = 1;
     if (++n == DL) { if (draw) text_cut(&ui_tr12, s, -1, 14, y, last, ramp(UC_INK, UC_CARD)); break; }

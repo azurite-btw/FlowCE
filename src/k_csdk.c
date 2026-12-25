@@ -710,8 +710,8 @@ int os_get_pixel(int x,int y){
 int os_draw_string(int x,int y,int c,int bg,const char * s,int fake){
   y+=STATUS_AREA_PX;
   if (!fake)
-    vGL_putString(x,y,s,convertcolor(c),convertcolor(bg),16);
-  return x+8*strlen(s);
+    vGL_putString(x,y,s,convertcolor(c),convertcolor(bg),14);
+  return x+7*strlen(s);
 }
 
 int os_draw_string_medium(int x,int y,int c,int bg,const char * s,int fake){

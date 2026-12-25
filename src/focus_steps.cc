@@ -380,8 +380,13 @@ static __attribute__((noinline)) bool two_meanings(const char * s) {
   const giac::gen g(s, contextptr);
   return steps_free(g, contextptr).both;
 }
+std::string cases_text(const giac::gen & g); // answer.cc: g printed, a piecewise function as cases(...)
 int focus_steps_able(const char * s, const char * ans) {
-  if (strstr(s, "cases(")) return 0; // (a piecewise function: no steps yet)
+  if (const char * c = strstr(s, "cases(")) { // a piecewise function: worked out, in one operation (steps_pw.inc)
+    static const char * const ops[] = {"solve(", "diff(", "integrate(", "limit(", "subst("};
+    for (unsigned k = 0; k < sizeof(ops) / sizeof(*ops); ++k) if (starts(s, ops[k])) return !strpbrk(s, "<>") || !strstr(c + 1, "cases(");
+    return 0;
+  }
   char * d = strstr(s, ")(") || strstr(s, "+)") || strstr(s, "-)") ? (char *)malloc(2 * strlen(s) + 64) : 0; // (f^(n)(a): its derivative, before plain_pows reads n as a power; limit(f,x,0+))
   if (d) { strcpy(d, s); deriv_notation(d, 2 * strlen(s) + 64); s = d; }
   char * t = plain_pows(s);
@@ -394,6 +399,9 @@ int focus_steps_able(const char * s, const char * ans) {
 extern char ti_seq_names[4]; // (tiinput_glue.cc: the sequences' names)
 #endif
 static int steps_able(const char * s, const char * ans) {
+#ifdef WITH_DESOLVE
+  if (starts(s, "desolve(")) return !(ans && strstr(ans, "integrate(")) && steps_de_able(s, contextptr);
+#endif
   if (strstr(s, "desolve(")) return 0; // (its diff(y,x) is the equation, not a derivative to work out)
 #ifdef FLOWCE_SERIES
   if (isalpha((unsigned char)*s) && (s[1] == '(' || s[1] == '_') && strchr(ti_seq_names, *s)) return 1; // (a_3 of a recurrence: its terms one by one)
@@ -404,6 +412,7 @@ static int steps_able(const char * s, const char * ans) {
   static const char * const lists[] = {"mean(", "median(", "stddev(", "variance(", "covariance(", "correlation(", "linear_regression(", "quartile", "sum([", "max(", "min(", "len(", "sort(", "append(", "apply(", "charpoly(", "pcoeff("}; // (lists, no vectors: no steps)
   bool list = false;
   for (unsigned k = 0; k < sizeof(lists) / sizeof(*lists); ++k) list = list || starts(s, lists[k]);
+  if (strstr(s, "[[") || starts(s, "range(") || starts(s, "makelist(") || starts(s, "seq(") || (starts(s, "solve(") && ans && strstr(ans, "],"))) { if (!list) return 0; } // (matrices, lists made, a system with several solutions: worked out, no steps)
   if (!list) { // (M3: vectors, typed or the answer one; their computations and the lines' and curves' forms)
     static const char * const vops[] = {"\xc3\x97", "\xc2\xb7", "proj_", "scal_", "angle(", "pn(", "cross(", "lines(", "tanline(",
                                         "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "[", "abs(("};
@@ -416,6 +425,7 @@ static int steps_able(const char * s, const char * ans) {
     strcpy(b, "solve("); strcat(b, s); strcat(b, ")");
     return steps_able(b, ans);
   }
+  if (starts(s, "solve(") && strpbrk(s, "<>") && strstr(s, "])")) return steps_iq_able(s, contextptr);
   if (starts(s, "solve(")) { int k = ineq_able(s); if (k >= 0) return k; k = more_able(s); if (k >= 0) return k; }
   if (starts(s, "canonical_form(") || starts(s, "propfrac(") || starts(s, "partfrac(")) return one_name(s) && !holds(s);
   // (an antiderivative giac left as an integral with a root in it, or in rootof: no method of the steps finds it)
@@ -508,7 +518,7 @@ static __attribute__((noinline)) void unwrap(char * s) {
     if (n >= 2 && *a == '(' && b[-1] == ')') {
       int d = 0;
       char * q = a;
-      for (; q < b; ++q) { if (*q == '(') ++d; else if (*q == ')' && !--d) break; }
+      for (; q < b; ++q) { if (*q == '(') ++d; else if (*q == ')' && !--d) break; else if (*q == ',' && d == 1) d = 99; } // (a point: (0,4))
       if (q == b - 1) { memmove(b - 1, b, strlen(b) + 1); memmove(a, a + 1, strlen(a)); b -= 2; }
     }
     a = *b ? b + 1 + ((*b == '<' || *b == '>') && b[1] == '=') : b;
@@ -815,7 +825,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
   }
   finish(k0);
   if (ans && *ans) { // the answer, a part of its own (instead of a last line "= the answer")
-    if (NP && ((P[NP - 1].kind == K_EQ && P[NP - 1].num == 1) || P[NP - 1].kind == K_WORK) && !strcmp(P[NP - 1].s, ans)) { y = P[NP - 1].y; free(P[--NP].s); }
+    if (NP > 1 && P[NP - 2].kind != K_TITLE && ((P[NP - 1].kind == K_EQ && P[NP - 1].num == 1) || P[NP - 1].kind == K_WORK) && !strcmp(P[NP - 1].s, ans)) { y = P[NP - 1].y; free(P[--NP].s); }
     k0 = NP;
     section("Answer", 1, y);
     y += 22;
@@ -830,7 +840,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
       l.w += 8 + l.num;
     }
     y += h;
-    const std::string iv = interval_text(ans); // (an inequality's: the same in interval notation, under it)
+    const std::string iv = *head == '[' ? std::string() : interval_text(ans); // (an inequality's: the same in interval notation, under it)
     mi_layout L;
     if (!iv.empty() && ui_math_fit(iv.c_str(), iv.size(), -1, 4, W, 60, MI_F_IMPLDOT | MI_F_SIZE, L) <= LVMIN && L.width <= W) {
       ++GRP;
@@ -968,7 +978,7 @@ static int paint(int top, int cur, bool stops, int y0, int y1) {
 struct strip { mi_layout H; const char * tag, * s; int n, lv, x, h, base; };
 static void strip_fit(strip & t, const char * tag, const char * s, int n) {
   int fl = MI_F_TIDY | MI_F_IMPLDOT;
-  if (n > 2 && *s == '[' && strchr(s, '=') && strchr(s, ',') && s[n - 1] == ']') { ++s; n -= 2; fl = MI_F_TIDY | MI_F_SYSTEM; } // (a system: after a brace)
+  if (n > 2 && *s == '[' && strpbrk(s, "=<>") && strchr(s, ',') && s[n - 1] == ']') { ++s; n -= 2; fl = MI_F_TIDY | MI_F_SYSTEM; } // (a system: after a brace)
   t.tag = tag; t.s = s ? s : ""; t.n = n;
   t.x = X + ui_text_width(&ui_tr12, tag, -1) + 10;
   t.lv = ui_math_fit(t.s, n, -1, 5, XR - t.x, 34, fl, t.H);
@@ -1261,7 +1271,7 @@ static __attribute__((noinline)) const char * build(const char * in, const char 
     giac::gen g(buf, contextptr);
     if (!giac::interrupted) {
       const steps_free fr(g, contextptr);
-      head = steps_problem(g, contextptr).print(contextptr);
+      head = cases_text(steps_problem(g, contextptr));
       if (char * h = dup(head.c_str(), head.size())) { unwrap(h); head = h; free(h); } // (2(x+3)=4x-5, not =(4x-5))
       waiting(head.c_str());
       giac::control_c_hook = focus_busy_tick;

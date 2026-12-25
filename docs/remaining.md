@@ -1,4 +1,4 @@
-# Left to fix after build 32
+# Left to fix after build 34
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,21 +6,26 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **What is left of piecewise and combined functions:** Requests on build 30.
-2. **Steps for differential equations,** if there is room: 45 KB is free.
-3. **Analyze: the work of the part selected:** Requests on build 30, item 4. Its place in this order is the user's to set.
+1. **Room:** 16 KB is free. The next large piece (about 32 KB): the parser's tables, Possible trims.
+2. **What is left of piecewise and combined functions:** Requests on build 30.
+3. **Analyze: the work of the part selected:** Requests on build 30, item 3. Its place in this order is the user's to set.
 
 The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
 
+## Left from the check of build 34 (2026-12-25)
+
+Four agents went over it. All else they found is fixed ([speed.md](speed.md), build 34).
+
+1. **A Lagrange system** (`y=2*l*x, x=2*l*y, x^2+y^2=8`), and other systems of three curves, say "could not be solved" (`steps_iq_points` in `src/steps_iq.inc` crosses two curves in two letters).
+2. **A system with several solutions has no steps** (`steps_able` in `src/focus_steps.cc` does not offer them now).
+3. **Not tried for speed:** the shaded region kept between frames (`region` in `src/focus_graph.cc`, about 0.4 s a pan and trace step, an estimate); 16-bit divisions in `src/mathinput.cc`, 1 to 2% of every answer, an estimate.
+
 ## Requests on build 30
 
-1. **Piecewise functions, what is left** (the page is in build 33):
-   - Steps (none are offered: `focus_steps_able`) and Analyze (refused: `analyze_of` gave wrong results for one).
-   - The antiderivative without bounds is each piece's own: its parts do not meet at the borders (`x^3/3` and `3x-x^2/2` at 1). Definite integrals are right.
-   - The derivative says nothing about the borders themselves (a corner, a jump). A piece that is a constant equal to the other side: "could not be solved" (`cases_solve` in `src/answer.cc`).
+1. **Piecewise functions, what is left:** Analyze refuses them (`analyze_of` gave wrong results for one). Only one operation on one piecewise function has steps and the border rules (`src/steps_pw.inc`): 2 times one, or the sum of two, goes to giac as before.
 2. **Combining functions, what is left** (`fg_` in `src/steps.cc`): no domain is given when it needs tan, or a sine or cosine in a condition (x/sin(x)), or for a piecewise function; the answer stands without one.
-3. **A number stored in x (`x:=3`) goes into the Algebra applications too:** `diffquot(x^2)` is then 0 and `f(g(x))` a number. The function should stay in x (`dq_`, `fg_` in `src/steps.cc`).
-4. **Analyze shows the work of the part selected** (the user's idea, 2026-12-25): the report already goes part by part (left, right); enter on one would open its steps as a card. Critical numbers: f' worked out, then f'=0 solved. Intercepts: f(x)=0 solved, f(0). Increasing, concave: the test points and signs between those numbers. Domain, asymptotes: the conditions, the limits. The derivative's, equations' and limits' steps exist (`steps_of`); the sign tests and the page's way in are new (`build_report`, `src/focus_steps.cc`). The room it needs is not measured. Not started: the design first.
+3. **Analyze shows the work of the part selected** (the user's idea, 2026-12-25): the report already goes part by part (left, right); enter on one would open its steps as a card. Critical numbers: f' worked out, then f'=0 solved. Intercepts: f(x)=0 solved, f(0). Increasing, concave: the test points and signs between those numbers. Domain, asymptotes: the conditions, the limits. The derivative's, equations' and limits' steps exist (`steps_of`); the sign tests and the page's way in are new (`build_report`, `src/focus_steps.cc`). The room it needs is not measured. Not started: the design first.
+4. **Systems of inequalities, what is left** (`src/steps_iq.inc`): borders with sin, e^x, roots or |x| ("could not be solved"; Graph shades them), letters besides x and y.
 
 ## Fixes
 
@@ -41,17 +46,23 @@ The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blo
 
 ## Math packs
 
-All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. 45 KB is free, and it has to hold what is below. If it runs out, the steps of item 1 go first. Reserves: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
+All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. 16 KB is free, and it has to hold what is below. If it runs out, the steps of item 1 go first. Reserves: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
-1. **`desolve` and `laplace` have no steps.** Separable and first-order linear equations first.
+1. **`desolve` of second order, exact and Bernoulli equations, and `laplace` have no steps** (first order separable and linear do, `src/steps_de.inc`). y''+by'+cy=0 by its characteristic equation is the next one a class needs. y'+xy=1 with a given point says "could not be solved": its integral has no closed form.
 2. **Some sums take long to judge:** `sum(n/(n^3+1),n,1,inf)` 19 s, `sum(1/(n*sqrt(n+1)),n,1,inf)` 17 s. Most of it (16 s of 19) is finding the test, not the value.
 3. **Typed probability commands come back as typed:** `normalcdf`, `binomial_cdf`, `poisson_cdf`, `invnorm`, `mode`. The Probability page has the distributions (`src/prob_math.h`).
 
 ## Possible trims
 
-Not needed now.
+Nothing visible changes with these, except the last.
+
+- The parser's tables and rules for the program words removed in build 31: about 32 KB, not built. Half the states cannot be reached (209 of 443 counted on their own). The grammar file is not in the repo, so a script has to rewrite the tables and prove them equal.
+- `ui_glyph.code`: 1.6 KB, not built; a glyph's address then needs a multiplication by 7.
+- `xcas_mode(n)` (other calculators' syntax, in no menu): about 7 KB, an estimate; the command would go.
+
+Decided earlier:
 
 - Everything chosen on 2026-12-25 is out ([pruning.md](pruning.md)). Of the commands, 80 more are named nowhere in the app, about 15 KB, kept because a class might use them.
 - Not worth it: a rewrite of the interface. Menus, history, editor and math display are 4 to 5% of the app; giac is 64%.

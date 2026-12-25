@@ -178,13 +178,12 @@ const char * select_var(){
     smallmenuitems[i].text=(char *) vs[i].c_str();
   }
   // total += sizeof(giac::context)+contextptr->tabptr->capacity()*(sizeof(const char *)+sizeof(giac::gen)+8)+bytesize(giac::history_in(contextptr))+bytesize(giac::history_out(contextptr));
-  vs[i]="purge(~"+giac::print_INT_(total)+')';
+  vs[i]="Delete a variable ("+giac::print_INT_(total)+" B used)";
   smallmenuitems[i].text=(char *)vs[i].c_str();
-  smallmenuitems[i+1].text=(char *)"assume(";
-  smallmenuitems[i+2].text=(char *)"restart ";
-  smallmenuitems[i+3].text=(char *)"VARS()";
+  smallmenuitems[i+1].text=(char *)"Assume something of one";
+  smallmenuitems[i+2].text=(char *)"Delete all variables";
   Menu smallmenu;
-  smallmenu.numitems=v.size()+4; 
+  smallmenu.numitems=v.size()+3;
   smallmenu.items=smallmenuitems;
   smallmenu.height=12;
   smallmenu.scrollbar=1;
@@ -209,8 +208,6 @@ const char * select_var(){
       return "assume(";
     if (smallmenu.selection==3+v.size())
       return "restart";
-    if (smallmenu.selection==4+v.size())
-      return "VARS()";
   }
   return "";  
 }  

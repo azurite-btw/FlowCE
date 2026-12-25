@@ -58,6 +58,9 @@ enum {
   R_CINTG, R_CIC, R_CSUBS, R_CPTS, R_CCOMP, R_CALL, R_CNONE, R_CRNG, R_CNOCUT, R_CPART, R_PLET, R_PPUT, R_PSOLV, R_PELL, R_PCS, R_PEVERY, R_PNOT, R_PSIGN, R_DCOND, R_DSOLV, R_DOUT, R_FEQ, R_FSOLV, R_FEX, R_VLN,
 #endif
   R_FGPUT, R_FGNUM, R_FGIN, R_FGDOM, R_FGVAL,
+  R_PWON, R_PWPICK, R_PWSPL, R_PWRES, R_PWJOIN, R_PWJUMP, R_PWCORN, R_PWMEET, R_PWIN, R_PWOUT, R_PWALL, R_PWNEV, R_PWBOTH,
+  R_DEFORM, R_DESEP, R_DEINT, R_DECON, R_DEIC, R_DEPUT, R_DEEXP, R_DESOL, R_DESOLC, R_DELOST, R_DESTD, R_DEMU, R_DEMUL, R_DEDIV, R_DEZERO,
+  R_IQONE, R_IQFOR, R_IQTURN, R_IQSOLID, R_IQDASH, R_IQPT, R_IQT, R_IQF, R_IQX, R_IQNEVER, R_IQNEQ, R_IQC, R_IQNC, R_IQRED, R_IQNONE, R_IQRES, R_RNEG,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -568,6 +571,51 @@ static const rule_t RULES[]={
   {ST("Put the inner function in for x"),0,T_A_is_B},
   {ST("The domain, before simplifying"),0,T_A},
   {ST("Put the values in"),0,T_A_is_B},
+  {ST("On this piece"),0,T_A},
+  {ST("The piece whose condition holds"),0,T_A},
+  {ST("Split where the piece changes"),0,T_A_is_B},
+  {ST("The pieces together"),0,T_A},
+  {ST("Constants added so that the pieces meet"),0,T_A},
+  {ST("The pieces do not meet: no derivative there"),0,T_A},
+  {ST("The slopes differ: no derivative there"),0,T_A},
+  {ST("The pieces and their slopes meet there"),0,T_A},
+  {ST("In this piece: a solution"),0,T_A},
+  {ST("Not in this piece: left out"),0,T_A},
+  {ST("True on this whole piece"),0,T_A},
+  {ST("Never true on this piece"),0,T_A},
+  {ST("Both sides agree"),0,T_A},
+  {ST("Solve for the derivative"),0,T_A_is_B},
+  {ST("Separate the variables"),0,T_A_is_B},
+  {ST("Integrate both sides"),0,T_A_is_B},
+  {ST("One constant for both integrals"),0,T_A_is_B},
+  {ST("Put the given point in"),0,T_A_is_B},
+  {ST("With that constant"),0,T_A_is_B},
+  {ST("Take e to the power of both sides"),0,T_A_is_B},
+  {ST("Solve for the function"),0,T_A},
+  {ST("Solve for the function (C1: a new constant)"),0,T_A},
+  {ST("Lost by dividing: also a solution"),0,T_A},
+  {ST("Linear: the standard form"),0,T_A_is_B},
+  {ST("The integrating factor"),0,T_A},
+  {ST("Multiply by it: the left side is one derivative"),0,T_A_is_B},
+  {ST("Divide by the integrating factor"),0,T_A},
+  {ST("No change from the given value on: a constant"),0,T_A_is_B},
+  {ST("An inequality of the system"),0,T_A},
+  {ST("Solved for its letter"),0,T_A},
+  {ST("Divided by a negative: the sign turns"),0,T_A},
+  {ST("Its border, solid: part of it"),0,T_A},
+  {ST("Its border, dashed: not part of it"),0,T_A},
+  {ST("Test a point off the border"),0,T_A_is_B},
+  {ST("True: the side with this point"),0,T_A},
+  {ST("False: the other side"),0,T_A},
+  {ST("Where these borders cross"),0,T_A},
+  {ST("These borders never cross"),0,T_A},
+  {ST(""),0,T_A},
+  {ST("A corner of the region"),0,T_A},
+  {ST("Outside another inequality: no corner"),0,T_A},
+  {ST("True wherever the others are: not needed"),0,T_A},
+  {ST("No point is in all of them"),0,T_A},
+  {ST("The region"),0,T_A},
+  {ST("A root of a negative number: not a solution"),0,T_A},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -635,6 +683,8 @@ int steps_release(){
   for (int k=0;k<NTPL;++k) tpl_s[k]=0;
   return 1;
 }
+std::string cases_text(const gen & g); // (answer.cc)
+static NOINL gen txt(const std::string & s);
 gen steps_math(const step_t & s,GIAC_CONTEXT){
   if (!phm_){ // (giac's results are read as vectors only after a check: ON leaves error values)
     gen l("[A,B,C,V,dV,dA,U,W,dU,dW]",contextptr);
@@ -666,7 +716,8 @@ gen steps_math(const step_t & s,GIAC_CONTEXT){
 #ifdef TICE
   focus_phase=137;
 #endif
-  return s.rule>=R_ADIST?r:mergek(r); // (an equation's line: 4*1*6 as substituted, not 24)
+  if (has_op(r,*at_piecewise)) return txt(cases_text(r));
+  return s.rule>=R_ADIST && s.rule<R_DEFORM || s.rule==R_DEEXP || s.rule==R_DESOL || s.rule==R_DESOLC || s.rule==R_DEDIV || s.rule>=R_IQONE?r:mergek(r); // (an equation's line: 4*1*6 as substituted, not 24)
 }
 
 // ---------------------------------------------------------------- state and helpers
@@ -2738,7 +2789,7 @@ static gen lq(const gen & f,const gen & n,const gen & d,int lev){
   if (!is_zero(c) && !is_undef(v=lvia(R_LCONJ,f,top?rn(expand(evm(n,c),CTX)):symb_prod(n,c),top?symb_prod(d,c):rn(expand(evm(d,c),CTX)),lev))) return v;
   // at infinity, numerator and denominator over the highest power of x below, x^p, p its growth
   // (x/sqrt(x^2+1): 1/sqrt(1+1/x^2); L'Hopital went around in circles)
-  gen p=is_inf(a)?glim(rn(evq(symb_ln(ab(d)),symb_ln(ab(X))))):zero;
+  gen p=is_inf(a)?shape(d,0)?degx(d):glim(rn(evq(symb_ln(ab(d)),symb_ln(ab(X))))):zero;
   if (finv(p) && spos(p)){
     gen t=pow(X,p,CTX),n2=rootin(expand(evq(n,t),CTX)),d2=rootin(expand(evq(d,t),CTX));
     // (over a denominator x^p itself: only when the numerator comes apart, (x+cos(x))/x; e^x/x stays)
@@ -4528,8 +4579,8 @@ static NOINL gen one_(const gen & op){
       trust_=false; L=lsteps(v[0],0);
       if (trust_ && !is_undef(L) && !interrupted) return L;
       if (!is_undef(L) && !interrupted){ // (no giac limit either: the term at 10^6 and 10^7 agrees; ln(k+1)-ln(k) took 3 minutes)
-        const gen y1=evalf(sub(v[0],x,1000000),1,CTX),y2=evalf(sub(v[0],x,10000000),1,CTX),Le=evalf(L,1,CTX);
-        if (y1.type==_DOUBLE_ && y2.type==_DOUBLE_ && (Le.type==_DOUBLE_?fabs(y2._DOUBLE_val-Le._DOUBLE_val)<1e-3*(1+fabs(Le._DOUBLE_val)) && fabs(y2._DOUBLE_val-Le._DOUBLE_val)<=fabs(y1._DOUBLE_val-Le._DOUBLE_val)+1e-9:
+        const gen f=nrad(v[0])?evf(v[0]):v[0],y1=evf(sub(f,x,nrad(v[0])?gen(1e6):gen(1000000))),y2=evf(sub(f,x,nrad(v[0])?gen(1e7):gen(10000000))),Le=evalf(L,1,CTX);
+        if (y1.type==_DOUBLE_ && y2.type==_DOUBLE_ && (Le.type==_DOUBLE_?fabs(y2._DOUBLE_val-Le._DOUBLE_val)<1e-3*(1+fabs(Le._DOUBLE_val)) && fabs(y2._DOUBLE_val-Le._DOUBLE_val)<=fabs(y1._DOUBLE_val-Le._DOUBLE_val)+1e-5*(1+fabs(Le._DOUBLE_val)):
             (L==plus_inf?y2._DOUBLE_val>1e3 && y2._DOUBLE_val>y1._DOUBLE_val:L==minus_inf && y2._DOUBLE_val<-1e3 && y2._DOUBLE_val<y1._DOUBLE_val))) return L;
       }
       cut(m); budget_=80;
@@ -5052,6 +5103,7 @@ static NOINL gen fg_(const gen & call,bool show){
   var_=&v; fgw_=&as; fgbad_=fgnum_=false;
   gen e=norm(as[0]);
   { vecteur w(1,e); for (int i=1;i<3;++i) w.push_back(is(as[i],at_equal)?SYM2(at_equal,arg(as[i],0),norm(arg(as[i],1))):as[i]); fg0_=gen(w,_SEQ__VECT); }
+  if (!dep(e)){ const gen h(identificateur("x__h")); if (dep(e,h)) v=h; } // (x holds a number: answer.cc hold_vars)
   gen r=fg_put(e,q,raw,show);
   if (fgbad_){ appmsg_="Use combfg(f(g(x)),f=x^2,g=x+1)"; r=undef; }
   else if (!is_undef(r)){
@@ -5081,8 +5133,10 @@ static NOINL gen fg_(const gen & call,bool show){
   var_=old;
   return r;
 }
+static NOINL gen iq_app(const gen & g,const char ** msg); // (steps_iq.inc)
 gen steps_app(const gen & g,const char ** msg,GIAC_CONTEXT){
   *msg=0;
+  if (is(g,at_solve)){ ctx_=contextptr; gen * const ov=var_; const gen d=iq_app(g,msg); var_=ov; return *msg || is_zero(d)?gen(0):SYM(at_quote,d); }
   if (!is(g,at_of)) return 0;
   gen x(identificateur("x")),lhs,* old=var_;
   ctx_=contextptr; var_=&x;
@@ -5101,11 +5155,22 @@ static NOINL bool dsubst(const gen & g,gen & F,gen & x,gen & n,gen & a); // (bel
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
 static NOINL gen m3_problem(const gen & input); // (steps_m3.inc)
 #endif
+static NOINL gen iq_problem(const gen & g); // (steps_iq.inc)
 gen steps_problem(const gen & input0,GIAC_CONTEXT){
   const gen input=steps_fixvar(input0,contextptr);
   ctx_=contextptr;
   if (!is_undef(dq_(input,false))) return dq0_;
   if (!is_undef(fg_(input,false))) return fg0_;
+  { const gen h=iq_problem(input); if (!is_zero(h)) return h; }
+#ifdef WITH_DESOLVE
+  if (is(input,at_desolve)){ // the equation, and its given point
+    const gen & q=arg(input).type==_VECT && arg(input).subtype==_SEQ__VECT && !arg(input)._VECTptr->empty()?arg(input)._VECTptr->front():arg(input);
+    const vecteur w=q.type==_VECT?*q._VECTptr:vecteur(1,q);
+    std::string s;
+    EACH(it,w) s+=(s.empty()?"":",")+(is(*it,at_equal)?pr(arg(*it,0))+"="+pr(arg(*it,1)):pr(*it));
+    return txt(s);
+  }
+#endif
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   { ctx_=contextptr; gen x(identificateur("x")); gen * ov=var_; var_=&x; const gen h=m3_problem(input); var_=ov; if (!is_zero(h)) return h; } // (u x v, proj_v u as the course writes them)
 #endif
@@ -5823,6 +5888,7 @@ static NOINL bool eq_radical(const gen & L0,const gen & R0,const gen & Lc,const 
     const gen p=txt(par(*it)),lq=sub(Lc,X,p),rq=sub(Rc,X,p);
     const gen lv=nrm(ev(sub(Lc,X,*it))),rv=nrm(ev(sub(Rc,X,*it)));
     const bool eq=zn(lv-rv);
+    if (has_i(lv) || has_i(rv)){ S(R_RNEG,symb_equal(X,*it)); continue; }
     good+=eq;
     PL(eq?R_ROK:R_RBAD,"%0=%1,%2=%3,%4=%5",X,*it,lq,lv,rq,rv);
   }
@@ -7906,14 +7972,20 @@ static NOINL gen psum(const gen & g){
   }
   return useries(g);
 }
+static NOINL gen pw_user(const gen & g); // (steps_pw.inc)
 int steps_user_series(const char * s,GIAC_CONTEXT){
   ctx_=contextptr;
   const gen g(s,contextptr);
-  return !is_zero(useries(g));
+  return !is_zero(useries(g)) || !is_zero(pw_user(g));
 }
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
 #include "steps_m3.inc"
 #include "steps_m3c.inc"
+#endif
+#include "steps_pw.inc"
+#include "steps_iq.inc"
+#ifdef WITH_DESOLVE
+#include "steps_de.inc"
 #endif
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
 const int steps_m3_rule0=R_VGIVEN,steps_m3_noalign=R_VLN;
@@ -7931,7 +8003,11 @@ static NOINL void letters(const gen & g,const vecteur & in,vecteur & vs,vecteur 
       letters(arg(g,1),i1,vs,o);
       return;
     }
-  const bool dv=is(g,at_derive) || is(g,at_implicitdiff),all=dv || is(g,at_solve) || is(g,at_csolve);
+  const bool dv=is(g,at_derive) || is(g,at_implicitdiff)
+#ifdef WITH_DESOLVE
+    || is(g,at_desolve)
+#endif
+    ,all=dv || is(g,at_solve) || is(g,at_csolve);
   if (!all && !is(g,at_integrate) && !is(g,at_limit) && !is(g,at_sum) && !is(g,at_series) && !is(g,at_taylor) && !is(g,at_subst)){ letters(arg(g),in,vs,o); return; }
   const vecteur v=arg(g).type==_VECT?*arg(g)._VECTptr:vecteur(1,arg(g));
   vecteur i1=in;
@@ -7941,6 +8017,9 @@ static NOINL void letters(const gen & g,const vecteur & in,vecteur & vs,vecteur 
     EACH(it,w) if (it->type==_IDNT){ i1.push_back(*it); vs.push_back(*it); }
   }
   if (v.size()==1){ i1.push_back(gen(identificateur("x"))); vs.push_back(i1.back()); }
+#ifdef WITH_DESOLVE
+  if (is(g,at_desolve) && v.size()<3) for (const char * p="xy";*p;++p){ i1.push_back(gen(identificateur(std::string(1,*p)))); vs.push_back(i1.back()); }
+#endif
   for (unsigned k=0;k<v.size();++k) letters(v[k],k<2 || all?i1:in,vs,o);
 }
 steps_free::steps_free(const gen & g,GIAC_CONTEXT,bool alone):t(contextptr->tabptr),c((context *)contextptr),both(false){
@@ -8016,10 +8095,13 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   gen x(identificateur("x"));
   ctx_=contextptr; out_=&out; depth_=0; nsub_=0; var_=&x; in_=in0; gen la_home=plus_inf; la_=&la_home; ldir_=0; // (no limit point left from a call before: la_ pointed at a gone local)
   steps_methods=0; steps_method_name=""; rel_=0;
+  if (pw_steps(input) || iq_steps(input)){ *in0=input; return !out.empty(); }
+  if (has_op(input,*at_piecewise)) return false; // (no piece holds there, ...)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   if (m3_steps(input)){ *in0=input; return !out.empty(); } // (vectors: u x v, proj_v u, |u|, u+3v)
 #endif
 #ifdef WITH_DESOLVE
+  if (de_steps(input)){ *in0=input; return true; }
   if (has_op(input,*at_desolve)) return false; // (diff(y,x) in it is the equation: "d/dx y = 0" was shown)
 #endif
 #ifdef FLOWCE_SERIES

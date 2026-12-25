@@ -68,6 +68,12 @@ static struct { int o[4]; unsigned char n; } LV_[NGRP]; // n > 0: the equation i
 static int NI, NGR;        // how many such equations; how many typed
 static bool rel_;          // one is not of the kind y = f(x) (a circle, x = 3)
 static gen * EQ_;          // each typed one as F(x, y) = 0 (y-f(x) for a function): where two cross
+static prog * RG_;         // inequalities (y<-2): each as F(x, y) > 0, its border drawn as an equation, the region of all of them tinted
+static int NR_;            // how many
+static unsigned char RI_[NGRP]; // which typed one each is
+static short * RR_;        // the region: 4 runs of rows a strip (strip_of), for the view RV_
+static float RV_[5];
+static unsigned char dash_; // the typed ones (a bit each) whose border does not count
 static float * DAT_;       // (DeltaCE) data points drawn with the curves (focus_stats.cc: the points
 static int DATN_;          // a curve was fitted to): their x, then their y (by x); how many
 static int tpi;            // the point traced (tf == NF: the points)
@@ -603,7 +609,7 @@ static float sol_y(int c, float x);
 static NOINL bool pt_at(int c, float t, float & x, float & y) { // curve c at t (false: none; a solution: at x = t)
   if (KIND_ == 3) { x = t; y = sol_y(c, t); }
   else if (KIND_ == 1) { x = run_prog(P_[2 * c], F_[2 * c], t); y = fin(x) ? run_prog(P_[2 * c + 1], F_[2 * c + 1], t) : NAN; }
-  else { const float r = run_prog(P_[c], F_[c], t); x = r * cosf(t * ang_); y = r * sinf(t * ang_); }
+  else { const float r = run_prog(P_[c], F_[c], t); x = r * fun1(F_COS, t * ang_); y = r * fun1(F_SIN, t * ang_); }
   if (fin(x) && fin(y)) return true;
   x = y = NAN;
   return false;
@@ -819,8 +825,9 @@ static NOINL void pmap(bool fresh) { // (fresh: the points are new. Moved by who
 // one coordinate's range over the points v (n): all of it, or its middle 80% when the rest is
 // more than 10 times wider (tan(t) near its asymptotes: x to 1e6, the curve a flat line)
 static NOINL void prange(float * v, int n, float & lo, float & hi) {
-  for (int i = 1; i < n; ++i) // (insertion sort: 97 at most)
-    for (int j = i; j > 0 && v[j] < v[j - 1]; --j) { const float t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
+  for (int g = 121; g; g /= 3) // (Shell's sort)
+    for (int i = g; i < n; ++i)
+      for (int j = i; j >= g && v[j] < v[j - g]; j -= g) { const float t = v[j]; v[j] = v[j - g]; v[j - g] = t; }
   lo = v[0]; hi = v[n - 1];
   const float a = v[n / 10], b = v[n - 1 - n / 10];
   if (hi - lo > 10 * (b - a) + 1e-6f) { lo = a - (b - a) / 4; hi = b + (b - a) / 4; }
@@ -1378,6 +1385,7 @@ static NOINL bool implicit(int b, int e, int G) { // (G >= 6)
           if (k == 1) { zr = t; ir = i + 1; }
           px[n] = X + (k & 1 ? 0 : t) + (k == 1 ? L : 0);
           py[n] = Y + (k & 1 ? t : 0) + (k == 2 ? L : 0);
+          if (dash_ >> IG_[m] & 1 && (i + r / G) & 1) bad = 3;
           if (IP_[m].pole && !(n & 1) && (k & 1 ? pole_at(m, W.x[i + (k == 1)], ya - t * ph16, a, c) : pole_at(m, W.x[i] + t * pw16, k ? y : ya, a, c))) bad |= 1 << n;
           ++n;
         }
@@ -1452,12 +1460,13 @@ static NOINL void curve(int i, int b, int e, bool fast) {
   const int * yr = FR->y + i * UI_W;
   const unsigned char * jn = FR->j + i * UI_W, * r = ui_ramp(0, col(i), UC_BG);
   const int lo = (b - 2) * 16, hi = (e + 2) * 16, st = fast ? 4 : 1;
+  int dp = dash_ >> GRP[i] & 1 ? 0 : -9999; // (dashed: the column in its 12)
   int pc = -1, a = 0, hp = 0; // (hp: the segment before, flat: its half height, 0: none)
   for (int c = 0;; c = c + st < UI_W ? c + st : UI_W - 1) {
     if (!(c & 31)) key_latch(); // (0.2 s a band: a second tap meanwhile was lost)
     const int z = yr[c];
     int hn = 0;
-    if (z != NONE && pc >= 0 && jn[c] && (!fast || lev != 1 || c < 4 || (jn[c - 1] && jn[c - 2] && jn[c - 3])) // (fast over full rows: each step joined)
+    if (z != NONE && pc >= 0 && jn[c] && dp <= 7 && (!fast || lev != 1 || c < 4 || (jn[c - 1] && jn[c - 2] && jn[c - 3])) // (fast over full rows: each step joined)
         && !((a < lo && z < lo) || (a > hi && z > hi))) {
       const int d = z > a ? z - a : a - z;
       if (fast) runs(pc, a, c, z, b, e, r[3]);
@@ -1468,9 +1477,67 @@ static NOINL void curve(int i, int b, int e, bool fast) {
     if (hp || hn) ui_stroke(ui_fb + pc, 0, a * 16, hp > hn ? hp : hn, b, e, r);
     hp = hn;
     pc = z == NONE ? -1 : c; a = z;
+    if ((dp += st) > 11) dp -= 12;
     if (c == UI_W - 1) break;
   }
   if (hp) ui_stroke(ui_fb + pc, 0, a * 16, hp, b, e, r);
+}
+// the region where every inequality holds, by strips of columns: its runs of rows, worked out once a view. An inequality changes
+// where its border runs (FR->y, known already): F at the top and at the bottom then agree with the number of crossings;
+// else (a border drawn as F(x, y) = 0, one only touched) F is looked at every 8 rows, its zero by interpolation
+static NOINL void strip_of(short * R, int col) {
+  const float ph = (vy1 - vy0) / (GH - 1), x = vx0 + col * (vx1 - vx0) / (UI_W - 1);
+  short cr[32], ck[32];
+  bool sg[NGRP];
+  int nc = 0, in = 0, n = 0;
+  R[0] = R[2] = R[4] = R[6] = 0; R[1] = R[3] = R[5] = R[7] = 0;
+  for (int k = 0; k < NR_; ++k) {
+    const prog & p = RG_[k];
+    float a = exec(p, 0, p.n, x, vy1);
+    const float z = exec(p, 0, p.n, x, vy0);
+    if (!fin(a) || !fin(z)) return;
+    sg[k] = under(0, a); in += sg[k];
+    const int n0 = nc;
+    bool odd = sg[k] != under(0, z), im = false;
+    for (int m = 0; m < NI; ++m) im = im || IG_[m] == RI_[k];
+    for (int i = 0; i < NF && !im; ++i) {
+      const int y = GRP[i] == RI_[k] && !fin(VX[i]) ? FR->y[i * UI_W + col] : NONE;
+      if (y != NONE && y > GT * 16 && y < GB * 16 && nc < 32) { cr[nc] = (short)(y >> 4); ck[nc++] = (short)k; odd = !odd; }
+    }
+    if (!im && !odd) continue;
+    nc = n0;
+    for (int r = GT + 8; r < GB + 8; r += 8) {
+      const float v = exec(p, 0, p.n, x, vy1 - (r - GT) * ph);
+      if (!fin(v)) return;
+      if (under(0, a) != under(0, v) && nc < 32) { cr[nc] = (short)(r - 8 + (int)(8 * a / (a - v))); ck[nc++] = (short)k; }
+      a = v;
+    }
+  }
+  int r0 = GT;
+  for (;;) { // the crossings from the top down
+    int m = -1;
+    for (int i = 0; i < nc; ++i) if (cr[i] >= 0 && (m < 0 || cr[i] < cr[m])) m = i;
+    const int r = m < 0 ? GB : cr[m];
+    if (in == NR_ && r > r0) { R[n] = (short)r0; R[n + 1] = (short)r; n += 2; }
+    if (m < 0 || n == 8) return;
+    r0 = r; cr[m] = -1;
+    bool & q = sg[ck[m]];
+    in += q ? -1 : 1; q = !q;
+  }
+}
+static NOINL void region(int b, int e, bool fast) {
+  const int st = fast ? 16 : 4;
+  const float v[5] = {vx0, vx1, vy0, vy1, (float)st};
+  const bool same = !memcmp(v, RV_, sizeof(v));
+  memcpy(RV_, v, sizeof(v));
+  short * R = RR_;
+  for (int c = 0; c < UI_W; c += st, R += 8) {
+    if (!same) { key_latch(); strip_of(R, fast ? c : c + 2); }
+    for (int k = 0; k < 8; k += 2) {
+      const int r0 = R[k] > b ? R[k] : b, r1 = R[k + 1] < e ? R[k + 1] : e;
+      if (r1 > r0) ui_fill(c, r0, st, r1 - r0, ui_col(0, UC_ACCSOFT));
+    }
+  }
 }
 static NOINL void paint(bool fast) {
   frame & F = *FR;
@@ -1478,7 +1545,7 @@ static NOINL void paint(bool fast) {
   if (!KIND_) sample(fast ? 4 : 1);
   else { // (curves: sampled again for a view twice as wide or narrow, not while a key is held)
     bool fresh = false;
-    if (!psw || (!fast && resample(vx1 - vx0))) { psample(); fresh = true; }
+    if (!psw || (!fast && resample(vx1 - vx0))) { quick_ = vy1 - vy0 > 0.05f; psample(); quick_ = false; fresh = true; }
     pmap(fresh);
   }
   const float sx = xstep_of(vx1 - vx0, UI_W, 44), sy = step_of(vy1 - vy0, GH, 32);
@@ -1609,6 +1676,7 @@ static NOINL void paint(bool fast) {
     if (rows) ui_band_begin(b, e);
     ui_clip(0, b, UI_W, e);
     ui_fill(0, b, UI_W, e - b, ui_col(0, UC_BG));
+    if (NR_) region(b, e, fast);
     if (grid) { // the grid, the axes over it
       for (int k = 0; k < F.ngx; ++k) vline(F.gx[k].p, UC_LINE);
       for (int k = 0; k < F.ngy; ++k) hline(F.gy[k].p, UC_LINE);
@@ -1651,7 +1719,10 @@ static NOINL void paint(bool fast) {
     }
     for (int i = 0; i < NF && !KIND_; ++i) { // the curves
       curve(i, b, e, fast);
-      if (fin(VX[i])) { const int X = px_of(VX[i]); seg16(X * 16 + 8, lo, X * 16 + 8, hi, lo, hi, 26, ui_ramp(0, col(i), UC_BG)); } // (x = 3)
+      if (fin(VX[i])) { // (x = 3; dashed: x < 3)
+        const int X = px_of(VX[i]) * 16 + 8, ds = dash_ >> GRP[i] & 1;
+        for (int r = ds ? (b - GT) / 12 * 12 + GT : 0; r < e; r += ds ? 12 : e) seg16(X, ds ? r * 16 : lo, X, ds ? (r + 7) * 16 : hi, lo, hi, 26, ui_ramp(0, col(i), UC_BG));
+      }
     }
     for (int k = 0; k < F.ne; ++k) // to where a domain ends
       seg16(F.ec[k] * 16 + 8, F.y[F.ei[k] * UI_W + F.ec[k]], F.ex[k], F.ey[k], lo, hi, 26, ui_ramp(0, col(F.ei[k]), UC_BG));
@@ -2377,7 +2448,7 @@ static NOINL void run(float a, float b, bool eqs, const char * msg) { // (msg: u
   for (;;) {
     int key;
     while (cut_ && !key_waiting()) paint(false); // (the key that stopped the frame drew none)
-    GetKey(&key);
+    if ((key = focus_card_key)) focus_card_key = 0; else GetKey(&key); // (F4 in the zoom menu: the table)
     const unsigned char st = stale_;
     stale_ = 255;
     focus_status_msg(0);
@@ -2675,10 +2746,11 @@ int focus_graph_input(const char * in) {
   static gen * xs, * ys;
   if (!xs) { xs = new gen; ys = new gen(identificateur("y")); }
   ang_ = angle_radian(contextptr) ? 1 : 0.0174532925f;
+  focus_card_key = 0;
   trig_ = 0;
   KIND_ = kind; NC_ = 0; psw = 0; nfs_ = 0; PSS_ = kind == 3 ? 2 * SOLMAX : 2 * PSMAX;
   X_ = xs; Yv_ = 0;
-  NF = NI = NGR = 0; rel_ = false;
+  NF = NI = NGR = NR_ = dash_ = 0; rel_ = false;
   F_ = new gen[NMAX]; EQ_ = new gen[NGRP]; IM_ = new gen[NGRP];
   P_ = (prog *)calloc(NMAX, sizeof(prog)); IP_ = (prog *)calloc(NGRP, sizeof(prog));
   oom_soft = 1; // (no block that large: not drawn; malloc ended the app)
@@ -2691,22 +2763,31 @@ int focus_graph_input(const char * in) {
   else if (ok) {
     gen fs, x;
     plot_args(a, fs, x, lo, hi);
-    vecteur v = fs.type == _VECT ? *fs._VECTptr : vecteur(1, fs);
+    vecteur v = fs.type == _VECT ? *fs._VECTptr : vecteur(1, fs), rg;
     ok = (!v.empty() || DATN_) && v.size() <= NGRP; // (DeltaCE: plot([]) with data points: the points alone)
     for (unsigned i = 0; i < v.size() && ok; ++i) { // a function of one letter (the same), or an equation in x and y
       v[i] = eval(v[i], 1, contextptr);
       see_trig(v[i]);
+      const bool gt = v[i].is_symb_of_sommet(at_superieur_strict), lt = v[i].is_symb_of_sommet(at_inferieur_strict);
+      if (gt || lt || v[i].is_symb_of_sommet(at_superieur_egal) || v[i].is_symb_of_sommet(at_inferieur_egal)) {
+        const gen l = v[i]._SYMBptr->feuille[0], r = v[i]._SYMBptr->feuille[1];
+        if (gt || lt) dash_ |= 1 << i;
+        RI_[rg.size()] = (unsigned char)i;
+        rg.push_back(lt || v[i].is_symb_of_sommet(at_inferieur_egal) ? r - l : l - r);
+        v[i] = symbolic(at_equal, makesequence(l, r));
+      }
       eqs = eqs || v[i].is_symb_of_sommet(at_equal);
-      ok = v[i].type != _VECT && v[i].type != _STRNG;
+      ok = v[i].type != _VECT && v[i].type != _STRNG && !(v[i].type == _INT_ && v[i].subtype == _INT_BOOLEAN); // (5>=3: true, no curve)
     }
-    if (ok && !one_letter(v, x, eqs ? ys : 0)) {
-      ok = false;
-      for (unsigned i = 0; i < v.size(); ++i)
-        ineq = ineq || v[i].is_symb_of_sommet(at_superieur_strict) || v[i].is_symb_of_sommet(at_superieur_egal) || v[i].is_symb_of_sommet(at_inferieur_strict) || v[i].is_symb_of_sommet(at_inferieur_egal);
-    }
+    if (ok && !one_letter(v, x, eqs ? ys : 0)) { ok = false; ineq = !rg.empty(); }
     if (is_zero(x)) x = gen(identificateur("x"));
     ok = ok && !(eqs && x == *ys);
     *xs = x; Yv_ = eqs ? ys : 0;
+    if (ok && !rg.empty()) {
+      RV_[4] = 0;
+      ok = (RG_ = (prog *)calloc(rg.size(), sizeof(prog))) && (RR_ = (short *)calloc(UI_W / 4 * 8, sizeof(short)));
+      for (; ok && NR_ < (int)rg.size(); ++NR_) ok = comp(RG_[NR_], eval(rg[NR_], 1, contextptr), 0);
+    }
     if (ok && eqs) working(true); // (solving for y)
     for (unsigned i = 0; i < v.size() && ok; ++i, ++NGR) {
       if (v[i].is_symb_of_sommet(at_equal)) ok = add_eq(v[i]._SYMBptr->feuille[0], v[i]._SYMBptr->feuille[1], i);
@@ -2723,6 +2804,7 @@ int focus_graph_input(const char * in) {
   kpt_clear();
   free(K_); K_ = 0;
   delete[] F_; F_ = 0; delete[] EQ_; EQ_ = 0; delete[] IM_; IM_ = 0;
+  free(RG_); RG_ = 0; free(RR_); RR_ = 0; NR_ = 0;
   free(P_); P_ = 0; free(IP_); IP_ = 0; free(IW_); IW_ = 0;
   free(FR); FR = 0;
   free(DP_); DP_ = 0;

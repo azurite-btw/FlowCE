@@ -52,6 +52,11 @@ giac::gen steps_series_value(const giac::gen & s, const giac::context * contextp
 // answer.cc: series(f,x,a,inf) as f's Taylor series in summation notation (by the known series),
 // subst(diff(f,x,n),x=a) (f^(n)(a) typed, n >= 3) from the series' coefficient; undef if none
 giac::gen steps_series_answer(const giac::gen & g, const giac::context * contextptr);
+giac::gen steps_pw_value(const giac::gen & g, const giac::context * contextptr); // answer.cc: a piecewise function's derivative, antiderivative; 0: not one
+giac::gen steps_de_value(const giac::gen & input, const giac::gen & s, const giac::context * contextptr); // desolve's solutions s: those through the given point, some giac leaves undone
+giac::gen steps_iq_points(const giac::gen & g, const giac::context * contextptr); // two curves' common points; 0: not worked out
+int steps_iq_able(const char * s, const giac::context * contextptr); // a system of inequalities in two letters (steps_iq.inc)
+int steps_de_able(const char * s, const giac::context * contextptr); // desolve(...): first order, separable or linear (steps_de.inc)
 void steps_forget(); // the limits remembered for this input
 // (DeltaCE) a step drawn as a table (synthetic division): its cells, a tab between cells, a newline
 // between rows, \1 before a cell new in this step; "" for a step drawn as math

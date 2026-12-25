@@ -253,6 +253,8 @@ std::string ti_implicit_mult(const std::string & line,ti_classify_fn classify,bo
   // a differential equation: y(0)=1 and y'(0)=0 are conditions on the function y (or u), not
   // y*0 (desolve([y'=3y,y(0)=2],y) gave nothing)
   const bool ode=strstr(s,"desolve")!=0;
+  char dl=0; // (its letter: v of v'=10-2v)
+  for (int i=1;ode && i<n && !dl;++i) if (s[i]=='\'' && im_alpha(s[i-1])) dl=s[i-1];
   // related rates: in diff(pi*r(t)^2*h(t),t), a letter applied to the variable of a diff is a
   // function of it (r*t^2 gave a wrong derivative): dv is that variable (one letter)
   char dv=0; // (the last ",t)" of a line with diff()
@@ -332,7 +334,7 @@ std::string ti_implicit_mult(const std::string & line,ti_classify_fn classify,bo
       lk=K_NAME;
       lend = pcls==TI_NAME_VALUE || pcls==TI_NAME_UNKNOWN;
       lcall = def || pcls==TI_NAME_FUNCTION || pcls==TI_NAME_USERFN ||
-        (j-p==1 && (s[p]=='f' || s[p]=='g' || s[p]=='h' || (ode && (s[p]=='y' || s[p]=='u'))
+        (j-p==1 && (s[p]=='f' || s[p]=='g' || s[p]=='h' || (ode && (s[p]=='y' || s[p]=='u' || s[p]==dl))
                     || (dv && paren && q+2<n && s[q+1]==dv && s[q+2]==')' && s[p]!=dv)) && pcls!=TI_NAME_VALUE) ||
         (j-p>1 && pcls==TI_NAME_UNKNOWN); // an uncut unknown name: a call
       i=j;

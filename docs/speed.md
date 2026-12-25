@@ -287,6 +287,28 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - The graph of a piecewise function was wrong in builds with the wave tables, 32 included: a false condition (`O_IF`) ran on into `O_WAVE`, and could crash. A jump is a gap now.
   - Combine functions, on the same card: f, g, one of f+g, f-g, fg, f/g, f(g(x)), g(f(x)), at any x or a number. The call is `combfg(f(g(-1)), f=x^2, g=x+1)` (`fg_`, `src/steps.cc`; giac has its own `combine`), with steps and, for any x, the domain before simplifying under the answer ((x^2-1)/(x+1) is x-1, x not -1), by the vectors pack's `cdom`.
   - Checks: full, against build 31. 487 known answers, 1,448 PC answers, graphs, analyses and cursor positions right; screens differ in the Algebra bar and build 32's menus only. Three integrals of the long steps session differed by the emulator's clock and are identical by themselves. Times as build 32's (35 problems: 41.7 and 41.5 s). 45 KB free (60 before).
+- **Build 34:** piecewise functions, second part; differential equations with steps; systems of inequalities.
+  - Steps for a piecewise function's value, derivative, integral, limit and equation (`src/steps_pw.inc`): each piece with its condition, then what happens where they meet. 12 KB.
+  - The derivative leaves out a border where the pieces or their slopes do not meet (`x>1`, not `x>=1`), and keeps one where they do. The antiderivative's pieces meet, by a constant added.
+  - A constant piece equal to the other side is a solution as a whole: `x<0, x=3`.
+  - A number stored in x no longer goes into the difference quotient and combined functions (`hold_vars`, `src/answer.cc`).
+  - Steps for first-order differential equations, separable or linear, with or without y(a)=b (`src/steps_de.inc`, 11 KB): variables separated or the integrating factor, both integrals with their own steps, the constant, and giac's solution once it fits the line before it at three points (`de_fits`). Solutions lost by dividing (y=0 of y'=y^2) are named. First screen after 2 to 8 s.
+  - `desolve` gave both roots where only one goes through the given point, and left y'=(2x+1)(4-y) as an integral, or as an empty list with a point (`de_sols`). An empty list says "could not be solved" now. The original does the same as before.
+  - 466 first-order equations, each solution put back in numerically: every one with a closed solution is right and has steps; the roots of sqrt(y) hold where their sign fits.
+  - Systems of inequalities in x and y, up to six (`src/steps_iq.inc`): solved for y, those not needed left out, the corners under the answer. The original said "no solution" to all. The plane is cut at every x where the borders' order can change, and one column between two cuts decides (`iq_solve`). Rational in x, at most degree 2 in y; others say "could not be solved". Steps: each border, solid or dashed, a test point, where the borders cross, the region. 15 KB.
+  - Graph shades the region of up to four inequalities (`plot([y<4-x,y>x])`, or Graph on such an answer), dashed borders where they do not count (`strip_of`, `src/focus_graph.cc`). A pan takes 1.5 s instead of 1.05 for three lines, 1.7 instead of 1.2 for a circle and a line. A dashed curve looks solid where it is very steep.
+  - 1,200 random systems against the inequalities at 7,300 points each: none wrong. `flowce-bench/regiontest.py`: the tinted pixels of ten graphs.
+  - Checks so far: 521 known answers; 240 random piecewise functions, each derived, integrated twice and solved, against a numeric calculation: 960 right. Full check against build 33: passed, but for differences that are meant (three answers corrected, two factors in another order, the last step with its formula) and three screens where the emulator took F5 twice or not at all. Answers take the same time (−0.9% and +0.2% on two lists).
+  - "+ C" was cut to dots beside an answer just too wide (36 pixels kept free, 47 needed; `src/focus.cc`).
+  - **Checked by four agents, then fixed:**
+    - Room: 2.4 to 16 KB free. Four cuts gave 23 KB (a font nothing linked uses, the lexer's column update in every rule, two checks in `kprog.cc` whose text is never shown), the fixes took 9.
+    - Wrong answers of the original too: a hole stays out of an inequality's solution (`(x^2-1)/(x-1)<3`: x<1, 1<x<2; "no solution" before, from missing braces in `in_solve_inequation`; `without_holes`); a root where a logarithm or an even root is of a negative number is dropped (`outside`); `3.5*10^50` (`sci_exact`); two different angles in degrees (`trig_interval` solves in radians); two conics as a system (`steps_iq_points`); `abs(x-a)=b` with letters; det, inverse and powers of a matrix that is not square say so.
+    - Piecewise: a limit where the pieces do not meet names both sides, also with letters; integrals from or to infinity; the derivative at a filled hole by its definition (`pw_end`).
+    - `desolve`: the starting value for any letter (v(0)=0); decimals made exact; a solution that only fits the point is dropped.
+    - Systems of inequalities: numbers from 10,000 up, borders 0.001 apart, `0<x<3` inside; a third letter says "could not be solved".
+    - Messages instead of giac's error texts.
+    - Screens: points keep their parentheses in steps; no last step without a formula; no steps offered for matrices and lists; STAT opens the data table; the VARS page in words; clearing the variables asks with Cancel selected; the time as 00.03; a + in front of a wrapped fraction; F1 to F5 switch between a graph's menus; `5>=3` is not graphed; Graph from an empty line takes the last answer; systems with several solutions wrap between them.
+    - Speed: steps of √(x²+1)/x at +∞ 12.4 to 4.8 s, of √(x²+4x)−x 13.6 to 10.7, of (3x²+1)/(2x²−5) 5.5 to 3.6 (the check at 10^6 and 10^7 in decimals); a parametric graph opens in 3.5 s instead of 5.1, a polar one in 2.5 instead of 3.7 (`quick_`, the sort in `prange`).
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -294,7 +316,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 21 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 16 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow
