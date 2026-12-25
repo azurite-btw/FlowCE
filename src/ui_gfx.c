@@ -158,8 +158,19 @@ static const ui_theme T_coal = {{
   {24, 20, 18}, {49, 49, 49}, {33, 33, 33}, {168, 164, 154}, {132, 194, 124},
   {24, 20, 18}, {240, 104, 92}, {188, 154, 236}, {244, 186, 92}, {124, 176, 236},
   {33, 33, 33}, {232, 140, 92}, {168, 164, 154}, {66, 66, 66}, {54, 54, 50}}};
-const ui_theme * const ui_themes[UI_NTHEMES] = {&ui_theme_paper, &ui_theme_night, &T_sand, &T_mint, &T_arctic, &T_ember, &T_rose, &T_grape, &T_forest, &T_coal};
-const char * const ui_theme_names[UI_NTHEMES] = {"Paper", "Night", "Sand", "Mint", "Arctic", "Ember", "Rose", "Grape", "Forest", "Coal"};
+// Clean, Clean dark: white or neutral gray, black or white text, one blue accent
+static const ui_theme T_clean = {{
+  {255, 255, 255}, {25, 25, 25}, {102, 102, 102}, {222, 222, 222}, {24, 88, 176}, {224, 236, 250},
+  {255, 255, 255}, {239, 239, 239}, {255, 255, 255}, {82, 82, 82}, {39, 140, 74},
+  {255, 255, 255}, {199, 68, 64}, {112, 72, 184}, {226, 118, 24}, {24, 88, 176},
+  {255, 255, 255}, {24, 88, 176}, {102, 102, 102}, {222, 222, 222}, {239, 239, 239}}};
+static const ui_theme T_cleand = {{
+  {33, 33, 33}, {239, 239, 239}, {165, 165, 165}, {66, 66, 66}, {109, 167, 236}, {40, 56, 80},
+  {20, 20, 20}, {49, 49, 49}, {33, 33, 33}, {165, 165, 165}, {86, 200, 130},
+  {20, 20, 20}, {255, 112, 102}, {182, 146, 255}, {255, 170, 82}, {109, 167, 236},
+  {33, 33, 33}, {109, 167, 236}, {165, 165, 165}, {66, 66, 66}, {52, 52, 52}}};
+const ui_theme * const ui_themes[UI_NTHEMES] = {&ui_theme_paper, &ui_theme_night, &T_sand, &T_mint, &T_arctic, &T_ember, &T_rose, &T_grape, &T_forest, &T_coal, &T_clean, &T_cleand};
+const char * const ui_theme_names[UI_NTHEMES] = {"Paper", "Night", "Sand", "Mint", "Arctic", "Ember", "Rose", "Grape", "Forest", "Coal", "Clean", "Clean dark"};
 #define TH0 &ui_theme_paper // (the starting theme)
 
 // bank 0 (the scene) is entries 128 to 128 + BANK0 - 1, bank 1 (popovers) the rest. Ramps shown at

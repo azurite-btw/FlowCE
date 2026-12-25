@@ -309,6 +309,15 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
     - Messages instead of giac's error texts.
     - Screens: points keep their parentheses in steps; no last step without a formula; no steps offered for matrices and lists; STAT opens the data table; the VARS page in words; clearing the variables asks with Cancel selected; the time as 00.03; a + in front of a wrapped fraction; F1 to F5 switch between a graph's menus; `5>=3` is not graphed; Graph from an empty line takes the last answer; systems with several solutions wrap between them.
     - Speed: steps of √(x²+1)/x at +∞ 12.4 to 4.8 s, of √(x²+4x)−x 13.6 to 10.7, of (3x²+1)/(2x²−5) 5.5 to 3.6 (the check at 10^6 and 10^7 in decimals); a parametric graph opens in 3.5 s instead of 5.1, a polar one in 2.5 instead of 3.7 (`quick_`, the sort in `prange`).
+- **Build 35:** the work behind every part of an analysis, two themes, room.
+  - The parser without the programs: 50 KB free instead of 16. `tools/dev/parser_tables.py` reads the full tables in `input_parser.cc` back into the parser's states, drops what no token of the lexer can reach (219 of 443 states and 115 of 203 rules are used) and writes `input_parser_small.h`: 9 KB of tables instead of 34. The rest was the code of the rules without a use. The script compares both parsers on every token in every state they can be in (13,012 cases); besides, 56,680 random lines and the 1,448 answers are the same. Its first lines say when to run it again.
+  - Analyze shows how it got each part: enter opens its work a step at a time, clear goes back to the same part. Domain: a condition a step (denominator, root, log, tan, asin), solved, then all together. Intercepts: f(0) with 0 put in, f(x)=0 factored. Symmetry: f(−x) beside f(x), or two values that show neither. Asymptotes: a table of the limits at each gap, then the highest powers or the limits at infinity. Slope, Extrema, Concavity: the derivative, where it is 0, a test point in each interval, the values at the turns. Enter used to close the report; now only clear does.
+  - The report keeps what it found (`an_kept`, `analyze_work` in `src/analyze.cc`) and the work is written when it is opened, in 0.15 to 1.5 s: written with the report, it made analyses 0.3 to 4.6 s longer. The sign of an infinite limit is read from f's values on the way there: giac gives oo for ln(x²−5x+3) at (5−√13)/2.
+  - Fixed: analyze gave x/√(x²−4) the intercept (0, 0), in a gap of its domain (`in_gap`).
+  - Checked by `workcheck.py` and `worksigns.py` (bench): 200 functions against their own values.
+  - ON or clear while a part's work is worked out goes back to the report ("Stopped"); running out of memory there is cleaned up (`lay_work`).
+  - Checks: full before that last fix (the Themes page differs as meant, four PC answers as since build 34, four step sessions by the emulator's F5 bounces, their texts the same), quick after it: all passed.
+  - Themes: Clean (white, black text, one blue) and Clean dark (neutral gray), twelve in all; the tiles are 30 rows high instead of 36.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -316,7 +325,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 16 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 25 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

@@ -161,10 +161,10 @@ Not every problem has steps yet: when no textbook method explains the answer, Fl
   (zeros, extrema, inflections) marked and labeled, exact when you jump to one; a table; tangent
   and normal lines and the osculating circle, areas, max and min on an interval. Equations in x and y (circles, ellipses), parametric
   and polar curves, slope fields.
-- **Ten themes.** Paper, Night, Sand, Mint, Arctic, Ember, Rose, Grape, Forest and Coal. *more* →
+- **Twelve themes.** Paper, Night, Sand, Mint, Arctic, Ember, Rose, Grape, Forest, Coal, Clean and Clean dark. *more* →
   Themes shows each one on the whole screen as you move to it.
 - **`analyze(f)`**: domain, intercepts, asymptotes, increasing and decreasing, extrema,
-  concavity and inflection points on one page.
+  concavity and inflection points; enter on a part shows the work.
 - **Statistics and probability** in the *more* menu: enter data, box plots, fitted curves with r²;
   normal, t, chi-square, binomial and Poisson distributions, inverses, intervals and tests.
 - **What next?** Under an answer, `▶` offers the likely next step: factor it, solve it for 0,
@@ -276,7 +276,7 @@ Gruvbox, Rosé Pine, Dracula).
 | ON or `clear` while computing | stops the calculation |
 | calculus menu, `0` | Applications: area, volumes, arc length, surface area, average value (FlowCE 2.0) |
 | *more* → Graph | graphs the line or the answer (FlowCE 2.0: arrows pan, `+` `−` zoom, F1 trace, F2 zoom menu, F3 key points and tools, F4 table) |
-| *more* → Themes | ten themes, shown as you move (FlowCE 2.0) |
+| *more* → Themes | twelve themes, shown as you move (FlowCE 2.0) |
 | *more* → Statistics, Probability | data and fitted curves, distributions and tests (FlowCE 2.0) |
 | `mode` | settings (*Simplify answers* on or off), shortcuts, about |
 | `2nd quit` | quit (your session is kept) |

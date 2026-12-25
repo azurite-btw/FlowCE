@@ -48,7 +48,7 @@ enum { UC_BG, UC_INK, UC_SUB, UC_LINE, UC_ACC, UC_ACCSOFT, UC_ONACC, UC_CARD, UC
        UC_HEAD, UC_HEADINK, UC_HEADSUB, UC_BARLINE, UC_TILE, UC_COUNT };
 typedef struct { unsigned char rgb[UC_COUNT][3]; } ui_theme;
 extern const ui_theme ui_theme_paper, ui_theme_night;
-#define UI_NTHEMES 10
+#define UI_NTHEMES 12
 extern const ui_theme * const ui_themes[UI_NTHEMES]; // more > Themes, in its grid's order
 extern const char * const ui_theme_names[UI_NTHEMES];
 const ui_theme * ui_theme_now(void);

@@ -133,7 +133,7 @@ Other bugs of the original, found by the [audit](audit.md) and fixed here (the a
 ## Interface
 
 - **Look:** one thing on a screen, thin lines instead of filled blocks, centered answers. The menus and most of their items are the same.
-- **Themes:** ten instead of nine (Coal).
+- **Themes:** twelve instead of nine (Coal, Clean, Clean dark).
 - **Functions** without a symbol say what to type in each box.
 - **`<` and `>`** are on the symbols card.
 - **Interval notation** under the answer of an inequality, and in analyses.

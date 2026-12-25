@@ -1,4 +1,4 @@
-# Left to fix after build 34
+# Left to fix after build 35
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,11 +6,50 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **Room:** 16 KB is free. The next large piece (about 32 KB): the parser's tables, Possible trims.
-2. **What is left of piecewise and combined functions:** Requests on build 30.
-3. **Analyze: the work of the part selected:** Requests on build 30, item 3. Its place in this order is the user's to set.
+1. **Room:** 25 KB is free.
+2. **The proposals below:** which and when, the user's to say.
+3. **What is left of piecewise and combined functions:** Requests on build 30.
 
 The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
+
+## Proposals from the scan of build 35 (2026-12-25)
+
+Three agents looked at ease of use; what is here was seen on the PC build or in the code. Not chosen yet: the user decides which and in what order.
+
+**A. Wrong or misleading**
+1. `y'=y` gives y=0, `y'=2x` gives 0=2x: an equation with y' should go to `desolve`.
+2. `(-)` right after one letter types a subscript (`console.cc`, "a subscript's _"): x (-) 3 is x_(3), answered 3x. Only after the letters used for sequences.
+3. `x+y=3,x-y=1` comes back as typed, `2x+y=3 and x-y=1` gives false, `solve([x+y=3,x-y=1])` gives [] (`equation_unknown`, `answer.cc`).
+4. `lim(x^2,x,3)` gives 0; `derivative(`, `integral(`, `arcsin(` and `10 nCr 3` are not read.
+5. `expand((2x-3y)^2)` leaves (-3*y)^2, as the original does.
+6. The steps of `abs(x-2)<5` speak of a radius of convergence (`absineq` calls `pint`).
+7. A product of matrices whose sizes do not match shows giac's own error.
+
+**B. Keys**
+1. enter on a step closes the steps (`show`, `focus_steps.cc`): the next step instead, home after the last; the same in an analysis' work.
+2. After an error the line is gone, and up, enter pastes the words "syntax error": enter brings the line back.
+3. clear erases a long line for good: up right after it brings it back.
+4. 2nd quit leaves the app, a graph and a form, and does nothing in menus, search, steps and data: home from everywhere.
+5. Right on an older answer: its steps. enter on a "Graph" entry: the graph.
+6. `x=5` stores 5 and nothing says so: "stored in x", and "with x = 5" under later answers.
+7. A short clear while a part's work is being laid out is lost (`lay_report` has no `key_latch`).
+
+**C. Finding things**
+1. Of 72 textbook words 41 find nothing in the search (vertex, inequality, tangent line, converge, rref...); the space key does nothing there (`classify`, `focus_catalog.cc`; `completeCaten`, `menufr.cc`).
+2. Matrices are only behind apps and 2nd graph: More, 9 in the place of Quit.
+3. No tangent line at a point but on the graph: a form in Calculus, Applications.
+4. Names: Solve in C, Lin. alg., Reals, Arithm., Sum, Analyze f(x).
+
+**D. Steps that jump** (`steps.cc`)
+1. Quadratics by factoring when it works out, the formula with F4 (`R_QABC`).
+2. Partial fractions: A and B worked out (`ratfrac`; `pfshow` does it already).
+3. Powers of sin and cos: the identity before the substitution (`subs`).
+4. The ends of an interval of convergence tested (after `pint`).
+5. Limits 0/0 by L'Hopital first, the series with F4 (`lser`); improper integrals: the limit worked out (`R_IMPROPER`); a trig substitution's way back (`R_TRI`).
+6. "Back to step 1" and "Answer" have no title on the page and are not counted.
+
+**E. The small line under an answer**
+Decimals of solutions, "no real solution" before complex ones, "for 0 <= x < 2 pi" for a trig equation, "no formula found" for an integral that comes back.
 
 ## Left from the check of build 34 (2026-12-25)
 
@@ -24,8 +63,7 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 
 1. **Piecewise functions, what is left:** Analyze refuses them (`analyze_of` gave wrong results for one). Only one operation on one piecewise function has steps and the border rules (`src/steps_pw.inc`): 2 times one, or the sum of two, goes to giac as before.
 2. **Combining functions, what is left** (`fg_` in `src/steps.cc`): no domain is given when it needs tan, or a sine or cosine in a condition (x/sin(x)), or for a piecewise function; the answer stands without one.
-3. **Analyze shows the work of the part selected** (the user's idea, 2026-12-25): the report already goes part by part (left, right); enter on one would open its steps as a card. Critical numbers: f' worked out, then f'=0 solved. Intercepts: f(x)=0 solved, f(0). Increasing, concave: the test points and signs between those numbers. Domain, asymptotes: the conditions, the limits. The derivative's, equations' and limits' steps exist (`steps_of`); the sign tests and the page's way in are new (`build_report`, `src/focus_steps.cc`). The room it needs is not measured. Not started: the design first.
-4. **Systems of inequalities, what is left** (`src/steps_iq.inc`): borders with sin, e^x, roots or |x| ("could not be solved"; Graph shades them), letters besides x and y.
+3. **Systems of inequalities, what is left** (`src/steps_iq.inc`): borders with sin, e^x, roots or |x| ("could not be solved"; Graph shades them), letters besides x and y.
 
 ## Fixes
 
@@ -46,7 +84,7 @@ The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blo
 
 ## Math packs
 
-All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. 16 KB is free, and it has to hold what is below. If it runs out, the steps of item 1 go first. Reserves: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
+All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. 25 KB is free, and it has to hold what is below. If it runs out, the steps of item 1 go first. Reserves: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
@@ -58,7 +96,6 @@ The user's decisions (2026-12-25): one app, a little time lost is fine; an infin
 
 Nothing visible changes with these, except the last.
 
-- The parser's tables and rules for the program words removed in build 31: about 32 KB, not built. Half the states cannot be reached (209 of 443 counted on their own). The grammar file is not in the repo, so a script has to rewrite the tables and prove them equal.
 - `ui_glyph.code`: 1.6 KB, not built; a glyph's address then needs a multiplication by 7.
 - `xcas_mode(n)` (other calculators' syntax, in no menu): about 7 KB, an estimate; the command would go.
 

@@ -1441,7 +1441,7 @@ static const char * app_form(int k) {
 // more > Themes: the themes as a grid in the more card's place, each tile in its own colors
 // (palette entries lent by KhiCAS's screens: ui_borrow): its name, four of its colors; the one
 // selected shows at once, on the whole screen. enter or its digit keeps it, clear the one before.
-enum { TW = 150, THH = 36, TY = PT };
+enum { TW = 150, THH = 30, TY = PT };
 static void theme_inks() { // the tiles' lent entries
   static const unsigned char dot[4] = {UC_ACC, UC_RED, UC_ORANGE, UC_GREEN};
   for (int k = 0; k < UI_NTHEMES; ++k) {

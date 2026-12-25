@@ -9,13 +9,18 @@
 // A line of the report: a section (text: its title), or a row: its label (text) and its math, the
 // items (giac syntax; text after \1) separated by '\n', drawn joined by sep (", ", the union sign, " ");
 // no math: the label alone, as a sentence.
-enum { AN_SECTION, AN_ROW, AN_HEAD };
+// AN_CELLS (the work): a row of a table, its cells (items as a row's) separated by tabs; sep 1: the row of its names.
+enum { AN_SECTION, AN_ROW, AN_HEAD, AN_CELLS };
 enum { AN_COMMA, AN_CUP, AN_SPACE };
 struct an_line { unsigned char kind, sep; const char * text; std::string math; };
 
 // The analysis of f (parsed, not evaluated: as typed, its holes kept) in its variable. 0: done,
-// else why not.
-const char * analyze_of(const giac::gen & f, std::vector<an_line> & out, const giac::context * contextptr);
+// else why not. keep: what analyze_work needs stays in memory until analyze_forget.
+const char * analyze_of(const giac::gen & f, std::vector<an_line> & out, const giac::context * contextptr, bool keep = false);
+// How the report's part named so is found (the analysis kept last), its steps as sections: written into out (0: only
+// asked whether it has any). false: none.
+bool analyze_work(const char * part, std::vector<an_line> * out, const giac::context * contextptr);
+void analyze_forget();
 
 // The graph's key points (focus_graph.cc): the analysis' points, exact; kind 0 zero, 1 y-intercept,
 // 2 local max, 3 local min, 4 inflection point. per: the period (0: none; the points are then the

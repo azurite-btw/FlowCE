@@ -190,11 +190,13 @@ static void print_analysis(const char * s){
   char buf[1024]; strncpy(buf,s,500); buf[500]=0;
   answer_prepass(buf,sizeof(buf),true);
   gen g(buf,contextptr);
-  std::vector<an_line> v;
+  std::vector<an_line> v; // (WORK=<part>: how that part is found, after it all)
   struct timespec t0,t1; clock_gettime(CLOCK_MONOTONIC,&t0);
   const bool pk=getenv("STEPS_PEAK") && tab;
   if (pk){ track_start(); peak_bytes=0; }
-  const char * why=analyze_of(g,v,contextptr);
+  const char * why=analyze_of(g,v,contextptr,true);
+  if (getenv("WORK")) analyze_work(getenv("WORK"),&v,contextptr);
+  analyze_forget();
   if (pk){ track_stop(); printf("   peak heap %zu bytes\n",peak_bytes); }
   clock_gettime(CLOCK_MONOTONIC,&t1);
   steps_timer(0);

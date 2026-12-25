@@ -610,6 +610,13 @@ static NOINL bool interior(const pts & B,const std::vector<signed char> & sd,dou
   return sd[j]!=2;
 }
 
+// d, not one of the edges B, is in a gap of the domain (0 for x/sqrt(x^2-4): 0/(2i) is 0 to giac)
+static NOINL bool in_gap(const pts & B,const std::vector<signed char> & sd,double d){
+  unsigned j=0;
+  while (j<B.size() && B[j].d<d && !near(B[j].d,d)) ++j;
+  return !(j<B.size() && near(B[j].d,d)) && sd[j]==2;
+}
+
 // the q of g's roots of x itself (x^(1/3), surd(x,3), 1/sqrt(x)); 0 if it has others or two of them
 static NOINL int rootdeg(const gen & g,int q){
   if (g.type==_VECT){ for (unsigned i=0;i<g._VECTptr->size() && q;++i) q=rootdeg((*g._VECTptr)[i],q); return q; }
@@ -793,9 +800,400 @@ static NOINL void env(Env & e,bool all){
 }
 static NOINL void back(const Env & e){ dom_=0; all_trig_sol(e.ats,CTX); withsqrt(e.ws,CTX); angle_radian(e.rad,CTX); logptr(e.log,CTX); }
 
-const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
+// ---------------------------------------------------------------- the work
+// What the report found is kept, and the work written from it when it is asked for: writing it with the report made
+// every analysis 0.3 to 4.6 s longer on the calculator.
+struct an_ord { gen dx,sh,d; vecteur fs; pts C,Q; std::vector<signed char> s; std::vector<char> qp; }; // the derivative before it
+// was factored, as shown, as studied; its factors, its zeros in the domain, all the points, its signs between them
+struct an_kept {
+  gen f,fe,x,un,wlo,whi,per; bool turn,win,ends,rat; double lo,hi; // fe: f as shown; rat: a quotient of polynomials
+  pts B,Z; std::vector<signed char> sd; std::vector<char> dp; an_line dom; // the domain's edges, its chart, its line; f's zeros
+  signed char sym;                      // 1 even, 2 odd, 3 neither, 4 the domain on one side only, 0 not asked
+  gen N; vecteur cn,cd; int q;          // rat: its numerator; the coefficients at infinity, in x^(1/q)
+  vecteur L;                            // at each of B its limits from the left and right (undef: none, or not asked)
+  gen inf[2],M[2],C[2];                 // at -oo and oo the limit, a slant line's slope and constant
+  std::vector<an_line> far;             // the report's horizontal and slant lines
+  an_ord o[2]; int n;                   // n: derivatives done
+};
+static an_kept * kept_;
+void analyze_forget(){ delete kept_; kept_=0; }
+static NOINL void wsome(const char * text,const std::string & m){ if (!m.empty()) line(AN_ROW,text,m); } // (its items, if any)
+static NOINL void wtext(const char * text){ if (text) line(AN_ROW,text,std::string()); } // a sentence
+static NOINL void wstep(const char * text){ line(AN_SECTION,text,std::string()); }
+// a number to try between Q's points j-1 and j, in the x shown (u: what it is multiplied by to be X): 0, a whole number, a short decimal
+static NOINL double trial(const pts & v,int j,double u){
+  const int n=v.size();
+  const bool l=j || win_,r=j<n || win_;
+  if (!l && !r) return 0;
+  double a=(j?v[j-1].d:lo_)/u,b=(j<n?v[j].d:hi_)/u;
+  if (!l) return b>TOL?0:ceil(b-0.01)-1;
+  if (!r) return a<-TOL?0:floor(a+0.01)+1;
+  const double g=(b-a)/10,m=(a+b)/2;
+  a+=g; b-=g;
+  if (a<0 && b>0) return 0;
+  for (double k=1;k<1500;k*=k==2?2.5:2){ const double t=floor(m*k+0.5)/k; if (t>a && t<b) return t; } // (1, 1/2, 1/5, 1/10...)
+  return m;
+}
+static NOINL gen short3(double y){ // whole, or three digits
+  const double r=floor(y+0.5);
+  if (mag(y)<1e6 && mag(y-r)<=10*TOL*mag(y)) return int(r);
+  double p=1,z=mag(y);
+  while (z*p<100 && p<1e30) p*=10;
+  while (z*p>=1000 && p>1e-12) p/=10;
+  return floor(y*p+0.5)/p;
+}
+static NOINL std::string verdict(int o,int c){ return !c?"\1constant":o==1?c>0?"\1increasing":"\1decreasing":c>0?"\1concave up":"\1concave down"; }
+static NOINL std::string valueat(const gen & a,const gen & b){ std::string s="f("; s+=P(backx(a)); s+=")="; s+=P(backv(nice(b))); return s; }
+// g's numerator, its factors left as they are; den: it has a denominator
+static NOINL gen numer_of(const gen & g,bool & den){
+  if (g.type!=_SYMB) return g.type==_FRAC?g._FRACptr->num:g;
+  const gen & a=g._SYMBptr->feuille;
+  if (g.is_symb_of_sommet(at_neg)) return -numer_of(a,den);
+  if (g.is_symb_of_sommet(at_inv) || (g.is_symb_of_sommet(at_pow) && is_strictly_positive(-a[1],CTX))){ den=den || dep(a); return dep(a)?gen(1):g; }
+  if (g.is_symb_of_sommet(at_division)){ const bool x=dep(a[1]); den=den || x; return x?numer_of(a[0],den):g; }
+  if (!g.is_symb_of_sommet(at_prod) || a.type!=_VECT) return g;
+  gen r=1;
+  EACH(it,*a._VECTptr) r=r*numer_of(*it,den);
+  return r;
+}
+static NOINL void in_window(){ // the x looked at
+  std::string v=P(backx(*wlo_)); v+="<="; v+=P(X); v+="<="; v+=P(backx(*whi_));
+  line(AN_ROW,per_?"In a period":"Looked at",v);
+}
+static NOINL int letters(const std::string & s){ int n=0; for (unsigned i=0;i<s.size();++i) if (s[i]!='+') n+=s[i]; return n; } // (4-x^2 and -x^2+4: the same)
+static NOINL void work_zeros(int o){
+  const an_ord & w=kept_->o[o-1];
+  std::string h=o==1?"f'(":"f''(",m; h+=P(X); h+=")=";
+  wstep(o==1?"Take the derivative":"Take the derivative again");
+  const std::string e=P(linargs(w.dx)),t=P(linargs(w.sh));
+  const bool plain=!deg_ && !turn_,two=plain && letters(e)!=letters(t) && taille(w.dx,60)<60;
+  if (two) line(AN_ROW,"",h+e);
+  line(AN_ROW,two?"Factored":"",h+t);
+  wstep(o==1?"Critical numbers: where it is 0":"Where it is 0");
+  if (!dep(w.sh)){ wtext("A constant, never 0"); return; }
+  bool den=false;
+  const gen N=numer_of(w.sh,den);
+  line(AN_ROW,den?"Its numerator":"",P(linargs(N))+"=0");
+  if (plain && w.fs.size()>1){ // (exp is never 0)
+    EACH(it,w.fs) if (!it->is_symb_of_sommet(at_exp)) item(m,P(linargs(*it))+"=0");
+    line(AN_ROW,"Each factor",m); m.clear();
+  }
+  if (win_) in_window();
+  std::string un,out;
+  bool dec=false;
+  for (unsigned i=0;i<w.C.size();++i){ item(defat(w.d,w.C[i].v)?m:un,xop("=",w.C[i].v)); dec=dec || w.C[i].v.type==_DOUBLE_; }
+  for (unsigned i=0;i<kept_->B.size();++i) if (!defat(*f_,kept_->B[i].v)) item(out,xop("=",kept_->B[i].v));
+  wsome("So",m);
+  wtext(m.empty() && un.empty()?"Never 0 in the domain":0);
+  wsome("Undefined at",un);
+  wsome("f has no value",out);
+  wtext(dec?"Found in decimals":0);
+}
+static NOINL void work_signs(int o){
+  const gen & d=kept_->o[o-1].d;
+  const pts & Q=kept_->o[o-1].Q;
+  const std::vector<signed char> & s=kept_->o[o-1].s;
+  wstep("Test a point in each interval");
+  std::string m="\1interval\t\1try\t"; m+=o==1?"f'(":"f''("; m+=P(X); m+=")\t"; // (the last one: the result, no name)
+  line(AN_CELLS,"",m,1);
+  double u=1;
+  if (turn_) real(*unit_,u);
+  const int n=Q.size();
+  for (int j=0;j<=n && !stop();++j){
+    if (s[j]==2 || empty_iv(Q,j)) continue;
+    double t=trial(Q,j,u),y=0,z;
+    if (!realat(*f_,t*u,z) || !realat(d,t*u,y) || (y>0)!=(s[j]>0) || (y<0)!=(s[j]<0)){ t=test(Q,j)/u; if (!realat(d,t*u,y)) continue; } // (a gap there: the point the sign is from)
+    m=interval_of(j || win_?P(j?backx(Q[j-1].v):backx(*wlo_)):std::string("-oo"),j<n || win_?P(j<n?backx(Q[j].v):backx(*whi_)):std::string("oo"),false,false);
+    m+='\t'; m+=P(short3(t)); m+='\t';
+    if ((deg_ && !turn_) || mag(y)<1e-25) m+=s[j]>0?"\1positive":s[j]<0?"\1negative":"0";
+    else m+=P(short3(o==1?y*u:y*u*u));
+    m+='\t'; m+=verdict(o,s[j]);
+    line(AN_CELLS,"",m);
+  }
+}
+// where the sign of the derivative changes, f there
+static NOINL void work_turns(int o){
+  const an_ord & w=kept_->o[o-1];
+  std::string vals,t;
+  if (o==1){ wstep("Where the slope changes"); line(AN_CELLS,"","\1at\t\1before\t\1after\t",1); }
+  bool any=false;
+  for (int i=0;i<(int)w.Q.size();++i){
+    if (!w.qp[i] || (per_ && w.Q[i].d>=hi_-TOL)) continue;
+    const signed char a=beside(w.Q,w.s,i,-1),b=beside(w.Q,w.s,i,1);
+    if (a==2 || b==2) continue;
+    const bool turns=a!=b && a && b;
+    if (o==1){
+      any=true;
+      t=xop("=",w.Q[i].v); t+='\t'; t+=verdict(1,a); t+='\t'; t+=verdict(1,b);
+      t+=!turns?"\t\1neither":a>0?"\t\1local max":"\t\1local min";
+      line(AN_CELLS,"",t);
+    }
+    if (turns) item(vals,valueat(w.Q[i].v,at(*f_,w.Q[i].v)));
+  }
+  if (o==1 && !any){ out_->pop_back(); wtext("No critical numbers, no extrema"); } // (the names of an empty table)
+  if (o==1 && vals.empty()) return;
+  wstep(o==1?"The values there":"Inflection points: where it changes");
+  wsome("",vals);
+  wtext(vals.empty()?"None":0);
+}
+// --- the domain: a condition of f a step
+struct cond { gen u,v; int k; }; // as studied, as shown; its kind
+enum { C_DEN, C_COS, C_ROOT, C_ROOTDEN, C_LN, C_BASE, C_ASIN };
+static const char * const cond_name[]={"The denominator: not 0","tan: its cosine is not 0","Under the root: 0 or more","Under the root: more than 0","Inside the log: more than 0","The base: more than 0","Inside asin, acos: -1 to 1"};
+static NOINL void conds(const gen & g,std::vector<cond> & c){ // (as guards, in the same order for f as studied and as shown)
+  if (g.type==_VECT){ EACH(it,*g._VECTptr) conds(*it,c); return; }
+  if (g.type!=_SYMB || !dep(g)) return;
+  const gen & a=g._SYMBptr->feuille;
+  conds(a,c);
+  const unary_function_ptr & s=g._SYMBptr->sommet;
+  cond d;
+  d.k=-1; d.u=a;
+  if (s==at_inv) d.k=C_DEN;
+  else if (s==at_ln || s==at_log10) d.k=C_LN;
+  else if (s==at_sqrt) d.k=C_ROOT;
+  else if (s==at_asin || s==at_acos) d.k=C_ASIN;
+  else if (s==at_tan){ d.k=C_COS; d.u=symbolic(at_cos,a); }
+  else if (s==at_pow && a.type==_VECT && a._VECTptr->size()==2){
+    const gen & e=a[1];
+    const bool neg=is_strictly_positive(-e,CTX),r=e.type==_FRAC && e._FRACptr->den.type==_INT_ && !(e._FRACptr->den.val&1);
+    d.u=a[0];
+    if (dep(e)) d.k=dep(a[0])?C_BASE:-1;
+    else if (r) d.k=neg?C_ROOTDEN:C_ROOT;
+    else if (neg) d.k=C_DEN;
+  }
+  if (d.k>=0 && dep(d.u)) c.push_back(d);
+}
+static bool cond_ok(int k,double y){ return k<=C_COS?y!=0:k==C_ROOT?y>=0:k==C_ASIN?y>=-1-10*TOL && y<=1+10*TOL:y>0; }
+static NOINL std::string cond_text(int k,const gen & v){
+  std::string s;
+  if (k==C_ASIN) s="-1<=";
+  s+=P(linargs(v));
+  s+=k<=C_COS?"!=0":k==C_ROOT?">=0":k==C_ASIN?"<=1":">0";
+  return s;
+}
+// f as shown is a polynomial's or another algebraic factor: g factored, true if it is another text
+static NOINL bool factored(const gen & g,gen & fa){
+  if (deg_ || turn_ || taille(g,60)>=60) return false;
+  fa=_factor(g,CTX);
+  return taille(fa,200)<=2*taille(g,200)+4 && letters(P(fa))!=letters(P(g));
+}
+static NOINL void work_cond(const cond & c){
+  const pts & B=kept_->B;
+  const int n=B.size();
+  wstep(cond_name[c.k]);
+  line(AN_ROW,"",cond_text(c.k,c.v));
+  gen fa;
+  if (c.k!=C_ASIN && rlvarx(c.v,X).size()<2 && factored(c.v,fa)) line(AN_ROW,"Factored",cond_text(c.k,fa));
+  if (win_) in_window();
+  std::vector<signed char> s;
+  std::vector<char> dp;
+  double y,big=0;
+  bool all=true,dec=false;
+  for (int j=0;j<=n;++j){ // true between the points, then at them
+    signed char t=2;
+    if (!empty_iv(B,j)){ if (realat(c.u,test(B,j),y)){ if (mag(y)>big) big=mag(y); if (cond_ok(c.k,y)) t=1; } if (t==2) all=false; }
+    s.push_back(t);
+  }
+  std::string m;
+  for (int i=0;i<n;++i){
+    bool ok=realat(c.u,B[i].d,y);
+    if (ok && mag(y)<=1000*TOL*(big<1?big:1)) y=0;
+    if (c.k==C_ASIN && ok && mag(mag(y)-1)<=1000*TOL) y=y<0?-1:1;
+    const bool val=ok;
+    ok=ok && cond_ok(c.k,y);
+    dp.push_back(ok);
+    if (ok || (c.k<=C_COS && !val)) continue; // (ln(x) != 0: x = 0 is the log's)
+    all=false; dec=dec || B[i].v.type==_DOUBLE_;
+    if (c.k<=C_COS && !(per_ && B[i].d>=hi_-TOL)) item(m,per_?family("!=",B[i].v):xop("!=",B[i].v));
+  }
+  int k;
+  if (c.k>C_COS && !all) m=runs(B,s,dp,1,true,k);
+  if (all || m.empty()) m=all || c.k<=C_COS?"\1always true":"\1never true";
+  line(AN_ROW,"So",m,c.k>C_COS?AN_CUP:AN_COMMA);
+  wtext(dec?"Found in decimals":0);
+}
+static NOINL void work_domain(){
+  std::vector<cond> c,v;
+  conds(*f_,c); conds(kept_->fe,v);
+  unsigned n=0;
+  for (unsigned i=0;i<c.size();++i){
+    c[i].v=v.size()==c.size()?v[i].u:c[i].u;
+    bool old=false;
+    for (unsigned j=0;j<i;++j) old=old || (c[j].k==c[i].k && c[j].v==c[i].v);
+    if (!old && !stop()){ work_cond(c[i]); ++n; }
+  }
+  if (n==1) return; // (its solution is the domain)
+  wstep(n?"All of them together":"Nothing to leave out");
+  wtext(n?0:"No denominator, even root or log of x");
+  out_->push_back(kept_->dom);
+}
+// --- the intercepts
+// g with b in the place of x, nothing worked out: 0^2-3*0+5
+static NOINL gen put_in(const gen & g,const gen & b){
+  if (g.type==_VECT){ vecteur v=*g._VECTptr; for (unsigned i=0;i<v.size();++i) v[i]=put_in(v[i],b); return gen(v,g.subtype); }
+  if (g==X) return b;
+  return g.type==_SYMB?gen(symbolic(g._SYMBptr->sommet,put_in(g._SYMBptr->feuille,b))):g;
+}
+static NOINL void work_intercepts(){
+  const an_kept & w=*kept_;
+  std::string m;
+  double y;
+  wstep("y-intercept: put in x = 0");
+  if (inwin(0) && !in_gap(w.B,w.sd,0) && defat(*f_,0) && realat(*f_,0,y)){
+    line(AN_ROW,"","f(0)="+P(put_in(w.fe,0)));
+    line(AN_ROW,"So",valueat(0,at(*f_,0)));
+  }
+  else wtext("0 is not in the domain: none");
+  wstep("x-intercepts: where f is 0");
+  const bool plain=!deg_ && !turn_;
+  bool den=false;
+  gen N=numer_of(w.fe,den),fa;
+  if (w.rat && plain && !den && lop(w.fe,at_inv).size()){ N=w.N; den=true; } // (x+1/x: over one denominator)
+  line(AN_ROW,den?"Its numerator":"",P(linargs(N))+"=0");
+  if (!dep(N)){ wtext("Never 0"); return; }
+  if (factored(N,fa)) line(AN_ROW,"Factored",P(fa)+"=0"); else fa=N;
+  vecteur fs;
+  if (plain && numfactors(fa,fs) && fs.size()>1){
+    EACH(it,fs) if (!it->is_symb_of_sommet(at_exp)) item(m,P(linargs(*it))+"=0");
+    line(AN_ROW,"Each factor",m); m.clear();
+  }
+  if (win_) in_window();
+  bool dec=false;
+  for (unsigned i=0;i<w.Z.size();++i){ item(m,xop("=",w.Z[i].v)); dec=dec || w.Z[i].v.type==_DOUBLE_; }
+  std::string no;
+  if (plain) for (unsigned i=0;i<w.B.size();++i) if (!w.dp[i] && realat(N,w.B[i].d,y) && mag(y)<=100*TOL) item(no,xop("=",w.B[i].v));
+  wsome("So",m);
+  wtext(m.empty()?"Never 0 in the domain":0);
+  wsome("Not in the domain",no);
+  wtext(dec?"Found in decimals":0);
+}
+// --- the symmetry
+static NOINL void work_symmetry(){
+  const an_kept & w=*kept_;
+  const std::string x=P(X),l="f(-"+x+")=",r="f("+x+")";
+  wstep("Put -x in the place of x");
+  line(AN_ROW,"",l+P(put_in(w.fe,symbolic(at_neg,X))));
+  if (w.sym<3) line(AN_ROW,"Simplified",l+P(w.sym==1?w.fe:gen(symbolic(at_neg,w.fe))));
+  wstep("Compare it with f");
+  if (w.sym<3) line(AN_ROW,"",l+(w.sym==1?"":"-")+r);
+  else if (w.sym==3){ // a number that shows it
+    double u=1,a,b;
+    if (turn_) real(*unit_,u);
+    static const double ts[]={1,2,3,0.5,5,45,30,0.3};
+    for (int i=0;i<8;++i){
+      const double t=ts[i];
+      if (!realat(*f_,t*u,a) || !realat(*f_,-t*u,b) || mag(a-b)<=1e-2*(mag(a)+mag(b)) || mag(a+b)<=1e-2*(mag(a)+mag(b))) continue;
+      line(AN_ROW,"","f("+P(short3(t))+")="+P(short3(a)));
+      line(AN_ROW,"","f(-"+P(short3(t))+")="+P(short3(b)));
+      break;
+    }
+  }
+  static const char * const t[]={"The same: even","The opposite: odd","Not the same, not the opposite: neither","The domain has x without -x: neither"};
+  wtext(t[w.sym-1]);
+}
+// --- the asymptotes
+// f's limit L beside the point d, as a cell
+static NOINL std::string side_text(const gen & L,double d,int dir){
+  double y;
+  if (is_undef(L)) return "\1no values";
+  if (real(L,y) && mag(y)<1e6) return P(backv(nice(L)));
+  // its sign: where f goes on the way there, not f's own (ln(x)+4 near 0) nor giac's (oo for ln(x^2-5x+3) at (5-sqrt(13))/2)
+  const double h=dir*2e-3*(1+mag(d));
+  double z;
+  if (!realat(*f_,d+h,y)) y=L==minus_inf?-1:1;
+  else if (realat(*f_,d+h/16,z)) y=z-y;
+  return y<0?"-oo":"oo";
+}
+static NOINL void work_vertical(){
+  const an_kept & w=*kept_;
+  wstep("Vertical: the limits at each gap");
+  line(AN_CELLS,"","\1at\t\1from the left\t\1from the right\t",1);
+  bool any=false;
+  for (unsigned i=0;i<w.B.size() && !stop();++i){
+    if (w.dp[i] || (per_ && w.B[i].d>=hi_-TOL)) continue;
+    const bool l=beside(w.B,w.sd,i,-1)!=2,r=beside(w.B,w.sd,i,1)!=2;
+    if (!l && !r) continue;
+    gen A=w.L[2*i],C=w.L[2*i+1];
+    if (l && is_undef(A)) A=lim(*f_,w.B[i].v,-1);
+    if (r && is_undef(C)) C=lim(*f_,w.B[i].v,1);
+    if (!l) A=undef;
+    if (!r) C=undef;
+    const std::string a=side_text(A,w.B[i].d,-1),c=side_text(C,w.B[i].d,1);
+    std::string t=xop("=",w.B[i].v); t+='\t'; t+=a; t+='\t'; t+=c;
+    const char * q=a=="oo" || a=="-oo" || c=="oo" || c=="-oo"?"\t\1asymptote":!l || !r?"\t\1neither":a==c?"\t\1hole":"\t\1jump";
+    line(AN_CELLS,"",t+q);
+    any=true;
+  }
+  if (!any){ out_->pop_back(); wtext(w.B.empty()?"No gaps in the domain: none":"f has a value at every edge: none"); }
+  if (any && per_) line(AN_ROW,"Repeats every",P(backx(*per_)));
+}
+static NOINL gen lead(const vecteur & c,int q){ // the first coefficient's term
+  const int n=c.size()-1;
+  return !n?c[0]:n==q?c[0]*X:c[0]*symb_pow(X,q>1?ev(gen(n)/q):gen(n));
+}
+static NOINL void work_far(){
+  const an_kept & w=*kept_;
+  if (win_){ wstep("Far away"); wtext(per_?"It repeats: no limit, none":"Not looked at: only the x shown"); return; }
+  wstep("Far away: the limits at infinity");
+  if (w.sd[0]==2 && w.sd[w.sd.size()-1]==2){ wtext("The domain ends: none"); return; }
+  const int a=w.cn.size(),b=w.cd.size();
+  double y;
+  if (a && b){
+    if (b==1 && w.q==1){
+      if (w.B.size()) line(AN_ROW,"Divided out",P(nice(w.N/w.cd[0],false))); // ((x^2-1)/(x-1))
+      wtext("A polynomial: none"); return;
+    }
+    line(AN_ROW,"Highest powers",P(b==1?ev(lead(w.cn,w.q)/w.cd[0]):gen(symbolic(at_division,makesequence(lead(w.cn,w.q),lead(w.cd,w.q))))));
+    const int e=a-b;
+    wtext(e<0?"The bottom grows faster: 0":!e?"The same power: their numbers' quotient":w.far.empty()?"The top grows faster: none":"The top is one power higher: a line");
+  }
+  else for (int s=1;s>=0;--s){
+    if (is_undef(w.inf[s])) continue;
+    std::string t="limit(f("+P(X)+"),"+P(X)+(s?",oo)=":",-oo)=");
+    t+=is_inf(w.inf[s])?std::string(w.inf[s]==minus_inf?"-oo":"oo"):real(w.inf[s],y)?P(backv(nice(w.inf[s]))):std::string("undef");
+    line(AN_ROW,"",t);
+    if (is_undef(w.M[s])) continue;
+    line(AN_ROW,"f(x)/x goes to",P(backv(nice(w.M[s]))));
+    line(AN_ROW,"The rest goes to",P(backv(nice(w.C[s]))));
+  }
+  if (w.far.empty()) wtext(a && b?0:"None");
+  for (unsigned i=0;i<w.far.size();++i){
+    out_->push_back(w.far[i]);
+    if (a && b && !strcmp(w.far[i].text,"Slant")){ // f = the line + what goes to 0
+      const std::string & m=w.far[i].math;
+      const std::string l=m.substr(2,m.find('\n')-2);
+      gen g(l,CTX);
+      g=nice(ev(*f_-g),false);
+      if (!i && taille(g,60)<60) line(AN_ROW,"Left over",P(g));
+    }
+  }
+}
+bool analyze_work(const char * part,std::vector<an_line> * out,GIAC_CONTEXT){
+  static const char * const names[]={"Slope","Extrema","Concavity","Domain","Intercepts","Symmetry","Asymptotes"};
+  int k=0;
+  while (k<7 && strcmp(part,names[k])) ++k;
+  if (k==7 || !kept_ || (k<3 && kept_->n<=k/2) || (k==5 && !kept_->sym)) return false;
+  if (!out) return true;
+  an_kept & w=*kept_;
+  ctx_=contextptr; out_=out; var_=&w.x; f_=&w.f; unit_=&w.un; wlo_=&w.wlo; whi_=&w.whi;
+  per_=is_zero(w.per)?0:&w.per;
+  win_=w.win; ends_=w.ends; lo_=w.lo; hi_=w.hi;
+  Env en;
+  env(en,win_);
+  turn_=w.turn;
+  if (k==0 || k==2){ work_zeros(k/2+1); work_signs(k/2+1); }
+  if (k==1 || k==2) work_turns(k/2+1);
+  if (k==3) work_domain();
+  if (k==4) work_intercepts();
+  if (k==5) work_symmetry();
+  if (k==6){ work_vertical(); work_far(); }
+  back(en);
+  return true;
+}
+const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT,bool keep){
   if (contains(eval(f0,1,contextptr),at_piecewise)) return "Not for a piecewise function yet";
   ctx_=contextptr; out_=&out;
+  analyze_forget();
 #ifdef HOSTGIAC
   if (getenv("ANDEG")) angle_radian(false,CTX);
 #endif
@@ -876,16 +1274,23 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     }
     line(AN_ROW,"",m,holes?AN_COMMA:AN_CUP); m.clear();
   }
+  if (keep){
+    kept_=new an_kept;
+    an_kept & w=*kept_;
+    w.f=f; w.fe=fe; w.x=x; w.un=un; w.wlo=wlo; w.whi=whi; w.per=per; w.turn=turn_; w.win=win_; w.ends=ends_; w.rat=rat; w.lo=lo_; w.hi=hi_;
+    w.B=B; w.sd=sd; w.dp=dp; w.dom=out.back(); w.sym=0; w.q=1; w.n=0;
+    for (int i=0;i<2;++i) w.inf[i]=w.M[i]=w.C[i]=undef;
+  }
   // intercepts
   lone(AN_SECTION,"Intercepts");
   {
     double y;
     const gen f0_=inwin(0)?at(f,0):undef;
-    if (inwin(0) && defat(f,0) && real(f0_,y)){ line(AN_ROW,"y-intercept",point(0,f0_)); kp(1,0,f0_); }
+    if (inwin(0) && !in_gap(B,sd,0) && defat(f,0) && real(f0_,y)){ line(AN_ROW,"y-intercept",point(0,f0_)); kp(1,0,f0_); }
     else rown("y-intercept",std::string());
     pts Z;
     zeros(f,Z);
-    for (unsigned i=0;i<Z.size();++i) if ((defat(f,Z[i].v) && real(at(f,Z[i].v),y) && mag(y)<=1000*TOL) || (Z[i].v.type==_DOUBLE_ && steep(f,Z[i].d))){ item(m,point(Z[i].v,0)); kp(0,Z[i].v,0); }
+    for (unsigned i=0;i<Z.size();++i) if (!in_gap(B,sd,Z[i].d) && ((defat(f,Z[i].v) && real(at(f,Z[i].v),y) && mag(y)<=1000*TOL) || (Z[i].v.type==_DOUBLE_ && steep(f,Z[i].d)))){ item(m,point(Z[i].v,0)); kp(0,Z[i].v,0); if (keep) kept_->Z.push_back(Z[i]); }
     rown("x-intercepts",m); m.clear();
   }
   // symmetry
@@ -895,13 +1300,14 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     for (int i=0;i<5;++i){
       double a,b;
       bool da=realat(f,ts[i],a),db=realat(f,-ts[i],b);
-      if (da!=db){ ev_=od=0; both=1; break; }
+      if (da!=db){ ev_=od=0; both=-1; break; }
       if (!da) continue;
       ++both;
       if (mag(a-b)>100*TOL*(1+mag(a))) ev_=0;
       if (mag(a+b)>100*TOL*(1+mag(a))) od=0;
     }
     if (both){
+      if (keep) kept_->sym=both<0?4:ev_?1:od?2:3;
       lone(AN_SECTION,"Symmetry");
       line(AN_ROW,ev_?"Even: symmetric about the y-axis":od?"Odd: symmetric about the origin":"Neither even nor odd",m);
     }
@@ -924,6 +1330,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
         if (b.type==_VECT) cd=*b._VECTptr;
       }
     }
+    if (keep){ an_kept & w=*kept_; w.N=N; w.cn=cn; w.cd=cd; w.q=q; w.L=vecteur(2*B.size(),undef); }
     const bool even=!rat && !win_ && ev(subst(f,x,-x,false,CTX))==f;
     for (unsigned i=0;i<B.size() && !stop();++i){
       if (dp[i]) continue;
@@ -938,6 +1345,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
         if (l) L1=lim(f,B[i].v,-1);
         if (r && !is_inf(L1)) L2=lim(f,B[i].v,1); // (one infinite side is enough)
       }
+      if (keep){ kept_->L[2*i]=L1; kept_->L[2*i+1]=L2; }
       double a,b;
       if (is_inf(L1) || is_inf(L2) || (B[i].v.type==_DOUBLE_ && (l?real(L1,a):real(L2,a)) && mag(a)>1e6)){ // (a pole found in decimals)
         if (per_ && B[i].d>=hi_-TOL) continue;
@@ -965,11 +1373,12 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
         if (sd[sd.size()-1]==2) kind[1]=0;
       }
       else for (int s=0;s<2 && !stop();++s){
-        if (s && even && !root5(f)){ side[1]=side[0]; kind[1]=kind[0]; continue; }
+        if (s && even && !root5(f)){ side[1]=side[0]; kind[1]=kind[0]; if (keep){ an_kept & w=*kept_; w.inf[1]=w.inf[0]; w.M[1]=-w.M[0]; w.C[1]=w.C[0]; } continue; }
         if (sd[s?sd.size()-1:0]==2 || (!s && root5(f))) continue;
         const gen inf=s?plus_inf:minus_inf;
         gen L=lim(f,inf,0);
         double d;
+        if (keep) kept_->inf[s]=L;
         if (real(L,d)){ side[s]=yeq(L); kind[s]="Horizontal"; continue; }
         if (!is_inf(L)) continue;
         gen M=lim(ev(f/x),inf,0);
@@ -982,13 +1391,16 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
           if (realat(r,s?37.3:-37.3,a) && realat(r,s?91.7:-91.7,b) && mag(a)<100*TOL && mag(b)<100*TOL) continue;
         }
         side[s]=yeq(ev(M*x+C)); kind[s]="Slant";
+        if (keep){ kept_->M[s]=M; kept_->C[s]=C; }
       }
+      const unsigned l0=out.size();
       if (kind[0] && kind[1] && side[0]==side[1]){ line(AN_ROW,kind[0],side[0]); ++k; }
       else for (int s=0;s<2;++s) if (kind[s]){ // the side: as x -> oo, as x -> -oo
         std::string t=side[s];
         t+="\n\1as\n"; t+=P(x); t+=s?"->oo":"->-oo"; // (math: the text faces have no arrow, no infinity)
         line(AN_ROW,kind[s],t,AN_SPACE); ++k;
       }
+      if (keep) kept_->far.assign(out.begin()+l0,out.end());
     }
     if (!ho.empty()){ line(AN_ROW,"Hole",ho); ++k; }
     if (!k) lone(AN_ROW,"None");
@@ -997,6 +1409,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
   // the first and the second derivative: their sign charts
   for (int o=1;o<=2 && !stop();++o){
     gen d=ev(derive(o==1?f:rat?d1n:d1,x,CTX)), dn=nice(d,false);
+    const gen dx=dn;
     if (o==1) d1=d;
     if (taille(dn,100)<100){ gen fd=TIMED("factor",_factor(dn,CTX)); if (taille(fd,200)<=2*taille(dn,200)+4) dn=fd; } // (factored: its sign is read off)
     if (o==1) d1n=dn;
@@ -1031,6 +1444,11 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
     std::vector<char> qp;
     chart(d,Q,s,&qp);
     if (stop()) break;
+    if (keep){
+      an_ord & w=kept_->o[o-1];
+      w.dx=dx; w.sh=sh; w.d=d; w.fs=fs; w.C=C; w.Q=Q; w.s=s; w.qp=qp;
+      kept_->n=o;
+    }
     std::vector<char> qm(qp); // the intervals merged across these points (concavity: not across a cusp)
     if (o==2) for (unsigned i=0;i<Q.size();++i) if (!defat(d1,Q[i].v)) qm[i]=0;
     for (int c=1;c>=-1;c-=2){
