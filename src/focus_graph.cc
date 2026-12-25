@@ -36,7 +36,7 @@ int focus_prompt(const char * title, const char * label, std::string & s, bool n
 enum { O_X, O_C, O_ADD, O_MUL, O_NEG, O_INV, O_IPOW, O_POW, O_ROOT, O_F1, O_Y, O_T, O_IF, O_GOTO, O_WAVE }; // (O_IF: skips fn operations unless the value it takes is > 0, or = 0 with c = 1; O_WAVE: stepped(), below)
 enum { F_SIN, F_COS, F_TAN, F_EXP, F_LN, F_SQRT, F_ABS, F_ASIN, F_ACOS, F_ATAN, F_SINH, F_COSH, F_TANH, F_LOG10, F_FLOOR, F_CEIL };
 enum { NMAX = 6, NGRP = 4, PMAX = 80, SMAX = 20, NT = 4, NC = 56 };
-struct prog { unsigned char op[PMAX], fn[PMAX]; float c[PMAX]; unsigned char n, depth, ok, pole, jump; }; // (pole: 1/x, tan, a sign change through infinity; jump: floor, ceil)
+struct prog { unsigned char op[PMAX], fn[PMAX]; float c[PMAX]; unsigned char n, depth, ok, pole, jump; }; // (pole: 1/x, tan, a sign change through infinity; jump: floor, ceil, a piecewise function)
 // Drawing the equations not solved for y (implicit(), below)
 struct wav { int p, d, n; short i0, i1; unsigned char k; }; // sin, cos or tan (k) of what is linear along a row: its phase at column 0, its step; the operations it stands for; not for i0..i1
 struct imp {
@@ -98,7 +98,7 @@ static NOINL bool emit(prog & p, int op, float c, int fn, int d) {
   p.op[p.n] = (unsigned char)op; p.c[p.n] = c; p.fn[p.n] = (unsigned char)fn; ++p.n;
   if (d > p.depth) p.depth = (unsigned char)d;
   if (op == O_INV || (op == O_IPOW && fn < 64) || (op == O_F1 && fn == F_TAN)) p.pole = 1;
-  if (op == O_F1 && fn >= F_FLOOR) p.jump = 1;
+  if (op == O_IF || (op == O_F1 && fn >= F_FLOOR)) p.jump = 1;
   return d < SMAX;
 }
 // g as a float (NAN: not a real number)
@@ -293,7 +293,6 @@ static NOINL float exec(const prog & p, int s, int e, float x, float yv) { // (i
     case O_ADD: sp[-1] += *sp; --sp; break;
     case O_MUL: sp[-1] *= *sp; --sp; break;
     case O_NEG: *sp = -*sp; break;
-    case O_IF: { const float u = *sp--; if (u > 0 || (u == 0 && *cc != 0)) break; } // (else as O_GOTO)
     case O_WAVE: {
       const wav & w = IW_->R[*fn];
       const int i = IW_->i, k = w.n;
@@ -302,6 +301,7 @@ static NOINL float exec(const prog & p, int s, int e, float x, float yv) { // (i
       if (!fin(*sp)) return NAN;
       j -= k; op += k; fn += k; cc += k;
     } break;
+    case O_IF: { const float u = *sp--; if (u > 0 || (u == 0 && *cc != 0)) break; } // (else as O_GOTO, right below)
     case O_GOTO: { const int k = *fn; j -= k; op += k; fn += k; cc += k; } break;
     case O_INV: *sp = 1 / *sp; if (!fin(*sp)) return NAN; break;
     case O_IPOW: { // (x^2: one multiplication)

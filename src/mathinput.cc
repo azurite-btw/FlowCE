@@ -375,6 +375,7 @@ static const struct { const char * nm; unsigned char na, k; } spec[] = {
 };
 
 int mi_drawn_as_template(const char * name, int nlen, int na) {
+  if (nlen == 5 && !strncmp(name, "cases", 5)) return 1;
   for (unsigned i = 0; i < sizeof(spec) / sizeof(spec[0]); ++i) {
     const char * w = spec[i].nm;
     int k = 0;
@@ -938,6 +939,41 @@ static int sys_measure(int n, int sm) {
   d.w = (short)(f.adv + 2 + mw); d.as = (short)(h / 2 + f.asc / 3); d.ds = (short)mx(h - d.as, f.desc); // (centered on the axis)
   return 1;
 }
+// cases(f1,c1,f2,c2..): a piecewise function, its pieces one under the other after a brace: f1 if c1. The
+// conditions in a column; an empty one (or none, the last): otherwise, in what is not being typed
+enum { CROWS = 12, CGAP = 4 };
+static int lwu(const char * s, int sm) { return M->wf ? M->wf(s, strlen(s), sm, MI_UP) : (int)strlen(s) * fnt(sm).adv; }
+static int arg_after(int e) { return T[e].nx ? T[T[e].nx].nx : 0; } // (over the comma)
+static int is_cases(int n) { return (T[n].f & F_CLOSED) && namei(T[n].kid, "cases"); }
+static int other(int c) { return !c || (T[c].k == K_EMPTY && !(M->flags & MI_F_CALLBOX)); }
+static int cases_geo(int n, int sm, short * ra, short * rd_, int & vw, int & cw_) { // its rows: their ascents and descents; the columns' widths
+  const mi_font & f = fnt(sm);
+  int r = 0;
+  vw = cw_ = 0;
+  for (int e = T[T[n].kid].nx; e; ++r) {
+    const int c = arg_after(e);
+    if (r == CROWS) return 0;
+    ra[r] = (short)mx(f.asc, T[e].as); rd_[r] = (short)mx(f.desc, T[e].ds);
+    vw = mx(vw, T[e].w);
+    if (other(c)) cw_ = mx(cw_, lwu("otherwise", sm));
+    else { cw_ = mx(cw_, lwu("if ", sm) + T[c].w); ra[r] = (short)mx(ra[r], T[c].as); rd_[r] = (short)mx(rd_[r], T[c].ds); }
+    e = c ? arg_after(c) : 0;
+  }
+  return r;
+}
+static int cases_measure(int n, int sm) {
+  if (!is_cases(n)) return 0;
+  for (int e = T[T[n].kid].nx; e; e = arg_after(e)) measure(e, sm);
+  const mi_font & f = fnt(sm);
+  short ra[CROWS], ds[CROWS];
+  int vw, cw_, h = -CGAP;
+  const int nr = cases_geo(n, sm, ra, ds, vw, cw_);
+  if (!nr) return 0;
+  for (int i = 0; i < nr; ++i) h += ra[i] + ds[i] + CGAP;
+  mi_node & d = T[n];
+  d.w = (short)(f.adv + 2 + vw + f.adv + cw_ + 2); d.as = (short)(h / 2 + f.asc / 3); d.ds = (short)mx(h - d.as, f.desc); // (centered on the axis)
+  return 1;
+}
 static void measure(int n, int sm) {
   mi_node & d = T[n];
   const mi_font & f = fnt(sm);
@@ -966,6 +1002,7 @@ static void measure(int n, int sm) {
   }
   else if (k == K_GROUP && grid_measure(n, sm)) ; // (a matrix as a grid)
   else if (k == K_ROW && sys_measure(n, sm)) ;
+  else if (k == K_CALL && cases_measure(n, sm)) ;
   else if (k <= K_CALL) { // row, group, call: items side by side, delimiters as tall as the content
     c = d.kid; w = 0;
     if (k == K_CALL) { measure(c, sm); w = T[c].w; c = T[c].nx; }
@@ -1167,6 +1204,35 @@ static int grid_place(int n, int x, int y, int dp, int sm) {
   return 1;
 }
 static void place(int n, int x, int y, int dp, int sm);
+static int cases_place(int n, int x, int y, int dp, int sm) {
+  if (!is_cases(n)) return 0;
+  const mi_node & d = T[n];
+  const mi_font & f = fnt(sm);
+  short ra[CROWS], ds[CROWS];
+  int vw, cw_, p = d.a, yy = y - d.as, r = 0; // p: the last position emitted
+  if (!cases_geo(n, sm, ra, ds, vw, cw_)) return 0;
+  op(MI_LBRACE, sm, x, yy, f.adv - 2, d.as + d.ds, d.a, 0, 0);
+  push(n);
+  for (int e = T[d.kid].nx; e; ++r) {
+    const int c = arg_after(e), xx = x + f.adv + 2, xc = xx + vw + f.adv, o = other(c), iw = o ? 0 : lwu("if ", sm);
+    yy += ra[r];
+    alias(p + 1, T[e].a); P(T[e].a, xx, yy, sm, dp + 1);
+    place(e, xx, yy, dp + 1, sm); p = T[e].b;
+    const char * const w = o ? "otherwise" : "if";
+    op(MI_TEXT, sm, xc, yy, lwu(w, sm), f.asc + f.desc, -1, strlen(w), w, MI_UP);
+    if (c) {
+      alias(p + 1, T[c].a); P(T[c].a, xc + iw, yy, sm, dp + 1);
+      if (!o) place(c, xc + iw, yy, dp + 1, sm);
+      p = T[c].b;
+    }
+    yy += ds[r] + CGAP;
+    e = c ? arg_after(c) : 0;
+  }
+  alias(p + 1, d.b);
+  pop();
+  P(d.b, x + d.w, y, sm, dp);
+  return 1;
+}
 static int sys_place(int n, int x, int y, int dp, int sm) {
   if (!is_system(n)) return 0;
   const mi_node & d = T[n];
@@ -1191,6 +1257,31 @@ static int sys_place(int n, int x, int y, int dp, int sm) {
   pop();
   return 1;
 }
+#if defined FLOWCE_VECTORS || defined HOSTGIAC
+// the [ at q starts a list, not a vector: four items or more, or a statistics function's argument
+static __attribute__((noinline)) int list_at(int q) {
+  int d = 0, n = 0, i;
+  if (M->flags & MI_F_LIST) return 1;
+  for (i = q + 1; i < L && d >= 0; ++i) {
+    const int c = S[i];
+    d += (c == '(' || c == '[' || c == '{') - (c == ')' || c == ']' || c == '}');
+    if (c == ',' && !d) ++n;
+  }
+  if (n > 2) return 1;
+  for (d = 0, i = q - 1; i > 2; --i) { // back to the call around it
+    const int c = S[i];
+    d += (c == ')' || c == ']' || c == '}') - (c == '(' || c == '[' || c == '{');
+    if (d < 0) break;
+  }
+  if (i < 3 || S[i] != '(') return 0;
+  static const char * const f[] = {"mean", "median", "stddev", "variance", "max", "min", "len", "sort", "covariance", "correlation", "regression", "quartile1", "quartile3", "quartiles"};
+  for (unsigned k = 0; k < sizeof(f) / sizeof(*f); ++k) {
+    const int l = strlen(f[k]);
+    if (l <= i && !strncmp(S + i - l, f[k], l)) return 1;
+  }
+  return 0;
+}
+#endif
 static void place(int n, int x, int y, int dp, int sm) {
   const mi_node & d = T[n];
   const mi_font & f = fnt(sm);
@@ -1237,6 +1328,7 @@ static void place(int n, int x, int y, int dp, int sm) {
     } else if (!(d.f & F_NOBOX)) op(MI_BOX, sm, x + 1, y - f.asc + 2, f.adv - 2, f.asc - 2, d.a, 0, 0);
   } else if (k == K_GROUP && grid_place(n, x, y, dp, sm)) { // (a matrix as a grid)
   } else if (k == K_ROW && sys_place(n, x, y, dp, sm)) {
+  } else if (k == K_CALL && cases_place(n, x, y, dp, sm)) {
   } else if (k <= K_CALL) { // row, visible group, call
     int vis = k != K_ROW && !(d.f & F_HID), code = MI_LPAREN, last;
     c = d.kid; p = d.a;
@@ -1244,7 +1336,7 @@ static void place(int n, int x, int y, int dp, int sm) {
     if (vis) {
       code += 2 * otype(ch(T[c].a - 1));
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
-      if (code == MI_LBRACKET) code = MI_LANGLE; // (M3: a vector as the course writes it, <1,-1,0>; a matrix stays a grid in [ ])
+      if (code == MI_LBRACKET && !list_at(T[c].a - 1)) code = MI_LANGLE; // (M3: a vector as the course writes it, <1,-1,0>; a matrix stays a grid in [ ])
 #endif
       for (++p; p < T[c].a; ++p) { xx += h; P(p, xx, y, sm, dp); }
       op(ch(T[c].a - 1) == MI_LCLOSED ? MI_LBRACKET : code, sm, xx, y - d.as, h + 1, d.as + d.ds, T[c].a - 1, 1, 0);

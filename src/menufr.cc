@@ -100,16 +100,8 @@ const char * catalog_desc(const char * p) {
   return buf;
 }
 const catalogFunc completeCaten[] = { // list of all functions (including some not in any category)
-  {" loop for", "for ", D("Loop a set number of times."), "#\nfor ", nullptr, CAT_CATEGORY_PROG},
-  {" loop in list", "for in", D("Loop on all elements of a list."), "#\nfor in", nullptr, CAT_CATEGORY_PROG},
-  {" loop while", "while ", D("Loop while a condition is true."), "#\nwhile ", nullptr, CAT_CATEGORY_PROG},
-  {" test if", "if ", D("Test"), "#\nif ", nullptr, CAT_CATEGORY_PROG},
-  {" test else", "else ", D("Test false case"), nullptr, nullptr, CAT_CATEGORY_PROG},
   {" function def", "f(x):=", D("Definition of function."), "#\nf(x):=", nullptr, CAT_CATEGORY_PROG},
-  {" range(a,b)", nullptr, D("In range [a,b) (a included, b excluded)"), "# in range(1,10)", nullptr, CAT_CATEGORY_PROG},
-  {" return res", "return ", D("Leaves current function and returns res."), nullptr, nullptr, CAT_CATEGORY_PROG},
   {"!", "!", D("Logical not (prefix) or factorial of n (suffix)."), "#7!", "~!b", CAT_CATEGORY_PROGCMD},
-  {"#", "#", D("Python comment (Xcas comment: //)."), nullptr, nullptr, CAT_CATEGORY_PROG},
   {"%", "%", D("a % b means a modulo b"), nullptr, nullptr, CAT_CATEGORY_ARIT | (CAT_CATEGORY_PROGCMD << 8)},
   {"&", "&", D("Logical and or +"), "#1&2", nullptr, CAT_CATEGORY_PROGCMD},
   {"=>", "=>", D("Store (sto key) or convert: 5=>a stores, x^4-1=>* factors, p=>+ partial fractions, sin(x)^2=>cos rewrites with cos."), "#5=>a", "#x^4-1=>*", CAT_CATEGORY_PROGCMD },
@@ -155,9 +147,9 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"csc(x)", nullptr, D("Cosecant 1/sin(x)."), "pi/6", nullptr, CAT_CATEGORY_TRIG},
   {"csolve(equation,[x])", nullptr, D("Solve equation (or polynomial system) in exact mode over the complex numbers."),"x^2+x+1=0", nullptr, CAT_CATEGORY_SOLVE| (CAT_CATEGORY_COMPLEXNUM << 8)},
   {"cyan", "cyan", D("Display option"), "#display=cyan", nullptr, CAT_CATEGORY_OPTIONS},
-  {"degree(p,x)", nullptr, D("Degree of polynomial p in x."), "x^4-1", nullptr, CAT_CATEGORY_POLYNOMIAL},
+  {"degree(p,[x])", nullptr, D("Degree of polynomial p in x."), "x^4-1", nullptr, CAT_CATEGORY_POLYNOMIAL},
 #ifdef WITH_DESOLVE
-  {"desolve(equation,t,y)", nullptr, D("Exact differential equation solving."), "desolve([y'+y=exp(x),y(0)=1])", "[y'=[[1,2],[2,1]]*y+[x,x+1],y(0)=[1,2]]", CAT_CATEGORY_SOLVE | (CAT_CATEGORY_CALCULUS << 8)},
+  {"desolve(equation,x,y)", nullptr, D("Exact differential equation solving."), "desolve([y'+y=exp(x),y(0)=1])", "[y'=[[1,2],[2,1]]*y+[x,x+1],y(0)=[1,2]]", CAT_CATEGORY_SOLVE | (CAT_CATEGORY_CALCULUS << 8)},
 #endif
   {"det(A)", nullptr, D("Determinant of matrix A."), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
   {"diff(f,var,[n])", nullptr, D("Derivative of f in x, of order n (1 if left out): diff(sin(x),x), diff(x^3,x,2). f' works too. For the gradient, give a list of variables."), "sin(x),x", "sin(x^2),x,3", CAT_CATEGORY_CALCULUS},
@@ -193,7 +185,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"fourier_cn(f,x,T,n,a)", nullptr, D("Exponential Fourier coefficients of f"), "x^2,x,2*pi,n,-pi", nullptr, CAT_CATEGORY_CALCULUS},
 #endif
   //{"from math/... import *", "from math import *", D("Access to math or to random functions ([random]) or turtle with English commandnames [turtle]. Math import is not required in KhiCAS"), "#from random import *", "#from turtle import *", CAT_CATEGORY_PROG},
-  {"fsolve(equation,x=a..b)", nullptr, D("Approx equation solving in interval a..b."),"cos(x)=x,x=0..1", "cos(x)-x,x=0.0", CAT_CATEGORY_SOLVE},
+  {"fsolve(equation,x)", nullptr, D("Approx equation solving. In an interval: x=a..b instead of x."),"cos(x)=x,x=0..1", "cos(x)-x,x=0.0", CAT_CATEGORY_SOLVE},
   // {"function f(x):...", "function f(x) local y;   ffunction:;", D("Function definition."), "#function f(x) local y; y:=x^2; return y; ffunction:;", 0, CAT_CATEGORY_PROG},
   {"gcd(a,b,...)", nullptr, D("Greatest common divisor. See also iegcd and egcd for extended GCD."), "23,13", "x^2-1,x^3-1", CAT_CATEGORY_ARIT | (CAT_CATEGORY_POLYNOMIAL << 8)},
   {"green", "green", D("Display option"), "#display=green", nullptr, CAT_CATEGORY_OPTIONS},
@@ -205,12 +197,11 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"iegcd(a,b)", nullptr, D("Find integers u,v,d such that a*u+b*v=d=gcd(a,b)"),"23,13", nullptr, CAT_CATEGORY_ARIT},
   {"ifactor(n)", nullptr, D("Factorization of an integer (not too large!). Shortcut n=>*"), nullptr, nullptr, CAT_CATEGORY_ARIT},
 #if defined WITH_DESOLVE || defined WITH_LAPLACE
-  {"ilaplace(f,s,x)", nullptr, D("Inverse Laplace transform of f"), "s/(s^2+1),s,x", nullptr, CAT_CATEGORY_CALCULUS},
+  {"ilaplace(f,s,t)", nullptr, D("Inverse Laplace transform of f"), "s/(s^2+1),s,t", nullptr, CAT_CATEGORY_CALCULUS},
 #endif
   {"im(z)", nullptr, D("Imaginary part."), "1+i", nullptr, CAT_CATEGORY_COMPLEXNUM},
   {"implicitdiff(eq,x,y)", nullptr, D("dy/dx for y a function of x given by an equation (implicit differentiation). Its steps on the steps screen."), "x^2+y^2=25,x,y", "x^3+y^3=6*x*y,x,y", CAT_CATEGORY_CALCULUS}, // (DeltaCE)
   {"inf", "inf", D("Plus infinity. -inf for minus infinity and infinity for unsigned/complex infinity."), "oo", nullptr, CAT_CATEGORY_CALCULUS},
-  {"input()", "input()", D("Read a string from keyboard"), nullptr, nullptr, CAT_CATEGORY_PROG},
   {"integrate(f,x,[a,b])", nullptr, D("Antiderivative of f: integrate(x*sin(x),x). Definite integral, with the bounds: integrate(x*sin(x),x,0,pi). Line integral: integrate([P,Q],[x,y],curve,tmin,tmax)."), "x*sin(x),x", "cos(x)/(1+x^4),x,0,inf", CAT_CATEGORY_CALCULUS},
   {"interp(X,Y)", nullptr, D("Lagrange interpolation at points (xi,yi) where X is the list of xi and Y of yi. If interp is passed as 3rd argument, returns the divided differences list."), "[1,2,3,4,5],[0,1,3,4,4]", "[1,2,3,4,5],[0,1,3,4,4],interp", CAT_CATEGORY_POLYNOMIAL},
   {"inv(A)", nullptr, D("Inverse of A."), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
@@ -220,7 +211,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   //{"jordan(A)", 0, "Jordan normal form of matrix A, returns P and D such that P^-1*A*P=D", "[[1,2],[3,4]]", "[[1,1,-1,2,-1],[2,0,1,-4,-1],[0,1,1,1,1],[0,1,2,0,1],[0,0,-3,3,-1]]", CAT_CATEGORY_MATRIX},
   //{"laguerre(n,a,x)", 0, "n-ieme Laguerre polynomial (default a=0).", "10", 0, CAT_CATEGORY_POLYNOMIAL},
 #if defined WITH_DESOLVE || defined WITH_LAPLACE
-  {"laplace(f,x,s)", nullptr, D("Laplace transform of f"),"sin(x),x,s", nullptr, CAT_CATEGORY_CALCULUS},
+  {"laplace(f,t,s)", nullptr, D("Laplace transform of f"),"sin(t),t,s", nullptr, CAT_CATEGORY_CALCULUS},
 #endif
   {"lcm(a,b,...)", nullptr, D("Least common multiple."), "23,13", "x^2-1,x^3-1", CAT_CATEGORY_ARIT | (CAT_CATEGORY_POLYNOMIAL << 8)},
   {"lcoeff(p,x)", nullptr, D("Leading coefficient of polynomial p in x."), "x^4-1", nullptr, CAT_CATEGORY_POLYNOMIAL},
@@ -266,14 +257,13 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"power_regression(X,Y)", nullptr, D("Best fit y = b*x^m through the points (X[i], Y[i]): returns m, b."), "[1,2,3,4],[1,3,8,16]", nullptr, CAT_CATEGORY_LIST},
 #endif
   {"powmod(a,n,p)", nullptr, D("Returns a^n mod p."),"123,456,789", nullptr, CAT_CATEGORY_ARIT},
-  {"print(expr)", nullptr, D("Print expr in console"), nullptr, nullptr, CAT_CATEGORY_PROG},
   {"product(f,k,a,b)", nullptr, D("Product of f for k from a to b."), "k,k,1,5", nullptr, CAT_CATEGORY_CALCULUS},
   {"proot(p)", nullptr, D("Returns real and complex roots of polynomial p. Example proot([1,2.1,3,4.2]) or proot(x^3+2.1*x^2+3x+4.2)"), "x^3+2.1*x^2+3x+4.2", nullptr, CAT_CATEGORY_POLYNOMIAL},
   {"propfrac(f)", nullptr, D("Long division: quotient plus remainder over the divisor."), "(x^3+1)/(x-2)", nullptr, CAT_CATEGORY_ALGEBRA | (CAT_CATEGORY_POLYNOMIAL << 8)},
   {"purge(x)", nullptr, D("Clears stored variable x."), nullptr, nullptr, CAT_CATEGORY_PROGCMD},
   //{"python(f)", 0, "Displays f in Python syntax.", 0, 0, CAT_CATEGORY_PROGCMD},
   //{"python_compat(0|1|2)", 0, "python_compat(0) Xcas syntax, python_compat(1) Python syntax with ^ interpreted as power, python_compat(2) ^ as bit xor", "0", "1", CAT_CATEGORY_PROG},
-  {"quo(p,q,x)", nullptr, D("Quotient of synthetic division of polynomials p and q (variable x)."), nullptr, nullptr, CAT_CATEGORY_POLYNOMIAL},
+  {"quo(p,q,[x])", nullptr, D("Quotient of synthetic division of polynomials p and q (variable x)."), nullptr, nullptr, CAT_CATEGORY_POLYNOMIAL},
   {"quote(x)", nullptr, D("Returns expression x unevaluated."), nullptr, nullptr, CAT_CATEGORY_ALGEBRA},
   //{"rand()", "rand()", D("Random real between 0 and 1"), 0, 0, CAT_CATEGORY_PROBA},
   {"randint(a,b)", nullptr, D("Random integer between a and b."), "1,6", nullptr, CAT_CATEGORY_REAL},
@@ -283,8 +273,8 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"ratnormal(x)", nullptr, D("Puts everything over a common denominator."), nullptr, nullptr, CAT_CATEGORY_ALGEBRA},
   {"re(z)", nullptr, D("Real part."), "1+i", nullptr, CAT_CATEGORY_COMPLEXNUM},
   {"red", "red", D("Display option"), "#display=red", nullptr, CAT_CATEGORY_OPTIONS},
-  {"rem(p,q,x)", nullptr, D("Remainder of synthetic division of polynomials p and q (variable x)"), nullptr, nullptr, CAT_CATEGORY_POLYNOMIAL},
-  {"resultant(p,q,x)", nullptr, D("Resultant in x of polynomials p and q."), "#P:=x^3+p*x+q;resultant(P,P',x);", nullptr, CAT_CATEGORY_POLYNOMIAL},
+  {"rem(p,q,[x])", nullptr, D("Remainder of synthetic division of polynomials p and q (variable x)"), nullptr, nullptr, CAT_CATEGORY_POLYNOMIAL},
+  {"resultant(p,q,[x])", nullptr, D("Resultant in x of polynomials p and q."), "#P:=x^3+p*x+q;resultant(P,P',x);", nullptr, CAT_CATEGORY_POLYNOMIAL},
   {"round(x,[n])", nullptr, D("Rounds x to an integer, or to n decimals."), "2.345,2", nullptr, CAT_CATEGORY_REAL},
   //{"rsolve(equation,u(n),[init])", 0, "Solve a recurrence relation.","u(n+1)=2*u(n)+3,u(n),u(0)=1", "([u(n+1)=3*v(n)+u(n),v(n+1)=v(n)+u(n)],[u(n),v(n)],[u(0)=1,v(0)=2]", CAT_CATEGORY_SOLVE},
   {"sec(x)", nullptr, D("Secant 1/cos(x)."), "pi/3", nullptr, CAT_CATEGORY_TRIG},

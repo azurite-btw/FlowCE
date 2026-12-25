@@ -12,7 +12,7 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 ## Removed
 
 - **KhiCAS + Flow**, the TI-84 look, the French texts, the spreadsheet, units, periodic table and plot viewer switches, and the classic screens the Focus interface replaced.
-- **The script editor.** No menu opened it in this build. Programs can still be typed on the edit line.
+- **The script editor.** No menu opened it in this build.
 - **Builds:** the CEdev v14.2 build and its scripts, the web page and web installer with their tests, the installers for the emulator.
 - **Tools:** the scripts that recorded the README's pictures, and the leak-hunt scripts and patches of the PC version.
 - **Media:** 40 screenshots nothing showed, and the pictures of KhiCAS + Flow and the web page.
@@ -23,13 +23,18 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
   - matrices: `makemat`, `hadamard`, `blockmatrix`, `cond`, `l1norm`, `linfnorm`, `maxnorm`, `matrix_norm`, `rownorm`, `colnorm`
   - numbers and lists: `iratrecon`, `chinrem`, `count`, `count_eq`, `count_inf`, `count_sup`, `float2rational`, `epsilon2zero`
   - integration by parts by hand: `ibpu`, `ibpdv`
+- **With build 31, chosen by the user:** 46.6 KB together, 67 KB is free.
+  - **Loops and typed programs:** `for`, `while`, `repeat`, `if ... then`, `switch`, `try`, blocks with `local`, `return`, `print`, `input`. `NO_PROGRAMS` in giac's `config.h` leaves out their keywords (`lexer_tab_int.h`, `input_lexer.cc`), the parser's rules (`input_parser.cc`) and the functions (`kprog.cc`). The words are plain names now.
+  - **The 34 px math font:** short expressions are drawn at 28 px. Level 0 of the sizes stays as a number and gives level 1 (`ui_math.cc`).
+  - **Rare commands without a use in class,** 42 entries: `randrange`, `sleep`, `cat`, `cas_setup`, `integer_format`, `halftan_hyp2exp`, `gaussquad`, `bitand` and its kind, internal ones (`pnt`, `algvar`, `array_sto`...).
 - The shortcut `randbinomial` took above 1,000 trials: 11 KB, and it gave wrong values (`randbinomial(5000,0.5)` was 1537610289). All trials are now counted one by one, which is slower but right.
 
 ## Kept on purpose
 
-- **The four packs** (series, vectors, statistics, differential equations) and `tools/dev/packs_build.sh`. Statistics with differential equations, the original's release set, was 143 KB over the limit with this toolchain before the last cuts. All four now fit at a slower setting: [remaining.md](remaining.md), Math packs.
+- **The four packs** (series, vectors, statistics, differential equations) and `tools/dev/packs_build.sh`. Statistics with differential equations, the original's release set, was 143 KB over the limit with this toolchain before the last cuts. All four are in the app since build 30 ([speed.md](speed.md)).
 - **Commands** useful in class, in no menu or not: `rank`, `kernel`, `basis`, `image`, `diag`, `horner`, `lagrange`, `l2norm`, the trig rewriting ones (`tan2cossin2`, `acos2asin`...).
-- **Loops, `try` and drawing commands:** they are in the catalog.
+- **Drawing commands:** they are in the catalog. `when`, `ifte`, `piecewise` and `f(x):=` do not count as programs.
+- **Eigenvalues, eigenvectors and `jordan`** (the user, 2026-12-25), and every rare command a math class might use: `horner`, `trigsimplify`, `lagrange`, `kernel`, `randmatrix`...
 - **The old text screens** still used for a few things: some name prompts, menus of over 40 entries, Load session. They need a replacement first.
 - **Saved sessions' script part**, so sessions saved by older builds still open.
 - **Dead branches inside giac:** they take no flash, and removing them would make merges from upstream hard.

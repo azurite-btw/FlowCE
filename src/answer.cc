@@ -4648,7 +4648,53 @@ static __attribute__((noinline)) std::string exact_sci(const giac::gen & f,int s
   e10=e;
   return r;
 }
+// a piecewise function as typed, cases(f1,c1,f2,c2), to giac's piecewise(c1,f1,c2,f2); a last piece without
+// a condition is the others' (inner ones first)
+static __attribute__((noinline)) std::string cond_in(const std::string & c){ // (x!=1: giac says true at once, x=1: false)
+  if (c.find(" or ")!=std::string::npos || c.find(" and ")!=std::string::npos) return c;
+  const size_t p=c.find("!=");
+  if (p!=std::string::npos && p){ const std::string l(c,0,p),r(c.c_str()+p+2); return "(("+l+"<"+r+") or ("+l+">"+r+"))"; }
+  const size_t q=c.find('=');
+  if (q!=std::string::npos && q && !strchr("<>=",c[q-1]) && c[q+1]!='=') { const std::string l(c,0,q),r(c.c_str()+q+1); return "(("+l+">="+r+") and ("+l+"<="+r+"))"; }
+  return c;
+}
+static bool cases_gap; // a piece without its value, or a condition missing before the last
+static __attribute__((noinline)) void cases_in(char * buf,int cap){
+  cases_gap=false;
+  for (int i=strlen(buf)-6;i>=0;--i){
+    if (strncmp(buf+i,"cases(",6) || (i && word_char(buf[i-1]))) continue;
+    std::string out="piecewise(",v; // v: the piece's value, waiting for its condition
+    int d=0,k=0,j=i+6,st=j;
+    for (;buf[j];++j){
+      const char c=buf[j];
+      if (!d && (c==',' || c==')')){
+        const std::string a(buf+st,j-st);
+        st=j+1;
+        if (!(k++&1)) v=a;
+        else {
+          if (!v.empty() || !a.empty()){ // (an empty piece: left out)
+            if (v.empty() || (a.empty() && c==',')) cases_gap=true;
+            if (out.size()>10) out+=',';
+            if (!a.empty()){ out+=cond_in(a); out+=','; }
+            out+=v;
+          }
+        }
+        if (c==')') break;
+      }
+      else if (c=='(' || c=='[' || c=='{') ++d;
+      else if (c==')' || c==']' || c=='}') --d;
+    }
+    if (!buf[j]) return;
+    if (k&1){ if (v.empty()) cases_gap=true; if (out.size()>10) out+=','; out+=v; }
+    out+=')';
+    const int n=out.size(),tail=strlen(buf+j+1);
+    if (i+n+tail+1>=cap) return;
+    memmove(buf+i+n,buf+j+1,tail+1);
+    memcpy(buf+i,out.c_str(),n);
+  }
+}
 void answer_prepass(char * buf,int cap,bool focus){
+  cases_in(buf,cap);
   // paper notation and TI implicit multiplication (2sinx -> 2*sin(x), f(x)=... -> f(x):=...)
   // here and not in the console, so that the history keeps what the user typed
   sci_in=false;
@@ -5165,7 +5211,8 @@ static giac::gen taylor_form(const giac::gen & P,const giac::gen & tin){
   using namespace giac;
   if (!tin.is_symb_of_sommet(at_series) && !tin.is_symb_of_sommet(at_taylor)) return P;
   const vecteur & v=*tin._SYMBptr->feuille._VECTptr;
-  gen x=v[1],a=v.size()>2?v[2]:gen(0);
+  const unsigned at=tin.is_symb_of_sommet(at_taylor)?3:2; // (taylor(f,x,n,a) as on the TI-89, series(f,x,a,n))
+  gen x=v[1],a=v.size()>at?v[at]:gen(0);
   if (x.is_symb_of_sommet(at_equal)){ a=x._SYMBptr->feuille[1]; x=x._SYMBptr->feuille[0]; }
   a=eval(a,1,contextptr);
   if (x.type!=_IDNT || is_zero(a) || !lidnt(a).empty() || P.type!=_SYMB || !lop(P,at_order_size).empty()) return P;
@@ -5179,7 +5226,7 @@ static giac::gen taylor_form(const giac::gen & P,const giac::gen & tin){
     const gen c=ratnormal(_coeff(makesequence(Q,t,k),contextptr),contextptr);
     if (is_zero(c)) continue;
     const gen hk=k==1?h:symbolic(at_pow,gen(makevecteur(h,k),_SEQ__VECT));
-    const bool ng=is_strictly_positive(-c,contextptr);
+    const bool ng=c.is_symb_of_sommet(at_plus)?is_strictly_positive(-c,contextptr):c.print(contextptr)[0]=='-'; // (cos(3) < 0 has no sign to take out)
     const gen ac=ng?-c:c;
     gen term;
     if (!k) term=ac;
@@ -5201,8 +5248,38 @@ static giac::gen degree_node(const giac::gen & g,const giac::gen & f,const giac:
   if (s==at_asin || s==at_acos || s==at_atan) return sym1(&s,f)/k;
   return sym1(&s,f);
 }
+extern const char * steps_why;    // steps.cc: which test a series with a value converges by
+// solve(eq,x) with one piecewise function in eq: each piece's solutions, those its condition (and none before it)
+// lets through; giac lost them all when no piece is without a condition. "?": could not be solved
+static __attribute__((noinline)) giac::gen cases_solve(const giac::gen & g){
+  using namespace giac;
+  const gen eq=g._SYMBptr->feuille[0],x=g._SYMBptr->feuille[1],no=string2gen("?",false);
+  const vecteur p=lop(eq,at_piecewise);
+  if (p.size()!=1 || x.type!=_IDNT || inequality(eq)) return g;
+  const vecteur v=gen2vecteur(p[0]._SYMBptr->feuille);
+  vecteur r;
+  for (unsigned i=0;i<v.size();i+=2){
+    const bool last=i+1==v.size();
+    const gen s=eval(sym2(at_solve,subst(eq,p[0],v[last?i:i+1],false,contextptr),x),1,contextptr);
+    if (s.type!=_VECT) return no;
+    for (const_iterateur it=s._VECTptr->begin();it!=s._VECTptr->end();++it){
+      gen u=isv(*it,at_equal,2)?it->_SYMBptr->feuille[1]:*it;
+      if (!lidnt(evalf(u,1,contextptr)).empty()) return no; // (sin(x)=0's n, or every x of the piece)
+      bool ok=true;
+      for (unsigned k=0;ok && k<=i && k+1<v.size();k+=2){
+        gen t=eval(subst(v[k],x,u,false,contextptr),1,contextptr);
+        if (!is_zero(t) && !is_one(t)) t=eval(subst(v[k],x,evalf_double(u,1,contextptr),false,contextptr),1,contextptr);
+        if (!is_zero(t) && !is_one(t)) return no;
+        ok=is_one(t)==(k==i);
+      }
+      if (ok && !equalposcomp(r,u)) r.push_back(u);
+    }
+  }
+  return r;
+}
 void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   using namespace giac;
+  steps_why=0;
   normal_in=0; // (a calculation stopped by ON)
   giac::int_failed.clear();
   steps_forget();
@@ -5214,6 +5291,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   const gen app=hold_vars(steps_app(g,&a.appmsg,contextptr)); // area(...) and the other applications: their integral
   trace_time("steps_app");
   if (!is_zero(app)) g=app;
+  if (cases_gap) a.appmsg="Fill in every piece and its condition";
   if (!a.appmsg && is_undef(g) && first_error_line(contextptr)) a.appmsg="syntax error"; // (sin(1+, 2+*3)
   if (a.appmsg) g=0; // (a call it cannot read: its message instead of an answer)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
@@ -5248,11 +5326,11 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
 #ifdef FLOWCE_SERIES // (the series and sequences pack)
   if (focus && (g.is_symb_of_sommet(at_series) || g.is_symb_of_sommet(at_taylor) || g.is_symb_of_sommet(at_subst) || g.is_symb_of_sommet(at_sum) || g.is_symb_of_sommet(at_of) || g.is_symb_of_sommet(at_limit))){
     steps_divmsg=0;
-    const gen r=needs_radians(g)?undef:steps_series_answer(g,contextptr);
+    const gen r=needs_radians(g)?undef:steps_series_answer(g.is_symb_of_sommet(at_sum)?exact(g,contextptr):g,contextptr); // (0.9^n n^2 "diverged")
     trace_time("steps_series_answer");
     if (steps_divmsg){ a.appmsg=steps_divmsg; g=0; } // (a divergent series: the steps' test says so, giac's sum not run)
     else if (!is_undef(r)) // (0 is an answer; a polynomial p_n as itself: Ans in Value at x = ...)
-      g=r.type<_IDNT || r.type==_FRAC || a.taylor?r:gen(identificateur(r.print(contextptr)));
+      g=r.type<_IDNT || r.type==_FRAC || a.taylor || steps_why?r:gen(identificateur(r.print(contextptr)));
   }
   // a power series (a name besides the index): its closed form by the known patterns (c r^n, c/n,
   // c n, c/n!), else its interval by the steps' ratio test; never giac's sum (minutes on the
@@ -5341,6 +5419,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   if (a.real_in && a.var.type==_IDNT && isv(g,at_solve,2))
     g=real_roots(g,a.var);
   g=power_equation(trig_interval(g)); // (DeltaCE) sin(x) = 1/2: pi/6, 5pi/6
+  if (isv(g,at_solve,2) && contains(g,at_piecewise)) g=cases_solve(g);
   // decimals: giac's solve fails (solve(x^2=0.5,x): "Bad Argument Value"): solved exactly, the
   // solutions in decimals
   if (isv(g,at_solve,2) && has_num_coeff(g._SYMBptr->feuille._VECTptr->front()))
@@ -5470,6 +5549,58 @@ static __attribute__((noinline)) giac::gen complex_solutions(const giac::gen & e
   }
   return c;
 }
+// a piece's condition: x<0 (giac: 0>x), -3<x<-1 (((x>-3) and ((-1)>x)))
+struct pbound { giac::gen x,v; bool low,eq; };
+static __attribute__((noinline)) bool bound_of(const giac::gen & c,pbound & b){
+  using namespace giac;
+  const bool gs=isv(c,at_superieur_strict,2),ge=isv(c,at_superieur_egal,2),ls=isv(c,at_inferieur_strict,2),le=isv(c,at_inferieur_egal,2);
+  if (!gs && !ge && !ls && !le) return false;
+  b.x=c._SYMBptr->feuille[0]; b.v=c._SYMBptr->feuille[1]; b.low=gs || ge; b.eq=ge || le;
+  if (lidnt(b.x).empty()){ swapgen(b.x,b.v); b.low=!b.low; }
+  return true;
+}
+static __attribute__((noinline)) std::string cond_text(const giac::gen & c){
+  using namespace giac;
+  pbound a,b;
+  if (bound_of(c,a)) return a.x.print(contextptr)+(a.low?">":"<")+(a.eq?"=":"")+a.v.print(contextptr);
+  const bool o=isv(c,at_ou,2);
+  if ((o || c.is_symb_of_sommet(at_and)) && c._SYMBptr->feuille.type==_VECT){
+    const vecteur & v=*c._SYMBptr->feuille._VECTptr;
+    if (v.size()==2 && bound_of(v[0],a) && bound_of(v[1],b) && a.low!=b.low && a.x==b.x && (!o || (a.v==b.v && !a.eq && !b.eq))){
+      if (o) return a.x.print(contextptr)+"!="+a.v.print(contextptr);
+      const pbound & l=a.low?a:b,& h=a.low?b:a;
+      if (l.eq && h.eq && l.v==h.v) return l.x.print(contextptr)+"="+l.v.print(contextptr);
+      return l.v.print(contextptr)+(l.eq?"<=":"<")+l.x.print(contextptr)+(h.eq?"<=":"<")+h.v.print(contextptr);
+    }
+    std::string s;
+    for (unsigned i=0;i<v.size();++i){ if (i) s+=o?" or ":" and "; s+=cond_text(v[i]); }
+    return s;
+  }
+  return c.print(contextptr);
+}
+// giac's piecewise(c1,f1,...) in g: the pieces that can hold (settle: a number put in, the one that does; none:
+// undefined), or as the line shows it, cases(f1,c1,...)
+static __attribute__((noinline)) giac::gen cases_out(const giac::gen & g,bool settle){
+  using namespace giac;
+  if (g.type==_VECT){ vecteur v(*g._VECTptr); for (iterateur it=v.begin();it!=v.end();++it) *it=cases_out(*it,settle); return gen(v,g.subtype); }
+  if (g.type!=_SYMB || !contains(g,at_piecewise)) return g;
+  const gen f=cases_out(g._SYMBptr->feuille,settle);
+  if (!g.is_symb_of_sommet(at_piecewise) || f.type!=_VECT) return symbolic(g._SYMBptr->sommet,f);
+  const vecteur & v=*f._VECTptr;
+  vecteur w;
+  for (unsigned i=0;i<v.size();i+=2){
+    if (i+1==v.size()){ if (settle && w.empty()) return v[i]; w.push_back(v[i]); break; }
+    if (!settle){ w.push_back(v[i+1]); w.push_back(string2gen(cond_text(v[i]),false)); continue; }
+    if (lidnt(v[i]).empty()){
+      const gen t=eval(v[i],1,contextptr);
+      if (is_zero(t)) continue;
+      if (is_one(t)){ if (w.empty()) return v[i+1]; w.push_back(v[i+1]); break; }
+    }
+    w.push_back(v[i]); w.push_back(v[i+1]);
+  }
+  if (settle) return w.empty()?undef:symbolic(at_piecewise,gen(w,_SEQ__VECT));
+  return symbolic(at_of,makesequence(identificateur("cases"),gen(w,_SEQ__VECT)));
+}
 void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen & graw){
   using namespace giac;
 #if defined FLOWCE_SERIES || defined HOSTGIAC
@@ -5494,6 +5625,11 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   }
   if (a.taylor) g=taylor_form(g,a.tin); // (1-(x-1)-(x-1)^2/2: giac's sum distributed -(x-1) as 1-x+1)
 #endif
+  if (contains(g,at_piecewise)) g=cases_out(g,true);
+  if ((is_undef(g) && contains(a.gin,at_piecewise)) || (g.type==_STRNG && !strncmp(g._STRNGptr->c_str(),"// No case",10))){
+    msg="undefined (no piece holds there)";
+    return;
+  }
   answer_simplify(); // autosimplify(0) typed: the status bar shows it with this answer
   if (sci_in && (g.type==_INT_ || g.type==_ZINT || g.type==_FRAC)){ // (numbers in E notation, worked out exactly)
     int e10=0;
@@ -5504,6 +5640,16 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
       g=e10>-30 && e10<30?gen(m+"e"+e,contextptr):gen(identificateur((m=="1"?std::string():m=="-1"?std::string("-"):m+"*")+"10^("+e+")")); // (in the floats' range: a decimal, as before; past it: as on paper, 1.4576*10^(-49))
   }
   sci_in=false;
+  if (g.type==_VECT && a.gin.type==_SYMB && !strcmp(a.gin._SYMBptr->sommet.ptr()->s,"desolve")){ // [1/(C1-x)]: the solution; two: y=..., y=...
+    const gen & f=a.gin._SYMBptr->feuille;
+    const gen y=f.type==_VECT && f.subtype==_SEQ__VECT && f._VECTptr->size()==3?f._VECTptr->back():gen(identificateur("y"));
+    vecteur v=*g._VECTptr;
+    if (v.size()==1) g=v[0];
+    else if (y.type==_IDNT && !v.empty()){
+      for (iterateur it=v.begin();it!=v.end();++it) *it=symb_equal(y,*it);
+      g=gen(v,_SEQ__VECT);
+    }
+  }
   if (a.definite && a.real_in && has_i(g) && !has_inf_or_undef(g))
     g=real_ftc(a.gin,g); // x^(-1/3) from -1 to 8: 9/2
   if (interrupted) // ON (main.cc says Interrupted): none of the steps below on giac's errors
@@ -5715,11 +5861,18 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   g=unheld(g); graw=unheld(graw);
 }
 
-std::string answer_print(const giac::gen & g,const giac::gen & graw,const answer_ctx & a){
+std::string answer_print(const giac::gen & g0,const giac::gen & graw,const answer_ctx & a){
   using namespace giac;
+  if (contains(g0,at_piecewise)){ // (its conditions are texts: without their quotes)
+    const std::string s=answer_print(cases_out(g0,false),graw,a);
+    std::string t;
+    for (size_t i=0;i<s.size();++i) if (s[i]!='"' && !(s[i]==' ' && i && s[i-1]==',')) t+=s[i]; // (nor the spaces after the commas)
+    return t;
+  }
+  const gen & g=g0;
   std::string printed=g.print(contextptr);
   plain_decimal(g,printed);
-  if (a.var.type==_IDNT || a.vars.type==_VECT || g.is_symb_of_sommet(at_and)){ // solutions: x=-sqrt(2),x=sqrt(2), not
+  if (a.var.type==_IDNT || a.vars.type==_VECT || g.is_symb_of_sommet(at_and) || (g.type==_VECT && !g._VECTptr->empty() && g._VECTptr->front().is_symb_of_sommet(at_equal))){ // solutions: x=-sqrt(2),x=sqrt(2), not
     strip_equation_parens(printed);              // x=(-sqrt(2)),x=(sqrt(2))
     chain_inequalities(printed);
   }

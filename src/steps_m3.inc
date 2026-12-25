@@ -626,7 +626,7 @@ bool steps_m3_answer(gen & g,const char ** msg,GIAC_CONTEXT){
 }
 // the problem's header on the steps page, in the course's notation (u x v, proj_v u, |u|)
 static NOINL gen m3_problem(const gen & input){
-  if (!vecish(input)) return 0;
+  if (!vecish(input) || is(input,at_solve) || is(input,at_csolve)) return 0; // (a system's lists are no vectors)
   std::vector<step_t> tmp;
   std::vector<step_t> * o=out_;
   out_=&tmp; vops_=0; vdepth_=0; vtop_=0; vmsg_=0;

@@ -36,6 +36,7 @@ bool console_form_check(const char * s); // main.cc: s shows the check of an ant
 bool console_form_of(const char * s);
 bool console_form_none(const char * s);
 const char * console_form_steps(const char * s); // main.cc: F4's form on line s has steps: their input
+extern const char * steps_why; // steps.cc: which test the series just summed converges by
 extern const char * console_approx_for; // main.cc: the decimal value of that printed result
 extern bool answer_simplify_on;     // answer.cc: Simplify answers (mode) is on, as last read
 const char * console_approx();
@@ -54,7 +55,7 @@ enum { TOP_KH = 0, GT = 0, NMSG = 2 };
 #define HIST2D 1
 
 enum { SB = 16, MB = 22, ST = SB, SBOT = UI_H - MB, SH = SBOT - ST, PEEK = 20, MAXE = 64,
-       IN_LV = 5, OUT_LV = 3, HERO_LV = 0, W_IN = 284, W_OUT = 292, IN_MAXH = 34, TOP = 0, HX = 12 };
+       IN_LV = 5, OUT_LV = 3, HERO_LV = 1, W_IN = 284, W_OUT = 292, IN_MAXH = 34, TOP = 0, HX = 12 };
 
 static int hero_last;      // the last result is shown large (until edited or cleared)
 static int hero_lv = HERO_LV;
@@ -136,6 +137,7 @@ static const fndef FNS[] = {
   {"partfrac(", "Partial fractions", 0, 0, "Type a fraction, like 1/(x^2-1)"},
   {"analyze(", "Analyze", 0, 0, "Type a function of x"},
   {"diffquot(", "Difference quotient", 0, 0, "Type a function of x"},
+  {"combfg(", "Combine", 0, 0, "Type f(g(x)), then f=... and g=..."},
   {"implicitdiff(", "Implicit dy/dx", " in ", 2, "Type an equation in x and y"},
   {"irem(", "Remainder", 0, 1, "Type a number, then its divisor", 1},
   {"ifactor(", "Prime factors", 0, 0, T_INT},
@@ -176,6 +178,30 @@ static const fndef FNS[] = {
   {"ranv(", "Random list", 0, 0, "Type how many numbers"},
   {"sort(", "Sort", 0, 0, T_LIST},
   {"apply(", "Apply", 0, 1, "Type a function, then a list"},
+  {"desolve(", "Diff. equation", " in ", 2, "Type an equation, like y'=x*y"},
+  {"laplace(", "Laplace", " in ", 2, "Type a function of t"},
+  {"ilaplace(", "Inverse Laplace", " in ", 2, "Type a function of s"},
+  {"fsolve(", "Solve in decimals", " for ", 1, "Type an equation"},
+  {"quo(", "Quotient", 0, 1, "Type a polynomial, then its divisor"},
+  {"rem(", "Remainder", 0, 1, "Type a polynomial, then its divisor"},
+  {"resultant(", "Resultant", 0, 1, "Type two polynomials"},
+  {"propfrac(", "Long division", 0, 0, "Type a fraction, like (x^2+1)/(x-1)"},
+  {"degree(", "Degree", 0, 0, "Type a polynomial", 1},
+  {"iquo(", "Quotient", 0, 1, "Type a number, then its divisor", 1},
+  {"lcm(", "LCM", 0, 1, "Type two numbers or polynomials", 1},
+  {"idivis(", "Divisors", 0, 0, T_INT},
+  {"powmod(", "Power mod", 0, 2, "Type a, the power n, then m"},
+  {"texpand(", "Expand trig", 0, 0, 0},
+  {"tcollect(", "Collect trig", 0, 0, 0},
+  {"tlin(", "Linearize trig", 0, 0, 0},
+  {"mean(", "Mean", 0, 0, T_LIST, 1},
+  {"median(", "Median", 0, 0, T_LIST, 1},
+  {"stddev(", "Standard deviation", 0, 0, T_LIST, 1},
+  {"variance(", "Variance", 0, 0, T_LIST, 1},
+  {"charpoly(", "Characteristic poly", " in ", 1, T_MAT},
+  {"inv(", "Inverse", 0, 0, T_MAT},
+  {"trace(", "Trace", 0, 0, T_MAT, 1},
+  {"angle(", "Angle between", 0, 1, "Type two vectors, like [1,2],[3,4]"},
   {"hex(", "Hexadecimal", 0, 0, T_INT},
   {"bin(", "Binary", 0, 0, T_INT},
 };
@@ -196,9 +222,9 @@ static bool fn_view(const char * s, fnview & v) {
     v.num = f.num;
     if (s[i] != ')' || s[i + 1]) return false;
     // shortcut: a second argument too long for the status bar shows the call: draw its end there if it ever matters
-    if (v.sep && (c != f.c0 || (int)(strlen(f.name) + strlen(f.sep)) + i - at > FNW - 4)) return false;
+    if (v.sep && (c > f.c0 || (int)(strlen(f.name) + strlen(f.sep)) + i - at > FNW - 4)) return false;
     v.extra = c > f.c0;
-    v.s = s; v.off = l; v.n = (v.sep ? at : i) - l; v.name = f.name; v.want = f.want ? f.want : "Type an expression"; v.vo = v.sep ? at + 1 : i; v.vn = i - v.vo; v.fl = 0;
+    v.s = s; v.off = l; v.n = (v.sep ? at : i) - l; v.name = f.name; v.want = f.want ? f.want : "Type an expression"; v.vo = v.sep ? at + 1 : i; v.vn = i - v.vo; v.fl = f.want == T_LIST ? MI_F_LIST : 0;
     if (mi_drawn_as_template(f.f, l - 1, c + 1)) { v.off = v.extra = v.vn = 0; v.vo = v.n = i + 1; }
     if (!k && c && s[l] == '[') { // a system
       if (z != at - 1 || s[at + 1] != '[' || s[i - 1] != ']' || i - at < 3) return false;
@@ -216,6 +242,16 @@ static void fn_words(const fnview & v, char * b) {
 // ... for the edit line, with the caret in it (or not on it): before the name or after the ) the call is shown
 static bool fn_edit(const char * s, int caret, fnview & v) {
   return s && fn_view(s, v) && (caret < 0 || (caret >= v.off && caret <= v.off + v.n) || (v.sep && caret >= v.vo && caret <= v.vo + v.vn));
+}
+bool focus_fn_named(const char * s) {
+  for (unsigned k = 0; k < sizeof(FNS) / sizeof(*FNS); ++k) if (!strncmp(s, FNS[k].f, strlen(FNS[k].f))) return true;
+  return false;
+}
+int focus_fn_arg(const char * s, int * off, int * n) {
+  fnview v;
+  if (!fn_view(s, v) || !v.off) return 0; // (floor and its kind are drawn: they stay in the line)
+  *off = v.off; *n = v.n;
+  return v.fl & MI_F_SYSTEM ? 2 : 1;
 }
 int focus_fn_end(const char * s, bool start) { fnview v; return !fn_view(s, v) ? -1 : start ? v.off : v.off + v.n; }
 int focus_move(const char * s, int caret, int dir) { // mi_move on the line as drawn
@@ -266,7 +302,7 @@ bool focus_fn_key(char * s, int cap, int * caret, int key) {
   if (!v.sep) return false;
   if (p > end) {
     if (*v.name == 'I') return true; // (its two letters only)
-    if (v.fl) return false;
+    if (v.fl & MI_F_SYSTEM) return false;
     p = end;
   }
   for (int i = p - 1, d = 0; i >= v.off; --i) {
@@ -277,7 +313,7 @@ bool focus_fn_key(char * s, int cap, int * caret, int key) {
     ++p;
   }
   if (*s != 's') { *caret = v.vo + v.vn; return true; }
-  if (v.fl && s[p] == ',' && (p + 1 == end || s[p + 1] == ',')) { *caret = p + 1; return true; } // (the next one is empty)
+  if ((v.fl & MI_F_SYSTEM) && s[p] == ',' && (p + 1 == end || s[p + 1] == ',')) { *caret = p + 1; return true; } // (the next one is empty)
   std::string let(s + v.vo, v.vn);
   if (v.vn && items(s + v.off, v.n) == items(let.c_str(), v.vn)) { // x,y: then z; x,y,z: then t
     char c = let[v.vn - 1];
@@ -299,17 +335,17 @@ bool focus_fn_del(char * s, int * caret) {
   if (!fn_edit(s, p, v)) return false;
   const int lo = v.sep && p > v.off + v.n ? v.vo : v.off, hi = lo == v.vo ? v.vo + v.vn : v.off + v.n;
   if (p > lo && s[p - 1] == ',' && (p == hi || s[p] == ',') && items(s + lo, p - lo) > items(s + lo, p - 1 - lo)) {
-    if (v.fl && lo == v.off) {
+    if ((v.fl & MI_F_SYSTEM) && lo == v.off) {
       int l = v.vn;
       if (items(s + lo, v.n) == items(s + v.vo, l)) while (l && s[v.vo + --l] != ',') ;
       put_solve(s, std::string(s + lo, p - 1 - lo) + std::string(s + p, hi - p), std::string(s + v.vo, l));
       *caret = (strncmp(s, "solve([", 7) ? 6 : 7) + p - 1 - lo;
       return true;
     }
-    if (!v.fl && v.extra) { memmove(s + p - 1, s + p, strlen(s + p) + 1); *caret = p - 1; return true; }
+    if (!(v.fl & MI_F_SYSTEM) && v.extra) { memmove(s + p - 1, s + p, strlen(s + p) + 1); *caret = p - 1; return true; }
   }
-  if (*s == 'c' && v.sep && p == v.vo && !v.vn) { memmove(s + p - 1, s + p, strlen(s + p) + 1); *caret = p - 1; return true; } // (csolve(8,): its letter is optional)
-  if (!v.fl) return false;
+  if (*s != 's' && v.sep && p == v.vo && !v.vn) { memmove(s + p - 1, s + p, strlen(s + p) + 1); *caret = p - 1; return true; } // (csolve(8,), laplace(8,): the letter is optional)
+  if (!(v.fl & MI_F_SYSTEM)) return false;
   if (p == v.vo) { *caret = v.off + v.n; return true; }
   if (p != v.off) return false;
   memmove(s, s + v.off, v.n);
@@ -322,7 +358,7 @@ bool focus_fn_del(char * s, int * caret) {
 static bool is_text(const char * s) {
   if (!*s) return true;
   if (s[0] == '"' && s[1] == '/' && s[2] == '/') return true; // an error: "// Error: ..."
-  if (*s == '"') return false;
+  if (*s == '"' || strstr(s, "cases(")) return false; // (x<0 or x>3 in a piecewise function: math)
   for (const char * p = s; *p; ++p)
     if (*p == ' ' && ((p[1] | 32) >= 'a' && (p[1] | 32) <= 'z') && p > s && p[-1] != ',') return true;
   { // a word, then a space: words too ("converges (p-series)", "diverges (to -infinity)": drawn as math, p - series)
@@ -857,7 +893,15 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       focus_entry_help(help_e, d, sizeof(d), ex, sizeof(ex));
       int b = y0 + h - 22;
       if (*d) help_line(&ui_tr10, d, b, UC_SUB, 0);
-      if (*ex) help_line(&ui_tr10, ex, b + 14, UC_INK, "e.g.  ");
+      if (*ex) { // (drawn as math, as in the command list; too tall or wide for its line: as typed)
+        const fitc c = fitted(ex, UI_NSIZES - 2, UI_W - 80, 20, 0);
+        if (c.a + c.d > 20 || c.w > UI_W - 80) help_line(&ui_tr10, ex, b + 14, UC_INK, "e.g.  ");
+        else {
+          const int pw = ui_text_width(&ui_tr10, "e.g.  ", -1), x = (UI_W - pw - c.w) / 2;
+          ui_text(&ui_tr10, "e.g.", x, b + 14, UC_SUB, UC_BG, 0);
+          draw_math(ex, c, x + pw, b + 14, UC_INK, UC_BG, 0);
+        }
+      }
     }
   } else if (hm == HM_TEXT) {
     ui_text(&ui_tr12, s, 12, y0 + h / 2 + 4, UC_INK, UC_BG, 0);
@@ -893,16 +937,19 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     }
     // the decimal value of an exact result, or the form shown (F4 cycles them, main.cc
     // console_cycle_form) when it is not the exact one: under the answer, centered with it
+    const char * const why = steps_why && !strcmp((const char *)Line[e.out].str, console_approx_for) ? steps_why : 0;
+    const bool dom = why && !strncmp(why, "domain: ", 8); // (f and g combined: its domain, in that place)
     const bool st = steps_input(e) != 0, check = e.in >= 0 && is_antideriv(Line[e.in].str);
     char val[80] = "";
     if (!is_text(r)) {
       const char * fn = console_form_of((const char *)Line[e.out].str) ? console_form_name : "";
       const char * ap = !strcmp((const char *)Line[e.out].str, console_approx_for) ? console_approx() : "";
       if (*ap) { strcpy(val, "\xe2\x89\x88 "); strncat(val, ap, 32); } // ≈ value
+      if (why && (!dom || is_text(why + 8))) { if (*val) strcat(val, ", "); strncat(val, steps_why, 40); }
       if (strcmp(fn, "exact")) { if (*val && *fn) strcat(val, "   "); strncat(val, fn, 40); }
     }
     // an inequality's answer: the same in interval notation, there
-    const std::string iv = *val || is_text(r) ? std::string() : interval_text(r);
+    const std::string iv = *val || is_text(r) ? std::string() : dom && !is_text(why + 8) ? std::string(why + 8) : interval_text(r);
     fitc ic = {0};
     if (!iv.empty()) ic = fitted(iv.c_str(), 4, RW, 34, MI_F_IMPLDOT);
     const bool ivs = ic.p && ic.w <= RW;
@@ -948,7 +995,11 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     }
     if (ivs && in_band(top - 4, end)) { // (cy, set above: a baseline for small text, 9 px high)
       cy += ic.a - 4;
-      if (in_band(cy - ic.a, cy + ic.d)) draw_math(iv.c_str(), ic, (UI_W - ic.w) / 2, cy, UC_SUB, UC_BG, MI_F_IMPLDOT);
+      if (in_band(cy - ic.a, cy + ic.d)) {
+        const int lw = dom ? ui_text_width(&ui_tr10, "domain", -1) + 8 : 0, x = (UI_W - ic.w - lw) / 2;
+        if (dom) ui_text(&ui_tr10, "domain", x, cy, UC_SUB, UC_BG, 0);
+        draw_math(iv.c_str(), ic, x + lw, cy, UC_SUB, UC_BG, MI_F_IMPLDOT);
+      }
     }
     if (*val && in_band(cy - 12, cy + 5)) ui_text(&ui_tr10, val, UI_W / 2, cy, UC_SUB, UC_BG, 1);
     // the keys: enter its steps, F4 an antiderivative's check, the right arrow what to do next: then the

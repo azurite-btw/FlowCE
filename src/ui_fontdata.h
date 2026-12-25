@@ -5,8 +5,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern const ui_face ui_mu34;
-extern const ui_face ui_mi34;
 extern const ui_face ui_mu28;
 extern const ui_face ui_mi28;
 extern const ui_face ui_mu24;

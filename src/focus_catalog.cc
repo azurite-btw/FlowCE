@@ -119,7 +119,7 @@ static int name_at(const char * s) { // the length of the command name s starts 
 // a call's template: the command s names ("irem(" or "irem"), "(", one empty argument per
 // required argument of its signature in the catalog, ")": "irem(a,b)" gives irem(,), which the
 // editor draws with a box per argument; a list comes with its brackets: "linsolve([eq1,..],
-// [x,..])" gives linsolve([],[]). Returns its length (*caret: where the caret goes, in the first
+// [x,..])" gives linsolve([],[]), a letter it works in is filled in: laplace(,t,s). Returns its length (*caret: where the caret goes, in the first
 // box), 0 if the command has no signature.
 int focus_call_template(const char * s, char * out, int outsize, int * caret) {
   int n = name_at(s);
@@ -127,11 +127,13 @@ int focus_call_template(const char * s, char * out, int outsize, int * caret) {
   if (!n || (s[n] && s[n] != '(') || call_sig_of(s, n, g) < 0 || n + 3 * g.req + 3 > outsize) return 0;
   memcpy(out, s, n);
   int k = n, c = 0;
+  const bool letters = strncmp(s, "append", 6) && strncmp(s, "binomial", 8) && strncmp(s, "draw_", 5); // (values there)
   out[k++] = '(';
   for (int j = 0; j < g.req; ++j) {
     if (j) out[k++] = ',';
     if (g.a[j][0] == '[') out[k++] = '[';
     if (!j) c = k;
+    else if (letters && g.al[j] == 1 && strchr("xytsk", g.a[j][0])) out[k++] = g.a[j][0];
     if (g.a[j][0] == '[') out[k++] = ']';
   }
   if (!g.req) c = k;
@@ -146,6 +148,7 @@ int focus_call_template(const char * s, char * out, int outsize, int * caret) {
 // for commands of one argument (a box says enough) and for "...". Optional ones lose their
 // brackets ("[n]": n); lists keep theirs ("[x,y,..]").
 int focus_arg_label(const char * name, int n, int i, const char ** label) {
+  if (n == 5 && !strncmp(name, "cases", 5)) { *label = "condition"; return i & 1 ? 9 : 0; } // (a piecewise function's)
   call_sig g;
   if (call_sig_of(name, n, g) < 0 || g.req < 2 || i >= g.na) return 0;
   const char * t = g.a[i];

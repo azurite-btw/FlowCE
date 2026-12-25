@@ -9,9 +9,9 @@ extern "C" volatile unsigned char focus_phase; // focus.cc: timing probe (tools/
 #include <stdlib.h>
 #include <string.h>
 
-const unsigned char ui_math_sizes[UI_NSIZES] = {34, 28, 24, 20, 17, 14, 12, 10};
-static const ui_face * const MU[UI_NSIZES] = {&ui_mu34, &ui_mu28, &ui_mu24, &ui_mu20, &ui_mu17, &ui_mu14, &ui_mu12, &ui_mu10};
-static const ui_face * const MI[UI_NSIZES] = {&ui_mi34, &ui_mi28, &ui_mi24, &ui_mi20, &ui_mi17, &ui_mi14, &ui_mi12, &ui_mi10};
+const unsigned char ui_math_sizes[UI_NSIZES] = {28, 28, 24, 20, 17, 14, 12, 10};
+static const ui_face * const MU[UI_NSIZES] = {&ui_mu28, &ui_mu28, &ui_mu24, &ui_mu20, &ui_mu17, &ui_mu14, &ui_mu12, &ui_mu10};
+static const ui_face * const MI[UI_NSIZES] = {&ui_mi28, &ui_mi28, &ui_mi24, &ui_mi20, &ui_mi17, &ui_mi14, &ui_mi12, &ui_mi10};
 
 static int script(int lv) { return lv + 2 < UI_NSIZES ? lv + 2 : UI_NSIZES - 1; }
 static int rnd(int a, int pct) { return (a * pct + 50) / 100; }
@@ -88,7 +88,7 @@ static short axis(const ui_face * f) {
 static int met_ready;
 
 const mi_metrics & ui_math_metrics(int lv, int flags) {
-  if (lv < 0) lv = 0;
+  if (lv < 1) lv = 1;
   if (lv >= UI_NSIZES) lv = UI_NSIZES - 1;
   if (!met_ready) {
     MET = (mi_metrics (*)[UI_NSIZES])calloc(8 * UI_NSIZES, sizeof(mi_metrics));
@@ -112,7 +112,7 @@ const mi_metrics & ui_math_metrics(int lv, int flags) {
 }
 
 int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int flags, mi_layout & L) {
-  int lv = maxlv < 0 ? 0 : maxlv >= UI_NSIZES ? UI_NSIZES - 1 : maxlv;
+  int lv = maxlv < 1 ? 1 : maxlv >= UI_NSIZES ? UI_NSIZES - 1 : maxlv;
   mi_measure(s, n, ui_math_metrics(lv, flags), false, L);
   if (!((L.width <= w && L.asc + L.desc <= h) || lv == UI_NSIZES - 1)) {
     // jump close to the size that fits (widths scale about linearly with the size), then step
@@ -131,6 +131,7 @@ int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int f
 }
 
 int ui_math_refit(const char * s, int n, int caret, int maxlv, int lv0, int w, int h, int flags, mi_layout & L) {
+  if (maxlv < 1) maxlv = 1;
   int lv = lv0 < maxlv ? maxlv : lv0 >= UI_NSIZES ? UI_NSIZES - 1 : lv0;
   mi_build(s, n, caret, ui_math_metrics(lv, flags), L);
   if (L.width > w || L.asc + L.desc > h) // too big now: step down from here

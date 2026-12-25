@@ -66,9 +66,9 @@ CXXFLAGS += -include src/toolchain_compat.h
 LTOFLAGS = $(CFLAGS) -Xclang -fmerge-functions -mllvm -z80-frame-bias-policy=auto -mllvm -inline-threshold=$(LTOINL)
 endif
 LTOINL ?= 50
-# (50, with tools/dev/share.py: 190 KB free, answers 9% and steps 4% faster than build 21, which had 5 and no
-# sharing. 25 frees 95 KB more and is 5% slower; 90 does not fit. 0, -10, -20 or -30, variant -i10...,
-# for a pack combination that does not fit: tools/dev/packs_build.sh)
+# (the functions where the time goes, tools/dev/hot.txt; 90 does not fit)
+LTOCOLD ?= -10
+# (all others, tools/dev/cold_ir.py: with it the four packs fit. 5 takes 27 KB more, one setting of 50 for all 160 KB more; -40 is refused by v15_flagcheck.py)
 # BARRETT=1: tommath's modular powers by Barrett's reduction only (src/tommath/bn_mp_exptmod.c: 7.6 KB less,
 # prime tests of very large numbers slower), for a pack combination that fits no other way (packs_build.sh)
 ifeq ($(BARRETT),1)
@@ -106,10 +106,11 @@ include app_tools/makefile
 # time goes (HOT): 440 KB less for 7% more time without that list. SHARE=2 is no smaller and slower.
 SHARE ?= 5
 HOT ?= tools/dev/hot.txt
-# The link step's code generation, with the float comparisons as calls first (tools/dev/fcmp_ir.py). It
+# The link step's code generation, with the float comparisons as calls (tools/dev/fcmp_ir.py) and the inlining set by function (cold_ir.py) first. It
 # replaces the toolchain's rule for this file: make's "overriding recipe" warnings are expected.
-$(LTO_SRC): $(LTO_BC) tools/dev/fcmp_ir.py tools/dev/share.py $(HOT)
+$(LTO_SRC): $(LTO_BC) tools/dev/fcmp_ir.py tools/dev/cold_ir.py tools/dev/share.py $(HOT)
 	$(Q)$(CC) -S -emit-llvm -Xclang -disable-llvm-passes $< -o $(OBJDIR)/lto.ll
 	$(Q)python3 tools/dev/fcmp_ir.py $(OBJDIR)/lto.ll $(OBJDIR)/lto_f.ll
-	$(Q)$(CC) -S $(EZLTOFLAGS) $(OBJDIR)/lto_f.ll -o $(OBJDIR)/lto_c.s
+	$(Q)python3 tools/dev/cold_ir.py $(OBJDIR)/lto_f.ll $(HOT) $(LTOCOLD) $(OBJDIR)/lto_i.ll
+	$(Q)$(CC) -S $(EZLTOFLAGS) $(OBJDIR)/lto_i.ll -o $(OBJDIR)/lto_c.s
 	$(Q)python3 tools/dev/share.py $(OBJDIR)/lto_c.s $(OBJDIR)/lto_f.ll $(AS) $@ min=$(SHARE) hot=$(HOT)

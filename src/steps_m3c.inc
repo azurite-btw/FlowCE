@@ -543,6 +543,34 @@ static NOINL gen cdom(const gen & r,bool show){
   strcpy(m,("domain: "+o).c_str());
   cm_=m; return undef;
 }
+// f and g combined, as typed: the domain in interval notation, kept in fgdom_. Not for what cdom does not solve
+// (tan, a condition with sin or cos in it, another letter): nothing said
+static NOINL void fg_domain(const gen & r,bool show){
+  const gen t=cpar(r);
+  const vecteur ids=lidnt(r);
+  EACH(it,ids) if (*it!=t && evalf(*it,1,CTX).type!=_DOUBLE_) return;
+  if (!lop(r,at_tan).empty() || !lop(r,at_piecewise).empty() || !lop(r,at_floor).empty()) return;
+  vecteur in,ne;
+  cdomc(r,t,in,ne);
+  const gen c=makevecteur(gen(in),gen(ne));
+  if (!lop(c,at_sin).empty() || !lop(c,at_cos).empty()) return;
+  cm_=0;
+  if (in.empty() && ne.empty()) strcpy(fgdom_,"domain: all real numbers");
+  else {
+    const size_t m=show?mark():0;
+    cdom(r,show);
+    if (!cm_ || (strncmp(cm_,"domain: ",8) && strncmp(cm_,"no real",7))){ if (show) cut(m); return; }
+    std::string s;
+    if (*cm_=='n') s="domain: no real x";
+    else for (const char * p=cm_;*p;++p){
+      if (!strncmp(p," U ",3)){ s+=char(MI_CUP); p+=2; }
+      else s+=*p=='['?char(MI_LCLOSED):*p==']'?char(MI_RCLOSED):*p;
+    }
+    if (s.size()>=sizeof fgdom_){ if (show) cut(m); return; }
+    strcpy(fgdom_,s.c_str());
+    if (show && *cm_!='n') VL(R_FGDOM,s.c_str()+8);
+  }
+}
 // an unknown letter of e: no value, not t, not the name of a call in it (proj, scal)
 static NOINL bool cunk(const gen & e,const gen & id){
   if (!(ev(id)==id && evalf(id,1,CTX).type!=_DOUBLE_ && strcmp(id._IDNTptr->id_name,"t"))) return false;

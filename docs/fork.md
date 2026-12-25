@@ -151,11 +151,11 @@ Other bugs of the original, found by the [audit](audit.md) and fixed here (the a
 
 | | Original | Build 27's sources |
 |---|---|---|
-| All four packs | 3,092,167 B: does not fit | 2,784,055 B: fits, at a slower setting (`LTOINL=15`) |
+| All four packs | 3,092,167 B: does not fit | 2,797,319 B: fits, at full speed (build 30) |
 | Statistics and differential equations (the original's release set) | 2,846,199 B: 28 KB too big | not built |
 | No packs (the default here) | not recorded | 2,643,559 B: 174 KB free |
 
-The limit is 2,818,045 B (43 pages). The original was built with the v15 toolchain, ours with the nightly one, so part of the difference is the compiler. The all-packs figure of ours is from build 22.
+The limit is 2,818,045 B (43 pages). The original was built with the v15 toolchain, ours with the nightly one, so part of the difference is the compiler. 
 
 The room comes from sharing repeated machine code (`tools/dev/share.py`), float comparisons as calls (`src/fcmp.c`) and the pruning.
 
@@ -191,7 +191,7 @@ What was removed and why: [pruning.md](pruning.md).
 ## Where the original is better
 
 - **One slower steps page:** ∫x²·e^(−x³) from 0 to ∞ has all its steps after 7.6 s (build 29) instead of 4.8 s. It has been so since build 14 at the latest.
-- **Packs:** its releases have statistics and differential equations. Ours leaves all packs out by default.
+- **Packs:** its releases have statistics and differential equations. Ours has all four since build 30.
 - **KhiCAS + Flow**, French, and installing from a web page exist only there.
 
 Wrong in the original, right here since build 29: `csolve(x^5-x=0,x)` gives only x=0, and `solve(z^2-1=0)` without `,z` says "no solution".

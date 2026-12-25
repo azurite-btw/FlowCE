@@ -17,6 +17,7 @@ extern giac::context * contextptr;
 extern "C" { volatile unsigned char focus_phase; } // focus.cc's phase probe (answer.cc sets it)
 
 double host_ms(){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec*1e3+t.tv_nsec/1e6; } // (steps.cc's HOSTGIAC_TT timers)
+extern const char * steps_why; // steps.cc
 std::string khicas_do_run(const char * s){
   const int S=strlen(s),cap=2*S+32>256?2*S+32:256;
   char * buf=(char *)malloc(cap);
@@ -73,6 +74,7 @@ std::string khicas_do_run(const char * s){
     }
     if (*console_approx() && printed==console_approx_for)
       { printed += "  ~ "; printed += console_approx(); }
+    if (steps_why) { printed += "  ~ "; printed += steps_why; }
   }
   free(buf);
   ctrl_c=kbd_interrupted=interrupted=false;

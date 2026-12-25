@@ -3,6 +3,7 @@
 // (giac syntax; A, B, C the parts, V the variable, dV and dA their differentials) filled only when
 // the step is shown. The methods share helpers: a rewritten integrand (via), a substitution (sub).
 #include "steps.h"
+#include "mathinput.h" // (MI_CUP, the closed ends of intervals)
 #ifdef TICE
 extern "C" volatile unsigned char focus_phase; // focus.cc: timing probe (tools/emu/phases.py)
 #endif
@@ -56,6 +57,7 @@ enum {
   R_CSAME, R_CPARD, R_CNEED, R_CDER, R_CEVAL, R_CLINE, R_CARC, R_CLIM, R_CSO, R_CAP1, R_CAP2, R_CAP3, R_CAPY, R_CAPN,
   R_CINTG, R_CIC, R_CSUBS, R_CPTS, R_CCOMP, R_CALL, R_CNONE, R_CRNG, R_CNOCUT, R_CPART, R_PLET, R_PPUT, R_PSOLV, R_PELL, R_PCS, R_PEVERY, R_PNOT, R_PSIGN, R_DCOND, R_DSOLV, R_DOUT, R_FEQ, R_FSOLV, R_FEX, R_VLN,
 #endif
+  R_FGPUT, R_FGNUM, R_FGIN, R_FGDOM, R_FGVAL,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -561,6 +563,11 @@ static const rule_t RULES[]={
   {SP("Pick values: an example"),0,T_A},
   {SP(""),0,T_A},
 #endif
+  {ST("Put in f(x) and g(x)"),0,T_A_is_B},
+  {ST("Put the number in"),0,T_A_is_B},
+  {ST("Put the inner function in for x"),0,T_A_is_B},
+  {ST("The domain, before simplifying"),0,T_A},
+  {ST("Put the values in"),0,T_A_is_B},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -2355,6 +2362,7 @@ static int ldir_;
 static gen * la_;
 static bool lgratio_; // (lgrow decided by the ratio of consecutive terms, not the growth rates)
 static bool nogiac_; // (growlim: the classes alone, no giac limit: ln(k+1)-ln(k+3) took 18 s on the calculator)
+static bool quickL_; // (lsteps: only a result with trust_ is wanted, so it stops where none can come any more)
 static bool trust_; // (a sequence's limit decided by lgrow at the top: by the growth classes, exactly; no giac limit to check it against)
 static NOINL gen Lx(const gen & f){ return SYM(at_limit,ldir_?makesequence(f,X,*la_,ldir_):makesequence(f,X,*la_)); }
 // giac's limits already taken: the answer, its steps and lgrow's comparisons ask for the same ones again
@@ -2493,6 +2501,12 @@ static NOINL bool gcls(const gen & t,double * c){
   }
   return true;
 }
+// is an exponent in t not linear in the variable? n^(1/n) goes to 1: no growth to compare (asked of giac: 3 s on the calculator)
+static NOINL bool rootexp(const gen & t){
+  gen al,be;
+  const vecteur p=lop(t,at_pow); EACH(it,p) if (dep(arg(*it,1)) && !is_linear_wrt(arg(*it,1),X,al,be,CTX)) return true;
+  return false;
+}
 // the term of the sum g that grows fastest: by the classes when every term has one (ln(n)^74: giac's
 // limits refuse its power), else by giac's limits (fastest)
 static NOINL gen gfast(const gen & g){
@@ -2502,7 +2516,7 @@ static NOINL gen gfast(const gen & g){
   bool tie=false;
   for (unsigned i=0;i<w.size();++i){
     if (!gcls(w[i],c)){ // (giac's limits: the others over it all go to 0)
-      if (nogiac_) return 0;
+      if (nogiac_ || (quickL_ && rootexp(w[i]))) return 0;
       const gen t=fastest(g);
       if (is_zero(t)) return t;
       EACH(it,w) if (*it!=t && !is_zero(glim(ev(*it/t)))) return 0;
@@ -2791,7 +2805,7 @@ static gen lsteps(const gen & f0,int lev){
   vecteur c,w,de; factors(f,c,w);
   vecteur nu(c);
   EACH(it,w){ gen b=*it,e=bexp(b); if (spos(-e)) de.push_back(is_minus_one(e)?b:symb_pow(b,evn(e))); else nu.push_back(*it); }
-  if (!de.empty()){ gen n=prodof(nu),d=prodof(de); return lq(quo(n,d),n,d,lev); }
+  if (!de.empty()){ if (quickL_ && !lev) return undef; gen n=prodof(nu),d=prodof(de); return lq(quo(n,d),n,d,lev); }
   gen k=ev(prodof(c));
   if (w.size()==1 && w[0].type==_SYMB){
     const gen & g=w[0],& u=g.is_pow()?arg(g,0):arg(g);
@@ -2812,6 +2826,7 @@ static gen lsteps(const gen & f0,int lev){
         cut(m);
       }
     }
+    if (quickL_ && !lev) return undef;
     if (g.is_pow() && dep(arg(g,1))){ // u^v: e^(v ln u)
       gen e=symb_prod(arg(g,1),symb_ln(u));
       L=linner(R_LEXP,f,symb_prod(k,SYM(at_exp,Lx(e))),e,lev);
@@ -2828,6 +2843,7 @@ static gen lsteps(const gen & f0,int lev){
       cut(m); return undef;
     }
   }
+  if (quickL_ && !lev) return undef; // (the rest asks giac for limits: 0.5 to 2.3 s on the calculator, for nothing)
   if (w.size()>1){ // a product: 0 times infinity as a quotient, a bounded factor times 0
     gen z=0,i=0;
     EACH(it,w){ gen l=glim(*it); if (is_zero(l)) z=*it; else if (is_inf(l)) i=*it; }
@@ -2992,6 +3008,7 @@ static NOINL gen otrig(const gen & g){ return (is(g,at_sin) || is(g,at_cos) || i
 // the calculator for sum((-9x^2)^k,k,0,inf), whose sum was not computed on purpose)
 static NOINL bool sameG(const gen & val,const gen & G){ return !is(G,at_sum) && same(val,G); }
 static bool quickG_; // (the console's series: no giac sum, 13-30 s on the calculator for the course's divergent ones)
+const char * steps_why; // (steps_series_answer: which test a series with a value converges by, under the answer)
 const char * steps_divmsg; // (steps_series_answer: why a series diverges, shown as the console's answer)
 static gen lsteps(const gen & f,int lev);
 // g's limit at +infinity (the index X): by lgrow's growth rates when it decides at the top (no steps
@@ -4978,12 +4995,99 @@ static NOINL gen dq_(const gen & call,bool show){
   var_=old;
   return q;
 }
+// combfg(f(g(-1)),f=x^2,g=x+1), the algebra menu's: f and g combined, at x or at a number
+static gen fg0_;           // its problem, as the steps show it
+static char fgdom_[128];   // its domain, "domain: ..." (empty: not known)
+static const gen * fgw_;   // f=..., g=...
+static bool fgbad_,fgnum_; // a letter that is neither; a number put in, not x
+#if defined FLOWCE_VECTORS || defined HOSTGIAC
+static NOINL void fg_domain(const gen & r,bool show); // (steps_m3c.inc)
+#endif
+// e with its f(u) and g(u) worked out: q as written, raw as typed (for the domain); the value (inner ones first)
+static NOINL gen fg_put(const gen & e,gen & q,gen & raw,bool show){
+  if (is(e,at_of) && arg(e).type==_VECT && arg(e)._VECTptr->size()==2){
+    gen b=undef;
+    EACH(it,*fgw_->_VECTptr) if (is(*it,at_equal) && arg(*it,0)==arg(e,0)) b=arg(*it,1);
+    if (is_undef(b)){ fgbad_=true; return undef; }
+    gen uq,ur,v=X;
+    const gen u=fg_put(arg(e,1),uq,ur,show);
+    if (is_undef(u)) return u;
+    if (!dep(b,v)){ const vecteur ids=lidnt(b); EACH(it,ids) if (evf(*it).type!=_DOUBLE_) v=*it; }
+    const bool num=evf(uq).type==_DOUBLE_;
+    if (num) fgnum_=true;
+    raw=subst(b,v,ur,true,CTX);
+    if (!dep(b,v) && !num) raw=symb_plus(raw,symb_prod(zero,ur)); // (f a constant: g's domain all the same)
+    q=subst(norm(b),v,num?u:uq,true,CTX);
+    gen r=ev(q);
+    if (num){
+      const gen d=evf(r);
+      if (d.type!=_DOUBLE_ || is_undef(d) || is_inf(d)){ if (show) S(R_FGNUM,SYM2(at_of,arg(e,0),u),q); return undef; }
+      r=_simplify(r,CTX);
+      if (show) S(R_FGNUM,SYM2(at_of,arg(e,0),u),q==r?r:q);
+      if (show && !(q==r)) S(R_SIMP,q,r);
+      q=r;
+    }
+    else if (show && !(uq==X)) S(R_FGIN,SYM2(at_of,arg(e,0),uq),q);
+    return r;
+  }
+  if (e.type==_VECT){
+    vecteur a,b,c;
+    EACH(it,*e._VECTptr){ gen x,y; const gen r=fg_put(*it,x,y,show); if (is_undef(r)) return r; a.push_back(r); b.push_back(x); c.push_back(y); }
+    q=gen(b,e.subtype); raw=gen(c,e.subtype); return gen(a,e.subtype);
+  }
+  if (e.type!=_SYMB){ q=raw=e; return e; }
+  gen x,y;
+  const gen r=fg_put(arg(e),x,y,show);
+  if (is_undef(r)) return r;
+  q=symbolic(e._SYMBptr->sommet,x); raw=symbolic(e._SYMBptr->sommet,y);
+  return ev(symbolic(e._SYMBptr->sommet,r));
+}
+// undef: not this call (or appmsg_)
+static NOINL gen fg_(const gen & call,bool show){
+  appmsg_=0; fgdom_[0]=0;
+  if (!is(call,at_of) || arg(call).type!=_VECT || arg(call)._VECTptr->size()!=2 || !named(arg(call,0),"combfg")) return undef;
+  const gen & as=arg(call,1);
+  if (as.type!=_VECT || as._VECTptr->size()!=3){ appmsg_="Use combfg(f(g(x)),f=x^2,g=x+1)"; return undef; }
+  gen v(identificateur("x")),* old=var_,q,raw;
+  var_=&v; fgw_=&as; fgbad_=fgnum_=false;
+  gen e=norm(as[0]);
+  { vecteur w(1,e); for (int i=1;i<3;++i) w.push_back(is(as[i],at_equal)?SYM2(at_equal,arg(as[i],0),norm(arg(as[i],1))):as[i]); fg0_=gen(w,_SEQ__VECT); }
+  gen r=fg_put(e,q,raw,show);
+  if (fgbad_){ appmsg_="Use combfg(f(g(x)),f=x^2,g=x+1)"; r=undef; }
+  else if (!is_undef(r)){
+    if (fgnum_ && !dep(q)){
+      const gen d=evf(r);
+      if (d.type!=_DOUBLE_ || is_inf(d) || is_undef(d)) r=undef; else r=_simplify(r,CTX);
+    }
+    else {
+      const vecteur vs=lvar(r);
+      bool rat=true;
+      EACH(it,vs) rat=rat && it->type==_IDNT;
+      if (rat){ // (a polynomial: expanded, up to the 6th degree)
+        const gen n=rn(r),d=_degree(makesequence(n,X),CTX);
+        if (dep(dnm(n))) r=n; else if (d.type!=_INT_ || d.val<7) r=dqsort(nrm(n),identificateur("h"));
+      }
+      else if (lop(r,at_sqrt).empty() && lop(r,at_inv).empty() && lop(r,at_pow).empty()) r=nrm(r);
+    }
+  }
+  if (is_undef(r) || is_inf(r)){ r=undef; if (!appmsg_) appmsg_=!fgnum_?"undefined for every x":"undefined there (outside the domain)"; }
+  else {
+    if (show && !is(e,at_of)) S(fgnum_?R_FGVAL:R_FGPUT,e,q);
+    if (show && q.print(CTX)!=r.print(CTX)) S(R_SIMP,q,r);
+#if defined FLOWCE_VECTORS || defined HOSTGIAC
+    if (!fgnum_) fg_domain(raw,show);
+#endif
+  }
+  var_=old;
+  return r;
+}
 gen steps_app(const gen & g,const char ** msg,GIAC_CONTEXT){
   *msg=0;
   if (!is(g,at_of)) return 0;
   gen x(identificateur("x")),lhs,* old=var_;
   ctx_=contextptr; var_=&x;
   { const gen d=dq_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; return SYM(at_quote,d); } } // (quoted: 0 is an answer too)
+  { const gen d=fg_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; if (*fgdom_ && !appmsg_) steps_why=fgdom_; return SYM(at_quote,d); } }
   gen r=app_(g,false,lhs);
   var_=old;
   *msg=appmsg_;
@@ -5001,6 +5105,7 @@ gen steps_problem(const gen & input0,GIAC_CONTEXT){
   const gen input=steps_fixvar(input0,contextptr);
   ctx_=contextptr;
   if (!is_undef(dq_(input,false))) return dq0_;
+  if (!is_undef(fg_(input,false))) return fg0_;
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   { ctx_=contextptr; gen x(identificateur("x")); gen * ov=var_; var_=&x; const gen h=m3_problem(input); var_=ov; if (!is_zero(h)) return h; } // (u x v, proj_v u as the course writes them)
 #endif
@@ -7365,6 +7470,130 @@ static NOINL void vmsg(gen & r,const std::vector<step_t> & out){
   }
   else if (r.type==_IDNT) r=undef; // (converges: giac's value, or its decimal)
 }
+// The value of a convergent series sum f(n), n >= a, that giac's sum would take minutes for. Exact for
+// c/(n+b)^p with b whole or a half: zeta (p even), its alternating form, beta (p odd); else a decimal.
+// The terms are fractions or square roots of fractions, summed as whole numbers over 10^24 (the
+// calculator's floats keep 7 digits); undef: no value.
+static const int ZD=24;
+static gen zp10(int k){ return pow(gen(10),k); }
+// Z = 1 (all m), -1 (alternating, (-1)^m), 2 (odd m), -2 (odd, alternating: +1 -1/3^p...) from m = 1
+static gen zfull(int p,int Z){
+  static const long D[]={6,90,945,9450,93555};
+  const gen pp=pow(cst_pi,p);
+  if (Z==-2) return p==1?pp/gen(4):p==3?pp/gen(32):p==5?gen(5)*pp/gen(1536):undef;
+  if (p%2 || p>10) return undef;
+  const gen z=rdiv(pp,gen(int(D[p/2-1])),CTX),h=pow(gen(2),p);
+  return Z==1?z:Z==2?z*(gen(1)-gen(1)/h):-z*(gen(1)-gen(2)/h);
+}
+static NOINL gen zrat(const gen & g){ return ratnormal(ev(g),CTX); }
+// f without its (-1)^(n+k) and the sign; alt: it had one
+static NOINL gen zsign(gen f,const gen & n,bool & alt){
+  alt=false;
+  const vecteur pw=lop(f,at_pow);
+  EACH(it,pw) if (it->is_symb_of_sommet(at_pow) && arg(*it,0)==minus_one){
+    const gen k=zrat(arg(*it,1)-n);
+    if (k.type!=_INT_ || alt) return undef;
+    f=subst(f,*it,gen(k.val%2?-1:1),false,CTX); alt=true;
+  }
+  return f;
+}
+static NOINL gen zexact(const gen & f,const gen & n,int a,bool alt){
+  const gen q=zrat(inv(f,CTX)),d=zrat(derive(q,n,CTX));
+  if (is_zero(d) || is_undef(d)) return undef;
+  const gen r=zrat(q/d),r1=zrat(derive(r,n,CTX)); // (n+b)/p
+  if (!lidnt(r1).empty()) return undef;
+  const gen pg=zrat(inv(r1,CTX));
+  if (pg.type!=_INT_ || pg.val<1 || pg.val>10) return undef;
+  const int p=pg.val;
+  const gen b=zrat(subst(r,n,gen(0),false,CTX)*pg),b2=zrat(gen(2)*b),c=zrat(f*pow(n+b,p));
+  if (b2.type!=_INT_ || !lidnt(c).empty()) return undef;
+  const bool half=b2.val%2!=0;
+  const int m0=half?2*a+b2.val:a+b2.val/2; // the first m
+  if (m0<1 || m0>30) return undef;
+  gen s=zfull(p,half?(alt?-2:2):alt?-1:1);
+  if (is_undef(s)) return undef;
+  gen head=0;
+  int sg=1;
+  for (int m=1;m<m0;m+=half?2:1){
+    sg=!alt?1:half?(m/2%2?-1:1):m%2?-1:1;
+    head+=gen(sg)/pow(gen(m),p);
+  }
+  int s0=1; // (-1)^n at n = a against the full sum's sign at m0
+  if (alt) s0=(a%2?-1:1)*(half?(m0/2%2?-1:1):m0%2?-1:1);
+  return zrat(c*gen(s0)*(half?pow(gen(2),p):gen(1))*(s-head));
+}
+// f(k) times 10^ZD, whole (root: f is the term's square); false: not a fraction
+static NOINL bool zterm(const gen & f,const gen & n,int k,bool root,const gen & one,gen & t){ // (one: 10^ZD, or its square with root)
+  const gen u=ev(subst(f,n,gen(k),false,CTX));
+  const gen p=u.type==_FRAC?u._FRACptr->num:u,q=u.type==_FRAC?u._FRACptr->den:gen(1);
+  if (!is_integer(p) || !is_integer(q)) return false;
+  t=iquo(p*one,q);
+  if (root) t=isqrt(t);
+  return true;
+}
+static double zdbl(const gen & g){ const gen y=evalf_double(ev(g),1,CTX); return y.type==_DOUBLE_?y._DOUBLE_val:0; }
+// r/10^ZD, rounded to the 6 digits shown while still whole (a calculator's float has 7: 0.00567775 for ...76)
+static NOINL gen zdec(gen r){
+  gen d=zp10(ZD);
+  while (is_greater(abs(r,CTX),gen(10000000),CTX)){ r=iquo(r,10); d=iquo(d,10); }
+  if (is_greater(abs(r,CTX),gen(1000000),CTX)){ r=iquo(r+gen(is_positive(r,CTX)?5:-5),10); d=iquo(d,10); }
+  return evalf_double(rdiv(r,d,CTX),1,CTX);
+}
+// Levin's u transform of the first K+1 partial sums: p-series, ratio and alternating tests alike, where
+// adding terms would take thousands (alt: the terms times (-1)^(n-a))
+static NOINL gen zdecimal(gen f,const gen & n,int a,bool alt){
+  gen t,s=0,one=zp10(ZD);
+  const gen w1=one*gen(100000000); // (the weights' own digits: they cancel, most in 1/n^(3/2))
+  bool root=false;
+  if (!zterm(f,n,a+1,false,one,t)){
+    const double y=zdbl(subst(f,n,gen(a+1),false,CTX)),y2=zdbl(subst(f,n,gen(a+6),false,CTX));
+    if (!(y>0 && y2>0)) return undef; // (its square lost the sign)
+    f=zrat(f*f); root=true; one=one*one;
+  }
+  const int K=alt?10:11;
+  gen last=0,P[3],Q[3],c[3]; // from K-2 and from K: they must agree
+  for (int m=0;m<3;m+=2){ P[m]=Q[m]=0; c[m]=1; }
+  for (int k=0;k<=K;++k){
+    if (!zterm(f,n,a+k,root,one,t) || is_zero(t)) return undef;
+    if (alt && k%2) t=-t;
+    s+=t;
+    // terms halved each time (factorials): the sum itself, the rest as geometric
+    if (k>3){
+      const gen u=abs(t,CTX);
+      if (is_greater(abs(last,CTX),u*gen(2),CTX) && is_greater(abs(s,CTX),u*gen(1000000),CTX)) return zdec(s+iquo(t*t,last-t));
+    }
+    last=t;
+    for (int m=0;m<3;m+=2){
+      const int N=K-m;
+      if (k>N) continue;
+      const gen w=iquo(c[m]*pow(gen(k+1),N-2)*w1,t); // ((-1)^k C(N,k) (k+1)^(N-1) over (k+1) t)
+      P[m]+=w*s; Q[m]+=w;
+      c[m]=iquo(-c[m]*gen(N-k),gen(k+1));
+    }
+  }
+  if (is_zero(Q[0]) || is_zero(Q[2])) return undef;
+  const gen r=iquo(P[0],Q[0]),r2=iquo(P[2],Q[2]);
+  if (is_greater(abs(r-r2,CTX)*gen(1000000),abs(r,CTX),CTX)) return undef; // (they do not settle: ln's in the terms)
+  return zdec(r);
+}
+// a convergent series (vmsg gave its test): its value with the test under it, when one is found
+static NOINL gen zvalue(const gen & s){
+  if (!steps_divmsg || strncmp(steps_divmsg,"converges",9)) return undef;
+  const gen n=arg(s,1),f=norm(ev(arg(s,0))),a=ev(arg(s,2));
+  if (a.type!=_INT_ || a.val<0 || a.val>1000) return undef;
+  bool alt;
+  gen g=zsign(f,n,alt),r=undef;
+  if (is_undef(g)) return g;
+  r=zexact(g,n,a.val,alt);
+  if (is_undef(r)){
+    const bool neg=zdbl(subst(g,n,gen(a.val+1),false,CTX))<0;
+    r=zdecimal(neg?norm(-g):g,n,a.val,alt);
+    if (!is_undef(r) && neg!=(alt && a.val%2)) r=-r;
+  }
+  if (is_undef(r)) return r;
+  steps_why=steps_divmsg; steps_divmsg=0;
+  return r;
+}
 // answer.cc: series(f,x,a,inf) (taylor(f,x=a,inf)): f's Taylor series in summation notation by the
 // known ones; subst(diff(f,x,n),x=a), n >= 3: f^(n)(a) from the series' coefficient (95! kept as
 // 95!); undef if none
@@ -7392,10 +7621,10 @@ gen steps_series_answer(const gen & g,GIAC_CONTEXT){
   else if (is(s,at_limit) && arg(s).type==_VECT && arg(s)._VECTptr->size()==3 && arg(s,1).type==_IDNT && is_inf(ev(arg(s,2))) && ev(arg(s,2))==plus_inf && (!strcmp(arg(s,1)._IDNTptr->id_name,"n") || !strcmp(arg(s,1)._IDNTptr->id_name,"k") || has_op(arg(s,0),*at_factorial))){
     gen y=arg(s,1),a=plus_inf; var_=&y; la_=&a; ldir_=0; budget_=80; // (a sequence's limit: lgrow's, by the classes)
     { gen B,n0,xp; if (rform(g,B,n0) && n0==y){ const gen L=rtest(norm(B),y,0,xp,true); if (finv(L) || is_inf(L)) return L; } } // (a typed ratio test's limit: its pairs)
-    trust_=false; r=lsteps(pmerge(norm(arg(s,0)),y),0); if (!trust_) r=undef; // (as typed first: limit_simp's simplify of 3*5^n/6^n took 3 s on the calculator)
-    if (is_undef(r)){
+    trust_=false; quickL_=true; r=lsteps(pmerge(norm(arg(s,0)),y),0); if (!trust_) r=undef; // (as typed first: limit_simp's simplify of 3*5^n/6^n took 3 s on the calculator)
+    const gen ls=is_undef(r)?limit_simp(s):s;
+    if (is_undef(r) && (!(ls==s) || has_op(s,*at_factorial) || (has_op(s,*at_ln) && ev(arg(s,0)).is_plus()))){ // (else: the same again)
     out.clear(); budget_=80;
-    const gen ls=limit_simp(s);
     gen f=is(ls,at_limit) && arg(ls).type==_VECT?norm(arg(ls,0)):arg(s,0); // (the ratio test's |a(n+1)/a(n)| simplified first)
     if (has_op(f,*at_factorial) && lop(f,at_factorial).size()>1) f=_simplify(ev(f),contextptr); // (a ratio of n!'s: limit_simp leaves them, giac's limit took 3 minutes)
     if (has_op(f,*at_ln) && ev(f).is_plus()){ // (ln(k+1)-ln(k): one log, giac's limit of it is fast; 108 s for the difference on the calculator)
@@ -7404,12 +7633,14 @@ gen steps_series_answer(const gen & g,GIAC_CONTEXT){
     }
     else { trust_=false; r=lsteps(f,0); if (!trust_) r=undef; }
     }
+    quickL_=false;
     if (r==word("DNE")){ steps_divmsg="no limit (it oscillates)"; r=undef; }
   }
   else if (is(s,at_sum) && arg(s).type==_VECT && arg(s)._VECTptr->size()==4 && arg(s,1).type==_IDNT && is_inf(ev(arg(s,3))) && numof(ev(arg(s,0)),arg(s,1))){
     gen y=arg(s,1); var_=&y; // (a series of numbers: the steps' tests, giac's sum not computed: geometric and telescoping values, divergence)
     quickG_=true; r=ssteps(s,*arg(s)._VECTptr,y); quickG_=false;
     vmsg(r,out);
+    if (steps_divmsg) r=zvalue(s);
   }
   else if (is(s,at_sum) && arg(s).type==_VECT && arg(s)._VECTptr->size()==4 && arg(s,1).type==_IDNT && (arg(s,3).type==_IDNT || !lidnt(arg(s,0)).empty()) && !is_inf(ev(arg(s,3)))){
     gen y=arg(s,1); var_=&y; // (sum(t,k,a,n): telescoping's explicit s_n)
@@ -7856,6 +8087,8 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (div_of(input,true)) return !out.empty(); // (DeltaCE) a division of polynomials typed: its long division
   if (!is_undef(dq_(input,true))) return true;
   if (appmsg_) return false;
+  if (!is_undef(fg_(input,true))) return !out.empty();
+  if (appmsg_) return false;
   gen lhs=0,ap=app_(input,true,lhs); // an application: its setup, then its integral's steps
   var_=&x;
   if (appmsg_) return false;
@@ -7867,7 +8100,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
 #endif
   if (is(*in0,at_limit) && arg(*in0).type==_VECT && arg(*in0)._VECTptr->size()==3 && arg(*in0,1).type==_IDNT && ev(arg(*in0,2))==plus_inf){ // (a sequence's limit as typed first, as the console: the growth classes on it, not simplify's expanded quotient)
     gen y=arg(*in0,1),a=plus_inf; var_=&y; la_=&a; ldir_=0; budget_=80; trust_=false;
-    const size_t m=mark(); const gen L=lsteps(pmerge(norm(arg(*in0,0)),y),0);
+    const size_t m=mark(); quickL_=true; const gen L=lsteps(pmerge(norm(arg(*in0,0)),y),0); quickL_=false;
     var_=&x; la_=&la_home;
     if (trust_ && (finv(L) || is_inf(L)) && !out.empty()) return true;
     cut(m);

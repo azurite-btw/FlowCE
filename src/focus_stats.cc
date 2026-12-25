@@ -30,9 +30,8 @@ static __attribute__((noinline)) int key_() { int k; GetKey(&k); giac::ctrl_c = 
 int focus_prompt(const char * title, const char * label, std::string & s, bool numeric); // focus_menu.cc
 static void plot_points(const char * f); // (below)
 
-enum { SB = FOCUS_SB, MB = FOCUS_MB, SBOT = UI_H - MB, Y0 = SB, HH = 24, RH = 18, NV = 8, FY = Y0 + HH + NV * RH, MAXN = 99,
-       CW0 = 34, CW1 = 177 };
-static const int CX[3] = {CW0, CW1, UI_W}; // the columns' right edges: row numbers, x, y
+enum { SB = FOCUS_SB, MB = FOCUS_MB, SBOT = UI_H - MB, Y0 = SB, HH = 24, RH = 18, NV = 8, FY = Y0 + HH + NV * RH, MAXN = 99 };
+static const int CX[3] = {44, 175, UI_W - 14}; // the columns' right edges: row numbers, x, y (the same width)
 
 static unsigned char col(int c) { return ui_col(0, c); }
 static const unsigned char * ramp(int fg, int bg) { return ui_ramp(0, fg, bg); }
@@ -126,41 +125,46 @@ static NOINL void paint_data() {
     const int e = rows && b + rows < SBOT ? b + rows : SBOT;
     if (rows) ui_band_begin(b, e); else ui_clip(0, b, UI_W, e);
     ui_fill(0, Y0, UI_W, SBOT - Y0, col(UC_BG));
-    ui_fill(0, Y0, UI_W, HH, col(UC_CARD));
-    for (int k = 0; k < 2; ++k) { // x  L1 | y  L2
-      const int x = CX[k] + 14;
-      const int w = text(&ui_mi17, k ? "y" : "x", x, Y0 + 17, UC_INK, UC_CARD);
-      text(&ui_tr10, LNAME[k], x + w + 6, Y0 + 16, UC_SUB, UC_CARD);
+    ui_fill(0, Y0 + HH - 1, UI_W, 1, col(UC_LINE));
+    for (int k = 0; k < 2; ++k) { // x  L1 | y  L2, over the middle of the values
+      const char * const h = k ? "y" : "x";
+      const int w = ui_text_width(&ui_mi17, h, -1) + 6, x = (CX[k] + CX[k + 1] - w - ui_text_width(&ui_tr10, LNAME[k], -1)) / 2;
+      text(&ui_mi17, h, x, Y0 + 17, UC_INK, UC_BG);
+      text(&ui_tr10, LNAME[k], x + w, Y0 + 16, UC_SUB, UC_BG);
     }
     for (int r = 0; r < NV; ++r) {
-      const int i = top + r, y = Y0 + HH + r * RH, bg = r & 1 ? UC_CARD : UC_BG;
-      if (r & 1) ui_fill(0, y, UI_W, RH, col(UC_CARD));
+      const int i = top + r, y = Y0 + HH + r * RH;
       if (i > nr) continue;
+      if (r < NV - 1) ui_fill(14, y + RH - 1, UI_W - 28, 1, col(UC_LINE)); // (as the menus' rows)
       char rn[8];
-      if (i < nr) { itos(i + 1, rn); num(rn, CW0 - 8, y + 13, 6, UC_SUB, bg, 2); }
+      if (i < nr) { itos(i + 1, rn); text(&ui_tr10, rn, 14, y + 13, UC_SUB, UC_BG); }
       for (int k = 0; k < 2; ++k) {
         const bool on = i == sr && k == sc, has = i < (k ? n1 : n0);
-        const int x0 = CX[k] + 4, w = CX[k + 1] - CX[k] - 8;
-        if (on) ui_fill(x0, y + RH - 3, w, 2, col(UC_ACC)); // (as a form's field: a line under it)
-        if (on && editing) { // the value as typed, the caret after it
-          num(edb, CX[k + 1] - 14, y + 14, 5, UC_INK, bg, 2);
-          ui_fill(CX[k + 1] - 13, y + 4, 2, RH - 8, col(UC_ACC));
+        const int bg = on ? UC_ACCSOFT : UC_BG;
+        const int m = (CX[k] + CX[k + 1]) / 2;
+        if (on) ui_fill(CX[k], y, CX[k + 1] - CX[k], RH - 1, col(UC_ACCSOFT)); // (a tint: a line was lost among the rows')
+        if (on && editing) { // the value as typed, the caret after it (a long one: its end)
+          const int w = ui_math_text(edb, 5, 0, 0, 0), x = w > CX[1] - CX[0] - 16 ? CX[k + 1] - 8 : m + w / 2;
+          ui_clip(CX[k], y, CX[k + 1], y + RH);
+          num(edb, x, y + 14, 5, UC_INK, bg, 2);
+          ui_noclip();
+          ui_fill(x + 1, y + 4, 2, RH - 8, col(UC_ACC));
         } else if (has) {
           char c[24]; shown(D_[k][i], c, sizeof c);
-          num(c, CX[k + 1] - 14, y + 14, 5, on ? UC_ACC : UC_INK, bg, 2);
-        } else if (i == nr) num("+", CX[k + 1] - 14, y + 14, 5, on ? UC_ACC : UC_LINE, bg, 2); // (the row to add)
+          num(c, m, y + 14, 5, UC_INK, bg, 1);
+        } else if (i == nr) num("+", m, y + 14, 5, on ? UC_ACC : UC_LINE, bg, 1); // (the row to add)
       }
     }
     char f[24]; // the footer: how many points, the keys
     const int np = npts();
-    if (emsg) text(&ui_tb10, emsg, 10, FY + 21, UC_RED, UC_BG);
-    else if (editing) text(&ui_tr10, "enter: keep it    clear: cancel", 10, FY + 21, UC_SUB, UC_BG);
-    else if (!nr) text(&ui_tr10, "Type the first x, then enter. Right arrow: the y column.", 10, FY + 21, UC_SUB, UC_BG);
+    if (emsg) text(&ui_tb10, emsg, 14, FY + 21, UC_RED, UC_BG);
+    else if (editing) text(&ui_tr10, "enter: keep it    clear: cancel", 14, FY + 21, UC_SUB, UC_BG);
+    else if (!nr) text(&ui_tr10, "Type the first x, then enter. Right arrow: the y column.", 14, FY + 21, UC_SUB, UC_BG);
     else {
       itos(np, f);
       strcat(f, np == 1 ? " point" : " points");
-      const int w = mixed(&ui_tb10, f, 10, FY + 21, UC_INK, UC_BG);
-      text(&ui_tr10, "type to change a value    del: delete", 24 + w, FY + 21, UC_SUB, UC_BG);
+      const int w = mixed(&ui_tb10, f, 14, FY + 21, UC_INK, UC_BG);
+      text(&ui_tr10, "type to change a value    del: delete", 28 + w, FY + 21, UC_SUB, UC_BG);
     }
     if (rows) ui_band_end();
   }

@@ -5,7 +5,7 @@
 #include "mathinput.h" // last of the std-mapping headers (maps std to ustl on the calculator)
 
 enum { UI_NSIZES = 8 };
-extern const unsigned char ui_math_sizes[UI_NSIZES]; // 34 28 24 20 17 14 12 10 px
+extern const unsigned char ui_math_sizes[UI_NSIZES]; // - 28 24 20 17 14 12 10 px (level 0, 34 px, was cut: 14 KB; asked for, it gives level 1)
 
 // metrics of size level lv (0 = 34 px ... 7 = 10 px); exponents use level lv + 2.
 // flags: mathinput MI_F_* (MI_F_IMPLDOT for results).

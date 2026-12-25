@@ -258,6 +258,35 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
     - A typed matrix is a grid in every build. New matrix asks for the size, then shows empty cells (`focus_matrix_new`).
     - `csolve` has steps: those of `solve`, and the factors without real roots by the formula (`allz_` in `src/steps.cc`).
     - Checks: full again, and every screen that differs from build 28 is a menu's title, the Value at x card, a 2nd or alpha menu, or the search page. 1,676 cursor texts (16 new, matrices and symbols) and `fncomma.py` are right. The 2nd and alpha menus open in 200 to 220 ms (220 to 300 before).
+- **Build 30:** all four math packs in the one app.
+  - They were 142 KB too big. Now only the functions where the time goes (`tools/dev/hot.txt`) and the short ones they call are inlined fully, all others hardly (`tools/dev/cold_ir.py`, `LTOCOLD` in the makefile). 21 KB is free. Without the short helpers it is 22 KB smaller and steps are 5% slower.
+  - `hot.txt` was made again with 18 pack problems (`flowce-bench/packs-hot.txt`), without the names the link step makes up.
+  - The series pack looks at a limit in n or k by growth rates first. When those said nothing it asked giac for limits it then threw away: `limit((2n)^(1/n)-n^(1/n),n,inf)` took 9.7 s with the packs, now 2.5 s (2.2 s without). `quickL_` and `rootexp` in `src/steps.cc`. Such limits still take 0.2 to 0.5 s more than without the pack; (1+1/n)^n and (-1)^n/n take less than half as long.
+  - Against build 29 on the emulator: the 42 answers 77.4 to 76.2 s (three of them much faster, a typical one 2 to 5% slower), the 14 steps 37.2 to 38.2 s, `broad.txt` +2.8%, 120 step pages +2.1%. The heap has 2.1 KB less (42 KB).
+  - Checks: full. The 1,448 PC answers and 282 known ones are equal, no session stuck, graphs, analyses and cursor positions equal. Three answers differ: the two under Math packs in [remaining.md](remaining.md), and `integrate(exp(5*x+2),x,0,1)` as e^7/5 - e^2/5 instead of one fraction. Screens differ where the packs add menu entries and commands, and lists have angle brackets.
+- **Build 31:** what is typed stays math when a function is chosen.
+  - Any function with a name (`FNS`, `src/focus.cc`), and sum, product, desolve, plot and |x|, takes the typed line as its first argument, from the grids, the 2nd and alpha menus and the command search (`console_apply_action`, `src/console.cc`). `x^2-4=0` then Solve in C gave `x^2-4=0csolve()`.
+  - A typed equation becomes the first line of a system; Inequality turns its = into >. A function that cannot take an equation or a system says so and leaves the line. factor, expand, simplify and cfactor take both sides.
+  - 24 more functions are shown by name: laplace, ilaplace, desolve, fsolve, mean, quo, inv, charpoly and others. A letter a command works in is filled in (`laplace(,t,s)`, `focus_call_template`). The example under a call is drawn as math. In a longer line (`2+csolve()`) a function is still a call.
+  - Lists of numbers (`mean([1,2,3])`) no longer offer steps they do not have.
+  - Out: programs, the 34 px font and 42 rare commands ([pruning.md](pruning.md)). 67 KB is free.
+  - Checks: full, against build 29. 282 known answers, 1,448 PC answers, graphs, analyses and cursor positions equal; `fncomma.py` 196 of 196. Answers differ only as in build 30. Differing screens come from the packs and the smaller font. Full was run again after the trims.
+- **Build 32:** the math packs, right answers and look.
+  - An infinite sum shows its value with the test under it: pi^2/6, "≈ 1.64493, converges (p-series)". Exact for c/(n+b)^p where a closed form is known (`zexact`, `src/steps.cc`), else a decimal by Levin's u transform of 11 to 14 terms in whole numbers (`zdecimal`), because the calculator's floats have 7 digits. Two estimates must agree to 6 digits, or only the test is shown (terms with ln, (9/10)^n, n^(1/3)).
+  - What the value costs, on the emulator: 0.4 s when exact (1/n^2: 0.85 to 1.25 s), 2.5 to 4.5 s for a decimal (1/n^3: 0.9 to 3.4 s; 1/n^(3/2): 5.5 to 9 s; (-1)^n/sqrt(n): 2.2 to 6.7 s).
+  - `sum(0.9^n*n^2,n,1,inf)` said "diverges": 1710. The decimals are made exact first.
+  - `taylor(f,x,n,a)` (the TI-89's order) was written around n instead of a. sin(3)-(-cos(3))(x-3) is sin(3)+cos(3)(x-3).
+  - `desolve` gives one solution without the list around it, two as y=..., y=....
+  - Lists of data are [1,2,3], vectors stay <1,2,3> (`list_at`, `src/mathinput.cc`). covariance, correlation, linear_regression, quartiles and sum([...]) no longer offer steps they do not have.
+  - The data table has thin lines and a tint of the accent color behind the selected cell (the only selection with a fill: a line was lost among the rows'), two columns of the same width with the values under the middle of their headings, the curves' list draws its formulas, and "Clear history" is in File only, so that More fits nine numbered lines.
+  - 131 pack problems are in `tools/hostgiac/known.txt`; the emulator gives the same answers (`binomial(10,3,0.5)` rounds its last digit differently).
+- **Build 33:** piecewise functions, functions combined.
+  - Algebra's Applications bar opens a card: Piecewise function, Difference quotient. The line has `cases(f1,c1,f2,c2)`, drawn after one brace in the line, the strip, the history and the answer (`cases_place`, `src/mathinput.cc`); `cases_in` (`src/answer.cc`) turns it into giac's `piecewise(c1,f1,...)`. An own name because giac puts the condition first and the page the value.
+  - A last piece without a condition is "otherwise". The comma goes to the next box and, after the last condition, adds a piece; DEL removes an empty one.
+  - Right now: the value at x, "undefined" outside all pieces, `solve` when every piece has a condition (it said "no solution"), conditions as typed (`-3<x<-1`; giac's `-1>x`).
+  - The graph of a piecewise function was wrong in builds with the wave tables, 32 included: a false condition (`O_IF`) ran on into `O_WAVE`, and could crash. A jump is a gap now.
+  - Combine functions, on the same card: f, g, one of f+g, f-g, fg, f/g, f(g(x)), g(f(x)), at any x or a number. The call is `combfg(f(g(-1)), f=x^2, g=x+1)` (`fg_`, `src/steps.cc`; giac has its own `combine`), with steps and, for any x, the domain before simplifying under the answer ((x^2-1)/(x+1) is x-1, x not -1), by the vectors pack's `cdom`.
+  - Checks: full, against build 31. 487 known answers, 1,448 PC answers, graphs, analyses and cursor positions right; screens differ in the Algebra bar and build 32's menus only. Three integrals of the long steps session differed by the emulator's clock and are identical by themselves. Times as build 32's (35 problems: 41.7 and 41.5 s). 45 KB free (60 before).
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -265,7 +294,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 159 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 21 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

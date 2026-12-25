@@ -204,6 +204,9 @@ static int unwrap(char * s, int a, int e, int f) {
   return 1;
 }
 
+// the arguments of the group at o that end before a, the start of one of them
+static int args(const char * s, int o, int a) { int k = 0; for (int p = o + 1; p < a; p = slend(s, p) + 1) ++k; return k; }
+
 int me_key(char * s, int cap, int * caret, int key) {
   int n = strlen(s), p = *caret, a, o, e, t, i, j, d;
   const char * x = "", * y = ""; // the edit: insert x at i, then y at j <= i; the caret moves by d
@@ -217,6 +220,15 @@ int me_key(char * s, int cap, int * caret, int key) {
       t = C(p) == key;
       *caret = p + t;
       return t;
+    }
+    if (key == ',' && call(s, o, "cases")) { // a piece: from f to its condition, from the last condition to a new piece
+      const int c = args(s, o, a) & 1;
+      e = slend(s, p);
+      if (C(e) == ',' && (!c || C(e + 1) == ',')) { *caret = e + 1; return 1; }
+      if (n + 2 >= cap) return 1;
+      ins(s, e, c ? ",," : ",");
+      *caret = e + 1;
+      return 1;
     }
     if (key == ',' && a == o + 1 && call(s, o, "subst") && C(e = slend(s, p)) == ',') { // f | x=2: from f to the value
       for (p = ++e; idc(C(p)); ++p) {}
@@ -279,6 +291,17 @@ int me_backspace(char * s, int * caret) {
     const int first = grp(s, a - 1, &b) == o && b == o + 1; // f | x=2, y=3: in the first value
     if (first && s[p - 1] == '=') { *caret = a - 1; return 1; } // at its start: back to f
     if (!first && p == a && (C(p) == ',' || C(p) == ')')) { del(s, p - 1, 1); *caret = p - 1; return 1; } // an empty one goes
+  }
+  if (p == a && call(s, o, "cases")) { // at the start of a box: back to the one before; an empty piece goes, the last one with the brace
+    const int i = args(s, o, a), t = C(p) == ',' ? C(p + 1) : 0;
+    if (i & 1) { *caret = p - 1; return 1; }
+    if (t == ',' || (i && cls(t))) { // (an empty piece, another one before or after it)
+      del(s, i ? p - 1 : p, 2);
+      *caret = i ? p - 1 : p;
+    }
+    else if (i) *caret = p - 1;
+    else if (cls(t)) { del(s, o - 5, mt(s, o) + 1 - (o - 5)); *caret = o - 5; }
+    return 1;
   }
   if (s[p - 1] == ',') { // a group's comma: f(a,|b) -> f(a|,b); a list's before an empty item
     if (s[o] != '(' && (C(p) == ',' || cls(C(p)))) del(s, p - 1, 1); // goes: [1,|] -> [1|]

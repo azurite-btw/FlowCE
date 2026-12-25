@@ -794,6 +794,7 @@ static NOINL void env(Env & e,bool all){
 static NOINL void back(const Env & e){ dom_=0; all_trig_sol(e.ats,CTX); withsqrt(e.ws,CTX); angle_radian(e.rad,CTX); logptr(e.log,CTX); }
 
 const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT){
+  if (contains(eval(f0,1,contextptr),at_piecewise)) return "Not for a piecewise function yet";
   ctx_=contextptr; out_=&out;
 #ifdef HOSTGIAC
   if (getenv("ANDEG")) angle_radian(false,CTX);

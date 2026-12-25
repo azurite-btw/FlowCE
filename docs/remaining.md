@@ -1,4 +1,4 @@
-# Left to fix after build 29
+# Left to fix after build 32
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,9 +6,21 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **Math packs:** put off by the user, as the largest hurdle. Make them fit without losing the speed, then test them.
+1. **What is left of piecewise and combined functions:** Requests on build 30.
+2. **Steps for differential equations,** if there is room: 45 KB is free.
+3. **Analyze: the work of the part selected:** Requests on build 30, item 4. Its place in this order is the user's to set.
 
-Decided: the plain app (`p0000`) stays the default, and the freed flash goes to speed (`LTOINL=50`), not to the packs. 159 KB is free. After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
+The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
+
+## Requests on build 30
+
+1. **Piecewise functions, what is left** (the page is in build 33):
+   - Steps (none are offered: `focus_steps_able`) and Analyze (refused: `analyze_of` gave wrong results for one).
+   - The antiderivative without bounds is each piece's own: its parts do not meet at the borders (`x^3/3` and `3x-x^2/2` at 1). Definite integrals are right.
+   - The derivative says nothing about the borders themselves (a corner, a jump). A piece that is a constant equal to the other side: "could not be solved" (`cases_solve` in `src/answer.cc`).
+2. **Combining functions, what is left** (`fg_` in `src/steps.cc`): no domain is given when it needs tan, or a sine or cosine in a condition (x/sin(x)), or for a piecewise function; the answer stands without one.
+3. **A number stored in x (`x:=3`) goes into the Algebra applications too:** `diffquot(x^2)` is then 0 and `f(g(x))` a number. The function should stay in x (`dq_`, `fg_` in `src/steps.cc`).
+4. **Analyze shows the work of the part selected** (the user's idea, 2026-12-25): the report already goes part by part (left, right); enter on one would open its steps as a card. Critical numbers: f' worked out, then f'=0 solved. Intercepts: f(x)=0 solved, f(0). Increasing, concave: the test points and signs between those numbers. Domain, asymptotes: the conditions, the limits. The derivative's, equations' and limits' steps exist (`steps_of`); the sign tests and the page's way in are new (`build_report`, `src/focus_steps.cc`). The room it needs is not measured. Not started: the design first.
 
 ## Fixes
 
@@ -17,42 +29,31 @@ Decided: the plain app (`p0000`) stays the default, and the freed flash goes to 
 3. **sin(xy)=1/2 and its kind still take 5 to 13 s to draw** (tan(xy)=1: 8 s). What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
 4. **`or` is not solved:** `x<-2 or x>5` answers `(((-2)>x) or (x>5))` and `solve(x<-2 or x>5,x)` "could not be solved"; `solve(x=2 or x=3,x)` says "all x in the domain", which is wrong. In the original too. `and` and `-2<x<5` are solved (`two_inequalities` in `src/answer.cc`); `0<sin(x)<1/2` says "could not be solved", and none of them has steps.
 5. **csolve of a polynomial of degree 7 with several factors can give decimals off in the 5th digit** (-0.500011+0.866023i): `8x^7+12x^6-136x^5-2x^4-82x^3+136x^2-6x+70`. In the original too. Branch `pr7` solves each rational factor alone (`poly_all` in its `answer.cc`).
-6. **`desolve(y'=y,x,y)` in the plain app answers `defsolve(0=y,x,y)`:** differential equations are in a pack that is left out, and nothing says so.
-7. **csolve offers steps it does not have** when the polynomial does not factor over the rational numbers: `x^4+x+1`, `x^4+4` (the difference of squares with a middle term added is not tried). `eq_factor` in `src/steps.cc`; the same with `solve`.
+6. **csolve offers steps it does not have** when the polynomial does not factor over the rational numbers: `x^4+x+1`, `x^4+4` (the difference of squares with a middle term added is not tried). `eq_factor` in `src/steps.cc`; the same with `solve`.
 
 ## Interface
 
-The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: a line at the screen's left edge in a list, the words and formula themselves in a grid and in the tab of an open menu, a line under the text in a form. Text starts at 14 and ends at 306.
+The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: a line at the screen's left edge in a list, the words and formula themselves in a grid and in the tab of an open menu, a line under the text in a form, a tint behind the selected cell of the data table (the one fill, chosen by the user). Text starts at 14 and ends at 306.
 
-1. **The largest math font (34 px) out:** 14 KB; short expressions show one size smaller. Advice: only if the packs need the room, since it changes what the user sees most.
-2. **Curve colors weak on their page:** orange in Rose (contrast 1.6), Sand, Mint and Paper (2.5 to 3), red in Rose and Arctic (2.2). In the tables of `src/ui_gfx.c`.
-3. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
-4. **More applications for the Algebra menu:** it has the difference quotient, opened straight from the Applications bar. The user has not chosen others; offered: completing the square, the inverse of a function, the line through two points. With a second one the bar opens a card, as in Calculus (`FA_DQ`, `m_alg` in `src/focus_menu.cc`).
+1. **Curve colors weak on their page:** orange in Rose (contrast 1.6), Sand, Mint and Paper (2.5 to 3), red in Rose and Arctic (2.2). In the tables of `src/ui_gfx.c`.
+2. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
+3. **More applications for the Algebra menu,** offered and not chosen: completing the square, the inverse of a function, the line through two points. Chosen: Requests on build 30.
 
 ## Math packs
 
-Series, vectors, statistics and differential equations (`p<series><vectors><stats><diffeq>` in the variant's name). The goal: all four in one app, still faster than build 21 (83.0 s for the 42 problems of `bench.sh`, 75.0 s for 14 steps problems).
+All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. 45 KB is free, and it has to hold what is below. If it runs out, the steps of item 1 go first. Reserves: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
 
-| Build | Size | Answers | Steps |
-|---|---|---|---|
-| `p0000`, `LTOINL=50` (the default) | fits, 184,406 B free (build 22) | 77.0 s | 72.1 s |
-| `p1111`, `LTOINL=50` | 2,931,559 B: 113,514 B too big | | |
-| `p1111`, `LTOINL=15` | fits, 33,990 B free | 84.8 s | 75.3 s |
+The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
-1. **Size of each pack alone:** not measured. Build `p1000`, `p0100`, `p0010`, `p0001` at the default; one or two may fit at full speed.
-2. **Middle setting:** in `p0000`, `LTOINL=25` frees 95 KB more than 50 and takes 80.5 s. If the packs behave the same, about 19 KB is still missing.
-3. **Trim inside the packs:** their code was not looked at. `flowce-bench/keeps.py` tells what a command or function keeps in flash; it reads the last build, so build `p1111` first.
-4. **Speed:** `tools/dev/hot.txt` was made from problems without packs. Add pack problems to `hotlist.py`'s input.
-5. **Tests:** `check.py` runs the plain variant only, and the PC build always has all packs. Each pack needs its own problems with known answers, run on the emulator. So far only six commands were tried with `p1111`: `taylor`, `sum`, `dot`, `cross` and `desolve(y'=y,y)` answered (`C1*exp(x)`); `normalcdf(0,1,-1,1)` came back as typed, in the plain app too, not looked into.
-
-`LTOINL=15 ./build.sh en-steps-p1111-v15-nightly` builds it: the variable is read from the environment. `tools/dev/packs_build.sh` tries settings by itself, but only 50, then 0 and below.
+1. **`desolve` and `laplace` have no steps.** Separable and first-order linear equations first.
+2. **Some sums take long to judge:** `sum(n/(n^3+1),n,1,inf)` 19 s, `sum(1/(n*sqrt(n+1)),n,1,inf)` 17 s. Most of it (16 s of 19) is finding the test, not the value.
+3. **Typed probability commands come back as typed:** `normalcdf`, `binomial_cdf`, `poisson_cdf`, `invnorm`, `mode`. The Probability page has the distributions (`src/prob_math.h`).
 
 ## Possible trims
 
-Measured on build 21 and not needed now. Sizes are estimates.
+Not needed now.
 
-- The largest math font: under Interface.
-- Eigenvalues, eigenvectors and `jordan`: 20 KB. Loops and typed programs: up to 43 KB. The 170 commands named nowhere in the app: 30 KB together.
+- Everything chosen on 2026-12-25 is out ([pruning.md](pruning.md)). Of the commands, 80 more are named nowhere in the app, about 15 KB, kept because a class might use them.
 - Not worth it: a rewrite of the interface. Menus, history, editor and math display are 4 to 5% of the app; giac is 64%.
 
 ## Slow
@@ -77,7 +78,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Builds 14 to 22 have no reported try on a real calculator (the user chose to go by the emulator, 2026-12-24). For build 19: analyze(5x-2ln(-2x-2)-5) takes about 4 s, not 25. For build 18: `cos(x)=2` says "no solution", `analyze(sin(2x+pi/6))` says period π, `sum(cos(pi/k)-cos(pi/(k+1)),k,3,inf)` is −1/2.
-- Pack sets other than the plain one (`p0000`): see Math packs.
+- Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose
 

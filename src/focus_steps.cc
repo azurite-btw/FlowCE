@@ -381,6 +381,7 @@ static __attribute__((noinline)) bool two_meanings(const char * s) {
   return steps_free(g, contextptr).both;
 }
 int focus_steps_able(const char * s, const char * ans) {
+  if (strstr(s, "cases(")) return 0; // (a piecewise function: no steps yet)
   char * d = strstr(s, ")(") || strstr(s, "+)") || strstr(s, "-)") ? (char *)malloc(2 * strlen(s) + 64) : 0; // (f^(n)(a): its derivative, before plain_pows reads n as a power; limit(f,x,0+))
   if (d) { strcpy(d, s); deriv_notation(d, 2 * strlen(s) + 64); s = d; }
   char * t = plain_pows(s);
@@ -400,7 +401,10 @@ static int steps_able(const char * s, const char * ans) {
   if (starts(s, "implicitdiff(")) return 1;
   if (starts(s, "csolve(")) return !strpbrk(s, "<>[") && !strstr(s, "sqrt(") && alg_able(s + 1); // (a polynomial's, as solve(...)'s, its complex solutions too)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
-  { // (M3: vectors, typed or the answer one; their computations and the lines' and curves' forms)
+  static const char * const lists[] = {"mean(", "median(", "stddev(", "variance(", "covariance(", "correlation(", "linear_regression(", "quartile", "sum([", "max(", "min(", "len(", "sort(", "append(", "apply(", "charpoly(", "pcoeff("}; // (lists, no vectors: no steps)
+  bool list = false;
+  for (unsigned k = 0; k < sizeof(lists) / sizeof(*lists); ++k) list = list || starts(s, lists[k]);
+  if (!list) { // (M3: vectors, typed or the answer one; their computations and the lines' and curves' forms)
     static const char * const vops[] = {"\xc3\x97", "\xc2\xb7", "proj_", "scal_", "angle(", "pn(", "cross(", "lines(", "tanline(",
                                         "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "[", "abs(("};
     for (unsigned k = 0; k < sizeof(vops) / sizeof(*vops); ++k) if (strstr(s, vops[k])) return 1;
@@ -417,7 +421,7 @@ static int steps_able(const char * s, const char * ans) {
   // (an antiderivative giac left as an integral with a root in it, or in rootof: no method of the steps finds it)
   if (ans && (strstr(ans, "rootof(") || (strstr(ans, "integrate(") && strstr(ans, "sqrt("))) && indefinite(s)) return 0;
   static const char * const ops[] = {"diff(", "integrate(", "int(", "derive(", "limit(", "series(", "taylor(", "sum(",
-                                     "area(", "volume(", "arclength(", "surfacearea(", "average(", "diffquot("};
+                                     "area(", "volume(", "arclength(", "surfacearea(", "average(", "diffquot(", "combfg("};
   for (const char * p = s; *p; ++p)
     if (p == s || !isalnum((unsigned char)p[-1]))
       for (unsigned k = 0; k < sizeof(ops) / sizeof(ops[0]); ++k)
@@ -528,8 +532,8 @@ static int cuts(const char * s, int n, short * at, int max) {
 
 // the math fonts by level (upright, italic): the = of a line going on, + C
 static const ui_face * const FACE[2][UI_NSIZES] = {
-  {&ui_mu34, &ui_mu28, &ui_mu24, &ui_mu20, &ui_mu17, &ui_mu14, &ui_mu12, &ui_mu10},
-  {&ui_mi34, &ui_mi28, &ui_mi24, &ui_mi20, &ui_mi17, &ui_mi14, &ui_mi12, &ui_mi10}};
+  {&ui_mu28, &ui_mu28, &ui_mu24, &ui_mu20, &ui_mu17, &ui_mu14, &ui_mu12, &ui_mu10},
+  {&ui_mi28, &ui_mi28, &ui_mi24, &ui_mi20, &ui_mi17, &ui_mi14, &ui_mi12, &ui_mi10}};
 static int gap(int lv) { return ui_math_metrics(lv, MI_F_IMPLDOT).opgap; }
 static int eqw(int lv) { return ui_text_width(FACE[0][lv], "=", -1) + 2 * gap(lv); } // " = "
 static int lay(const char * s, int n, int lv, mi_layout & L) {

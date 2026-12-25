@@ -89,7 +89,7 @@ void focus_text_wrapped(const char * s, int top, int bot, int w); // a text cent
 // focus_menu.cc: F1-F5 and the math key open a page over the stage. Returns FA_NONE
 // (closed), FA_INSERT with the template to insert (*text, then the caret back *back chars), or
 // an action for the console.
-enum { FA_NONE, FA_INSERT, FA_CATALOG, FA_PLOT, FA_FILE, FA_CLEAR, FA_GRAPH, FA_THEME, FA_STATS, FA_PROB, FA_APPS, FA_VEC, FA_VAPPS, FA_QUIT, FA_RUN, FA_VALUE, FA_DQ };
+enum { FA_NONE, FA_INSERT, FA_CATALOG, FA_PLOT, FA_FILE, FA_CLEAR, FA_GRAPH, FA_THEME, FA_STATS, FA_PROB, FA_APPS, FA_VEC, FA_VAPPS, FA_QUIT, FA_RUN, FA_VALUE, FA_DQ, FA_AAPPS, FA_CB };
 // FA_RUN: *text is a calculation to run (an application's form, the calculus card's Applications),
 // which took the line typed when the menu opened (focus_form_line, set by the console)
 extern const char * focus_form_line;
@@ -97,6 +97,8 @@ extern const char * focus_form_line;
 int focus_move(const char * s, int caret, int dir); // mi_move on it
 bool focus_fn_key(char * s, int cap, int * caret, int key); // a comma or a closing bracket where
 bool focus_fn_del(char * s, int * caret); // ... DEL where only it knows the line as drawn
+bool focus_fn_named(const char * s);                       // s starts with such a call: factor(...
+int focus_fn_arg(const char * s, int * off, int * n);     // a line shown by its name: what is shown; 2: a system; 0: not such a line
 int focus_fn_end(const char * s, bool start = false);      // s such a call: the end of its argument, else -1
 int focus_theme();                     // the theme (of ui_themes, ui_gfx.h)
 void focus_set_theme(int i);           // theme i at once (the palette), saved in the appvar FocusUI

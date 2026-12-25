@@ -1687,7 +1687,8 @@ bool inputdouble(const char * msg1,double & d){
 
   // 2D: a command chosen as name( goes in as its template, a box per required argument (irem(,)),
   // the caret in the first one; name() if the catalog has no signature for it
-  static int console_input_call(const char * s){
+  static int console_apply_action(const char * text,bool menu);
+  static int console_input_call(const char * s,bool take=true){
     char buf[64];
     const int l=strlen(s);
     int c=l,n=focus_call_template(s,buf,sizeof(buf),&c);
@@ -1699,6 +1700,7 @@ bool inputdouble(const char * msg1,double & d){
       n=l+1;
       c=l;
     }
+    if (take && console_apply_action(buf,true)) return CONSOLE_SUCCEEDED; // (what is typed goes in it)
     const int r=Console_Input((const Char *)buf);
     for (int b=n-c;b>0;--b)
       Console_MoveCursor(CURSOR_LEFT);
@@ -1710,6 +1712,7 @@ bool inputdouble(const char * msg1,double & d){
   // name( is inserted as its template, as the function keys do. The caller redraws
   // (Console_Disp(1)).
   static bool console_search(const char * q,int back){
+    const int back0=back;
     char out[64];
     if (!focus_catalog(q,out,sizeof(out)-1) || !out[0])
       return false;
@@ -1721,7 +1724,7 @@ bool inputdouble(const char * msg1,double & d){
     }
     const int l=strlen(out);
     if (console_input2d() && l>1 && out[l-1]=='(')
-      console_input_call(out);
+      console_input_call(out,back0==0); // (a name typed after something and completed: it stays there)
     else
       Console_Input((const Char *)out);
     return true;
@@ -1848,8 +1851,8 @@ static __attribute__((noinline)) bool app_call_at(const char * s,int i){
       if (d){ --d; continue; }
       int b=k;
       while (b>0 && s[b-1]>='a' && s[b-1]<='z') --b;
-      static const char * const names[]={"area","volume","arclength","surfacearea","average"};
-      for (unsigned j=0;j<sizeof(names)/sizeof(*names);++j)
+      static const char * const names[]={"area","volume","arclength","surfacearea","average","cases"};
+      for (unsigned j=0;j<sizeof(names)/sizeof(*names)-(s[i]!=')');++j) // (cases: its last condition only, otherwise)
         if ((int)strlen(names[j])==k-b && !strncmp(s+b,names[j],k-b)) return true;
       return false;
     }
@@ -1919,31 +1922,46 @@ static int console_insert_template(const quick_item & q){
   return r;
 }
 
-// F1's algebra actions (solve, factor, expand, simplify, partfrac) and F2's calculus ones
-// (integrate, diff, limit, series; not sum: its k) act on what is typed when the caret ends the
-// line: x^2-1 then Factor gives factor(x^2-1), x^2 then Antiderivative integrate(x^2,x); on an
-// empty line, on the last answer: factor(Ans), as a TI's menus paste Ans>Frac. ENTER evaluates as
-// usual. A slot left empty gets the caret: integrate(x^2,x,|,), limit(1/x,x,|). The caret ends the
+// A function chosen in a menu or in the search acts on what is typed when the caret ends the line:
+// x^2-1 then Factor gives factor(x^2-1), x^2 then Antiderivative integrate(x^2,x), x^2-4=0 then
+// Solve in C csolve(x^2-4=0): console_apply_action. The first ones (solve to analyze), on an
+// empty line, act on the last answer: factor(Ans), as a TI's menus paste Ans>Frac. ENTER evaluates
+// as usual. A slot left empty gets the caret: integrate(x^2,x,|,), limit(1/x,x,|). The caret ends the
 // line also before brackets that closed themselves (sin(x|) is sin(x) typed). Elsewhere (the
 // caret inside the line, nothing to act on) the template goes in, after a * when a letter is
 // before the caret (x then integrate( would read xintegrate). 1 if done.
-// the line is one expression an action can take: no top-level = (solve: an equation is fine),
-// :=, => or comma, and not ending with an operator. f(x)=1+x then the integral: f(x)=1+x*integral
-// (the user's f(x)=1+x*int(f(t^2),t,-1,1)), not integrate((f(x)=1+x),x)
-static __attribute__((noinline)) bool console_wrappable(const char * e,bool solve){
+// the line is one expression an action can take: no top-level = (eq: an equation is fine),
+// :=, => or comma (list: fine), and not ending with an operator. f(x)=1+x then the integral:
+// f(x)=1+x*integral (the user's f(x)=1+x*int(f(t^2),t,-1,1)), not integrate((f(x)=1+x),x)
+static __attribute__((noinline)) bool console_wrappable(const char * e,bool eq,bool list){
   int d=0;
   char last=0;
   for (const char * p=e;*p;++p){
     const char c=*p;
     if (c=='(' || c=='[' || c=='{') ++d;
     else if (c==')' || c==']' || c=='}') --d;
-    else if (!d && c==',') return false;
-    else if (!d && c=='=' && p[1]!='=' && (p==e || !strchr("=<>!:",p[-1])))
-      return solve && p[1]!='>';
+    else if (!d && c==',' && !list) return false;
+    else if (!d && c=='=' && p[1]!='=' && (p==e || !strchr("=<>!:",p[-1]))){
+      if (!eq || p[1]=='>') return false;
+    }
     else if (!d && c==':' && p[1]=='=') return false;
     if (c!=' ') last=c;
   }
-  return !strchr("+-*/^=,(<>",last);
+  return last && !strchr("+-*/^=,(<>",last);
+}
+// where the line's top-level relation c is (= : the equation's, not of <= or !=), else -1
+static int top_sign(const char * e,char c){
+  for (int i=0,d=0;e[i];++i){
+    if (strchr("([{",e[i])) ++d;
+    else if (strchr(")]}",e[i])) --d;
+    else if (!d && e[i]==c && (c!='=' || !i || !strchr("<>!:=",e[i-1]))) return i;
+  }
+  return -1;
+}
+static bool has_letter(const char * e,char c){ // as a name of its own
+  for (const char * p=e;(p=strchr(p,c))!=0;++p)
+    if ((p==e || (!isalpha((unsigned char)p[-1]) && p[-1]!='_')) && !isalnum((unsigned char)p[1]) && p[1]!='_') return true;
+  return false;
 }
 
 // (DeltaCE) the variable an action (solve, diff, integrate, limit, series, subst) works in on
@@ -2000,59 +2018,98 @@ static void console_action_var(const char * expr,char * var,int cap){
   }
   if (found && !many && flen<cap){ memcpy(var,found,flen); var[flen]=0; }
 }
-static int console_apply_action(const char * text){
-  static const char * const acts[]={"solve(","factor(","expand(","simplify(","partfrac(","integrate(","diff(","limit(","series(","subst(","analyze("};
+// the call text is with the expression e in its first slot; at: the caret to set, -1: its first empty slot
+static __attribute__((noinline)) std::string action_call(const char * text,const char * e,int & at){
+  const char * open=strchr(text,'(')+1;
+  std::string s(text,open-text); // factor(
+  at=-1;
+  if (!strncmp(open,"[,]",3)){ // a system: the line is its first equation
+    s+="["; s+=e;
+    if (top_sign(e,',')<0) s+=",";
+    at=s.size();
+    s+=open+2;
+    return s;
+  }
+  const bool ineq=*open=='>',dq=!strncmp(text,"desolve(",8),sum=!strncmp(text,"sum(",4) || !strncmp(text,"product(",8);
+  const int q=top_sign(e,'=');
+  if (dq && q<0) s+="diff(y,x)=";
+  if (ineq && q>=0){ s+=std::string(e,q); s+=">"; s+=e+q+1; } // (x^2-4=0: x^2-4>0)
+  else {
+    s+=e;
+    if (ineq && top_sign(e,'<')<0 && top_sign(e,'>')<0) s+=">";
+  }
+  if (ineq) at=s.size();
+  char rest[64]; // ) or ,x) or ,x,,) or ,x=)
+  const char * t=dq?strstr(open,"=,")+1:open+ineq;
+  if (strlen(t)>40) return s;
+  strcpy(rest,t);
+  // (DeltaCE) in the expression's own letter when it has no x: 3b+2=11 solved for b, 5t^2 in t
+  if (rest[0]==',' && (rest[1]=='x' || (sum && rest[1]=='k') || strstr(text,"laplace(")) && rest[1] && rest[2] && strchr(",)=",rest[2]) && !dq){
+    char v[16];
+    console_action_var(e,v,sizeof(v));
+    if (sum && (has_letter(e,'k') || has_letter(e,'n'))) strcpy(v,has_letter(e,'k')?"k":"n");
+    else if (!strcmp(v,"x") && !has_letter(e,'x')) v[0]=rest[1]; // (no letter: the template's)
+    const int l=strlen(v);
+    memmove(rest+1+l,rest+2,strlen(rest+2)+1);
+    memcpy(rest+1,v,l);
+  }
+  s+=rest;
+  return s;
+}
+// menu: from KhiCAS' own menus or the search (abs is the modulus there; in the symbols |x| goes where the caret is)
+static int console_apply_action(const char * text,bool menu){
+  static const char * const acts[]={"solve(","factor(","expand(","simplify(","partfrac(","integrate(","diff(","limit(","series(","subst(","analyze(",
+    "sum(","product(","desolve(","abs(","plot(","cases("}; // (the first 11 on the last answer too; the others besides the functions with a name, focus.cc)
   const char * open=strchr(text,'(');
-  bool act=false;
-  for (unsigned i=0;open && i<sizeof(acts)/sizeof(acts[0]);++i)
-    act=act || (open-text+1==(int)strlen(acts[i]) && !strncmp(text,acts[i],open-text+1));
-  if (!act || !console_input2d() || !Edit_Line)
+  if (!open || !open[1] || !console_input2d() || !Edit_Line)
     return 0;
+  int act=-1;
+  for (unsigned i=0;i<sizeof(acts)/sizeof(acts[0]) && act<0;++i)
+    if (open-text+1==(int)strlen(acts[i]) && !strncmp(text,acts[i],open-text+1)) act=i;
+  if (act==14 && !menu) return 0;
+  if (act<0 && !focus_fn_named(text)) return 0;
   const char * e=(const char *)Edit_Line;
   const int len=strlen(e),caret=console_caret();
+  int off=0,n=len;
+  const int sys=focus_fn_arg(e,&off,&n); // (a line shown by its function's name: the function is changed, what is shown stays)
+  if (sys==2 && !strncmp(open,"([,]",4)) return 1; // (a system already)
   bool at_end=len && caret>=0;
-  for (int i=caret;at_end && i<len;++i)
-    at_end=e[i]==')';
+  if (!sys || caret<off+n)
+    for (int i=caret;at_end && i<len;++i)
+      at_end=e[i]==')';
   if (at_end && caret>0 && caret<len && e[caret-1]=='(') at_end=false;
-  std::string s(text,open+1-text); // factor(
+  const bool eq=!strncmp(text,"solve(",6) || !strncmp(text,"csolve(",7) || !strncmp(text,"fsolve(",7) || !strncmp(text,"implicitdiff(",13) || !strncmp(text,"desolve(",8) ||
+    (!(isalpha((unsigned char)e[off]) && e[off+1]=='(') && (!strncmp(text,"factor(",7) || !strncmp(text,"expand(",7) || !strncmp(text,"simplify(",9) || !strncmp(text,"cfactor(",8))); // (both sides; not of a definition, f(x)=...)
   std::string expr;
-  if (at_end && console_wrappable(e,text[0]=='s' && text[1]=='o'))
-    expr=e;
-  else if (!len && focus_result_line()>=0
+  { std::string t(e+off,n); if (at_end && console_wrappable(t.c_str(),eq,!strncmp(open,"([,]",4))) expr=t; }
+  if (expr.empty() && (sys==2 || (at_end && focus_fn_named(text) && top_sign(e+off,'=')>=0 && console_wrappable(e+off,true,true)))){ // (nothing sensible to put after it either)
+    focus_status_keep(sys==2?"Not for a system":"Not for an equation");
+    return 1;
+  }
+  if (expr.empty()){
+    if (!len && act>=0 && act<11 && focus_result_line()>=0
 #ifdef FLOWCE_SERIES // (not after a definition or an equation, a_n=(2n+1)/(3n): lim Ans a_n was typed)
            && !strchr((const char *)Line[focus_result_line()].str,'=') && !strstr((const char *)Line[focus_result_line()].str,"defined")
 #endif
            )
-    expr="ans()";
-  else {
-    if (caret>0 && (isalpha((unsigned char)e[caret-1]) || e[caret-1]=='_'))
-      Console_Input((const Char *)"*");
-    return 0;
-  }
-  s+=expr;
-  std::string rest(open+1); // ) or ,x) or ,x,,) or ,x=)
-  // (DeltaCE) in the expression's own letter when it has no x: 3b+2=11 solved for b, 5t^2 in t
-  if (rest.size()>=3 && rest[0]==',' && rest[1]=='x' && (rest[2]==',' || rest[2]==')' || rest[2]=='=')){
-    char v[16];
-    console_action_var(expr.c_str(),v,sizeof(v));
-    if (strcmp(v,"x") && rest.size()<40){ // (built in a char buffer: uSTL's "," + string + substr reset the calculator)
-      char nr[64];
-      nr[0]=',';
-      strcpy(nr+1,v);
-      strcat(nr,rest.c_str()+2);
-      rest=nr;
+      expr="ans()";
+    else {
+      if (caret>0 && (isalpha((unsigned char)e[caret-1]) || e[caret-1]=='_'))
+        Console_Input((const Char *)"*");
+      return 0;
     }
   }
-  s+=rest;
+  int at;
+  const std::string s=action_call(text,expr.c_str(),at);
   Console_Clear_EditLine();
   Console_Input((const Char *)s.c_str());
-  { const int q=focus_fn_end((const char *)Edit_Line); if (q>=0){ console_set_caret(q); return 1; } } // (where it was typed: the call is not shown)
-  for (const char * p=rest.c_str();p[0] && p[1];++p)
-    if ((p[0]==',' && (p[1]==',' || p[1]==')')) || (p[0]=='=' && p[1]==')')){ // the first empty slot
-      for (int b=strlen(p+1);b>0;--b)
-        Console_MoveCursor(CURSOR_LEFT);
-      break;
-    }
+  if (at<0){
+    const char * p=s.c_str(),* c=p+(open-text)+1+expr.size(); // (what follows the expression)
+    for (;*c && c[1] && at<0;++c)
+      if ((c[0]==',' && (c[1]==',' || c[1]==')')) || (c[0]=='=' && c[1]==')')) at=c+1-p; // the first empty slot
+  }
+  if (at<0) at=focus_fn_end((const char *)Edit_Line); // (where it was typed: the call is not shown)
+  if (at>=0) console_set_caret(at);
   return 1;
 }
 
@@ -2122,7 +2179,7 @@ static int console_answer_actions(int pick){
   const int c=pick>=0?pick:focus_list("Use this answer",labels,9,0,0,0);
   if (c<0){ Console_Disp(1); return CONSOLE_SUCCEEDED; }
   if (c==6) // Value at: subst(Ans, x=[]) with the caret in the box
-    return console_apply_action("subst(,x=)")?CONSOLE_SUCCEEDED:-1;
+    return console_apply_action("subst(,x=)",false)?CONSOLE_SUCCEEDED:-1;
   if (c==8){ console_analyze("analyze(ans())"); Console_Disp(1); return CONSOLE_SUCCEEDED; }
   char buf[64];
   int k=0;
@@ -2202,7 +2259,7 @@ int Console_GetKey(){
       }
       if (a==FA_INSERT){
         to_edit_line(); // a template goes there
-        if (console_apply_action(text)) // factor(x^2-1), factor(Ans)
+        if (console_apply_action(text,false)) // factor(x^2-1), factor(Ans)
           return CONSOLE_SUCCEEDED;
         quick_item q={0,text,(signed char)back};
         return console_insert_template(q);
@@ -2239,7 +2296,7 @@ int Console_GetKey(){
           g=g.substr(2,g.size()-2);
         // nothing, or not something to draw: a definition, a test (DeltaCE: equations in x and y are,
         // x^2+y^2=25 a circle; x=2 a vertical line)
-        if (g.empty() || g.find(":=")!=string::npos || g.find("==")!=string::npos || g.find("=>")!=string::npos || g.find("<=")!=string::npos || g.find(">=")!=string::npos || g.find("!=")!=string::npos){
+        if (g.empty() || g.find(":=")!=string::npos || (g.find("cases(")==string::npos && (g.find("==")!=string::npos || g.find("=>")!=string::npos || g.find("<=")!=string::npos || g.find(">=")!=string::npos || g.find("!=")!=string::npos))){
           focus_status_msg(g.empty()?"Type a function of x first":"Not a function of x");
           continue;
         }

@@ -281,3 +281,209 @@ csolve(x^5-x=0,x)	x=-1, x=1, x=i, x=-i, x=0
 csolve(x^6-5x^2=0,x)	x=i*5^(1/4), x=(-i)*5^(1/4), x=-5^(1/4), x=0, x=5^(1/4)
 cfactor((x^2-2x+5)^2*(x-1))	(x-1)*(x-1+2*i)^2*(x-1-2*i)^2
 (x>=2)+(x<5)	(x+5)>(2+x)
+# The four math packs: series, vectors, statistics, differential equations (and Laplace)
+taylor(exp(x),x=0,4)	1+x+x^2/2+x^3/6+x^4/24
+series(exp(x),x,0,inf)	sum(1/(k!)*x^k,k,0,+infinity)
+series(1/(1-x),x,0,inf)	sum(x^k,k,0,+infinity)
+limit((1+1/n)^n,n,inf)	e
+limit(n!/n^n,n,inf)	0
+cross([1,2,3],[4,5,6])	[-3, 6, -3]
+dot([1,2,3],[4,5,6])	32
+[1,2,3]*[4,5,6]	32
+abs([3,4])	5
+norm([3,4])	5
+angle([1,0],[1,1])	pi/4
+2*[1,2]+[3,4]	[5, 8]
+diff([t^2,sin(t)],t)	[2*t, cos(t)]
+integrate([t^2,cos(t)],t,0,1)	[1/3, sin(1)]
+mean([1,2,3,4])	5/2
+median([5,1,3])	3
+stddev([1,2,3,4])	sqrt(5)/2
+variance([1,2,3,4])	5/4
+quartile1([1,2,3,4,5])	2.0
+binomial(5,2)	10
+binomial(10,3,0.5)	0.117187
+perm(5,2)	20
+nPr(5,2)	20
+nCr(5,2)	10
+correlation([1,2,3],[2,4,7])	15/(2*sqrt(57))
+covariance([1,2,3],[2,4,7])	5/3
+linear_regression([1,2,3],[2,4,7])	5/2, -2/3
+sum([1,2,3])	6
+desolve([y'=2*y,y(0)=3],x,y)	3*exp(2*x)
+desolve(y''+y=0,x,y)	C1*cos(x)+C2*sin(x)
+desolve([y''+y=0,y(0)=1,y'(0)=0],x,y)	cos(x)
+desolve(y'+y=exp(x),x,y)	exp(x)/2+C1*exp(-x)
+desolve(y'=y^2,x,y)	1/(C1-x)
+desolve(x*y'+y=x^2,x,y)	x^2/3+C1/x
+desolve(y''+2y'+y=x,x,y)	x+exp(-x)*(C1*x+C2)-2
+desolve(diff(y,x)=y*(1-y),x,y)	1/(1-C1*exp(-x))
+desolve(y'=x/y,x,y)	y=sqrt(x^2-2*C1), y=-sqrt(x^2-2*C1)
+desolve([y'=x/y,y(0)=2],x,y)	sqrt(x^2+4)
+desolve(y''+4y=sin(2x),x,y)	C1*cos(2*x)+C2*sin(2*x)+(sin(2*x)-4*x*cos(2*x))/16
+desolve(y'=y/x,x,y)	C1*x
+laplace(1,t,s)	1/s
+laplace(t,t,s)	1/s^2
+laplace(t^2,t,s)	2/s^3
+laplace(exp(-3t),t,s)	1/(s+3)
+laplace(sin(2t),t,s)	2/(s^2+4)
+laplace(cos(2t),t,s)	s/(s^2+4)
+laplace(t*exp(2t),t,s)	1/(s-2)^2
+laplace(exp(-t)*sin(t),t,s)	1/(s^2+2*s+2)
+ilaplace(1/(s^2+1),s,t)	sin(t)
+ilaplace(1/s^3,s,t)	t^2/2
+ilaplace(1/(s-2),s,t)	exp(2*t)
+ilaplace(s/(s^2+4),s,t)	cos(2*t)
+ilaplace(1/(s*(s+1)),s,t)	1-exp(-t)
+ilaplace(1/(s^2+2s+5),s,t)	exp(-t)*sin(2*t)/2
+ilaplace(exp(-s)/s,s,t)	Heaviside(t-1)
+sum(1/n^2,n,1,inf)	pi^2/6
+sum(1/n^4,n,1,inf)	pi^4/90
+sum(1/n^6,n,1,inf)	pi^6/945
+sum(1/n^3,n,1,inf)	1.20206
+sum(5/n^2,n,1,inf)	5*pi^2/6
+sum(1/n^2,n,2,inf)	(pi^2-6)/6
+sum(1/(2n)^2,n,1,inf)	pi^2/24
+sum(1/(2n+1)^2,n,0,inf)	pi^2/8
+sum(1/(2n-1)^2,n,1,inf)	pi^2/8
+sum(1/(n^2+1),n,1,inf)	1.07667
+sum(1/n!,n,0,inf)	e
+sum(2^n/n!,n,0,inf)	exp(2)
+sum(1/n!,n,1,inf)	e-1
+sum(n/2^n,n,1,inf)	2
+sum(n^2/3^n,n,1,inf)	3/2
+sum((-1)^n/n,n,1,inf)	-ln(2)
+sum((-1)^(n+1)/n,n,1,inf)	ln(2)
+sum((-1)^(n+1)/n^2,n,1,inf)	pi^2/12
+sum((-1)^n/(2n+1),n,0,inf)	pi/4
+sum(1/(n*2^n),n,1,inf)	ln(2)
+sum((-1)^n/n!,n,0,inf)	1/e
+sum((-1)^n*pi^(2n)/(2n)!,n,0,inf)	-1
+sum((1/2)^n,n,0,inf)	2
+sum(1/(n*(n+1)),n,1,inf)	1
+sum(1/n,n,1,inf)	diverges (to +infinity)
+sum(1/sqrt(n),n,1,inf)	diverges (to +infinity)
+sum(1/n^(3/2),n,1,inf)	2.61238
+sum(n!/n^n,n,1,inf)	1.87985
+sum(1/(n*ln(n)^2),n,2,inf)	2.10974
+sum((3^n+2)/5^n,n,0,inf)	5
+sum((-1)^n/sqrt(n),n,1,inf)	-0.604899
+sum(1/(n^2-1),n,2,inf)	3/4
+sum(n^2/(n^4+1),n,1,inf)	1.12853
+sum(1/(2n)!,n,0,inf)	1.54308
+sum((-1)^n/n^3,n,1,inf)	-0.901543
+sum((-1)^n/(2n+1)^3,n,0,inf)	pi^3/32
+sum((-1)^(n+1)/(2n-1)^3,n,1,inf)	pi^3/32
+sum((-1)^n/(2n+1)^2,n,0,inf)	0.915966
+sum(-3/n^4,n,2,inf)	(90-pi^4)/30
+sum(1/(3n)^2,n,1,inf)	pi^2/54
+sum((-1)^n/ln(n),n,2,inf)	converges (alternating series test)
+sum(ln(n)/n^2,n,1,inf)	converges (by limit comparison)
+sum(1/(n*sqrt(n+1)),n,1,inf)	2.18401
+sum(n^3/2^n,n,1,inf)	26
+sum(1/(n^2+3n+5),n,0,inf)	0.613836
+sum(1/(4n^2-1),n,1,inf)	1/2
+sum(n/(n^3+1),n,1,inf)	1.11164
+sum((2n+1)/(3^n),n,0,inf)	3
+sum(1/(n^2*2^n),n,1,inf)	0.582241
+sum((n!)^2/(2n)!,n,0,inf)	1.7364
+sum((-1)^n*n/(n^2+1),n,1,inf)	-0.269611
+sum(1/k^2,k,1,inf)	pi^2/6
+sum(cos(pi*n)/n^2,n,1,inf)	-0.822467
+sum(0.9^n*n^2,n,1,inf)	1710
+sum((9/10)^n/n^2,n,1,inf)	converges (by the ratio test)
+sum(0.5^n,n,0,inf)	2
+sum(1.5/n^2,n,1,inf)	pi^2/4
+sum((3/4)^n/n^2,n,1,inf)	0.978469
+sum((2/3)^n/n^3,n,1,inf)	0.738061
+sum((1/2)^n/(n^2+1),n,0,inf)	1.31806
+sum((-1)^n/n^(1/3),n,1,inf)	converges (alternating series test)
+sum(1/n^5,n,3,inf)	0.00567776
+sum((-1)^n/(3n+1),n,0,inf)	0.835649
+sum(1/n^(11/10),n,1,inf)	converges (p-series)
+sum((-1)^n*n^2/(n^3+1),n,1,inf)	-0.239561
+taylor(sin(x),x,3,0)	x-x^3/6
+taylor(sin(x),x,3)	x-x^3/6
+taylor(sin(x),x=0,3)	x-x^3/6
+taylor(sin(x),x,1,3)	sin(3)+cos(3)*(x-3)
+taylor(exp(x),x,2,1)	e+e*(x-1)+e/2*(x-1)^2
+series(sin(x),x=0,3)	x-x^3/6
+series(sin(x),x,3)	sin(3)+cos(3)*(x-3)-sin(3)/2*(x-3)^2-cos(3)/6*(x-3)^3+sin(3)/24*(x-3)^4+cos(3)/120*(x-3)^5
+desolve(y'=y*(1-y),x,y)	1/(1-C1*exp(-x))
+desolve(y'=2y,x,y)	C1*exp(2*x)
+desolve([y'=2y,y(0)=3],x,y)	3*exp(2*x)
+desolve(y''=0)	C1*x+C2
+cases(8+2x,-3<x<-1,5-x,-1<x<2)	cases(8+2*x,-3<x<-1,5-x,-1<x<2)
+cases(x^2,x<0,x+1,x>=0)	cases(x^2,x<0,x+1,x>=0)
+cases(x^2,x<0,x+1,)	cases(x^2,x<0,x+1)
+diff(cases(x^2,x<0,x+1,),x)	cases(2*x,x<0,1)
+diff(cases(8+2x,-3<x<-1,5-x,-1<x<2),x)	cases(2,-3<x<-1,-1,-1<x<2)
+integrate(cases(x^2,x<0,x+1,),x,-1,2)	13/3
+integrate(cases(8+2x,-3<x<-1,5-x,-1<=x<2),x,-3,2)	43/2
+integrate(cases(x^2,x<0,x+1,),x)	cases(x^3/3,x<0,x^2/2+x)
+limit(cases(x^2,x<0,x+1,),x,0)	does not exist: 0 from the left, 1 from the right
+limit(cases(x^2,x<0,x+1,),x,0,1)	1
+limit(cases(x^2,x<0,x+1,),x,0,-1)	0
+subst(cases(8+2x,-3<x<-1,5-x,-1<x<2),x=1)	4
+subst(cases(8+2x,-3<x<-1,5-x,-1<x<2),x=7)	undefined (no piece holds there)
+subst(cases(8+2x,-3<x<-1,5-x,-1<x<2),x=-1)	undefined (no piece holds there)
+subst(cases(8+2x,-3<x<-1,5-x,-1<x<2),x=-2)	4
+subst(cases(x^2,x<0,x+1,),x=3)	4
+solve(cases(x^2,x<0,x+1,)=4,x)	x=-2, x=3
+solve(cases(8+2x,-3<x<-1,5-x,-1<x<2)=4,x)	x=-2, x=1
+integrate(cases(x^2,x<1,3-x,x>=1),x,0,3)	7/3
+integrate(cases(10+x^2,-3<x<-1,5-x,-1<x<2),x,-3,2)	253/6
+integrate(cases(x^2,0<=x<=1,2-x,1<x<=2),x,0,2)	5/6
+integrate(cases(sin(x),x<pi,0,),x,0,2pi)	2
+solve(cases(x^2-3,x<0,x-5,x>=0)=0,x)	x=-sqrt(3), x=5
+solve(cases(x^2,x<1,3-x,x>=1)=1,x)	x=-1, x=2
+solve(cases(x^2,x<0,x+1,x>0)=-1,x)	no solution
+solve(cases(x^2,x<0,x+1,x>=0)>4,x)	x<-2, x>3
+cases(x^2,x<0,,)	cases(x^2,x<0)
+2*cases(x,x<0,x^2,x>=0)+1	2*cases(x,x<0,x^2,x>=0)+1
+cases(x^2,x!=1,5,x=1)	cases(x^2,x!=1,5,x=1)
+cases(x^2/2,x<=-1 or x>3,sqrt(x+1),-1<x<=3)	cases(x^2/2,x<=-1 or x>3,sqrt(x+1),-1<x<=3)
+limit(cases(x^2,x!=1,5,x=1),x,1)	1
+abs(cases(x,x<0,-x,x>=0))	abs(cases(x,x<0,-x,x>=0))
+cases(1,t<0,exp(-t),t>=0)	cases(1,t<0,exp(-t),t>=0)
+diff(cases(sin(x),x<0,ln(x+1),x>=0),x)	cases(cos(x),x<0,1/(x+1),x>=0)
+subst(cases(x^2,x!=1,5,x=1),x=1)	5
+subst(cases(x^2,x!=1,5,x=1),x=3)	9
+combfg(f(g(x)),f=x^2,g=x+1)	x^2+2*x+1
+combfg(g(f(x)),f=x^2,g=x+1)	x^2+1
+combfg(f(g(-1)),f=x^2,g=x+1)	0
+combfg(f(x)*g(x),f=x^2-1,g=x+1)	x^3+x^2-x-1
+combfg(f(x)/g(x),f=x^2-1,g=x+1)	x-1
+combfg(f(2)/g(2),f=x^2-1,g=x+1)	1
+combfg(f(-1)/g(-1),f=x^2-1,g=x+1)	undefined there (outside the domain)
+combfg(f(x)+g(x),f=sqrt(x),g=x-3)	x+sqrt(x)-3
+combfg(f(x)-g(x),f=x^2+3x,g=3x-5)	x^2+5
+combfg(f(3)-g(3),f=x^2+3x,g=3x-5)	14
+combfg(f(g(x)),f=sqrt(x),g=x-3)	sqrt(x-3)
+combfg(f(g(x)),f=x^2,g=sqrt(x))	x
+combfg(f(g(1)),f=sqrt(x),g=x-3)	undefined there (outside the domain)
+combfg(f(g(x)),f=1/x,g=1/(x-2))	x-2
+combfg(f(g(x)),f=5,g=sqrt(x))	5
+combfg(f(x)/g(x),f=x+1,g=x^2-9)	(x+1)/(x^2-9)
+combfg(f(x)/g(x),f=sqrt(x),g=x-2)	sqrt(x)/(x-2)
+combfg(f(g(x)),f=sin(x),g=2x)	sin(2*x)
+combfg(f(g(x)),f=ln(x),g=x^2-4)	ln(x^2-4)
+combfg(g(f(pi/6)),f=sin(x),g=x^2)	1/4
+combfg(f(g(x)),f=cases(x^2,x<0,x+1,),g=x-1)	cases((x-1)^2,x-1<0,x)
+combfg(f(g(-3)),f=cases(x^2,x<0,x+1,),g=x-1)	16
+combfg(f(g(x)),f=x^2)	Use combfg(f(g(x)),f=x^2,g=x+1)
+combfg(f(g(a+1)),f=x^2,g=x+1)	a^2+4*a+4
+combfg(f(x)+g(x),f=x^2,g=x)	x^2+x
+combfg(f(g(x)),f=sqrt(x),g=sqrt(x)-2)	sqrt(sqrt(x)-2)
+combfg(f(g(x)),f=sqrt(x),g=-x^2-1)	sqrt(-x^2-1)
+combfg(f(f(2)),f=3x-1,g=x)	14
+combfg(f(g(a+1)),f=x^2,g=x+1)	a^2+4*a+4
+combfg(f(g(x)),f=e^x,g=ln(x))	x
+combfg(f(g(x)),f=t^2,g=3x)	9*x^2
+combfg(f(x)*g(x),f=sqrt(x),g=sqrt(x-1))	sqrt(x)*sqrt(x-1)
+combfg(f(x)/g(x),f=x,g=0)	undefined for every x
+combfg(f(g(x)),f=1/(x-1),g=x^2)	1/(x^2-1)
+combfg(f(x)/g(x),f=x,g=sin(x))	x/sin(x)
+combfg(f(g(x)),f=x^(1/3),g=x^3)	x
+combfg(f(g(x)),f=abs(x),g=x-3)	abs(x-3)
+combfg(g(f(4)),f=1/x,g=sqrt(x))	1/2
