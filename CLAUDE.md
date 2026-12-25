@@ -3,7 +3,7 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-25):** build 27 (lines instead of filled highlights, centered answers, the Coal theme, interval notation) is the last one packed, not committed. Builds 19 to 26 are committed on `speed` but not pushed; build 18 is pushed as `4dde062`. Next: the math packs ([docs/remaining.md](docs/remaining.md), Order). The user goes by the emulator checks and does not try each build on the calculator.
+- **Now (2026-12-25):** build 27 (lines instead of filled highlights, centered answers, the Coal theme, interval notation) is the last one packed and committed (`0e43b62`). Builds 19 to 27 are not pushed; build 18 is pushed as `4dde062`. Next: the math packs ([docs/remaining.md](docs/remaining.md), Order). The user goes by the emulator checks and does not try each build on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -11,7 +11,7 @@ A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make i
 | Read | For |
 |---|---|
 | [docs/remaining.md](docs/remaining.md) | what to do next |
-| [docs/fork.md](docs/fork.md) | how the code differs from the original, how to compare and merge |
+| [docs/fork.md](docs/fork.md) | this fork against the original: speed, answers, interface, size, code; how to compare and merge |
 | [docs/speed.md](docs/speed.md) | what each build changed, its times and checks, known limits |
 | [docs/pruning.md](docs/pruning.md) | what was removed, and what was kept on purpose |
 | [docs/audit.md](docs/audit.md), [docs/audit-findings.md](docs/audit-findings.md) | the audit of build 13: history, all of it fixed or moved to remaining.md |
@@ -61,7 +61,7 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `keeps.py [a+b...]` | bytes of flash that go when these commands or functions leave the app (no names: every command) |
 | `flowprof.py`, `pcprof.py` | time by function after a key, then by address inside one function |
 
-The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. Older ones: `hostgiac-v13` to `-v27`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p0000-v15-nightly dev shots`.
+The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. Older ones: `hostgiac-v13` to `-v27`, the original: `hostgiac-orig`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p0000-v15-nightly dev shots`.
 
 Function names in profiles can be wrong: the linker merges identical functions, so an unrelated giac name often stands for a UI one.
 

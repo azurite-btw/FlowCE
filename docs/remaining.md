@@ -16,6 +16,10 @@ Decided: the plain app (`p0000`) stays the default, and the freed flash goes to 
 2. **`a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` stay as typed.** `letter_inequality` in `src/answer.cc` gives the cases for x alone and for one function of x (`a*sin(x)>1`), not for powers.
 3. **sin(xy)=1/2 and its kind still take 5 to 13 s to draw** (tan(xy)=1: 8 s). What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
 4. **A double inequality typed alone is only rewritten:** `-2<x<5` answers `((x>-2) and (5>x))`, and `x>=2 and x<5` likewise, so no interval notation under it. `chain_inequalities` in `src/answer.cc` misses a bound written before the letter (`5>x`).
+5. **Analyze loses a zero right beside a pole:** `exp(7x)-1/(x-2)+50` is 0 at 2.0000008 and has no x-intercept listed. The original and build 13 list 2.0; lost in build 14. In `src/analyze.cc`, near `edgeroots` and `cross`.
+6. **`csolve(x^5-x=0,x)` and `csolve(x^7-x=0,x)` give only x=0**, in the original too. Its branch `pr7` says it fixes the first ([fork.md](fork.md), Not merged).
+7. **`solve(z^2-1=0)` says "no solution"** when the letter is not x and not named; `z^2-1=0` alone and `solve(z^2-1=0,z)` are right. In the original too.
+8. **Steps of ∫x²·e^(−x³) from 0 to ∞ are all ready after 7.7 s**, 4.8 s in the original. Not looked at; so since build 14 or before.
 
 ## Interface
 

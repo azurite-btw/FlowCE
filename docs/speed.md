@@ -1,6 +1,6 @@
 # Speed work on FlowCE
 
-What the `speed` branch changes, what it gained, how it was checked, and what is still slow. What each build fixed is under [Checks](#checks). The comparison with the original's code: [fork.md](fork.md).
+What the `speed` branch changes, what it gained, how it was checked, and what is still slow. What each build fixed is under [Checks](#checks). Everything against the original, measured on build 27: [fork.md](fork.md).
 
 All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later test builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; build 11 is build 10 after the [pruning](pruning.md), build 12 has the faster compile and steps, build 13 the smoother drawing, builds 14 to 18 mostly fixes, and build 19 faster steps and analyze. Build 19 is the current one.
 
@@ -248,7 +248,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 
 ## Still slow
 
-The slow problems and what is known about each: [remaining.md](remaining.md), Slow. Besides those: opening a polar graph takes 3.9 s, the start 2.8 s (mostly the animation, kept by choice), a letter in the catalog search about 0.3 s, the graphs of tan(xy)=1 and sin(xy)=1/2 8.0 s and 7.9 s.
+The slow problems and what is known about each: [remaining.md](remaining.md), Slow. Besides those: opening a polar graph takes 3.9 s, the start 2.3 s with 8 entries (mostly the animation, kept by choice), a letter in the catalog search about 0.3 s, the graphs of tan(xy)=1 and sin(xy)=1/2 8.0 s and 7.9 s.
 
 ## Working on it
 
