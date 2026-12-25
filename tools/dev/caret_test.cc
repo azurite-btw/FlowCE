@@ -11,10 +11,11 @@ static int width(const char * s, int n, int sm, int st) { // proportional, as th
 }
 int main(int argc, char ** argv) {
   static const char * const extra[] = {"", "x", "sqrt()", "()/()", "integrate(,x)", "integrate(,x,,)", "sum(,k,,)", "limit(,x,)", "ans()+1", "x^()", "[[1,2],[3,4]]",
-    "diff(,x)", "2_m", "x<=2", "((x)", "abs(x", "1/2/3", "e^(x^(2))", "log(8,2)", "surd(x,3)", "\xCF\x80x", "sin()^2"};
-  mi_metrics M[2];
+    "diff(,x)", "2_m", "x<=2", "((x)", "abs(x", "1/2/3", "e^(x^(2))", "log(8,2)", "surd(x,3)", "\xCF\x80x", "sin()^2", ",", "x+y=1,x-y=3", ",,", "x/2=1,,y^2=(3)/(4)"};
+  mi_metrics M[3];
   M[0] = mi_default_metrics; M[1] = mi_default_metrics;
   M[1].wf = width; M[1].big.asc = 20; M[1].big.desc = 6; M[1].flags = MI_F_CALLBOX | MI_F_HINTS;
+  M[2] = M[1]; M[2].flags |= MI_F_SYSTEM; // (x+y=1,x-y=3 after a brace)
   long n = 0, bad = 0;
   int texts = 0;
   char b[4096];
@@ -26,7 +27,7 @@ int main(int argc, char ** argv) {
       b[strcspn(b, "\t\r\n")] = 0;
       const int l = strlen(b);
       ++texts;
-      for (int j = 0; j < 2; ++j) {
+      for (int j = 0; j < 3; ++j) {
         const mi_metrics other = M[j]; // (the same sizes elsewhere: not the noted ones, the full search)
         mi_layout A, B;
         mi_build(b, l, 0, M[j], A);

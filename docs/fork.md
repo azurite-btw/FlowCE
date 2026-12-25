@@ -38,7 +38,7 @@ What was removed and why: [pruning.md](pruning.md).
 | `src/focus_steps.cc` | the steps page moves its pixels instead of redrawing; which problems offer steps |
 | `src/analyze.cc` | remembers zeros; searches near the domain's edges; periods of shifted functions; degrees |
 | `src/focus_graph.cc` | interpolates smooth parts, reuses points on a pan, skips empty blocks of implicit curves, draws sin(xy)=1/2 by level lines; degrees |
-| `src/console.cc`, `src/focus.cc`, `src/focus_menu.cc`, `src/ui_*` | history measured while idle, menus drawn over each other, icons and formulas kept |
+| `src/console.cc`, `src/focus.cc`, `src/focus_menu.cc`, `src/ui_*` | history measured while idle, menus drawn over each other, formulas kept |
 | `src/focus_catalog.cc`, `src/catalog_text.h` | search without unpacking; more entries; no French |
 | `src/k_csdk.c`, `src/main.cc`, `src/file.cc` | sessions: a damaged one is kept, nothing is lost when memory is short |
 | `src/ramcode.c`, `src/ramcode.h` (new) | division, remainder and shifts from RAM; the `RAMFUNC` mark |

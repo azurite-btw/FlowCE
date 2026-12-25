@@ -3,6 +3,7 @@
   <ui_gfx.c>          the report: each theme's background at levels 0-3, contrast, distances
   out.h               the theme test build's tables, T_tint[3][9] (levels 1-3)
   --pick Sand=3,...   rewrites those themes' tables in <ui_gfx.c> at the levels given
+It reads and writes the tables of 2.1 to build 23 (24 colors and the dimming's); today's have 21.
 Run it on the themes as 2.1 had them (git show v2.1:src/ui_gfx.c): 2.2 has the levels picked
 on the calculator (Sand, Mint, Rose, Arctic 3; Ember, Grape, Forest 2) in place. The calculator's LCD shows 32 levels per channel and squashes shades near white
 and black, so themes whose backgrounds are 1-3 levels apart look alike there.

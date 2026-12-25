@@ -827,6 +827,35 @@ static int corec(int n, int k) { return k == K_FLAT ? T[n].a : T[n].c; }
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
 static int grid_measure(int n, int sm);
 #endif
+static void measure(int n, int sm);
+// MI_F_SYSTEM: the equations of the whole text a,b,.. one under the other after a brace, left aligned
+enum { SGAP = 3 };
+static int is_comma(int e) { return T[e].k == K_SEP && S[T[e].c] == ','; }
+static int is_system(int n) {
+  if (!(M->flags & MI_F_SYSTEM) || T[n].k != K_ROW || T[n].a || T[n].b != L) return 0;
+  for (int e = T[n].kid; e; e = T[e].nx) if (is_comma(e)) return 1;
+  return 0;
+}
+static int sys_line(int e, int & w, int & as, int & ds) { // the line from node e (measured): its size; its comma, 0 at the end
+  for (w = as = ds = 0; e && !is_comma(e); e = T[e].nx) {
+    w += T[e].w + (T[e].f & F_IMPL ? 1 : 0); as = mx(as, T[e].as); ds = mx(ds, T[e].ds);
+  }
+  return e;
+}
+static int sys_measure(int n, int sm) {
+  if (!is_system(n)) return 0;
+  const mi_font & f = fnt(sm);
+  int mw = 0, h = -SGAP, w, as, ds;
+  for (int e = T[n].kid; e; e = T[e].nx) if (!is_comma(e)) measure(e, sm);
+  for (int e = T[n].kid; ; e = T[e].nx) {
+    e = sys_line(e, w, as, ds);
+    mw = mx(mw, w); h += as + ds + SGAP;
+    if (!e) break;
+  }
+  mi_node & d = T[n];
+  d.w = (short)(f.adv + 2 + mw); d.as = (short)(h / 2 + f.asc / 3); d.ds = (short)mx(h - d.as, f.desc); // (centered on the axis)
+  return 1;
+}
 static void measure(int n, int sm) {
   mi_node & d = T[n];
   const mi_font & f = fnt(sm);
@@ -856,6 +885,7 @@ static void measure(int n, int sm) {
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   else if (k == K_GROUP && grid_measure(n, sm)) ; // (a matrix as a grid)
 #endif
+  else if (k == K_ROW && sys_measure(n, sm)) ;
   else if (k <= K_CALL) { // row, group, call: items side by side, delimiters as tall as the content
     c = d.kid; w = 0;
     if (k == K_CALL) { measure(c, sm); w = T[c].w; c = T[c].nx; }
@@ -972,7 +1002,6 @@ static void P(int p, int x, int y, int sm, int d) {
 // not drawn: their positions are the cell's edge before them (the caret steps cell to cell).
 // mgrid: its rows (0: not a matrix), rw: their groups, nc: the cells of a row
 enum { GMAX = 8, GPAD = 2, GGAP = 3 };
-static int is_comma(int e) { return T[e].k == K_SEP && S[T[e].c] == ','; }
 static int row_first(int g) { return T[T[g].kid].k == K_ROW ? T[T[g].kid].kid : T[g].kid; }
 static int mgrid(int n, int * rw, int * nc) {
   const mi_node & d = T[n];
@@ -1060,6 +1089,31 @@ static int grid_place(int n, int x, int y, int dp, int sm) {
   return 1;
 }
 #endif
+static void place(int n, int x, int y, int dp, int sm);
+static int sys_place(int n, int x, int y, int dp, int sm) {
+  if (!is_system(n)) return 0;
+  const mi_node & d = T[n];
+  const int adv = fnt(sm).adv;
+  int yy = y - d.as, w, as, ds, p = d.a; // p: the last position emitted
+  op(MI_LBRACE, sm, x, yy, adv - 2, d.as + d.ds, d.a, 0, 0);
+  push(n);
+  for (int e = d.kid; ; e = T[e].nx) {
+    sys_line(e, w, as, ds);
+    int xx = x + adv + 2 - (T[e].k < K_EMPTY ? (T[e].c - T[e].a) * (adv / 2) : 0); // (blanks before it: not an indent)
+    yy += as;
+    alias(p + 1, T[e].a); // (the comma: as the end of the line before it)
+    P(T[e].a, xx, yy, sm, dp + 1);
+    for (; e && !is_comma(e); e = T[e].nx) {
+      if (T[e].f & F_IMPL) ++xx;
+      place(e, xx, yy, dp + 1, sm);
+      xx += T[e].w; p = T[e].b;
+    }
+    if (!e) break;
+    yy += ds + SGAP;
+  }
+  pop();
+  return 1;
+}
 static void place(int n, int x, int y, int dp, int sm) {
   const mi_node & d = T[n];
   const mi_font & f = fnt(sm);
@@ -1107,6 +1161,7 @@ static void place(int n, int x, int y, int dp, int sm) {
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   } else if (k == K_GROUP && grid_place(n, x, y, dp, sm)) { // (a matrix as a grid)
 #endif
+  } else if (k == K_ROW && sys_place(n, x, y, dp, sm)) {
   } else if (k <= K_CALL) { // row, visible group, call
     int vis = k != K_ROW && !(d.f & F_HID), code = MI_LPAREN, last;
     c = d.kid; p = d.a;

@@ -2035,6 +2035,7 @@ static int console_apply_action(const char * text){
   s+=rest;
   Console_Clear_EditLine();
   Console_Input((const Char *)s.c_str());
+  { const int q=focus_fn_end((const char *)Edit_Line); if (q>=0){ console_set_caret(q); return 1; } } // (where it was typed: the call is not shown)
   for (const char * p=rest.c_str();p[0] && p[1];++p)
     if ((p[0]==',' && (p[1]==',' || p[1]==')')) || (p[0]=='=' && p[1]==')')){ // the first empty slot
       for (int b=strlen(p+1);b>0;--b)
@@ -2554,7 +2555,7 @@ int Console_GetKey(){
         ){
       const char * s=(const char *)Edit_Line;
       const int dir=key==KEY_CTRL_LEFT?0:key==KEY_CTRL_RIGHT?1:key==KEY_CTRL_UP?2:3;
-      const int p=mi_move(s,strlen(s),Current_Col,dir,edit_metrics());
+      const int p=focus_move(s,Current_Col,dir);
       if (p>=0){ // inside the 2D input; -1: up/down leave it (history, completion)
         console_set_caret(p);
         Console_Disp(0);
@@ -2667,7 +2668,11 @@ int Console_GetKey(){
       Cursor.x=x;
       if (Cursor.x>COL_DISP_MAX)
         Line[Last_Line].start_col=Cursor.x-COL_DISP_MAX;
-      return Console_Input(tmp);
+      const bool empty=!*(const char *)Edit_Line;
+      const int ret=Console_Input(tmp);
+      const int q=empty?focus_fn_end((const char *)Edit_Line):-1; // (its argument is shown, the caret at its end)
+      if (q>=0) console_set_caret(q);
+      return ret;
     }
 
     if (key == KEY_CTRL_DEL && console_input2d()){
@@ -2702,7 +2707,7 @@ int Console_GetKey(){
           continue;
         }
       }
-      if (me_backspace(s,&p)){ // at the start of a slot: unwraps a call, a fraction, an exponent
+      if (focus_fn_del(s,&p) || me_backspace(s,&p)){ // at the start of a slot: unwraps a call, a fraction, an exponent
         if (!strcmp(s,",")) // (the group of a lone comma: it goes too, DEL could not reach it)
           *s=p=0;
         Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
@@ -2761,6 +2766,8 @@ int Console_GetKey(){
         to_edit_line();
         Console_Clear_EditLine();
         Console_Input(Line[l].str);
+        const int q=focus_fn_end((const char *)Edit_Line); // (as for enter on it)
+        if (q>=0) console_set_caret(q);
         Console_Disp(1);
       }
       continue;

@@ -1,4 +1,4 @@
-# Left to fix after build 23
+# Left to fix after build 24
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,10 +6,9 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-24)
 
-1. **Interface batch, as build 24:** below.
-2. **Math packs:** make them fit without losing the speed, then test them.
+1. **Math packs:** make them fit without losing the speed, then test them.
 
-Decided: the plain app (`p0000`) stays the default, and the freed flash goes to speed (`LTOINL=50`), not to the packs. 177 KB is free. After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
+Decided: the plain app (`p0000`) stays the default, and the freed flash goes to speed (`LTOINL=50`), not to the packs. 186 KB is free. After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
 
 ## Fixes
 
@@ -17,16 +16,11 @@ Decided: the plain app (`p0000`) stays the default, and the freed flash goes to 
 2. **`a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` stay as typed.** `letter_inequality` in `src/answer.cc` gives the cases for x alone and for one function of x (`a*sin(x)>1`), not for powers.
 3. **sin(xy)=1/2 and its kind still take 5 to 13 s to draw** (tan(xy)=1: 8 s). What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
 
-## Interface batch (asked for 2026-12-24)
+## Interface
 
-1. **The old text menu (`doMenu`) replaced:** first the lists of over 40 entries and Load session move to the new menus. About 6 KB, less what the replacement takes.
-2. **The largest math font (34 px) out:** 14 KB; short expressions show one size smaller. Advice: only if the packs need the room, since it changes what the user sees most.
-3. **Overhaul in the look of the steps one at a time.** Proposed on 2026-12-24, nothing built: the user has to choose. The rules: one thing on a screen, thin lines instead of tiles and cards, the subject in the gray strip at the top, blue only for what is selected or comes next, the keys in one line at the bottom.
-   - Answer: the problem in the strip, the answer centered, one line of keys instead of two rows of chips.
-   - Menus: the whole page with thin lines, instead of tiles on a card over the dimmed screen.
-   - Analyze: one part on a screen, the whole report on F5 (`card` in `src/focus_steps.cc` can be used).
-   - History: no frame around the selected entry. Home and the key bar: words without icons.
-   - The function in use (the user's idea): the strip says "Solve for x" and the line shows the equation only; `solve(...)` stays in the buffer. Only for a call that is the whole line. Changes `src/mathinput.cc`: run `tools/dev/caret_test.cc`, and check delete at the start of the line and the way to the letter in the strip.
+The look (build 24): one thing on a screen, thin lines instead of tiles and cards, the subject in the gray strip at the top, blue only for what is selected or comes next, the keys in one line at the bottom.
+
+1. **The largest math font (34 px) out:** 14 KB; short expressions show one size smaller. Advice: only if the packs need the room, since it changes what the user sees most.
 
 ## Math packs
 
@@ -50,7 +44,7 @@ Series, vectors, statistics and differential equations (`p<series><vectors><stat
 
 Measured on build 21 and not needed now. Sizes are estimates.
 
-- The largest math font and the old text menu: in the interface batch.
+- The largest math font: under Interface.
 - Eigenvalues, eigenvectors and `jordan`: 20 KB. Loops and typed programs: up to 43 KB. The 170 commands named nowhere in the app: 30 KB together.
 - Not worth it: a rewrite of the interface. Menus, history, editor and math display are 4 to 5% of the app; giac is 64%.
 

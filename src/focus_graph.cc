@@ -1791,7 +1791,7 @@ static NOINL void fit_y() { // the y range of the curves over the view
 static NOINL bool ask(const char * t, const char * sub, float & v, gen * exact = 0, bool keep = false) {
   std::string s;
   const int k = focus_prompt(t, sub, s, false);
-  stale_ = 255; // (its card was drawn over the bands)
+  stale_ = 255; // (its page was drawn over the bands)
   if (keep && k == KEY_CTRL_EXE && s.empty()) return true;
   if (k != KEY_CTRL_EXE || s.empty()) return false; // (pi/3, sqrt(2), 1/2)
   const gen e(s, contextptr);

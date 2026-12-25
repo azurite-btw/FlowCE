@@ -68,7 +68,7 @@ enum { NFC = 72 }; // history lines + the hero: a miss costs 1-3 mi_build
 // heap, allocated on first use: KhiCAS's static data must fit the 8400 bytes of pixelShadow
 static fitc * FC;
 static int fcn;
-static unsigned shash(const char * s) { unsigned h = 5381; while (*s) h = h * 33 + (unsigned char)*s++; return h; }
+static unsigned shash(const char * s, int n = -1) { unsigned h = 5381; while (n-- && *s) h = h * 33 + (unsigned char)*s++; return h; } // (its first n chars, -1: all)
 // built layouts of the last strings drawn: a banded repaint draws an entry once per band
 enum { NLC = 16 }; // a screen of entries (input and result) plus the hero
 struct lckey { const char * p; unsigned hash; signed char lv; char flags; };
@@ -82,17 +82,17 @@ static mi_layout & lc_slot(const char * s, unsigned h, int lv, int flags) { // (
   LCK[i].p = s; LCK[i].hash = h; LCK[i].lv = (signed char)lv; LCK[i].flags = (char)flags;
   return LCL[i];
 }
-static const mi_layout & layout_of(const char * s, int lv, int flags) {
-  unsigned h = shash(s);
+static const mi_layout & layout_of(const char * s, int lv, int flags, int n) {
+  unsigned h = shash(s, n);
   if (LCL)
     for (int i = 0; i < NLC; ++i)
       if (LCK[i].p == s && LCK[i].hash == h && LCK[i].lv == lv && LCK[i].flags == flags) return LCL[i];
   mi_layout & L = lc_slot(s, h, lv, flags);
-  mi_build(s, strlen(s), -1, ui_math_metrics(lv, flags), L);
+  mi_build(s, n < 0 ? strlen(s) : n, -1, ui_math_metrics(lv, flags), L);
   return L;
 }
-static fitc fitted(const char * s, int maxlv, int maxw, int maxh, int flags) {
-  unsigned h = shash(s);
+static fitc fitted(const char * s, int maxlv, int maxw, int maxh, int flags, int n = -1) { // (n: its first n chars)
+  unsigned h = shash(s, n);
   if (!FC) FC = (fitc *)calloc(NFC, sizeof(fitc));
   for (int i = 0; i < NFC; ++i) {
     const fitc & c = FC[i];
@@ -102,7 +102,7 @@ static fitc fitted(const char * s, int maxlv, int maxw, int maxh, int flags) {
   fitc & c = FC[fcn];
   fcn = (fcn + 1) % NFC;
   mi_layout L;
-  c.lv = (signed char)ui_math_fit(s, strlen(s), -1, maxlv, maxw, maxh, flags, L);
+  c.lv = (signed char)ui_math_fit(s, n < 0 ? strlen(s) : n, -1, maxlv, maxw, maxh, flags, L);
   c.p = s; c.hash = h; c.maxlv = (signed char)maxlv; c.maxw = (short)maxw; c.maxh = (short)maxh;
   c.flags = (short)flags; c.w = L.width; c.a = L.asc; c.d = L.desc;
   // the layout kept for drawing it (built again there: one mi_build more per new entry)
@@ -110,8 +110,95 @@ static fitc fitted(const char * s, int maxlv, int maxw, int maxh, int flags) {
   K.ops.swap(L.ops); K.width = L.width; K.asc = L.asc; K.desc = L.desc; K.cx = L.cx; K.cy = L.cy; K.ch = L.ch;
   return c;
 }
-static void draw_math(const char * s, const fitc & c, int x, int base, int ink, int bg, int flags) {
-  ui_math_draw(layout_of(s, c.lv, flags), s, c.lv, x, base, 0, ink, bg, UC_ACC);
+static void draw_math(const char * s, const fitc & c, int x, int base, int ink, int bg, int flags, int n = -1) {
+  ui_math_draw(layout_of(s, c.lv, flags, n), s, c.lv, x, base, 0, ink, bg, UC_ACC);
+}
+
+// A whole line that is one call of a menu function with a plain name is shown as its first argument, the
+// function being named apart (the status bar while it is typed, the strip over an answer, the history):
+// solve(x^2=4,x) is x^2=4, "Solve for x"; solve([a,b],[x,y]) the equations after a brace, "Solve for x,y";
+// subst(f,x=2) is f, "Value at x=2". The text itself stays the call.
+struct fnview { const char * s; int off, n; const char * name, * sep; int vo, vn, fl; }; // s[off, off+n): the argument;
+  // sep: the word before a second one, s[vo, vo+vn), shown with the name (0: none); fl: MI_F_SYSTEM
+struct fndef { const char * f, * name, * sep; char c0, c1; }; // c0-c1: the commas it may have (3 arguments and more: the call, with its arguments' names)
+static const fndef FNS[] = {
+  {"solve(", "Solve", " for ", 1, 1}, {"subst(", "Value", " at ", 1, 1}, {"factor(", "Factor"}, {"expand(", "Expand"},
+  {"simplify(", "Simplify"}, {"partfrac(", "Partial fractions"}, {"analyze(", "Analyze"}, {"implicitdiff(", "Implicit dy/dx", " in ", 2, 2},
+  {"irem(", "Remainder", 0, 1, 1}, {"ifactor(", "Prime factors"}, {"gcd(", "GCD", 0, 1, 8}, {"isprime(", "Is prime?"},
+  {"nextprime(", "Next prime"}, {"iegcd(", "Bezout", 0, 1, 1}, {"egcd(", "Bezout", 0, 1, 1}, {"exact(", "Exact"}, {"approx(", "Decimal", 0, 0, 1},
+  {"floor(", "Floor"}, {"ceil(", "Ceiling"}, {"round(", "Round", 0, 0, 1}, {"sign(", "Sign"}, {"max(", "Maximum", 0, 1, 8}, {"min(", "Minimum", 0, 1, 8},
+  {"arg(", "Argument"}, {"re(", "Real part"}, {"im(", "Imaginary part"}, {"conj(", "Conjugate"}, {"csolve(", "Solve in C", 0, 1, 1},
+  {"cfactor(", "Factor in C"}, {"cpartfrac(", "Partial fractions in C", 0, 0, 1}, {"proot(", "Roots"}, {"pcoeff(", "From roots"},
+  {"det(", "Determinant"}, {"matpow(", "Matrix power", 0, 1, 1}, {"ranm(", "Random matrix", 0, 1, 1}, {"rref(", "Row reduce"}, {"tran(", "Transpose"},
+  {"egvl(", "Eigenvalues"}, {"egv(", "Eigenvectors"}, {"randint(", "Random integer", 0, 1, 1}, {"binomial(", "Binomial", 0, 1, 1},
+  {"range(", "Range", 0, 0, 1}, {"len(", "Length"}, {"append(", "Append", 0, 1, 1}, {"ranv(", "Random list"}, {"sort(", "Sort"},
+  {"apply(", "Apply", 0, 1, 1}, {"hex(", "Hexadecimal"}, {"bin(", "Binary"}};
+static bool fn_view(const char * s, fnview & v) {
+  for (unsigned k = 0; k < sizeof(FNS) / sizeof(*FNS); ++k) {
+    const fndef & f = FNS[k];
+    const int l = *s == *f.f ? strlen(f.f) : 0;
+    if (!l || strncmp(s, f.f, l)) continue;
+    int d = 0, i = l, c = 0, at = 0, z = 0; // at: the first comma; z: the end of the first group
+    for (; s[i]; ++i) {
+      if (s[i] == '"') return false;
+      if (s[i] == '(' || s[i] == '[' || s[i] == '{') ++d;
+      else if (s[i] == ')' || s[i] == ']' || s[i] == '}') { if (!d--) break; if (!d && !z) z = i; }
+      else if (s[i] == ',' && !d && !c++) at = i;
+    }
+    v.sep = f.sep;
+    if (s[i] != ')' || s[i + 1] || c < f.c0 || c > f.c1 || (v.sep && i - at > 17)) return false;
+    v.s = s; v.off = l; v.n = (v.sep ? at : i) - l; v.name = f.name; v.vo = v.sep ? at + 1 : i; v.vn = i - v.vo; v.fl = 0;
+    if (!k && s[l] == '[') { // a system
+      if (z != at - 1 || s[at + 1] != '[' || s[i - 1] != ']' || i - at < 3) return false;
+      ++v.off; v.n -= 2; ++v.vo; v.vn -= 2; v.fl = MI_F_SYSTEM;
+    }
+    return true;
+  }
+  return false;
+}
+// the function's name as words ("Solve for x"): b of FNW
+enum { FNW = 40 }; // ("Implicit dy/dx in ", 16 letters, the caret)
+static void fn_words(const fnview & v, char * b) {
+  strcpy(b, v.name);
+  if (v.sep) { strcat(b, v.sep); strncat(b, v.s + v.vo, v.vn); }
+}
+// ... for the edit line, with the caret in it (or not on it): before the name or after the ) the call is shown
+static bool fn_edit(const char * s, int caret, fnview & v) {
+  return s && fn_view(s, v) && (caret < 0 || (caret >= v.off && caret <= v.off + v.n) || (v.sep && caret >= v.vo && caret <= v.vo + v.vn));
+}
+int focus_fn_end(const char * s) { fnview v; return fn_view(s, v) ? v.off + v.n : -1; }
+int focus_move(const char * s, int caret, int dir) { // mi_move on the line as drawn
+  fnview v;
+  const int len = strlen(s);
+  if (fn_edit(s, caret, v)) {
+    if (caret > v.off + v.n) { // (the second argument, in the status bar)
+      if (dir >= 2) return -1;
+      if (caret == (dir ? v.vo + v.vn : v.vo)) return dir ? len : v.off + v.n;
+      return caret + (dir ? 1 : -1);
+    }
+    const int p = caret - v.off, q = mi_move(s + v.off, v.n, p, dir, focus_metrics());
+    if (q < 0) return q;
+    if (q != p) return q + v.off;
+    if (dir >= 2) return caret;
+    return !dir ? 0 : v.sep ? v.vo + v.vn : len; // (off its end: to the second argument's, or after the call; off its start: before it)
+  }
+  if (dir < 2 && fn_view(s, v)) { // back into it, not between its brackets
+    if (dir && caret < v.off) return v.off;
+    if (!dir && caret > v.vo) return v.vo + v.vn;
+  }
+  return mi_move(s, len, caret, dir, focus_metrics());
+}
+// DEL in a system, where me_backspace would leave half of the call: at the start of the equations they stay
+// alone, at the start of the letters the caret goes back to the equations. false: not there
+bool focus_fn_del(char * s, int * caret) {
+  fnview v;
+  if (!fn_edit(s, *caret, v) || !v.fl) return false;
+  if (*caret == v.vo) { *caret = v.off + v.n; return true; }
+  if (*caret != v.off) return false;
+  memmove(s, s + v.off, v.n);
+  s[(int)strspn(s, ",") >= v.n ? 0 : v.n] = 0;
+  *caret = 0;
+  return true;
 }
 
 // messages ("Done", "f(x) defined", warnings) rather than math
@@ -157,7 +244,7 @@ static int ui_text(const ui_face * f, const char * s, int x, int base, int fg, i
 
 // a message (an error, "Out of memory", "no limit...") centered on up to 4 lines of width w
 // between top and bot, cut at spaces; giac's "// " prefix dropped
-static __attribute__((noinline)) void ui_text_wrapped(const char * s, int top, int bot, int w) {
+__attribute__((noinline)) void focus_text_wrapped(const char * s, int top, int bot, int w) {
   if (s[0] == '"') ++s;
   if (s[0] == '/' && s[1] == '/') for (s += 2; *s == ' '; ++s) ;
   const char * ln[4];
@@ -228,12 +315,19 @@ static void scan_lines() { // the entries' lines; their heights: scan
     if (!e.h || e.pi != pi || e.po != po) { e.pi = pi; e.po = po; e.h = 52; e.est = 2; }
   }
 }
+// an entry's input: the part drawn as math, tw the width of the function's name before it (0: none)
+static __attribute__((noinline)) void in_view(const fent & e, fnview & v, int & tw) {
+  const char * s = (const char *)Line[e.in].str;
+  tw = 0;
+  if (fn_view(s, v)) { char b[FNW]; fn_words(v, b); tw = ui_text_width(&ui_tr10, b, -1) + 10; }
+  else { v.s = s; v.off = 0; v.n = strlen(s); v.fl = 0; }
+}
 static __attribute__((noinline)) void entry_size(fent & e) {
     const int h0 = e.h, est = e.est;
     e.est = 0;
     e.inh = 0; e.outh = 0; e.msgs = 0;
     if (e.in >= 0 && !HIST2D) e.inh = 16; // (a text line)
-    else if (e.in >= 0) { fitc c = fitted(Line[e.in].str, IN_LV, W_IN, IN_MAXH, MI_F_TIDY); e.inh = c.a + c.d; }
+    else if (e.in >= 0) { fnview v; int tw; in_view(e, v, tw); fitc c = fitted(v.s + v.off, IN_LV, W_IN - tw, IN_MAXH, MI_F_TIDY | v.fl, v.n); e.inh = c.a + c.d; if (tw && e.inh < 13) e.inh = 13; }
     for (int l = e.m0; l >= 0 && l < e.out; ++l)
       if (Line[l].type != LINE_TYPE_CONT && e.msgs < NMSG) ++e.msgs;
     if (e.out >= 0) {
@@ -326,13 +420,17 @@ static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel,
     ui_text(&ui_tr12, Line[e.in].str, 12, b + 12, ic, ibg, 0);
     b += e.inh;
   } else if (e.in >= 0) {
-    fitc c = fitted(Line[e.in].str, IN_LV, W_IN, IN_MAXH, MI_F_TIDY);
+    fnview v;
+    int tw;
+    in_view(e, v, tw);
+    fitc c = fitted(v.s + v.off, IN_LV, W_IN - tw, IN_MAXH, MI_F_TIDY | v.fl, v.n);
+    if (tw) { char w[FNW]; fn_words(v, w); ui_text(&ui_tr10, w, 12, b + c.a, ic, ibg, 0); }
     const int cx1 = ui_cx1;
-    if (c.w > UI_W - 24) { // too long even small: its start, "..." after it (it ran off the right edge)
+    if (c.w > UI_W - 24 - tw) { // too long even small: its start, "..." after it (it ran off the right edge)
       ui_draw_text(&ui_tr10, "...", 3, UI_W - 18, b + c.a, ramp(ic, ibg), 0);
       ui_cx1 = UI_W - 22;
     }
-    draw_math(Line[e.in].str, c, 12, b + c.a, ic, ibg, MI_F_TIDY);
+    draw_math(v.s + v.off, c, 12 + tw, b + c.a, ic, ibg, MI_F_TIDY | v.fl, v.n);
     ui_cx1 = cx1;
     b += e.inh;
   }
@@ -353,22 +451,20 @@ static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel,
       draw_result(e, UI_W - 12, b + a, oc, obg);
     }
   }
-  if (sel) ui_rframe(0, 5, y + 2, UI_W - 10, e.h - 4, 7, UC_ACC, UC_BG);
-  else ui_fill(12, y + e.h - 1, UI_W - 24, 1, col(UC_LINE));
+  if (!sel) ui_fill(12, y + e.h - 1, UI_W - 24, 1, col(UC_LINE));
 }
 
 // ------------------------------------------------------------------ hero (the edit line)
-// a small up or down triangle centered at x, cy (the arrow keys)
-static void arrow(int x, int cy, int up, int c) {
-  for (int k = 0; k < 4; ++k) ui_fill(x - k, cy + (up ? k - 2 : 1 - k), 2 * k + 1, 1, col(c));
-}
-// a keycap (a word, or an arrow: "^" up, "v" down) then its label; returns the x after the label
-static int key_hint(int x, int base, const char * k, const char * label) {
-  int ar = (k[0] == '^' || k[0] == 'v') && !k[1], w = ar ? 15 : ui_text_width(&ui_tb9, k, -1) + 8;
-  ui_rframe(0, x, base - 9, w, 12, 3, UC_SUB, UC_BG);
-  if (ar) arrow(x + w / 2, base - 3, k[0] == '^', UC_SUB);
-  else ui_text(&ui_tb9, k, x + w / 2, base, UC_SUB, UC_BG, 1);
-  return x + w + 4 + ui_text(&ui_tr9, label, x + w + 4, base, UC_SUB, UC_BG, 0);
+// a key and what it does, a line of them at the bottom of a page: a word, or an arrow (^ v < >) as a small
+// triangle, then the label, in color c; the x of the next one (draw 0: only that)
+int focus_key_hint(int x, int base, const char * k, const char * label, int c, int draw) {
+  const char a = k[1] ? 0 : k[0];
+  if (a && draw)
+    for (int i = 0; i < 4; ++i)
+      if (a == '<' || a == '>') ui_fill(x + (a == '<' ? i : 3 - i), base - 4 - i, 1, 2 * i + 1, col(c));
+      else ui_fill(x + 3 - i, base - 4 + (a == '^' ? i - 2 : 1 - i), 2 * i + 1, 1, col(c));
+  x += (!a ? draw ? ui_text(&ui_tb9, k, x, base, c, UC_BG, 0) : ui_text_width(&ui_tb9, k, -1) : a == '<' || a == '>' ? 4 : 7) + 4;
+  return x + (draw ? ui_text(&ui_tr9, label, x, base, c, UC_BG, 0) : ui_text_width(&ui_tr9, label, -1)) + 14;
 }
 
 // The hero is prepared (what it shows, the edit line's layout and position) before it is painted:
@@ -382,26 +478,46 @@ static int act_sel = -1, act_n, act_y;
 static const char * act_lab[3];
 static short act_w[3];
 static mi_layout * HL; // HM_MATH: the edit line's layout (heap)
+static int hero_fl;     // ... the flags it was made with
 static int hb_y0, hb_y1; // HM_MATH: the rows it covers (ink overhang included)
 static int help_e = -1;  // HM_MATH: the command the caret is in (catalog entry), for the help lines
 enum { HELP_H = 32 };    // ... at the bottom of the hero
 
+static bool fn_on;     // HM_MATH: the line is shown as a function's argument (FN), its name in the status bar
+static fnview FN;
+static char fn_lab[FNW]; // that name, \1 where the caret is in the letter; empty: none
+
 static void hero_prepare(int y0, int h) {
+  fn_on = false; fn_lab[0] = 0;
   hy0 = y0; hh = h;
   act_y = 0;
   const char * s = (const char *)Console_GetEditLine();
   hcaret = console_caret();
+  const char * const s0 = s;
+  const int c0 = hcaret;
   help_e = -1;
   if (s && *s && console_edit2d()) {
+    if ((fn_on = fn_edit(s, hcaret, FN))) {
+      fn_words(FN, fn_lab);
+      const int p = hcaret - FN.vo; // (the caret in the second argument: drawn there)
+      if (FN.sep && p >= 0) {
+        const int l = strlen(fn_lab) - FN.vn + p;
+        memmove(fn_lab + l + 1, fn_lab + l, strlen(fn_lab + l) + 1);
+        fn_lab[l] = 1;
+      }
+      s += FN.off;
+      hcaret = hcaret > FN.off + FN.n ? -1 : hcaret - FN.off;
+    }
+    hero_fl = MI_F_CALLBOX | MI_F_HINTS | (fn_on ? FN.fl : 0);
     if (!HL) HL = new mi_layout;
     mi_layout & L = *HL;
     focus_phase = 2;
     mi_arg_label = focus_arg_label; // empty arguments show their names (focus_catalog.cc)
     static int kept; // the height the layout was made for, if its size was right at once (else the next one may be larger)
-    const int n = strlen(s), hm0 = h - 24 > 20 ? h - 24 : 20;
-    if (kept != hm0 || !mi_caret(s, n, hcaret, ui_math_metrics(hero_lv, MI_F_CALLBOX | MI_F_HINTS), L)) {
+    const int n = fn_on ? FN.n : strlen(s), hm0 = h - 24 > 20 ? h - 24 : 20;
+    if (kept != hm0 || hcaret < 0 || !mi_caret(s, n, hcaret, ui_math_metrics(hero_lv, hero_fl), L)) {
       const int lv = hero_lv;
-      hero_lv = ui_math_refit(s, n, hcaret, HERO_LV, lv, 296, hm0, MI_F_CALLBOX | MI_F_HINTS, L);
+      hero_lv = ui_math_refit(s, n, hcaret, HERO_LV, lv, 296, hm0, hero_fl, L);
       kept = hero_lv == lv ? hm0 : 0;
     }
     focus_phase = 3;
@@ -412,8 +528,9 @@ static void hero_prepare(int y0, int h) {
       if (hx + L.width < UI_W - 12) hx = UI_W - 12 - L.width;
     }
     hb_y0 = hbase - L.asc - 4; hb_y1 = hbase + L.desc + 4;
+    if (fn_on && !FN.n) hb_y1 += 30; // (what to type, under the caret)
     // in a command of several arguments: what it does and an example, under the line if it fits
-    if (hcaret >= 0 && hb_y1 + 4 <= y0 + h - HELP_H && (help_e = focus_call_entry(s, hcaret)) >= 0) hb_y1 = y0 + h;
+    if ((!fn_on || (!FN.sep && memchr(s, ',', FN.n))) && hcaret >= 0 && hb_y1 + 4 <= y0 + h - HELP_H && (help_e = focus_call_entry(s0, c0)) >= 0) hb_y1 = y0 + h;
     hm = HM_MATH;
   } else if (s && *s) hm = HM_TEXT; // Python: plain text
   else if (hero_last && NE && E[NE - 1].out >= 0) hm = HM_RESULT;
@@ -606,8 +723,10 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
   int y0 = hy0, h = hh;
   if (hm == HM_MATH) {
     focus_phase = 4;
+    if (fn_on) s += FN.off;
     ui_math_draw(*HL, s, hero_lv, hx, hbase, 0, UC_INK, UC_BG, UC_ACC);
     focus_phase = 5;
+    if (fn_on && !FN.n) ui_text(&ui_tr12, !strncmp(FN.name, "Solve", 5) || (FN.sep && *FN.name == 'I') ? "Type an equation" : "Type an expression", UI_W / 2, hb_y1 - 4, UC_SUB, UC_BG, 1);
     if (hcaret >= 0) ui_math_caret(*HL, hx, hbase, 0, UC_ACC);
     if (GT) { // as KhiCAS's 2D editor: the line's giac text under it, small (its end when too long)
       const int n = strlen(s), w = ui_text_width(&ui_tr9, s, n);
@@ -625,29 +744,37 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
   } else if (hm == HM_RESULT) {
     const fent & e = E[NE - 1];
     const char * r = shown(Line[e.out].str);
-    // the input over the answer, small and gray; under the answer its decimal value and forms, then
-    // (the steps build) what to do with it next. (DeltaCE's card around it all, a frame and a rule
-    // at its left, is gone: the user found the screen crowded.)
+    // what was typed in the strip at the top, as over a step (focus_steps.cc card); the answer alone,
+    // centered; under it its decimal value or form, then one line of keys
     const int RW = UI_W - 28, x0 = (UI_W - RW) / 2;
-    int top = y0 + 8;
+    int top = y0;
     if (e.in >= 0) {
-      fitc c = fitted(Line[e.in].str, 4, RW, 36, MI_F_TIDY);
-      if (!in_band(top - 2, top + c.a + c.d + 3)) ;
-      else if (c.w > RW) { // too long even small: its start, clipped, "..." after it (it ran off the screen)
-        const int dw = ui_text_width(&ui_tr10, "...", 3) + 4;
-        ui_clip(x0, 0, x0 + RW - dw, UI_H);
-        draw_math(Line[e.in].str, c, x0, top + c.a, UC_SUB, UC_BG, MI_F_TIDY);
-        ui_noclip();
-        ui_draw_text(&ui_tr10, "...", 3, x0 + RW - dw + 4, top + c.a, ramp(UC_SUB, UC_BG), 0);
+      fnview v;
+      int tw;
+      char tag[FNW];
+      in_view(e, v, tw);
+      if (tw) fn_words(v, tag); else strcpy(tag, "Problem");
+      tw = ui_text_width(&ui_tr12, tag, -1) + 10;
+      const int sx = x0 + tw, sw = RW - tw;
+      const fitc c = fitted(v.s + v.off, 5, sw, 34, MI_F_TIDY | v.fl, v.n);
+      const int sh = c.a + c.d + 6 > 20 ? c.a + c.d + 6 : 20, sb = top + (sh + c.a - c.d) / 2;
+      if (in_band(top, top + sh)) {
+        ui_fill(0, top, UI_W, sh, col(UC_CARD));
+        ui_text(&ui_tr12, tag, x0, sb, UC_SUB, UC_CARD, 0);
+        const int cx1 = ui_cx1;
+        if (c.w > sw) { // too long even small: its start, "..." after it (it ran off the screen)
+          ui_text(&ui_tr10, "...", UI_W - 14, sb, UC_SUB, UC_CARD, 2);
+          ui_cx1 = UI_W - 28;
+        }
+        draw_math(v.s + v.off, c, sx, sb, UC_INK, UC_CARD, MI_F_TIDY | v.fl, v.n);
+        ui_cx1 = cx1;
       }
-      else draw_math(Line[e.in].str, c, (UI_W - c.w) / 2, top + c.a, UC_SUB, UC_BG, MI_F_TIDY);
-      top += c.a + c.d + 6;
+      top += sh + 6;
     }
-    const int na = act_n;
-    const int ab = y0 + h - 7, cy = na ? ab - 21 : ab - 6; // the baselines of the action row and of the footer
-    int bot = cy - 12; // above the forms chip (tall fractions ran into it)
+    const int na = act_n, ab = y0 + h - 6, cy = ab - 21; // the baselines of the line of keys and of the value over it
+    const int bot = cy - 12;
     if (!in_band(top - 4, bot + 4)) ;
-    else if (is_text(r)) ui_text_wrapped(r, top, bot, RW);
+    else if (is_text(r)) focus_text_wrapped(r, top, bot, RW);
     else if (hero_matrix(r, top, bot, RW)) ;
     else {
       int anti = e.in >= 0 && is_antideriv(Line[e.in].str) && !console_form_check((const char *)Line[e.out].str);
@@ -676,50 +803,34 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
         ui_draw_text(&ui_mi24, "C", -1, cx, base, ramp(UC_SUB, UC_BG), 0);
       }
     }
-    // the footer: the decimal value of an exact result, then the forms chip (the form shown;
-    // F4 cycles them, main.cc console_cycle_form), centered together as in the prototype
-    if (!in_band(cy - 12, cy + 5)) ;
-    else if (!is_text(r)) {
-      const char * fn = console_form_of((const char *)Line[e.out].str) ? console_form_name : "exact";
-      if (fn[0] == 'e' && strchr(r, '.') && !r[strspn(r, "0123456789.-+e")]) fn = "decimal"; // 2.00927
+    // the decimal value of an exact result, or the form shown (F4 cycles them, main.cc
+    // console_cycle_form) when it is not the exact one
+    const bool st = steps_input(e) != 0, check = e.in >= 0 && is_antideriv(Line[e.in].str);
+    if (in_band(cy - 12, cy + 5) && !is_text(r)) {
+      const char * fn = console_form_of((const char *)Line[e.out].str) ? console_form_name : "";
       const char * ap = !strcmp((const char *)Line[e.out].str, console_approx_for) ? console_approx() : "";
-      char abuf[40] = "";
-      if (*ap) { strcpy(abuf, "\xe2\x89\x88 "); strncat(abuf, ap, sizeof(abuf) - 5); } // ≈ value
-      int aw = *abuf ? ui_text_width(&ui_tr10, abuf, -1) + 12 : 0;
-      const bool nof = console_form_none((const char *)Line[e.out].str);
-      const int cw2 = nof ? 0 : focus_chip(0, -1, cy, fn, "F4", 0, UC_BG);
-      // the steps of a derivative or an integral: a filled chip, the action of Enter (console.cc)
-      const int sw = steps_input(e) ? focus_chip(0, -1, cy, "steps", "enter", 1, UC_BG) + 8 : 0;
-      if (aw + cw2 + sw > UI_W - 16) { aw = 0; *abuf = 0; }
-      int x0 = (UI_W - aw - cw2 - sw) / 2, cx = x0 + aw;
-      if (*abuf) ui_draw_text(&ui_tr10, abuf, -1, x0, cy, ramp(UC_SUB, UC_BG), 0);
-      if (!nof) focus_chip(0, cx, cy, fn, "F4", 0, UC_BG);
-      if (sw) focus_chip(0, cx + cw2 + 8, cy, "steps", "enter", act_sel < 0, UC_BG); // (soft while the action row has the keys: enter does the action selected)
+      char b[80] = "";
+      if (*ap) { strcpy(b, "\xe2\x89\x88 "); strncat(b, ap, 32); } // ≈ value
+      if (strcmp(fn, "exact")) { if (*b && *fn) strcat(b, "   "); strncat(b, fn, 40); }
+      if (*b) ui_text(&ui_tr10, b, UI_W / 2, cy, UC_SUB, UC_BG, 1);
     }
-    else if (steps_input(e)) { // a text answer with steps (no solution, does not exist): their chip alone
-      const int sw = focus_chip(0, -1, cy, "steps", "enter", 1, UC_BG);
-      focus_chip(0, (UI_W - sw) / 2, cy, "steps", "enter", 1, UC_BG);
-    }
-    // (DeltaCE) the action row: what the right arrow offers on this answer (console.cc), the
-    // likeliest first, then "more" (the whole list). The right arrow selects the first (console.cc
-    // Console_GetKey), left and right move, enter does it. Soft gray buttons as the menus' tiles,
-    // the selected one blue, after a small right arrow (DeltaCE's outlined chips, the key in a box
-    // and a line over them crowded the screen)
+    // the keys: enter its steps, F4 an antiderivative's check, the right arrow what to do next: then the
+    // actions (console.cc, the likeliest first, "more" the whole list) take the line, left and right
+    // move, enter does the one selected
     act_y = na ? ab : 0;
-    if (na && in_band(ab - 12, ab + 5)) {
-      const short * ws = act_w;
-      const char * const * act = act_lab;
-      const int mw = ui_text_width(&ui_tb9, "more", -1) + 12;
-      int w = 11 + mw;
-      for (int k = 0; k < na; ++k) w += ws[k] + 6;
-      int x = (UI_W - w) / 2;
-      for (int k = 0; k < 4; ++k) ui_fill(x + k, ab - 7 + k, 1, 7 - 2 * k, col(UC_SUB)); // the right arrow
-      x += 11;
-      for (int k = 0; k <= na; ++k) {
-        const int on = act_sel == k, bg = on ? UC_ACC : UC_TILE, bw = k < na ? ws[k] : mw;
-        ui_rrect(0, x, ab - 11, bw, 15, 7, bg, UC_BG);
-        ui_text(&ui_tb9, k < na ? act[k] : "more", x + 6, ab, on ? UC_ONACC : k < na ? UC_INK : UC_SUB, bg, 0);
-        x += bw + 6;
+    if ((na || st) && in_band(ab - 14, ab + 6)) {
+      ui_fill(0, ab - 14, UI_W, 1, col(UC_LINE));
+      int x = x0;
+      if (act_sel < 0) {
+        if (st) x = focus_key_hint(x, ab, "enter", "steps", UC_ACC);
+        if (check) focus_key_hint(x, ab, "F4", "check");
+        if (na) focus_key_hint(UI_W - focus_key_hint(0, 0, ">", "graph, more", 0, 0), ab, ">", "graph, more");
+      }
+      else for (int k = 0; k <= na; ++k) {
+        const int on = act_sel == k, bw = k < na ? act_w[k] : ui_text_width(&ui_tb9, "more", -1) + 12;
+        if (on) ui_rrect(0, x - 6, ab - 11, bw, 15, 7, UC_ACCSOFT, UC_BG);
+        ui_text(&ui_tb9, k < na ? act_lab[k] : "more", x, ab, on ? UC_ACC : UC_SUB, on ? UC_ACCSOFT : UC_BG, 0);
+        x += bw + 8;
       }
     }
   } else {
@@ -730,25 +841,25 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     if (NE) return;
     if (in_band(m - 16, m + 8)) ui_text(&ui_tr12, "Type a calculation", UI_W / 2, m, UC_SUB, UC_BG, 1);
     if (!in_band(b - 12, b + 8)) return;
-    int x = UI_W / 2 - 110; // the prototype's three hints: math templates, up history, down search
-    x = key_hint(x, b, "math", "templates") + 12;
-    x = key_hint(x, b, "^", "history") + 12;
-    key_hint(x, b, "v", "search");
+    static const char * const H[3][2] = {{"math", "templates"}, {"^", "history"}, {"v", "search"}};
+    int w = -14;
+    for (int k = 0; k < 3; ++k) w += focus_key_hint(0, 0, H[k][0], H[k][1], 0, 0);
+    int x = (UI_W - w) / 2;
+    for (int k = 0; k < 3; ++k) x = focus_key_hint(x, b, H[k][0], H[k][1]);
   }
 }
 
 static void hero_peek_paint(int y) { // history mode: the edit line, small, at the bottom
-  ui_fill(10, y + 2, UI_W - 20, 1, col(UC_LINE));
+  if (M.sel == M.col_n - 1) ui_fill(12, y - 1, UI_W - 24, 1, col(UC_LINE)); // (else that entry's own)
   const char * s = (const char *)Console_GetEditLine();
   int b = y + 20;
   if (s && *s && console_edit2d()) { fitc c = fitted(s, 5, 230, 22, MI_F_CALLBOX); draw_math(s, c, 14, b, UC_SUB, UC_BG, MI_F_CALLBOX); }
   else { // how to reuse a calculation (B. Parisse looked for the way to paste an entry)
-    int x = key_hint(14, b, "enter", "paste") + 12;
-    x = key_hint(x, b, "<", "entry") + 10;
-    key_hint(x, b, ">", "answer");
+    int x = focus_key_hint(14, b, "enter", "paste", UC_ACC);
+    x = focus_key_hint(x, b, "<", "entry");
+    focus_key_hint(x, b, ">", "answer");
   }
-  int w = ui_text(&ui_tb9, "back", UI_W - 12, b, UC_SUB, UC_BG, 2);
-  arrow(UI_W - 12 - w - 9, b - 4, 0, UC_SUB);
+  focus_key_hint(UI_W - focus_key_hint(0, 0, "v", "back", 0, 0), b, "v", "back");
 }
 
 // ------------------------------------------------------------------ status bar and F-key bar
@@ -760,6 +871,8 @@ enum { SZ_L = 112, SZ_R = 226 };
 static char stat_l[32], stat_m[sizeof(smsg)];
 static int stat_r = -1;
 static const char * stat_view; // a full-screen view's label (focus_status_label), 0: the console's
+static char stat_f[FNW];       // the function's name shown (fn_lab)
+static int stat_x = SZ_R;      // where the right zone starts (further left with a function's name)
 static int stat_chip;          // the view shows the 2nd/alpha chip (the program editor types with them)
 
 // text with extra letter spacing (the status label)
@@ -781,6 +894,7 @@ static void read_battery() {
 }
 
 static int fresh();
+static const char * CHIP(int fl) { return (fl & 1) ? "2nd" : (fl & 4) ? ((fl & 8) ? "a-lock" : "A-LOCK") : ((fl & 8) ? "a" : "A"); }
 static void status_draw(int force) {
   if (focus_hold) return; // (the start screen: no status line over it, the idle redraw included)
   unsigned char ph = focus_phase;
@@ -799,7 +913,13 @@ static void status_draw(int force) {
   int fl = stat_view && !stat_chip ? 0 : os_key_flags() & 15, lv = battery_lv, r = fl | lv << 4;
   // the middle: a message, else the modes go on as on a TI ("SIMPLIFY OFF", mode's setting)
   const char * mid = smsg[0] || stat_view || answer_simplify_on ? smsg : "\1SIMPLIFY OFF";
-  int dl = force || strcmp(buf, stat_l), dm = force || strcmp(mid, stat_m), dr = force || r != stat_r;
+  const char * fnl = stat_view || hist_sel >= 0 ? "" : fn_lab;
+  const int df = strcmp(fnl, stat_f);
+  int dl = force || strcmp(buf, stat_l), dm = force || df || strcmp(mid, stat_m), dr = force || df || r != stat_r;
+  const ui_face * const lf = &ui_tb9;
+  const int c2 = fl & 1, cw = fl & 3 ? ui_text_width(lf, CHIP(fl), -1) + 10 : 0; // (the 2nd / alpha chip)
+  const int fx = UI_W - 30 - ui_text_width(lf, fnl, -1) - 2 * (strchr(fnl, 1) != 0), zx = *fnl ? fx - cw - 14 : SZ_R; // (the name; the zone)
+  if (dr && zx != stat_x) { stat_x = zx; dm = true; }
   if (!dl && !dm && !dr) { focus_phase = ph; return; }
   focus_phase = 13;
   if (dl) {
@@ -810,23 +930,28 @@ static void status_draw(int force) {
   }
   if (dm) {
     strcpy(stat_m, mid);
-    ui_clip(SZ_L, 0, SZ_R, SB);
-    ui_fill(SZ_L, 0, SZ_R - SZ_L, SB, col(UC_HEAD));
+    ui_clip(SZ_L, 0, stat_x, SB);
+    ui_fill(SZ_L, 0, UI_W, SB, col(UC_HEAD));
     if (mid[0] == 1) spaced_text(&ui_tb9, mid + 1, SZ_L + 4, 12, ramp(UC_HEADSUB, UC_HEAD), 1);
-    else if (mid[0] == 2) ui_text(&ui_tb9, mid + 1, (SZ_L + SZ_R) / 2, 12, UC_HEADSUB, UC_HEAD, 1); // (the clock)
-    else if (mid[0]) ui_text(&ui_tb9, mid, (SZ_L + SZ_R) / 2, 12, UC_HEADINK, UC_HEAD, 1);
+    else if (mid[0] == 2) ui_text(&ui_tb9, mid + 1, (SZ_L + stat_x) / 2, 12, UC_HEADSUB, UC_HEAD, 1); // (the clock)
+    else if (mid[0]) ui_text(&ui_tb9, mid, (SZ_L + stat_x) / 2, 12, UC_HEADINK, UC_HEAD, 1);
   }
   if (dr) {
     stat_r = r;
-    ui_clip(SZ_R, 0, UI_W, SB);
-    ui_fill(SZ_R, 0, UI_W - SZ_R, SB, col(UC_HEAD));
-    if (fl & 3) { // 2nd / alpha chip
-      const char * t = (fl & 1) ? "2nd" : (fl & 4) ? ((fl & 8) ? "a-lock" : "A-LOCK") : ((fl & 8) ? "a" : "A");
-      int w = ui_text_width(&ui_tb9, t, -1) + 10, c = (fl & 1) ? UC_BLUE : UC_GREEN, x = UI_W - 34 - w;
-      ui_rrect(0, x, 2, w, 12, 4, c, UC_HEAD);
-      ui_text(&ui_tb9, t, x + w / 2, 11, UC_WHITE, c, 1);
+    strcpy(stat_f, fnl);
+    ui_clip(stat_x, 0, UI_W, SB);
+    ui_fill(stat_x, 0, UI_W, SB, col(UC_HEAD));
+    if (*fnl) { // the function typed in, at the app's name's place; the caret in its letter
+      const char * q = strchr(fnl, 1);
+      int x = fx + ui_draw_text(lf, fnl, q ? q - fnl : -1, fx, 12, ramp(UC_HEADINK, UC_HEAD), 0);
+      if (q) { ui_fill(x, 3, 1, 11, col(UC_HEADINK)); ui_draw_text(lf, q + 1, -1, x + 2, 12, ramp(UC_HEADINK, UC_HEAD), 0); }
     }
-    else { // the app's name and version by the battery (the 2nd/alpha chip takes its place)
+    if (cw) {
+      const int c = c2 ? UC_BLUE : UC_GREEN, x = (*fnl ? fx - 4 : UI_W - 34) - cw;
+      ui_rrect(0, x, 2, cw, 12, 4, c, UC_HEAD);
+      ui_text(lf, CHIP(fl), x + cw / 2, 11, UC_WHITE, c, 1);
+    }
+    else if (!*fnl) { // the app's name and version by the battery (the 2nd/alpha chip takes its place)
       const int vw = ui_text_width(&ui_tr9, "v" FLOWCE_VERSION, -1) + 3;
       int x = UI_W - 30 - vw - ui_text_width(&ui_tb9, "FlowCE", -1);
       x += ui_text(&ui_tb9, "Flow", x, 12, UC_HEADSUB, UC_HEAD, 0);
@@ -885,128 +1010,29 @@ extern "C" void focus_status_msg(const char * msg) {
   status_draw(0);
 }
 
-// The standard layer is the prototype's: an icon and a word per key (algebra, calculus, trig,
-// symbols or forms, more), the menus being Focus popovers (focus_menu.cc); 2nd and alpha show
-// KhiCAS's own menus, as text. (The IC_* icons are listed in focus.h.)
-#define P16(a, b) X + (int)((a) * 16), Y + (int)((b) * 16)
-// the prototype's icons, strokes in a 16 x 16 box centered at x, cy
-void focus_icon(int ic, int x, int cy, int bank, int c, int bg) {
-  const unsigned char * r = ui_ramp(bank, c, bg);
-  int X = (x - 8) * 16, Y = (cy - 8) * 16, th = 22;
-  if (ui_shape(UI_SH_ICON, ic, 0, 0, x - 10, cy - 10, 20, 20, r)) return;
-  switch (ic) {
-  case IC_X2: {
-    mi_layout L;
-    mi_build("x^2", 3, -1, ui_math_metrics(6, 0), L);
-    ui_math_draw(L, "x^2", 6, x - L.width / 2, cy + 4, bank, c, bg, c);
-  } break;
-  case IC_INT: {
-    int q[] = {P16(10, 2.5), P16(8.6, 1.3), P16(7.1, 2.1), P16(6.8, 4), P16(6.2, 12), P16(5.9, 14.1), P16(4.4, 14.9), P16(3, 13.5)};
-    ui_poly16(q, 8, th, r);
-  } break;
-  case IC_WAVE: { // a period of sine: 8 - 4.5 sin(2 pi i / 14), 1/16 px
-    static const unsigned char sy[15] = {128, 97, 72, 58, 58, 72, 97, 128, 159, 184, 198, 198, 184, 159, 128};
-    int q[30];
-    for (int k = 0; k < 15; ++k) { q[2 * k] = X + (1 + k) * 16; q[2 * k + 1] = Y + sy[k]; }
-    ui_poly16(q, 15, th, r);
-  } break;
-  case IC_PI: { // the math font's pi
-    const ui_glyph * g = ui_glyph_of(&ui_mu17, 0x3c0);
-    if (g) ui_draw_glyph(&ui_mu17, 0x3c0, x - g->adv / 2, cy + 5, r, 0);
-  } break;
-  case IC_FORMS: {
-    int a[] = {P16(2, 5.5), P16(13, 5.5), P16(10.5, 3)}, b[] = {P16(14, 10.5), P16(3, 10.5), P16(5.5, 13)};
-    ui_poly16(a, 3, th, r); ui_poly16(b, 3, th, r);
-  } break;
-  case IC_MORE:
-    for (int k = 0; k < 3; ++k) ui_rrect(bank, x - 7 + 5 * k, cy - 1, 3, 3, 1, c, bg);
-    break;
-  case IC_SEARCH: { // a circle of radius 4.2 around (7, 7) and a handle
-    static const signed char cx[13] = {67, 61, 45, 22, -2, -27, -48, -63, -67, -59, -42, -19, 67}, cy2[13] = {0, 25, 47, 63, 67, 62, 45, 23, -2, -31, -52, -64, 0};
-    int q[26];
-    for (int k = 0; k < 13; ++k) { q[2 * k] = X + 112 + cx[k]; q[2 * k + 1] = Y + 112 + cy2[k]; }
-    ui_poly16(q, 13, th, r);
-    int h[] = {P16(10.2, 10.2), P16(14, 14)};
-    ui_poly16(h, 2, th + 4, r);
-  } break;
-  }
-  ui_shape_end();
-}
-#undef P16
-
-// a chip (exact F4, steps enter): a word and its key in a soft pill, or a filled one (on: what
-// enter does); its left edge at x (x < 0: its width only), the text's baseline at cy; its width
-int focus_chip(int bank, int x, int cy, const char * w, const char * k, int on, int bg) {
-  const int c = on ? UC_ACC : UC_ACCSOFT, wd = ui_text_width(&ui_tb9, w, -1) + ui_text_width(&ui_tb9, k, -1) + 20;
-  if (x >= 0) {
-    ui_rrect(bank, x, cy - 10, wd, 13, 6, c, bg);
-    const int w1 = ui_draw_text(&ui_tb9, w, -1, x + 6, cy, ui_ramp(bank, on ? UC_ONACC : UC_ACC, c), 0);
-    ui_draw_text(&ui_tb9, k, -1, x + 12 + w1, cy, ui_ramp(bank, on ? UC_ACCSOFT : UC_SUB, c), 0);
-  }
-  return wd;
-}
 static int forms_key(); // F4 shows forms (a result is selected, or shown large)
 static const char * const tab_word[5] = {"algebra", "calculus", "trig", "symbols", "more"};
-enum { LB = SB == 30 ? 12 : 15 }; // the labels' baseline under SBOT (TI look: the small font's)
-static const unsigned char tab_icon[5] = {IC_X2, IC_INT, IC_WAVE, IC_PI, IC_MORE};
+enum { LB = 15 }; // the labels' baseline under SBOT
 
-// (DeltaCE) an open tab: the card above it (focus_tab_card) and the tab are one shape, their rim
-// and hairline going around both, rounded inward where they meet; at the card's side the card's
-// corner is square and its side runs down into the tab. Without a card, a box on the bar.
-static int tab_c0, tab_c1; // the card's columns [c0, c1); c1 <= c0: none
-void focus_tab_card(int c0, int c1) { tab_c0 = c0; tab_c1 = c1; }
+// an open menu's tab: a soft blue pill, as whatever is selected
 void focus_tab_open_box(int i) {
-  enum { RF = 4 }; // the inner corners' radius
-  const int cx = 32 + 64 * i, y1 = UI_H - 1; // the tab: rows [SBOT, y1)
-  const unsigned char W = ui_col(1, UC_CARD), L = ui_col(1, UC_LINE);
-  int x0 = cx - 32, x1 = cx + 32;
-  ui_clip(0, SBOT + 1, UI_W, UI_H);
-  ui_fill(cx - 32, SBOT + 1, 64, MB - 1, ui_col(0, UC_BAR)); // its key's place, dimmed as the bar
-  if (tab_c1 <= tab_c0) {
-    ui_rrect(1, x0 + 1, SBOT + 2, 62, y1 - SBOT - 2, 6, UC_CARD, UC_DIMBAR);
-    ui_rframe(1, x0 + 2, SBOT + 3, 60, y1 - SBOT - 4, 5, UC_LINE, UC_CARD);
-    ui_clip(cx - 32, SBOT + 1, cx + 32, UI_H);
-    return;
-  }
-  const int fl = x0 < tab_c0 + 8 + RF, fr = x1 > tab_c1 - 8 - RF; // at the card's side
-  if (fl) x0 = tab_c0;
-  if (fr) x1 = tab_c1;
-  ui_clip(0, SBOT, UI_W, UI_H);
-  ui_rrect(1, x0, SBOT - 12, x1 - x0, y1 - SBOT + 12, 6, UC_CARD, UC_DIMBAR);
-  ui_clip(0, SBOT + RF, UI_W, UI_H);
-  ui_rframe(1, x0 + 1, SBOT - 12, x1 - x0 - 2, y1 - SBOT + 11, 5, UC_LINE, UC_CARD);
-  ui_clip(0, SBOT - 8, UI_W, UI_H);
-  const int a = fl ? x0 + 2 : x0 - RF, b = fr ? x1 - 2 : x1 + RF;
-  ui_fill(a, SBOT - 2, b - a, 2, W); // the card's hairline over the opening
-  for (int s = 0; s < 2; ++s) { // its left side, its right side
-    const int e = s ? x1 : x0;
-    if (s ? fr : fl) { // the card's corner made square, its rim and hairline going on down
-      const int c = s ? e - 5 : e, d = s ? e - 8 : e;
-      ui_fill(c, SBOT - 8, 5, 8, W); ui_fill(d, SBOT - 5, 8, 5, W);
-      ui_fill(s ? e - 2 : e + 1, SBOT - 8, 1, 8 + RF, L);
-    } else { // the inner corner: the bar's corner rounded, the hairline's arc around it
-      ui_fillet(1, s ? e : e - RF, SBOT, RF, s ? 3 : 2, UC_CARD, UC_DIMBAR);
-      const int fx = s ? e - 2 : e + 2 - 2 * (RF + 2); // the arc: a frame's corner, the rest clipped away
-      ui_clip(s ? e - 2 : e - RF, SBOT - 2, s ? e + RF : e + 2, SBOT + RF);
-      ui_rframe(1, fx, SBOT - 2, 2 * (RF + 2), 2 * (RF + 2), RF + 2, UC_LINE, UC_CARD);
-      ui_clip(0, SBOT - 8, UI_W, UI_H);
-    }
-  }
+  const int cx = 32 + 64 * i;
   ui_clip(cx - 32, SBOT + 1, cx + 32, UI_H);
+  ui_fill(cx - 32, SBOT + 1, 64, MB - 1, ui_col(1, UC_BAR));
+  ui_rrect(1, cx - 31, SBOT + 3, 62, MB - 5, 6, UC_ACCSOFT, UC_BAR);
 }
-// the tab of F-key i in the standard layer; on: its popover is open (drawn bright, bank 1)
+// The key bar: a word per key, the menus' names (focus_menu.cc; F4: forms with an answer); 2nd and
+// alpha show KhiCAS's own menus. The tab of F-key i in the standard layer; on: its menu is open
 void focus_tab(int i, int on, int bank) {
-  int cx = 32 + 64 * i, by = SBOT + 15, fm = i == 3 && forms_key();
-  const char * w = fm ? "forms" : tab_word[i];
+  const int cx = 32 + 64 * i;
   if (on) focus_tab_open_box(i);
   else {
     ui_clip(cx - 32, SBOT + 1, cx + 32, UI_H);
     ui_fill(cx - 32, SBOT + 1, 64, MB - 1, ui_col(bank, UC_BAR));
   }
   const ui_face * f = on ? &ui_tb10 : &ui_tr10;
-  int bg = on ? UC_CARD : UC_BAR, lw = ui_text_width(f, w, -1), x0 = cx - (16 + lw) / 2 - on; // (on: the ink centered in the tab)
-  focus_icon(fm ? IC_FORMS : tab_icon[i], x0 + 7, by - 4, bank, UC_ACC, bg);
-  ui_draw_text(f, w, -1, x0 + 16, by, ui_ramp(bank, on ? UC_ACC : UC_BARINK, bg), 0);
+  const char * w = i == 3 && forms_key() ? "forms" : tab_word[i];
+  ui_draw_text(f, w, -1, cx - ui_text_width(f, w, -1) / 2, SBOT + LB, ui_ramp(bank, on ? UC_ACC : UC_BARINK, on ? UC_ACCSOFT : UC_BAR), 0);
   ui_noclip();
 }
 
@@ -1034,7 +1060,7 @@ static void bar_draw(int keyflag, int force) {
   sig[k] = 0;
   if (!force && !strcmp(sig, bar_sig)) { focus_phase = ph; return; }
   // the plain layer where only the forms tab changed (an answer came or went): that tab alone, over
-  // the bar as it is (the five tabs and their icons were a tenth of an enter)
+  // the bar as it is (the five tabs were a tenth of an enter)
   const int one = !force && !layer && bar_sig[0] == '0' && bar_sig[1] && !bar_sig[2];
   strcpy(bar_sig, sig);
   focus_phase = 11;
@@ -1051,25 +1077,17 @@ static void bar_draw(int keyflag, int force) {
     ui_fill(0, SBOT, UI_W, 1, col(UC_BARLINE));
     int fg = layer == 1 ? UC_BLUE : layer ? UC_GREEN : UC_BARINK;
     for (int i = 0; i < 5; ++i) {
-      if (i == 2 && focus_revealing()) focus_wave_landed(); // (the start screen's wave: it fades into the word)
       ui_text(&ui_tr10, lab[i], 32 + 64 * i, SBOT + LB, fg, UC_BAR, 1);
     }
   }
   ui_noclip();
   if (band) {
-    if (focus_revealing()) focus_reveal_bar(!words); // (after the start screen: the bar comes in from the trig tab)
     ui_band_end();
   }
   ui_band_close();
   focus_phase = ph;
 }
 void focus_bar(int keyflag) { bar_draw(keyflag, 0); }
-// where the start screen's wave lands (focus_splash_exit): the trig tab's icon; words on the bar (KhiCAS
-// + Flow, the TI look): the middle
-void focus_wave_spot(int & x, int & y) {
-  x = 160 - (16 + ui_text_width(&ui_tr10, tab_word[2], -1)) / 2 + 7; y = SBOT + 11; // (focus_tab's icon)
-}
-
 // the bar as 5 text tabs (the command search's categories), tab on drawn as an open menu's tab
 void focus_bar_tabs(const char * const * labels, int on) {
   int band = ui_band_open(MB) >= MB;
@@ -1115,7 +1133,6 @@ static void stage_paint(int y0, int y1) { // rows [y0, y1) of the stage, in the 
   ui_noclip();
 }
 
-static void (*stage_over)(int, int); // (focus_repaint_over) a card drawn over each band
 static int stage_shift; // the next stage_rows moves the stage up by so many rows first (down if < 0), its first band ready
 static void shift_now(unsigned char * scr) {
   const int d = stage_shift;
@@ -1129,14 +1146,13 @@ static void stage_rows(int y0, int y1) { // repaints rows [y0, y1) through the s
   if (y0 >= y1) return;
   int rows = ui_band_open(64);
   unsigned char * scr = ui_fb; // the screen (no band open)
-  if (!rows) { shift_now(scr); stage_paint(y0, y1); if (stage_over) stage_over(y0, y1); return; } // no memory: directly
+  if (!rows) { shift_now(scr); stage_paint(y0, y1); return; } // no memory: directly
   for (int b = y0; b < y1; b += rows) {
     int e = b + rows < y1 ? b + rows : y1;
     ui_band_begin(b, e);
     unsigned char ph = focus_phase;
     focus_phase = 30;
     stage_paint(b, e);
-    if (stage_over) stage_over(b, e);
     focus_phase = 31;
     if (stage_shift) shift_now(scr);
     ui_band_end();
@@ -1249,11 +1265,7 @@ static __attribute__((noinline)) void compute_model() {
     M.scroll = hscroll;
   } else {
     int keep = M.col_n ? E[M.col_n - 1].outh + 12 : 0;
-    if (show_last) { // (what this answer leaves, a tall one's end at most: it ran into its own input)
-      const int left = SH - 58 - E[NE - 1].inh - E[NE - 1].outh;
-      if (keep > 45) keep = 45;
-      if (keep > left) keep = left > 0 ? left : 0;
-    }
+    if (show_last) keep = 0; // (an answer has the screen alone)
     M.scroll = M.col_n ? M.col_h - keep : 0;
     if (M.col_n && E[M.col_n - 1].out < 0) M.scroll = M.col_h - (E[M.col_n - 1].inh + 12);
   }
@@ -1304,6 +1316,7 @@ void focus_disp(int mode) {
     // large, the first key takes the full path: that entry goes back into the column)
     int was_math = hm == HM_MATH, oy0 = hb_y0, oy1 = hb_y1;
     hero_prepare(M.hero_y, SBOT - M.hero_y);
+    if (strcmp(fn_lab, stat_f)) status_draw(0);
     {
       if (was_math) stage_rows(oy0 < hb_y0 ? oy0 : hb_y0, oy1 > hb_y1 ? oy1 : hb_y1);
       else stage_rows(M.hero_y, SBOT);
@@ -1345,8 +1358,8 @@ void focus_disp(int mode) {
   // the status line drawn again where it changed, unless a page covered the screen (they
   // invalidate it) or KhiCAS drew there (11 ms twice for each answer: the line before the
   // calculation and after)
+  if (!M.hist) hero_prepare(M.hero_y, SBOT - M.hero_y); // (the function's name in the status line)
   status_draw(PM.ll < 0 || !screen_is_ours());
-  if (!M.hist) hero_prepare(M.hero_y, SBOT - M.hero_y);
   focus_phase = 7;
   stage_rows(ST, SBOT);
   ui_band_close();
@@ -1414,9 +1427,7 @@ int focus_hist_line(int dir) {
   return l >= 0 ? l : (E[k2].out >= 0 ? E[k2].out : E[k2].in);
 }
 
-void focus_stage_band(int y0, int y1) { stage_paint(y0 < ST ? ST : y0, y1 > SBOT ? SBOT : y1); }
 void focus_repaint(int y0, int y1) { stage_rows(y0, y1); ui_band_close(); }
-void focus_repaint_over(int y0, int y1, void (*over)(int, int)) { stage_over = over; focus_repaint(y0, y1); stage_over = 0; }
 void focus_bar_redraw() { bar_draw(bar_keyflag, 1); }
 void focus_bar_reset() { bar_draw(0, 1); }
 int focus_screen() { return screen_is_ours(); }
@@ -1461,7 +1472,7 @@ void focus_evaluated() { hero_last = 1; act_sel = -1; }
 int focus_act() { return act_y ? act_sel : -1; }
 int focus_act_select(int k) {
   if (!act_y || k < -1 || k > act_n) return 0;
-  if (k != act_sel) { act_sel = k; focus_repaint(act_y - 33, act_y + 4); }
+  if (k != act_sel) { act_sel = k; focus_repaint(act_y - 14, act_y + 5); }
   return 1;
 }
 int focus_clear_hero() {
@@ -1470,4 +1481,4 @@ int focus_clear_hero() {
   focus_disp(1);
   return 1;
 }
-const mi_metrics & focus_metrics() { return ui_math_metrics(hero_lv, MI_F_CALLBOX | MI_F_HINTS); } // as drawn
+const mi_metrics & focus_metrics() { return ui_math_metrics(hero_lv, hero_fl ? hero_fl : MI_F_CALLBOX | MI_F_HINTS); } // as drawn

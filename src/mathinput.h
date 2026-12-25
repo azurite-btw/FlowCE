@@ -28,8 +28,9 @@ typedef int (*mi_wfn)(const char * s, int n, int sm, int st);
 // is not drawn, 1/(x+1) typed is (1)/((x+1))
 // MI_F_HINTS (the edit line, with MI_F_CALLBOX): an empty argument of a call whose arguments have
 // names (mi_arg_label) is a box around its name, in the small font (powmod(a,n,p))
+// MI_F_SYSTEM: the text a,b,.. is a system: one under the other after a brace, the commas not drawn
 // MI_F_SIZE (ui_math_fit): the size only, no display list
-enum { MI_F_IMPLDOT = 1, MI_F_CALLBOX = 2, MI_F_TIDY = 4, MI_F_HINTS = 8, MI_F_SIZE = 16 };
+enum { MI_F_IMPLDOT = 1, MI_F_CALLBOX = 2, MI_F_TIDY = 4, MI_F_HINTS = 8, MI_F_SIZE = 16, MI_F_SYSTEM = 32 };
 struct mi_metrics { mi_font big, small; short opgap; mi_wfn wf; short bar, gap, rad, isw, flags; };
 
 // display list op codes

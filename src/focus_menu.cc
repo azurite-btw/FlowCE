@@ -1,8 +1,7 @@
-// focus_menu.cc - the popovers of the Focus interface (focus.h; the prototype in notes/ui): F1-F5
-// and the math key open a card of templates or actions over the stage, which dims at once (palette
-// bank 0, no redraw) while the card is drawn bright in bank 1. Larger than the prototype's: rows
-// of 30 px, labels at 12 px, previews at 17-20 px. Repaints go through bands loaded from the
-// screen (ui_band_load), so moving the selection never shows a blank frame.
+// focus_menu.cc - the menus of the Focus interface (focus.h): F1-F5 and the math key open a page of
+// templates or actions between the status bar and the key bar, in the look of the steps one at a time:
+// its name in the gray strip at the top, its items between thin lines, blue only for the one selected.
+// Repaints go through bands, so moving the selection never shows a blank frame.
 #include <string.h>
 #include <time.h>              // clock (before console.h: giac's first.h defines a clock macro)
 #include "console.h"           // Console_*, Line[]; maps std to ustl
@@ -23,16 +22,16 @@ struct fm_item { const char * text; signed char back; const char * pv; const cha
 // kind: 0 a list (number, preview, label), 1 a grid of previews, 2 a grid of cards (a large
 // preview over its label); wide: the last item is a bar across the card under the grid (its
 // preview, label and hint in a row: the steps build's Applications)
-struct fm_menu { char grid, cols, n; const fm_item * items; char wide; };
+struct fm_menu { char grid, cols; short n; const fm_item * items; char wide; };
 
-static const fm_item m_alg[] = {
-  {"solve(,x)", 3, 0, "Solve for x", 0, 0},
-  {"solve([,],[x,y])", 9, 0, "Solve a system", 0, 0}, // (DeltaCE: its steps, elimination)
-  {"factor()", 1, 0, "Factor", 0, 0},
-  {"expand()", 1, 0, "Expand", 0, 0},
-  {"simplify()", 1, 0, "Simplify", 0, 0},
-  {"partfrac()", 1, 0, "Partial fractions", 0, 0},
-  {"subst(,x=)", 4, 0, "Value at x =", 0, 0}, // (DeltaCE; a fraction is the / key)
+static const fm_item m_alg[] = { // (each name with an example of what it takes or gives)
+  {"solve(,x)", 3, "x^2=4", "Solve for x", 0, 0},
+  {"solve([,],[x,y])", 9, "x+y=3,x-y=1", "Solve a system", 0, 0}, // (DeltaCE: its steps, elimination)
+  {"factor()", 1, "x(x+1)", "Factor", 0, 0},
+  {"expand()", 1, "x^2+x", "Expand", 0, 0},
+  {"simplify()", 1, "sqrt(8)", "Simplify", 0, 0},
+  {"partfrac()", 1, "1/x-1/(x+1)", "Partial fractions", 0, 0},
+  {"subst(,x=)", 4, "f(2)", "Value at x =", 0, 0}, // (DeltaCE; a fraction is the / key)
 };
 static const fm_item m_calc[] = {
   {"integrate(,x)", 3, 0, "Antiderivative", 0, 0},
@@ -143,63 +142,49 @@ static const fm_menu MENUS[6] = { // F1 F2 F3 F4 F5 math
 };
 #undef N
 
-enum { RH = 30, LW = 252, CH = 40, CH2 = 60, BH = 36, ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB }; // BH: a wide item's bar
-enum { IN = ST > 16 ? 2 : 5 }; // a list's rows from the card's edge (TI look: inside its 2 px frame)
-static int grid_rows(const fm_menu & m) { return (m.n - m.wide + m.cols - 1) / m.cols; } // (without the bar)
-// a card's cell height: lower cells when its rows would cover the status bar (the steps build's
-// calculus card: three rows and the bar, 52)
-static int cellh(const fm_menu & m) {
-  const int rows = grid_rows(m), h = m.grid == 2 ? CH2 : CH, room = SBOT - ST - 10 - (m.wide ? BH : 0);
-  return rows * h <= room ? h : room / rows;
-}
-
-static int px, py, pw, ph, cw, ch; // the card, a grid's cells
-// a list with formulas (the algebra card, the fits, the graph's points): the card's width, its labels at
-// the right; its rows taller (a fraction, d/dx)
+enum { RH = 30, CH2 = 60, BH = 34, ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB, // BH: a wide item's bar
+       PT = ST + 20, X0 = 14, X1 = UI_W - 14 }; // the page under its strip; its lines' and texts' ends
+static int cw, ch;             // a grid's cells
+// a list with formulas (the algebra menu, the fits, the graph's points): its rows taller (a fraction, d/dx)
 static int formulas(const fm_menu & m) { for (int k = 0; k < m.n; ++k) if (m.items[k].text) return 1; return 0; }
-static int hdr;                // focus_list: the title's height at the top of the card
-static const char * title;
-static int top, vis = 99, rh = RH; // focus_list: the first row shown, the rows shown, their height
+static const char * title;     // the page's name
+static int top, vis = 99, rh = RH; // a list: the first row shown, the rows shown, their height
+static int named(const fm_item & it) { return it.text && it.label && it.pv && it.pv != it.text; } // (its words first, pv an example)
+static int flags_of(const fm_item & it) { return !it.pv ? MI_F_CALLBOX : named(it) && strchr(it.pv, ',') ? MI_F_TIDY | MI_F_SYSTEM : MI_F_IMPLDOT; }
 static int rh_need; // (prepare) the rows a list's formulas need, at one size
 // rmin: a list's rows at least so tall (its formulas'), fewer of them shown when it scrolls
-static void geometry(int id, const fm_menu & m, int rmin = 0) {
+static void geometry(const fm_menu & m, int rmin = 0) {
   if (m.grid) {
-    cw = m.grid == 2 ? (m.cols == 3 ? 100 : 150) : m.cols == 3 ? 76 : 60;
-    ch = cellh(m);
-    pw = m.cols * cw + 10; ph = grid_rows(m) * ch + (m.wide ? BH : 0) + 10;
-  } else { // (a long list: vis rows, scrolled; DeltaCE: rows lower than RH when they would cover the status bar)
-    const int f = formulas(m), r0 = f ? (rmin > RH + 2 ? rmin : RH + 2) : RH;
+    const int rows = (m.n - m.wide + m.cols - 1) / m.cols; // (without the bar)
+    cw = UI_W / m.cols;
+    ch = (SBOT - PT - (m.wide ? BH : 0)) / rows;
+    if (ch > CH2) ch = CH2;
+  } else { // (a long list: vis rows, scrolled; the rows lower when they do not fit)
+    const int r0 = rmin > RH ? rmin : RH;
     int rows = m.n < vis ? m.n : vis;
-    if (rows * r0 + 10 > SBOT - ST - 2) {
-      if (rmin && vis < 99) rows = vis = (SBOT - ST - 12) / r0;
-      rh = (SBOT - ST - 12) / rows;
+    if (rows * r0 > SBOT - PT) {
+      if (rmin && vis < 99) rows = vis = (SBOT - PT) / r0;
+      rh = (SBOT - PT) / rows;
     } else rh = r0;
-    pw = f ? 310 : LW; ph = rows * rh + 10;
   }
-  int anchor = id < 5 ? 32 + 64 * id : UI_W / 2, mg = id < 5 ? 1 : 4; // (DeltaCE: a key's card over its whole tab)
-  px = anchor - pw / 2;
-  if (px < mg) px = mg;
-  if (px > UI_W - pw - mg) px = UI_W - pw - mg;
-  py = id == 5 ? ST + (SBOT - ST - ph) / 2 : SBOT - ph; // (DeltaCE: on the bar, joined to its tab)
 }
 
 // the box of item k (screen coordinates)
 static void item_box(const fm_menu & m, int k, int & x, int & y, int & w, int & h) {
-  if (m.grid && m.wide && k == m.n - 1) { x = px + 5; y = py + ph - 5 - BH; w = pw - 10; h = BH; }
+  if (m.grid && m.wide && k == m.n - 1) { x = 0; y = SBOT - BH; w = UI_W; h = BH; }
   else if (m.grid) { // (additions: a division is a slow helper call, and every band asks for every item)
-    x = px + 5; y = py + 5; w = cw; h = ch;
+    x = 0; y = PT; w = cw; h = ch;
     for (; k >= m.cols; k -= m.cols) y += h;
     for (; k > 0; --k) x += w;
   }
-  else if (IN == 2) { x = px + 2; y = py + 2 + hdr + (k - top) * rh; w = pw - 4; h = rh; }
-  else { x = px + 5; y = py + 5 + hdr + (k - top) * rh; w = pw - (m.n > vis ? 18 : 10); h = rh; }
+  else { x = 0; y = PT + (k - top) * rh; w = m.n > vis ? UI_W - 6 : UI_W; h = rh; }
 }
 
-// a list row's width for its formula: from after the keycap to its label (at the right), apart
+// a list row's width for its formula: from after the digit to its label, apart
 static int lroom(const fm_menu & m, int k) {
   const fm_item & it = m.items[k];
-  const int w = pw - (m.n > vis ? 18 : 10), lw = it.label ? ui_text_width(&ui_tr12, it.label, -1) + 18 : 0;
-  return w - 40 - lw > 40 ? w - 40 - lw : 40;
+  const int w = X1 - 54 - (it.label ? ui_text_width(&ui_tr12, it.label, -1) : 0);
+  return w > 40 ? w : 40;
 }
 // the previews of the open menu, laid out once (empty arguments drawn as boxes); PLV: their levels
 // (a list's items: 60 at most; 16 overran into the next variables with the graph's points)
@@ -207,7 +192,7 @@ static mi_layout * PL;
 static signed char PLV[60];
 // The fixed menus' previews (the F-keys' cards, the applications'), kept once laid out: laying them
 // out again took a third of the calculus card's opening. Given back when the heap runs out.
-struct kept { mi_layout * L; short w, h; signed char lv[20]; };
+struct kept { mi_layout * L; short h; signed char lv[20]; };
 enum { NKEPT = 9 }; // (the six tabs' cards; the applications', the vectors' card, its forms)
 static kept * KP[NKEPT];
 static void drop_pl() { // PL let go (kept ones stay)
@@ -227,11 +212,11 @@ static void prepare(const fm_menu & m);
 static void prepare_kept(const fm_menu & m, int c) { // menu c's previews: kept, or laid out and kept
   kept * k = KP[c];
   const short h = (short)(m.grid ? 0 : rh); // (a list's previews fit its rows; a grid's, its cells)
-  if (k && k->w == pw && k->h == h) { drop_pl(); PL = k->L; memcpy(PLV, k->lv, sizeof k->lv); return; }
+  if (k && k->h == h) { drop_pl(); PL = k->L; memcpy(PLV, k->lv, sizeof k->lv); return; }
   if (k) { if (PL == k->L) PL = 0; delete[] k->L; delete k; KP[c] = 0; }
   prepare(m);
   if (m.n > (int)sizeof k->lv || !PL || !(k = new kept)) return;
-  k->L = PL; k->w = (short)pw; k->h = h; memcpy(k->lv, PLV, sizeof k->lv);
+  k->L = PL; k->h = h; memcpy(k->lv, PLV, sizeof k->lv);
   KP[c] = k;
 }
 static void prepare(const fm_menu & m) {
@@ -244,11 +229,11 @@ static void prepare(const fm_menu & m) {
     if (!t || (!m.grid && !it.text)) continue; // (a list's symbol column is text)
     // (a card's formula, its pv: products without dots, 2 pi r h; a template: boxes in its calls;
     // the bar's preview at its left)
-    const int fl = it.pv ? MI_F_IMPLDOT : MI_F_CALLBOX;
+    const int fl = flags_of(it);
     key_latch(); // (the calculus card takes half a second: a key pressed meanwhile is kept)
     if (m.grid && m.wide && k == m.n - 1) PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 3, 64, BH - 10, fl, PL[k]);
-    else if (m.grid == 2) PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 3, cw - 12, cellh(m) - 24, fl, PL[k]);
-    else if (m.grid) PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 3, cw - 8, cellh(m) - 4, MI_F_CALLBOX, PL[k]);
+    else if (m.grid == 2) PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 3, cw - 16, ch - 26, fl, PL[k]);
+    else if (m.grid) PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 3, cw - 16, ch - 10, MI_F_CALLBOX, PL[k]);
     else PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 4, lroom(m, k), 200, fl, PL[k]); // (its width)
   }
   if (m.grid) return;
@@ -264,8 +249,8 @@ static void prepare(const fm_menu & m) {
         if (PLV[k] < 0) continue;
         const fm_item & it = m.items[k];
         const char * t = it.pv ? it.pv : it.text;
-        if (pass ? PL[k].asc + PL[k].desc > rh - 8 : PLV[k] < lv)
-          PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, pass ? PLV[k] : lv, lroom(m, k), pass ? rh - 8 : 200, it.pv ? MI_F_IMPLDOT : MI_F_CALLBOX, PL[k]);
+        if (pass ? PL[k].asc + PL[k].desc > rh - 6 : PLV[k] < lv)
+          PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, pass ? PLV[k] : lv, lroom(m, k), pass ? rh - 6 : 200, flags_of(it), PL[k]);
         if (PL[k].asc + PL[k].desc > hm) hm = PL[k].asc + PL[k].desc;
       }
       if (!pass) rh_need = hm + 8;
@@ -289,9 +274,9 @@ static void warm_shapes(int nw) {
       if (ui_band_open(64) < 64) return;
       const char * t = m.items[k].pv ? m.items[k].pv : m.items[k].text;
       ui_band_begin(ST, ST + 64);
-      ui_fill(0, ST, UI_W, 64, ui_col(1, UC_TILE));
+      ui_fill(0, ST, UI_W, 64, ui_col(1, UC_BG));
       PL = q->L; // (in use: not given back if the drawing runs out of memory)
-      ui_math_draw(L, t, q->lv[k], 20, ST + 4 + L.asc, 1, UC_INK, UC_TILE, UC_ACC);
+      ui_math_draw(L, t, q->lv[k], 20, ST + 4 + L.asc, 1, UC_INK, UC_BG, UC_SUB);
       PL = 0;
       ui_band_drop();
       ++k;
@@ -311,7 +296,7 @@ extern "C" void focus_warm(void) {
   if (next >= NW || (int)(size_t)malloc(0xffffff) < 40 * 1024) return; // (the heap short: the screen's strip would go)
   const int c = next++;
   const fm_menu & m = c < 6 ? MENUS[c] : M_APPS;
-  geometry(c < 6 ? c : 1, m);
+  geometry(m);
   prepare_kept(m, c);
   drop_pl();
 }
@@ -320,7 +305,7 @@ static void preview(int k, const char * t, int x, int ymid, int w, int ink, int 
   if (PLV[k] < 0) return;
   const mi_layout & L = PL[k];
   int xx = center ? x + (w - L.width) / 2 : x, base = ymid - (L.asc + L.desc) / 2 + L.asc;
-  ui_math_draw(L, t, PLV[k], xx, base, 1, ink, bg, ink == UC_ONACC ? UC_ONACC : UC_ACC);
+  ui_math_draw(L, t, PLV[k], xx, base, 1, ink, bg, ink == UC_ACC ? UC_ACC : UC_SUB); // (its boxes blue only when selected)
 }
 
 // a list's symbol (==, %, and): large and crisp in the math face when it has the glyphs (words and
@@ -338,94 +323,63 @@ static void sym_text(const char * s, int cx, int cy, int fg, int bg) {
   ui_draw_text(f, s, -1, cx - ui_text_width(f, s, -1) / 2, cy - (t + b) / 2, ui_ramp(1, fg, bg), 0);
 }
 
-static char fresh; // paint_rows: the card was just painted under the items (their boxes are the card's color)
 static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int sel) {
   const fm_item & it = m.items[k];
   int x, y, w, h;
   item_box(m, k, x, y, w, h);
-  int on = k == sel, bg = on ? UC_ACC : UC_TILE, fg = on ? UC_ONACC : UC_INK, sub = on ? UC_ONACC : UC_SUB;
+  const int on = k == sel, bg = on ? UC_ACCSOFT : UC_BG, fg = on ? UC_ACC : UC_INK, sub = on ? UC_ACC : UC_SUB;
+  const int bar = m.grid && m.wide && k == m.n - 1, line = ui_col(1, UC_LINE);
+  const char * const t = it.pv ? it.pv : it.text;
   ui_clip(x, y, x + w, y + h);
-  if (!fresh) ui_fill(x, y, w, h, ui_col(1, UC_CARD));
-  if (m.grid) {
-    ui_rrect(1, x + 2, y + 2, w - 4, h - 4, 6, bg, UC_CARD); // each item on its tile (the selected one blue)
-    if (m.wide && k == m.n - 1) { // the bar: its preview, the label over the hint, a chevron
-      preview(k, it.pv ? it.pv : it.text, x + 10, y + h / 2, 64, fg, bg, 0);
-      ui_draw_text(&ui_tb12, it.label, -1, x + 84, y + 16, ui_ramp(1, fg, bg), 0);
-      if (it.hint) ui_draw_text(&ui_tr10, it.hint, -1, x + 84, y + 29, ui_ramp(1, sub, bg), 0);
-      ui_draw_text(&ui_tb12, ">", -1, x + w - 16, y + h / 2 + 5, ui_ramp(1, sub, bg), 0);
-    }
-    else if (m.grid == 2) { // a card: the preview, its label under it (a label alone: centered)
-      int alone = PLV[k] < 0;
-      preview(k, it.pv ? it.pv : it.text, x + 4, y + (h - 14) / 2, w - 8, fg, bg, 1);
-      if (it.label) {
-        const ui_face * f = alone ? (on ? &ui_tb12 : &ui_tr12) : on ? &ui_tb10 : &ui_tr10;
-        int lw = ui_text_width(f, it.label, -1);
-        ui_draw_text(f, it.label, -1, x + (w - lw) / 2, alone ? y + h / 2 + 5 : y + h - 8, ui_ramp(1, alone ? fg : sub, bg), 0);
-      }
-    } else preview(k, it.pv ? it.pv : it.text, x + 4, y + h / 2, w - 8, fg, bg, 1);
-  } else if (IN == 2) { // TI look: "1:" (white on black when chosen; 9: an arrow when rows follow),
-    // the name in the large font; a formula small and blue at the right of a name, else the name
-    ui_fill(x, y, w, h, ui_col(1, UC_CARD));
-    const int b = y + (h + 14) / 2;
-    char num[5] = {(char)(k < 9 ? '1' + k : k == 9 ? '0' : ' '), ':', 0};
-    if ((k == top + vis - 1 && k < m.n - 1) || (k == top && k)) strcpy(num + 1, k == top && k ? "\xe2\x86\x91" : "\xe2\x86\x93");
-    const int nw = ui_text_width(&ui_mu20, num, -1);
-    if (on) ui_fill(x, y + (h - 16) / 2, nw - 2, 16, ui_col(1, UC_INK));
-    ui_draw_text(&ui_mu20, num, -1, x, b, ui_ramp(1, on ? UC_WHITE : UC_INK, on ? UC_INK : UC_CARD), 0);
-    const unsigned char * ri = ui_ramp(1, UC_INK, UC_CARD);
+  ui_fill(x, y, w, h, ui_col(1, UC_BG));
+  // the thin lines: under a row (not under the last, on the key bar), between a grid's columns
+  if (y + h < SBOT - 3) ui_fill(m.grid ? 0 : X0, y + h - 1, m.grid ? UI_W : X1 - X0, 1, line);
+  if (m.grid && !bar && x + w < UI_W - 4) ui_fill(x + w - 1, y, 1, h, line);
+  if (on) ui_rrect(1, m.grid && !bar ? x + 2 : 6, y + 2, m.grid && !bar ? w - 5 : w - 12, h - 5, 6, bg, UC_BG);
+  if (bar) { // the bar: its preview, the label over the hint, a chevron
+    preview(k, t, X0, y + h / 2, 64, fg, bg, 0);
+    ui_draw_text(on ? &ui_tb12 : &ui_tr12, it.label, -1, 88, y + 15, ui_ramp(1, fg, bg), 0);
+    if (it.hint) ui_draw_text(&ui_tr10, it.hint, -1, 88, y + 28, ui_ramp(1, sub, bg), 0);
+    ui_draw_text(&ui_tb12, ">", -1, X1 - 8, y + h / 2 + 4, ui_ramp(1, sub, bg), 0);
+  }
+  else if (m.grid == 2) { // a cell: the preview, its label under it (a label alone: centered)
+    const int alone = PLV[k] < 0;
+    preview(k, t, x + 4, y + (h - 14) / 2, w - 8, fg, bg, 1);
     if (it.label) {
-      const int lw = ui_draw_text(&ui_mu20, it.label, -1, x + nw, b, ri, 0);
-      if (it.text && PLV[k] >= 0 && nw + lw + 10 + PL[k].width <= w) { // (only when it fits)
-        preview(k, it.pv ? it.pv : it.text, x + w - 4 - PL[k].width, y + h / 2, 0, UC_BLUE, UC_CARD, 0);
-      } else if (it.hint) ui_draw_text(&ui_tr9, it.hint, -1, x + w - 4 - ui_text_width(&ui_tr9, it.hint, -1), b, ui_ramp(1, UC_SUB, UC_CARD), 0);
-    } else if (PLV[k] >= 0) {
-      ui_clip(x + nw, y, x + w, y + h);
-      preview(k, it.pv ? it.pv : it.text, x + nw, y + h / 2, 0, UC_INK, UC_CARD, 0);
-    } else if (it.pv) ui_draw_text(&ui_mu20, it.pv, -1, x + nw, b, ri, 0);
-  } else { // a list: each row on its tile, as the grids' items; a formula's label at the right, gray
-    ui_rrect(1, x + 1, y + 1, w - 2, h - 2, 6, bg, UC_CARD);
-    if (k < 9) { // a keycap: its digit's ink centered in the frame (from the advance, the 1 sat right)
-      const char num[2] = {(char)('1' + k), 0};
-      const int fx = x + 9, fy = y + h / 2 - 7;
-      ui_rframe(1, fx, fy, 13, 13, 3, sub, bg);
-      if (const ui_glyph * g = ui_glyph_of(&ui_tb9, (unsigned char)num[0]))
-        ui_draw_text(&ui_tb9, num, -1, fx + 6 - g->ox - (g->w - 1) / 2, fy + 6 - g->oy - (g->h - 1) / 2, ui_ramp(1, sub, bg), 0);
+      const ui_face * f = alone ? (on ? &ui_tb12 : &ui_tr12) : on ? &ui_tb10 : &ui_tr10;
+      ui_draw_text(f, it.label, -1, x + (w - ui_text_width(f, it.label, -1)) / 2, alone ? y + h / 2 + 5 : y + h - 8, ui_ramp(1, alone ? fg : sub, bg), 0);
     }
-    int lx = x + 30;
-    if (it.text) {
-      if (it.label) ui_draw_text(&ui_tr12, it.label, -1, x + w - 10 - ui_text_width(&ui_tr12, it.label, -1), y + h / 2 + 5, ui_ramp(1, sub, bg), 0);
-      ui_clip(x + 26, y, x + 30 + lroom(m, k), y + h);
-      preview(k, it.pv ? it.pv : it.text, x + 30, y + h / 2, 0, fg, bg, 0);
+  }
+  else if (m.grid) preview(k, t, x + 4, y + h / 2, w - 8, fg, bg, 1);
+  else { // a row: its digit, its words, a hint or an example at the right; a formula: its label at the right
+    const int b = y + h / 2 + 4, xr = w == UI_W ? X1 : w - 8;
+    if (k < 9) { const char num[2] = {(char)('1' + k), 0}; ui_draw_text(&ui_tr10, num, -1, X0, b, ui_ramp(1, sub, bg), 0); }
+    int lx = X0 + 20;
+    if (it.text && !named(it)) {
+      if (it.label) ui_draw_text(&ui_tr12, it.label, -1, xr - ui_text_width(&ui_tr12, it.label, -1), b, ui_ramp(1, sub, bg), 0);
+      ui_clip(x, y, lx + lroom(m, k), y + h);
+      preview(k, t, lx, y + h / 2, 0, fg, bg, 0);
       ui_noclip();
       return;
     }
-    else if (it.pv) { // the symbol column
-      sym_text(it.pv, x + 50, y + h / 2, fg, bg);
-      lx = x + 80;
-    }
-    ui_draw_text(on ? &ui_tb12 : &ui_tr12, it.label, -1, lx, y + h / 2 + 5, ui_ramp(1, fg, bg), 0);
-    if (it.hint) {
-      int hw = ui_text_width(&ui_tr10, it.hint, -1);
-      ui_draw_text(&ui_tr10, it.hint, -1, x + w - 8 - hw, y + h / 2 + 4, ui_ramp(1, sub, bg), 0);
-    }
+    if (named(it)) preview(k, t, xr - (PLV[k] < 0 ? 0 : PL[k].width), y + h / 2, 0, sub, bg, 0);
+    else if (it.pv) { sym_text(it.pv, lx + 20, y + h / 2, fg, bg); lx += 50; } // the symbol column
+    ui_draw_text(on ? &ui_tb12 : &ui_tr12, it.label, -1, lx, b + 1, ui_ramp(1, fg, bg), 0);
+    if (it.hint) ui_draw_text(&ui_tr10, it.hint, -1, xr - ui_text_width(&ui_tr10, it.hint, -1), b, ui_ramp(1, sub, bg), 0);
   }
   ui_noclip();
 }
 
-// the card: a shadow (dimmed, bank 0), the white card, a hairline inside its edge
-static void card_bg() {
-  // the shadow where the card leaves it showing, along its right and bottom edges (all of it was
-  // filled, then covered by the card)
-  const int c0 = ui_cx0, r0 = ui_cy0, c1 = ui_cx1, r1 = ui_cy1;
-  ui_clip(c0 > px + pw - 8 ? c0 : px + pw - 8, r0, c1, r1);
-  ui_rrect(0, px + 1, py + 3, pw, ph, 8, UC_SHADOW, UC_BG);
-  ui_clip(c0, r0 > py + ph - 8 ? r0 : py + ph - 8, c1, r1);
-  ui_rrect(0, px + 1, py + 3, pw, ph, 8, UC_SHADOW, UC_BG);
-  ui_cx0 = c0; ui_cy0 = r0; ui_cx1 = c1; ui_cy1 = r1;
-  ui_rrect(1, px, py, pw, ph, 8, UC_CARD, UC_DIM);
-  ui_rframe(1, px + 1, py + 1, pw - 2, ph - 2, 7, UC_LINE, UC_CARD);
+// the page's ground and its strip, the name t in it (a key's word: its first letter made large)
+static void page_bg(const char * t) {
+  ui_fill(0, PT, UI_W, SBOT - PT, ui_col(1, UC_BG));
+  ui_fill(0, ST, UI_W, PT - ST, ui_col(1, UC_CARD));
+  char b[40];
+  while (*t == ' ') ++t;
+  strncpy(b, t, 39); b[39] = 0;
+  if (b[0] >= 'a' && b[0] <= 'z') b[0] -= 32;
+  ui_draw_text(&ui_tr12, b, -1, X0, ST + 15, ui_ramp(1, UC_SUB, UC_CARD), 0);
 }
-// paints rows [y0, y1) of the card (and its shadow) over what the screen shows
 // a band's end at an item's edge, the last one up to e (an item split between two bands was
 // painted twice), else e
 static int snap(const fm_menu & m, int b, int e) {
@@ -440,58 +394,32 @@ static int snap(const fm_menu & m, int b, int e) {
   return best ? best : e;
 }
 static int only = -1; // (paint_rows, not all) with sel, the only items painted (-1: every one)
-// another card on the screen as this one opens (a menu's key in an open menu): its columns and its top
-// row, u1 0 if none. The bands where it would show beside the new card start from the stage.
-static int u0, u1, uy;
-// all: the card opens; 0 when a key that closes it came meanwhile (the rest is not painted)
+static char over; // another menu's page is on the screen as this one opens (its key in an open menu)
+// paints rows [y0, y1) of the page. all: it opens; 0 when a key that closes it came meanwhile (the
+// rest is not painted)
 static int paint_rows(const fm_menu & m, int y0, int y1, int sel, int all) {
   int stop = 0;
-  const int beside = u1 && (u0 < px || u1 > px + pw);
-  int rows = ui_band_open(48);
-  fresh = (char)all;
-  ui_band_cols(px - 2, px + pw + 4); // (the card and its shadow: the rest of the screen stays)
+  const int rows = ui_band_open(48);
   for (int b = y0, e; b < y1 && !stop; b = e) {
     e = rows && b + rows < y1 ? snap(m, b, b + rows) : y1;
-    if (rows) ui_band_begin(b, e);
-    const int under = u1 && (beside || b < py + 8 || e > py + ph - 8);
-    if (under) focus_stage_band(b, e);
-    if (rows) {
-      if (under) ui_band_cols(0, UI_W);
-      else if (all && b >= py + 8 && e <= py + ph - 8) { // between the card's corners: only its edges are not painted whole
-        ui_band_cols(px - 2, px); ui_band_load();
-        ui_band_cols(px + pw, px + pw + 4); ui_band_load();
-        ui_band_cols(px - 2, px + pw + 4);
-      } else {
-        ui_band_cols(px - 2, px + pw + 4);
-        ui_band_load();
-      }
-    }
+    if (rows) { ui_band_begin(b, e); if (!all) ui_band_load(); }
     else ui_clip(0, b, UI_W, e);
-    if (all) {
-      card_bg();
-      if (hdr) {
-        int tw = ui_text_width(&ui_tb12, title, -1);
-        ui_draw_text(&ui_tb12, title, -1, px + (pw - tw) / 2, py + 22, ui_ramp(1, UC_INK, UC_CARD), 0);
-      }
-    }
+    if (all) page_bg(title);
     for (int k = 0; k < m.n && !stop; ++k) { // the items this band touches
       if (!m.grid && (k < top || k >= top + vis)) continue; // scrolled out of a long list
       if (only >= 0 && k != only && k != sel) continue;
       int x, y, w, h;
       item_box(m, k, x, y, w, h);
-      if (y < e && y + h > b) { paint_item(m, k, sel); stop = key_closes_card(m.n) && all && !u1; }
+      if (y < e && y + h > b) { paint_item(m, k, sel); stop = key_closes_card(m.n) && all && !over; }
     }
-    if (!m.grid && m.n > vis && IN != 2) { // a long list's scroll bar (TI look: the arrows of 1:)
-      int ty = py + 5 + hdr, th = vis * rh, tx = px + pw - 10;
-      ui_clip(tx, b > ty ? b : ty, tx + 4, e < ty + th ? e : ty + th);
-      ui_fill(tx, ty, 4, th, ui_col(1, UC_LINE));
-      ui_fill(tx, ty + th * top / m.n, 4, th * vis / m.n, ui_col(1, UC_SUB));
-      if (!rows) ui_clip(0, b, UI_W, e);
-      else ui_noclip();
+    if (!m.grid && m.n > vis) { // a long list's scroll bar
+      const int th = vis * rh, tx = UI_W - 5;
+      if (rows) ui_noclip(); else ui_clip(0, b, UI_W, e);
+      ui_fill(tx, PT, 3, th, ui_col(1, UC_LINE));
+      ui_fill(tx, PT + th * top / m.n, 3, th * vis / m.n, ui_col(1, UC_SUB));
     }
     if (rows) ui_band_end();
   }
-  ui_band_cols(0, UI_W);
   ui_noclip();
   return !stop;
 }
@@ -513,42 +441,32 @@ static void repaint_sel(const fm_menu & m, int old, int sel) {
 }
 
 static void tab_text(int i, const char * w, int fg);
-// opens card m (its geometry set): the scene dims at once, tab col of the bar is drawn open
-// (layer 0: its icon and word; 2nd, alpha: its text label), the card is painted
+// opens page m (its geometry set) over the stage, tab col of the bar drawn open (layer 0: its
+// word; 2nd, alpha: its label)
 static const char * tab_word_; // (DeltaCE) the open tab's word instead of the console's (the graph's menus)
-// (DeltaCE) tab col drawn open, joined to the card: the card rises out of its key
-static void card_tab(int col, int layer) {
-  int band = ui_band_open(32) >= 32;
-  if (band) { ui_band_begin(SBOT - 8, UI_H); ui_band_load(); }
-  focus_tab_card(px, px + pw);
+static void open_tab(int col, int layer) {
+  const int band = ui_band_open(32) >= 32;
+  if (band) { ui_band_begin(SBOT, UI_H); ui_band_load(); }
   if (tab_word_) tab_text(col, tab_word_, UC_ACC);
   else if (!layer) focus_tab(col, 1, 1);
   else tab_text(col, console_fkey_label(layer, col), layer == 1 ? UC_BLUE : UC_GREEN);
-  focus_tab_card(0, 0);
   ui_noclip();
   if (band) ui_band_end();
 }
-static void open_card(const fm_menu & m, int col, int layer, int sel) {
-  ui_dim(1);
-  if (u1) { // in the place of another card
-    const int y = uy - 2 < py ? uy - 2 : py;
-    paint_rows(m, y < ST ? ST : y, SBOT, sel, 1);
-    u1 = 0;
-    focus_bar_redraw();
-    if (col < 5) card_tab(col, layer);
-  }
-  else if (paint_rows(m, py, col < 5 ? SBOT : py + ph + 4, sel, 1) && col < 5) card_tab(col, layer);
+static void open_page(const fm_menu & m, int col, int layer, int sel) {
+  const int whole = paint_rows(m, ST, SBOT, sel, 1);
+  if (over) focus_bar_redraw(); // (that menu's tab)
+  over = 0;
+  if (whole && col < 5) open_tab(col, layer);
   ui_band_close();
 }
-// closes the card: the scene comes back; under it, the stage is repainted (repaint) unless a
-// view owns the screen (the graph redraws itself); bar0: the bar's plain layer
-static char af_nest; // a card opened from an application's form: it repaints what the card covered
-static void close_card(int bar0, int repaint) {
+// closes the page: the stage is repainted (repaint) unless a view owns the screen (the graph redraws
+// itself); bar0: the bar's plain layer
+static char af_nest; // a menu opened from an application's form: it repaints itself
+static void close_page(int bar0, int repaint) {
   drop_pl();
-  if (af_nest) return;
-  ui_dim(0);
-  if (focus_view || !repaint) return;
-  focus_repaint(py - 2, py + ph + 6);
+  if (af_nest || focus_view || !repaint) return;
+  focus_repaint(ST, SBOT);
   if (bar0) focus_bar_reset();
   else focus_bar_redraw();
 }
@@ -593,10 +511,12 @@ static int run_keys(const fm_menu & m, int sel, int (*fk)(int)) {
     } else {
       if (k == KEY_CTRL_UP) ns = sel > 0 ? sel - 1 : n - 1;
       if (k == KEY_CTRL_DOWN) ns = sel < n - 1 ? sel + 1 : 0;
+      if (k == KEY_CTRL_LEFT && n > vis) ns = sel > vis ? sel - vis : 0; // (a page)
+      if (k == KEY_CTRL_RIGHT && n > vis) ns = sel + vis < n ? sel + vis : n - 1;
     }
     if (k >= KEY_CHAR_1 && k <= KEY_CHAR_9 && k < KEY_CHAR_1 + n) return k - KEY_CHAR_1; // not = < > (past 9)
     if (k == KEY_CHAR_0 && m.wide) return n - 1; // (the bar: the steps build's Applications)
-    if (k == KEY_CHAR_0 && (IN == 2 || m.grid) && n >= 10) return 9; // (0 is the tenth, as on the OS: the math card's log base)
+    if (k == KEY_CHAR_0 && m.grid && n >= 10) return 9; // (0 is the tenth, as on the OS: the math card's log base)
 #ifdef FLOWCE_VECTORS
     if (k == KEY_CHAR_0 && m.items == m_vapps) return 9; // (the curves' list: its tenth)
 #endif
@@ -606,7 +526,7 @@ static int run_keys(const fm_menu & m, int sel, int (*fk)(int)) {
       sel = ns;
       if (nt != top) { // a long list scrolled: all its rows
         top = nt;
-        paint_rows(m, py + IN + hdr, py + IN + hdr + vis * rh, sel, 0);
+        paint_rows(m, PT, PT + vis * rh, sel, 0);
       } else {
         repaint_sel(m, old, sel);
       }
@@ -615,7 +535,7 @@ static int run_keys(const fm_menu & m, int sel, int (*fk)(int)) {
   }
 }
 
-// a list card, centered, under a title (or none): KhiCAS's own menus (doMenu: config, variables,
+// a list under a title: KhiCAS's own menus (doMenu: config, variables,
 // file...) and confirmations. A long list scrolls. Returns the item chosen, -1 if cancelled.
 static int list_card(const char * t, const char * const * labels, int n, int sel, const char * const * hints, const char * const * syms, int (*fk)(int));
 int focus_list(const char * t, const char * const * labels, int n, int sel, const char * const * hints, const char * const * syms) {
@@ -623,47 +543,50 @@ int focus_list(const char * t, const char * const * labels, int n, int sel, cons
 }
 static int list_card(const char * t, const char * const * labels, int n, int sel, const char * const * hints, const char * const * syms, int (*fk)(int)) {
   if (n < 1) return -1;
-  if (n > 60) n = 60;
   fm_item * it = new fm_item[n];
   for (int k = 0; k < n; ++k) { it[k].text = 0; it[k].back = 0; it[k].pv = syms ? syms[k] : 0; it[k].label = labels[k]; it[k].hint = hints ? hints[k] : 0; it[k].act = 0; }
-  fm_menu m = {0, 1, (char)n, it};
-  title = t; hdr = t ? 26 : 0;
-  rh = n > 5 ? 24 : RH;
-  vis = (SBOT - ST - 16 - hdr) / rh;
+  fm_menu m = {0, 1, (short)n, it};
+  title = t ? t : "Menu";
+  rh = n > 6 ? 26 : RH;
+  vis = (SBOT - PT) / rh;
   if (vis > n) vis = n;
   if (sel < 0 || sel >= n) sel = 0;
   top = sel >= vis ? sel - vis + 1 : 0;
-  pw = 236; ph = hdr + vis * rh + 10;
-  px = (UI_W - pw) / 2; py = ST + (SBOT - ST - ph) / 2;
   PL = 0;
-  open_card(m, 5, 0, sel);
+  open_page(m, 5, 0, sel);
   int res = run_keys(m, sel, fk);
-  hdr = 0; top = 0; vis = 99; rh = RH;
+  top = 0; vis = 99; rh = RH;
   delete[] it;
-  close_card(0, 1);
+  close_page(0, 1);
   return res;
 }
 
 int focus_choose(const char * t, const char * const * labels, int n) { return focus_list(t, labels, n, 0, 0); }
 static int choose_yk;
 
-// a message card (KhiCAS's print_msg12): title t, text s (cut to the card), over the screen as
-// it is; the caller reads the key, the next focus_disp repaints everything
-static void note_card(int x, int y, int w, int h) {
-  ui_rrect(0, x + 1, y + 3, w, h, 8, UC_SHADOW, UC_BG);
-  ui_rrect(1, x, y, w, h, 8, UC_CARD, UC_BG);
-  ui_rframe(1, x + 1, y + 1, w - 2, h - 2, 7, UC_LINE, UC_CARD);
+// a page to read or to type on: the name t in the strip, s centered under it (note) or s over the line
+// typed (focus_prompt), the keys at the bottom. The F-key bar stays; the caller repaints the rest
+static void plain_page(const char * t, const char * s, int note) {
+  const int rows = ui_band_open(48);
+  for (int b = ST, e; b < SBOT; b = e) {
+    e = rows && b + rows < SBOT ? b + rows : SBOT;
+    if (rows) ui_band_begin(b, e); else ui_clip(0, b, UI_W, e);
+    page_bg(t);
+    if (s) focus_text_wrapped(s, note ? PT : PT + 24, note ? SBOT - 20 : PT + 64, X1 - X0);
+    ui_fill(0, SBOT - 20, UI_W, 1, ui_col(1, UC_LINE));
+    if (!note) focus_key_hint(X0, SBOT - 6, "enter", "OK", UC_ACC);
+    const char * const back = note ? "back" : "cancel";
+    focus_key_hint(UI_W - focus_key_hint(0, 0, "clear", back, 0, 0), SBOT - 6, "clear", back);
+    if (rows) ui_band_end();
+  }
+  ui_band_close();
+  ui_noclip();
 }
-static int fit(const ui_face * f, const char * s, int w) { // bytes of s that fit in w pixels
-  int n = strlen(s);
-  while (n > 0 && ui_text_width(f, s, n) > w) --n;
-  return n;
-}
+// a message (KhiCAS's print_msg12): title t, text s; the caller reads the key, the next focus_disp
+// repaints everything
 void focus_note(const char * t, const char * s) {
-  const int w = 280, x = (UI_W - w) / 2, h = s && *s ? 70 : 46, y = ST + (SBOT - ST - h) / 2;
-  note_card(x, y, w, h);
-  if (t) ui_draw_text(&ui_tb12, t, fit(&ui_tb12, t, w - 24), x + 12, y + 24, ui_ramp(1, UC_INK, UC_CARD), 0);
-  if (s && *s) ui_draw_text(&ui_tr12, s, fit(&ui_tr12, s, w - 24), x + 12, y + 50, ui_ramp(1, UC_SUB, UC_CARD), 0);
+  const int two = s && *s;
+  plain_page(two && t ? t : "Message", two ? s : t, 1);
   focus_invalidate();
 }
 
@@ -765,38 +688,14 @@ int focus_text(const char * t, const char * s, int fk) {
   return key;
 }
 
-// The start screen's way out into the app (the user's design, 2026-10-22): the name and its line rise,
-// faster and faster, while every color fades into the background ("press any key" goes at once: it
-// was pressed); the wave undraws from its ends to one period, which shrinks and glides down into the
-// trig tab's icon (words on the bar: to the middle word). Then the console is drawn at the
-// background's color, its bar in entries lent by tab (focus_reveal_bar), and it fades in from the
-// icon: the trig tab, the two beside it, the two at the ends, the rest of the screen with them
-// (focus_fade_in; a word: the wave fades into it). The block
-// moves through the screen's rows (memmove), the wave in a band (drawn whole at each step), the
-// colors through the palette: no flicker. A key ends it at once, and is kept: the console takes it.
-static const signed char exit_wave[16] = {0, 43, 79, 103, 112, 103, 79, 43, 0, -43, -79, -103, -112, -103, -79, -43}; // (the splash's)
-enum { RV_E = 32, RV_L = 35, RV_N = 20 }; // the wave's entries (its ramp's 1/3, 2/3, all), the bar's by tab (3 levels of RV_N)
-static unsigned char rv_slot[RV_N], rv_n, rv_on, rv_icons; // the scene's colors the bar shows (rv_n); its bar to be revealed; its icons kept
-static int rv_x, rv_y; // where the wave lands: its middle point (px)
-// the wave: points k0-k1 of the start screen's 57, point 24 at (ax, ay), sp apart, amplitude amp, th
-// thick (1/16 px; the start screen's: 64, 112, 28), in the wave's entries (they do not fade)
-static void exit_wave_draw(int ax, int ay, int sp, int amp, int k0, int k1, int th) {
-  static const unsigned char r[4] = {128 + UC_BG, RV_E, RV_E + 1, RV_E + 2};
-  int q[2 * 57];
-  for (int k = k0; k <= k1; ++k) {
-    q[2 * (k - k0)] = ax + (k - 24) * sp;
-    q[2 * (k - k0) + 1] = ay - exit_wave[k & 15] * amp / 112;
-  }
-  ui_poly16(q, k1 - k0 + 1, th, r);
-}
-// the wave landed: the trig tab's icon (a period of 14 px, 4.5 px high, as focus_icon's)
-void focus_wave_landed() { exit_wave_draw(rv_x * 16, rv_y * 16, 14, 72, 16, 32, 22); }
-int focus_revealing() { return rv_on; }
-static int smooth(int u) { u = u < 0 ? 0 : u > 256 ? 256 : u; return u * u / 256 * (768 - 2 * u) / 256; } // (0-256: slow, fast, slow)
+// The start screen's way out into the app: the name, its line and the wave rise, faster and faster, while
+// every color fades into the background. Then the console is drawn at the background's color and fades in
+// (focus_fade_in). The block moves through the screen's rows (memmove), the colors through the palette: no
+// flicker. A key ends it at once, and is kept: the console takes it.
 static int ease_out(int u) { u = u < 0 ? 0 : u > 256 ? 256 : u; return u * (512 - u) / 256; }
 static long splash_until; // the start screen is held until then (0: not held)
 void focus_splash_exit() {
-  enum { Y = 100, TOP = 64, BOT = Y + 34, WY = Y + 46, T = 520, TT = 340, WAVE = 1 }; // (the splash's rows: the name and its line, the wave; ms)
+  enum { TOP = 64, BOT = 160, T = 340 }; // (the splash's rows: the name, its line, the wave; ms)
   if (splash_until) {
     focus_hist_load();
     while ((long)(clock)() < splash_until && !key_waiting())
@@ -805,33 +704,13 @@ void focus_splash_exit() {
     splash_until = 0;
   }
   ui_noclip();
-  if (WAVE) {
-    ui_fill(0, WY + 14, UI_W, 36, ui_col(0, UC_BG)); // ("press any key")
-    const ui_theme * th = ui_theme_now();
-    for (int s = 1; s <= 3; ++s) ui_borrow_mix(RV_E - 1 + s, th->rgb[UC_BG], th->rgb[UC_ACC], s);
-    focus_wave_spot(rv_x, rv_y);
-  }
   const long t0 = (long)(clock)();
-  int moved = 0, bx0 = 0, bx1 = 0, by0 = 0, by1 = 0; // (the wave's box drawn last)
+  int moved = 0;
   for (bool last = false; !last;) {
     int t = (int)(((long)(clock)() - t0) * 1000 / 32768);
     if (t >= T || key_waiting()) t = T, last = true;
-    if (WAVE) {
-    // the wave: its ends undrawn to points 16-32 (0-300 ms), shrunk to the icon and moved there (100-520)
-    const int q = smooth(t * 256 / 300), p = smooth((t - 100) * 256 / (T - 100));
-    const int k0 = 16 * q / 256, k1 = 56 - 24 * q / 256, sp = 64 - 50 * p / 256, amp = 112 - 40 * p / 256, wt = 28 - 6 * p / 256;
-    const int ax = 144 * 16 + (rv_x - 144) * 16 * p / 256, ay = WY * 16 + (rv_y - WY) * 16 * p / 256;
-    const int nx0 = (ax + (k0 - 24) * sp) / 16 - 2, nx1 = (ax + (k1 - 24) * sp) / 16 + 3, ny0 = (ay - amp - wt) / 16 - 1, ny1 = (ay + amp + wt) / 16 + 2;
-    const int x0 = bx1 > bx0 && bx0 < nx0 ? bx0 : nx0, x1 = bx1 > nx1 ? bx1 : nx1, y0 = by1 > by0 && by0 < ny0 ? by0 : ny0, y1 = by1 > ny1 ? by1 : ny1;
-    const int band = ui_band_open(64) >= y1 - y0; // (the old box and the new one, drawn whole)
-    if (band) { ui_band_begin(y0, y1); ui_band_load(); }
-    ui_fill(x0, y0, x1 - x0, y1 - y0, ui_col(0, UC_BG));
-    exit_wave_draw(ax, ay, sp, amp, k0, k1, wt);
-    if (band) { ui_scan_clear(2 * y0 - y1, y1); ui_band_end(); }
-    bx0 = nx0; bx1 = nx1; by0 = ny0; by1 = ny1;
-    }
-    // the name and its line: risen u^2 of 110 px (faster and faster), faded into the background
-    const int u = t >= TT ? 256 : t * 256 / TT, d = 110 * u / 256 * u / 256, dy = d - moved;
+    // risen u^2 of 110 px (faster and faster), faded into the background
+    const int u = t * 256 / T, d = 110 * u / 256 * u / 256, dy = d - moved;
     if (dy > 0) {
       const int top = TOP - moved, src = top < dy ? dy : top, dst = src - dy, n = BOT - moved - src;
       ui_scan_clear(dst - (BOT - TOP), BOT - moved);
@@ -843,71 +722,17 @@ void focus_splash_exit() {
     }
     ui_fade(256 - u);
   }
-  ui_fade(0); // (every color the background's but the wave's)
-  ui_fill(0, 0, UI_W, WAVE ? SBOT : UI_H, ui_col(0, UC_BG)); // (unseen; the bar's rows: the console's bar is drawn whole, in a band)
-  rv_on = WAVE; rv_n = 0;
+  ui_fill(0, 0, UI_W, UI_H, ui_col(0, UC_BG)); // (unseen)
 }
-// the bar, as just drawn in its band: its colors in entries lent by tab, the background's color for
-// now (focus_fade_in brings them in); icons: the trig tab's icon in the wave's entries (it is the wave)
-void focus_reveal_bar(int icons) {
-  unsigned char jx[128]; // a scene entry's place among the bar's, + 1 (0: none yet)
-  memset(jx, 0, sizeof jx);
-  const unsigned char * ic = icons ? ui_ramp(0, UC_ACC, UC_BAR) : 0; // (the icons' colors)
-  const unsigned short bg = ui_slot16(UC_BG);
-  rv_icons = (unsigned char)icons;
-  rv_n = 0;
-  unsigned char to[3][256]; // what a scene entry becomes in the tabs of each level (0: not seen yet)
-  memset(to, 0, sizeof to);
-  for (int c = 1; c < 128; ++c) to[0][c] = to[1][c] = to[2][c] = (unsigned char)c;
-  unsigned char * p = ui_fb + SBOT * UI_W;
-  for (int y = SBOT; y < UI_H; ++y)
-    for (int tab = 0; tab < 5; ++tab) {
-      const int lv = tab < 2 ? 2 - tab : tab - 2;
-      unsigned char * m = to[lv];
-      for (unsigned char * e = p + 64; (p = ui_map(p, e, m)) < e;) {
-        const unsigned char c = *p;
-        if (!c) { ++p; continue; }
-        unsigned char v;
-        int j = jx[c - 128];
-        if (!lv && ic && (c == ic[1] || c == ic[2] || c == ic[3])) v = (unsigned char)(c == ic[1] ? RV_E : c == ic[2] ? RV_E + 1 : RV_E + 2);
-        else if (!j && rv_n == RV_N) v = c; // (more colors than entries: the rest fades with the screen)
-        else {
-          if (!j) {
-            rv_slot[rv_n] = (unsigned char)(c - 128);
-            jx[c - 128] = (unsigned char)(j = ++rv_n);
-            for (int l = 0; l < 3; ++l) ui_lend16(RV_L + l * RV_N + j - 1, bg);
-          }
-          v = (unsigned char)(RV_L + lv * RV_N + j - 1);
-        }
-        m[c] = v;
-      }
-    }
-}
-// the console, drawn at the background's color after focus_splash_exit, faded in from the trig tab:
-// that tab 0-160 ms, the two beside it 70-230, the two at the ends 140-300 (lent entries), the rest of
-// the screen 60-360 (ui_fade), each fast, then settling. The bar is
-// drawn again in its own entries (the same colors), the lent ones given back.
+// the console, drawn at the background's color after focus_splash_exit, faded in: fast, then settling
 void focus_fade_in() {
-  const unsigned short bg = ui_slot16(UC_BG), bar = ui_slot16(UC_BAR), acc = ui_slot16(UC_ACC);
-  const int T = rv_on ? 360 : 260, g0 = rv_on ? 60 : 0;
+  enum { T = 260 };
   const long t0 = (long)(clock)();
   for (int t = 0; t < T;) {
     t = (int)(((long)(clock)() - t0) * 1000 / 32768);
     if (t > T || key_waiting()) t = T;
-    for (int lv = 2; lv >= 0; --lv) {
-      const int f = ease_out((t - 70 * lv) * 256 / 160);
-      for (int j = 0; j < rv_n; ++j) ui_lend16(RV_L + lv * RV_N + j, ui_mix16(bg, ui_slot16(rv_slot[j]), f));
-      if (!lv && rv_on) { // the wave: the icon over its tab coming in; a word's: into the bar's color
-        const unsigned short b = ui_mix16(bg, bar, f), a = rv_icons ? acc : ui_mix16(acc, bar, f);
-        ui_lend16(RV_E, ui_mix16(b, a, 85)); ui_lend16(RV_E + 1, ui_mix16(b, a, 171)); ui_lend16(RV_E + 2, a);
-      }
-    }
-    ui_fade(ease_out((t - g0) * 256 / (T - g0)));
+    ui_fade(ease_out(t * 256 / T));
   }
-  ui_fade(256);
-  if (rv_on) { rv_on = 0; focus_bar_redraw(); }
-  rv_n = 0;
-  ui_borrow_end();
 }
 // a lent ramp (entries e, e+1, e+2: 1/3, 2/3, all of fg over bg) a/256 of the way from bg
 static void splash_shade(int e, const unsigned char * fg, const unsigned char * bg, int a) {
@@ -1025,27 +850,22 @@ void focus_splash(int first) {
 // characters, DEL, AC/CLEAR (clears, then cancels), arrows, EXE. Returns KEY_CTRL_EXE or
 // KEY_CTRL_EXIT.
 int focus_prompt(const char * t, const char * sub, std::string & s, bool numeric) {
-  const int w = 280, x = (UI_W - w) / 2, h = 104, y = ST + (SBOT - ST - h) / 2, fx = x + 12, fy = y + 50, fw = w - 24, fh = 28;
-  ui_dim(1);
-  note_card(x, y, w, h);
-  if (t) ui_draw_text(&ui_tb12, t, fit(&ui_tb12, t, fw), fx, y + 24, ui_ramp(1, UC_INK, UC_CARD), 0);
-  const int ok = focus_chip(1, -1, 0, "OK", "enter", 1, UC_CARD), no = focus_chip(1, -1, 0, "cancel", "clear", 0, UC_CARD);
-  focus_chip(1, fx + fw - ok - no - 6, y + h - 10, "cancel", "clear", 0, UC_CARD); // (the TI's keys)
-  focus_chip(1, fx + fw - ok, y + h - 10, "OK", "enter", 1, UC_CARD);
+  enum { Y = 100, H = 36 }; // (the rows of the line typed)
+  plain_page(t ? t : "Value", sub, 0);
   int pos = s.size(), res = 0;
   while (!res) {
-    // the field: its label, the text scrolled so that the caret shows, the caret
-    ui_rrect(1, fx, fy, fw, fh, 6, UC_ACCSOFT, UC_CARD);
-    int lw = sub && *sub ? ui_text_width(&ui_tr10, sub, -1) + 8 : 0;
-    if (lw) ui_draw_text(&ui_tr10, sub, -1, fx + 6, fy + 18, ui_ramp(1, UC_SUB, UC_ACCSOFT), 0);
+    // the line, centered, a size smaller when long, then scrolled so that the caret shows
     const char * c = s.c_str();
-    int beg = 0, room = fw - lw - 14;
-    while (ui_text_width(&ui_tr12, c + beg, pos - beg) > room) ++beg;
-    int n = beg;
-    while (c[n] && ui_text_width(&ui_tr12, c + beg, n + 1 - beg) <= room) ++n;
-    const int tx = fx + 6 + lw;
-    ui_draw_text(&ui_tr12, c + beg, n - beg, tx, fy + 19, ui_ramp(1, UC_INK, UC_ACCSOFT), 0);
-    ui_fill(tx + ui_text_width(&ui_tr12, c + beg, pos - beg), fy + 5, 2, fh - 10, ui_col(1, UC_ACC));
+    const ui_face * f = ui_text_width(&ui_mu24, c, -1) > X1 - X0 ? &ui_mu17 : &ui_mu24;
+    int beg = 0, n;
+    while (ui_text_width(f, c + beg, pos - beg) > X1 - X0) ++beg;
+    for (n = beg; c[n] && ui_text_width(f, c + beg, n + 1 - beg) <= X1 - X0;) ++n;
+    const int x = (UI_W - ui_text_width(f, c + beg, n - beg)) / 2, band = ui_band_open(H) >= H;
+    if (band) ui_band_begin(Y, Y + H);
+    ui_fill(0, Y, UI_W, H, ui_col(1, UC_BG));
+    ui_draw_text(f, c + beg, n - beg, x, Y + 26, ui_ramp(1, UC_INK, UC_BG), 0);
+    ui_fill(x + ui_text_width(f, c + beg, pos - beg), Y + 4, 2, H - 8, ui_col(1, UC_ACC));
+    if (band) ui_band_end();
     int key;
     GetKey(&key);
     if (key == KEY_CHAR_PMINUS) key = '-';
@@ -1064,9 +884,9 @@ int focus_prompt(const char * t, const char * sub, std::string & s, bool numeric
       if (const char * a = keytostring(key, 0, false))
         for (; *a && s.size() < 60; ++a, ++pos) s.insert(s.begin() + pos, *a);
   }
-  ui_dim(0);
+  ui_band_close();
   if (!focus_view) {
-    focus_repaint(y - 2, y + h + 6);
+    focus_repaint(ST, SBOT);
     focus_bar_redraw();
   }
   return res;
@@ -1111,7 +931,7 @@ static void tab_text(int i, const char * w, int fg) {
   b[n] = 0;
   int cx = 32 + 64 * i, tw = ui_text_width(&ui_tb10, b, -1);
   focus_tab_open_box(i);
-  ui_draw_text(&ui_tb10, b, -1, cx - tw / 2, SBOT + 15, ui_ramp(1, fg, UC_CARD), 0);
+  ui_draw_text(&ui_tb10, b, -1, cx - tw / 2, SBOT + 15, ui_ramp(1, fg, UC_ACCSOFT), 0);
   ui_noclip();
 }
 // (DeltaCE) a list on F-key col's tab (word: the tab's), its items' math (or 0) and words, 6 rows
@@ -1124,19 +944,19 @@ int focus_card_list(int col, const char * word, const char * const * maths, cons
     it[k].text = it[k].pv = maths ? maths[k] : 0; it[k].back = 0; it[k].label = labels[k]; it[k].hint = hints ? hints[k] : 0; it[k].act = 0;
   }
   const fm_menu m = {0, 1, (char)(n > 60 ? 60 : n), it};
-  vis = 6; top = sel >= vis ? sel - vis + 1 : 0; hdr = 0; rh = RH;
-  tab_word_ = word;
-  geometry(col, m);
+  vis = 6; top = sel >= vis ? sel - vis + 1 : 0; rh = RH;
+  title = tab_word_ = word;
+  geometry(m);
   prepare(m);
   if (maths && rh_need > rh) { // (a tall formula, d/dx: taller rows, fewer of them shown)
-    geometry(col, m, rh_need);
+    geometry(m, rh_need);
     top = sel >= vis ? sel - vis + 1 : 0;
     prepare(m);
   }
-  open_card(m, col, 0, sel);
+  open_page(m, col, 0, sel);
   cur = col;
   const int r = run_keys(m, sel, 0);
-  close_card(0, 0);
+  close_page(0, 0);
   tab_word_ = 0; vis = 99; top = 0;
   free(it);
   return r;
@@ -1173,12 +993,13 @@ int focus_fmenu(int idx, const char * const * e, int n) {
   }
   fm_menu m = {2, 3, (char)n, it};
   int col = idx < 5 ? 4 : idx < 15 ? idx % 5 : 5;
-  geometry(col, m);
+  geometry(m);
   prepare(m);
-  open_card(m, col, idx / 5, 0);
+  title = idx >= 5 && idx < 15 ? console_fkey_label(idx / 5, col) : "Commands";
+  open_page(m, col, idx / 5, 0);
   cur = idx;
   int res = run_keys(m, 0, fk_kh);
-  close_card(1, 1); // 2nd and alpha were used up by the key that opened the menu
+  close_page(1, 1); // 2nd and alpha were used up by the key that opened the menu
   return res;
 }
 
@@ -1190,7 +1011,7 @@ int focus_fmenu(int idx, const char * const * e, int n) {
 // one, the applications' card again. The values stay for the next form (the volume of the region
 // whose area was just found); a line typed before the menu goes in the first field.
 const char * focus_form_line;
-enum { AF_F, AF_G, AF_A, AF_B, AF_X, AF_W = 64, AF_TOP = 28, AF_RH = 28, AF_BOT = 22 };
+enum { AF_F, AF_G, AF_A, AF_B, AF_X, AF_W = 64, AF_TOP = PT + 8, AF_RH = 28, AF_BOT = 21, AF_FX = 100 };
 static char af_val[5][AF_W];     // the curve, the other curve, the bounds, the axis
 static signed char af_last = -1; // the application the axis was typed for (each has its own)
 static const char * af_err;      // why enter could not compute (the field to fill is selected)
@@ -1330,38 +1151,34 @@ static mi_layout AFL[5]; // the fields laid out
 static signed char AFV[5], af_k, af_sel; // (af_k, af_sel: the form shown, its field typed)
 static void af_layout(const char * sp, int i, int caret) {
   const char * s = af_val[af_field_of(sp[i]).role];
-  AFV[i] = (signed char)ui_math_fit(s, strlen(s), caret, 4, 2 * (pw - 122), AF_RH - 8, MI_F_CALLBOX, AFL[i]);
+  AFV[i] = (signed char)ui_math_fit(s, strlen(s), caret, 4, 2 * (X1 - AF_FX - 12), AF_RH - 8, MI_F_CALLBOX, AFL[i]);
   key_latch(); // (the form opens in half a second: a key typed meanwhile is kept)
 }
 // the form's rows [b, e) in the band being drawn (all: with the card)
 static void af_band(int b, int e, int all) {
   const int k = af_k, sel = af_sel;
   const char * sp = AF_SPEC[k];
-  const int n = strlen(sp), fx = px + (IN == 2 ? 124 : 100), fw = pw - (IN == 2 ? 134 : 110), hy = py + ph - AF_BOT; // (TI look: wider letters)
-  if (e <= py) return;
-  if (all) { // the card, the application's name
-    card_bg();
-    ui_draw_text(&ui_tb12, AF_LABEL(k), -1, px + 12, py + 20, ui_ramp(1, UC_INK, UC_CARD), 0);
-  }
+  const int n = strlen(sp), fx = AF_FX, fw = X1 - AF_FX, hy = SBOT - AF_BOT;
+  if (all) page_bg(AF_LABEL(k)); // the page, the application's name
   for (int i = 0; i < n; ++i) { // a field: its label, right-aligned (the word, the variable in math), its box
-    const int y = py + AF_TOP + i * AF_RH, by = y + AF_RH / 2 + 4, on = i == sel, bg = on ? UC_ACCSOFT : UC_TILE;
+    const int y = AF_TOP + i * AF_RH, by = y + AF_RH / 2 + 4, on = i == sel, bg = on ? UC_ACCSOFT : UC_CARD;
     if (y >= e || y + AF_RH <= b) continue;
     const af_field & f = af_field_of(sp[i]);
     const char * s = af_val[f.role];
-    ui_clip(px + 4, y, px + pw - 4, y + AF_RH);
-    ui_fill(px + 4, y, pw - 8, AF_RH, ui_col(1, UC_CARD));
+    ui_clip(0, y, UI_W, y + AF_RH);
+    ui_fill(0, y, UI_W, AF_RH, ui_col(1, UC_BG));
     int lx = fx - 8;
     if (f.var) { // (= apart: alone after it, the layout's = shows an empty box)
       mi_layout V;
       const int lv = ui_math_fit(f.var, strlen(f.var), -1, 4, 60, 20, 0, V);
       lx -= ui_text_width(&ui_mu17, "=", -1);
-      ui_draw_text(&ui_mu17, "=", -1, lx, by, ui_ramp(1, UC_INK, UC_CARD), 0);
+      ui_draw_text(&ui_mu17, "=", -1, lx, by, ui_ramp(1, UC_INK, UC_BG), 0);
       lx -= V.width + 4;
-      ui_math_draw(V, f.var, lv, lx, by, 1, UC_INK, UC_CARD, UC_ACC);
+      ui_math_draw(V, f.var, lv, lx, by, 1, UC_INK, UC_BG, UC_ACC);
       lx -= 6;
     }
-    if (f.word) ui_draw_text(&ui_tr12, f.word, -1, lx - ui_text_width(&ui_tr12, f.word, -1), by, ui_ramp(1, UC_SUB, UC_CARD), 0);
-    ui_rrect(1, fx, y + 2, fw, AF_RH - 4, 6, bg, UC_CARD);
+    if (f.word) ui_draw_text(&ui_tr12, f.word, -1, lx - ui_text_width(&ui_tr12, f.word, -1), by, ui_ramp(1, UC_SUB, UC_BG), 0);
+    ui_rrect(1, fx, y + 2, fw, AF_RH - 4, 6, bg, UC_BG);
     ui_clip(fx + 3, y + 2, fx + fw - 3, y + AF_RH - 2);
     if (*s) {
       const mi_layout & L = AFL[i];
@@ -1377,17 +1194,17 @@ static void af_band(int b, int e, int all) {
     ui_noclip();
   }
   if (hy < e && hy + AF_BOT > b) { // the field's hint (or why enter could not compute), what enter does
-    ui_clip(px + 4, hy, px + pw - 4, hy + AF_BOT - 3);
-    ui_fill(px + 4, hy, pw - 8, AF_BOT - 3, ui_col(1, UC_CARD));
-    ui_draw_text(&ui_tr10, af_err ? af_err : af_field_of(sp[sel]).hint, -1, px + 12, hy + 12, ui_ramp(1, af_err ? UC_RED : UC_SUB, UC_CARD), 0);
+    ui_clip(0, hy, UI_W, SBOT);
+    ui_fill(0, hy, UI_W, AF_BOT, ui_col(1, UC_BG));
+    ui_fill(0, hy, UI_W, 1, ui_col(1, UC_LINE));
+    ui_draw_text(&ui_tr10, af_err ? af_err : af_field_of(sp[sel]).hint, -1, X0, hy + 14, ui_ramp(1, af_err ? UC_RED : UC_SUB, UC_BG), 0);
     const char * w = sel < n - 1 ? "next" : "compute";
     const int kw = ui_text_width(&ui_tb10, "enter", -1), ww = ui_text_width(&ui_tr10, w, -1);
-    ui_draw_text(&ui_tr10, w, -1, px + pw - 16 - kw - ww, hy + 12, ui_ramp(1, UC_SUB, UC_CARD), 0);
-    ui_draw_text(&ui_tb10, "enter", -1, px + pw - 12 - kw, hy + 12, ui_ramp(1, UC_ACC, UC_CARD), 0);
+    ui_draw_text(&ui_tr10, w, -1, X1 - ww, hy + 14, ui_ramp(1, UC_SUB, UC_BG), 0);
+    ui_draw_text(&ui_tb10, "enter", -1, X1 - ww - 4 - kw, hy + 14, ui_ramp(1, UC_ACC, UC_BG), 0);
     ui_noclip();
   }
 }
-static void af_over(int b, int e) { af_band(b, e, 1); } // (over the stage repainted under a card)
 // rows [y0, y1) of the form (all: with the card)
 static void af_paint(int y0, int y1, int all) {
   const int rows = ui_band_open(48);
@@ -1402,11 +1219,11 @@ static void af_paint(int y0, int y1, int all) {
   }
 }
 
-// application k's form over the dimmed scene, in the place of the applications' card (its top
-// oy): the call to run, 0 when closed. F3, F4 and math open their cards over it: what they insert
+// application k's form in the place of the applications' menu: the call to run, 0 when closed. F3, F4
+// and math open their menus over it: what they insert
 // goes in the field (sec, abs, a template)
 static signed char af_tab = 1; // (the tab whose card opened the form)
-static const char * app_form(int k, int oy) {
+static const char * app_form(int k) {
   if (k != af_last) af_val[AF_X][0] = 0;
   af_last = (signed char)k;
   if (focus_form_line && *focus_form_line && strlen(focus_form_line) < AF_W) strcpy(af_val[AF_F], focus_form_line);
@@ -1417,12 +1234,10 @@ static const char * app_form(int k, int oy) {
   for (int i = 0; i < n; ++i) caret[i] = strlen(af_val[af_field_of(sp[i]).role]);
   af_k = (signed char)k;
   af_sel = 0;
-  pw = 310; ph = AF_TOP + n * AF_RH + AF_BOT; px = 1; py = SBOT - ph;
-  if (py > oy) focus_repaint(oy - 2, py); // (the applications' card was taller)
   for (int i = 0; i < n; ++i) af_layout(sp, i, i ? -1 : caret[0]);
   af_err = 0;
-  af_paint(py, SBOT, 1);
-  card_tab(af_tab, 0);
+  af_paint(ST, SBOT, 1);
+  open_tab(af_tab, 0);
   int next = 0; // another menu's key left the card: that menu's id + 1
   for (;;) {
     int key, sel = af_sel;
@@ -1450,14 +1265,12 @@ static const char * app_form(int k, int oy) {
       else if (up ? sel > 0 : sel < n - 1) sel += up ? -1 : 1;
     }
     else if (key == KEY_CTRL_F3 || key == KEY_CTRL_F4 || key == KEY_CTRL_SYMB) {
-      const int x0 = px, y0 = py, w0 = pw, h0 = ph;
       const char * t = 0;
       int back = 0;
       af_nest = 1;
       const int a = focus_popover(key, &t, &back);
       af_nest = 0;
-      const int top = py < y0 ? py : y0, len = strlen(s), tl = t ? strlen(t) : 0;
-      px = x0; py = y0; pw = w0; ph = h0;
+      const int len = strlen(s), tl = t ? strlen(t) : 0;
       if (a == FA_NONE) next = back;
       if (a == FA_INSERT && tl && len + tl < AF_W) {
         memmove(s + caret[sel] + tl, s + caret[sel], len - caret[sel] + 1);
@@ -1465,19 +1278,19 @@ static const char * app_form(int k, int oy) {
         caret[sel] += tl - back;
       }
       af_layout(sp, sel, caret[sel]);
-      focus_repaint_over(top - 2, SBOT, af_over); // the stage under the card, the form over it
+      af_paint(ST, SBOT, 1);
       focus_bar_redraw();
-      card_tab(af_tab, 0);
+      open_tab(af_tab, 0);
       continue;
     }
     else if (!af_edit(s, &caret[sel], key, m)) continue;
     af_sel = (signed char)sel;
     af_layout(sp, sel, caret[sel]);
-    const int y = py + AF_TOP + sel * AF_RH, hy = py + ph - AF_BOT;
+    const int y = AF_TOP + sel * AF_RH, hy = SBOT - AF_BOT;
     af_paint(y, y + AF_RH, 0);
     if (os != sel) {
       af_layout(sp, os, -1);
-      af_paint(py + AF_TOP + os * AF_RH, py + AF_TOP + (os + 1) * AF_RH, 0);
+      af_paint(AF_TOP + os * AF_RH, AF_TOP + (os + 1) * AF_RH, 0);
     }
     if (os != sel || oe || af_err) af_paint(hy, hy + AF_BOT, 0);
   }
@@ -1487,9 +1300,9 @@ static const char * app_form(int k, int oy) {
 // more > Themes: the themes as a grid in the more card's place, each tile in its own colors
 // (palette entries lent by KhiCAS's screens: ui_borrow): its name, four of its colors; the one
 // selected shows at once, on the whole screen. enter or its digit keeps it, clear the one before.
-enum { TW = 100, THH = 54 };
+enum { TW = 100, THH = 54, TX = (UI_W - 3 * TW) / 2, TY = PT + 8 };
 static void theme_inks() { // the tiles' lent entries; their corners on the card of the theme shown
-  const unsigned char * card = ui_theme_now()->rgb[UC_CARD];
+  const unsigned char * card = ui_theme_now()->rgb[UC_BG];
   static const unsigned char dot[4] = {UC_ACC, UC_RED, UC_ORANGE, UC_GREEN};
   for (int k = 0; k < UI_NTHEMES; ++k) {
     const ui_theme & t = *ui_themes[k];
@@ -1502,14 +1315,14 @@ static void theme_inks() { // the tiles' lent entries; their corners on the card
   }
 }
 static void theme_tile(int k, int on) {
-  const int x = px + 5 + k % 3 * TW, y = py + 5 + k / 3 * THH, b = 32 + 10 * k;
-  const unsigned char fill[4] = {ui_col(1, UC_CARD), (unsigned char)(b + 1), (unsigned char)(b + 2), (unsigned char)b};
+  const int x = TX + k % 3 * TW, y = TY + k / 3 * THH, b = 32 + 10 * k;
+  const unsigned char fill[4] = {ui_col(1, UC_BG), (unsigned char)(b + 1), (unsigned char)(b + 2), (unsigned char)b};
   const unsigned char ink[4] = {(unsigned char)b, (unsigned char)(b + 3), (unsigned char)(b + 4), (unsigned char)(b + 5)};
   ui_clip(x, y, x + TW, y + THH);
-  ui_fill(x, y, TW, THH, ui_col(1, UC_CARD));
+  ui_fill(x, y, TW, THH, ui_col(1, UC_BG));
   ui_rrect_r(x + 3, y + 3, TW - 6, THH - 6, 7, fill);
-  ui_rframe(1, x + 3, y + 3, TW - 6, THH - 6, 7, on ? UC_ACC : UC_LINE, UC_CARD);
-  if (on) ui_rframe(1, x + 2, y + 2, TW - 4, THH - 4, 8, UC_ACC, UC_CARD); // (the one shown: 2 px)
+  ui_rframe(1, x + 3, y + 3, TW - 6, THH - 6, 7, on ? UC_ACC : UC_LINE, UC_BG);
+  if (on) ui_rframe(1, x + 2, y + 2, TW - 4, THH - 4, 8, UC_ACC, UC_BG); // (the one shown: 2 px)
   ui_draw_text(&ui_tb12, ui_theme_names[k], -1, x + 13, y + 24, ink, 0);
   for (int j = 0; j < 4; ++j) { // accent, red, orange, green: 7 px squares, their corners cut
     const int dx = x + 13 + 12 * j, dy = y + 32;
@@ -1524,9 +1337,9 @@ static void theme_paint(int sel, int y0, int y1, int all) { // rows [y0, y1): th
     const int e = rows && b + rows < y1 ? b + rows : y1;
     if (rows) { ui_band_begin(b, e); ui_band_load(); }
     else ui_clip(0, b, UI_W, e);
-    if (all) card_bg();
+    if (all) page_bg("Themes");
     for (int k = 0; k < UI_NTHEMES; ++k) {
-      const int y = py + 5 + k / 3 * THH;
+      const int y = TY + k / 3 * THH;
       if (y < e && y + THH > b) theme_tile(k, k == sel);
     }
     if (rows) ui_band_end();
@@ -1534,19 +1347,13 @@ static void theme_paint(int sel, int y0, int y1, int all) { // rows [y0, y1): th
     key_latch();
   }
 }
-// the grid on tab id, in the place of the card shown there (its top oy)
-static void theme_card(int id, int oy) {
+// the grid on tab id, in the place of the menu shown there
+static void theme_card(int id) {
   const int k0 = focus_theme();
   int sel = k0;
-  pw = 3 * TW + 10; ph = 3 * THH + 10;
-  px = 32 + 64 * id - pw / 2;
-  if (px < 1) px = 1;
-  if (px > UI_W - pw - 1) px = UI_W - pw - 1;
-  py = SBOT - ph;
-  if (py > oy) focus_repaint(oy - 2, py);
   theme_inks();
-  theme_paint(sel, py, SBOT, 1);
-  card_tab(id, 0);
+  theme_paint(sel, ST, SBOT, 1);
+  open_tab(id, 0);
   for (;;) {
     int key;
     GetKey(&key);
@@ -1562,7 +1369,7 @@ static void theme_card(int id, int oy) {
     if (ns != sel) { // that theme at once, everywhere (the tiles' corners on its card)
       ui_set_theme(ui_themes[ns]);
       theme_inks();
-      const int o = py + 5 + sel / 3 * THH, n = py + 5 + ns / 3 * THH;
+      const int o = TY + sel / 3 * THH, n = TY + ns / 3 * THH;
       sel = ns;
       if (!done) { theme_paint(sel, o, o + THH, 0); if (n != o) theme_paint(sel, n, n + THH, 0); }
     }
@@ -1588,9 +1395,11 @@ int focus_popover(int key, const char ** text, int * back) {
   for (;;) {
     const fm_menu & m = sub ? *sub : MENUS[id];
     const int ss = sub_slot(sub), sel = sub ? (sub_last[ss] < m.n ? sub_last[ss] : 0) : pop_last[id] < m.n ? pop_last[id] : 0;
-    geometry(id, m);
+    static const char * const NAME[] = {"Algebra", "Calculus", "Trig", "Symbols", "More", "Math", "Applications", "Vectors", "Vectors, lines, curves"};
+    title = NAME[sub ? 6 + ss : id];
+    geometry(m);
     prepare_kept(m, sub ? 6 + ss : id);
-    open_card(m, id, 0, sel);
+    open_page(m, id, 0, sel);
     cur = id;
     int r = run_keys(m, sel, fk_pop), res = FA_NONE;
     if (r >= 0) {
@@ -1602,25 +1411,19 @@ int focus_popover(int key, const char ** text, int * back) {
     if ((sub == &M_APPS || ss == 2) && r >= 0) { // an application: its form in the card's place; closed, the
       drop_pl();                  // applications' card again
       af_tab = (signed char)id;
-      if ((*text = app_form(ss == 2 ? AF_VEC + r : r, py))) {
-        close_card(0, 1);
+      if ((*text = app_form(ss == 2 ? AF_VEC + r : r))) {
+        close_page(0, 1);
         return FA_RUN;
       }
-      const int fy = py;
-      geometry(id, *sub);
-      if (py > fy) focus_repaint(fy - 2, py);
       continue;
     }
-    if ((res == FA_APPS || res == FA_VEC || res == FA_VAPPS) && !af_nest) { // the applications' card in its place, the scene still dimmed: only the
-      const int oy = py;  // strip the calculus card showed above it is repainted (the stage under
-      drop_pl();        // it all was, 0.2 s: keys typed meanwhile were lost)
+    if ((res == FA_APPS || res == FA_VEC || res == FA_VAPPS) && !af_nest) { // the applications' menu in its place
+      drop_pl();
 #ifdef FLOWCE_VECTORS
       sub = res == FA_VEC ? &M_VEC : res == FA_VAPPS ? &M_VAPPS : &M_APPS;
 #else
       sub = &M_APPS;
 #endif
-      geometry(id, *sub);
-      if (py > oy) focus_repaint(oy - 2, py);
       continue;
     }
     if (res == FA_THEME) { // the themes' grid in the card's place (not over a form: nothing)
@@ -1628,8 +1431,8 @@ int focus_popover(int key, const char ** text, int * back) {
       if (!af_nest)
       {
         drop_pl();
-        theme_card(id, py);
-        close_card(0, 1);
+        theme_card(id);
+        close_page(0, 1);
         ui_borrow_end(); // (the tiles gone)
         return FA_NONE;
       }
@@ -1639,16 +1442,16 @@ int focus_popover(int key, const char ** text, int * back) {
       *back = -1 - r;
       return FA_NONE;
     }
-    if (r < -1 && !focus_view) { // another menu's key: its card drawn over this one, the
-      drop_pl();                             // scene still dimmed (it lit up for a few frames between them)
-      u0 = px; u1 = px + pw; uy = py;
+    if (r < -1 && !focus_view) { // another menu's key: its page drawn over this one
+      drop_pl();
+      over = 1;
       id = -2 - r;
       sub = 0;
       continue;
     }
     // the card's rows are repainted from the stage (not under the command search, which covers
     // the screen at once, nor for a template: the console draws the line it went to, all of the screen)
-    close_card(0, res != FA_CATALOG && res != FA_INSERT);
+    close_page(0, res != FA_CATALOG && res != FA_INSERT);
     if (!af_nest)
     if (res == FA_INSERT) focus_invalidate();
     if (r > -2) return res;

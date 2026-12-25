@@ -19,7 +19,6 @@ unsigned short * ui_host_palette(void) { return host_palette; }
 unsigned char * ui_fb = FB;
 int ui_cx0 = 0, ui_cy0 = 0, ui_cx1 = UI_W, ui_cy1 = UI_H;
 static int band_y0 = 0, band_y1 = UI_H; // the rows drawing may touch
-static int band_x0 = 0, band_x1 = UI_W; // the columns a band copies from the screen and to it
 static unsigned char * strip;
 static int strip_rows;
 static char band_busy, strip_given; // a band is being drawn; the strip went to a calculation
@@ -69,12 +68,7 @@ void ui_band_begin(int y0, int y1) {
   ui_fb = strip - y0 * UI_W; // screen row y lands at strip row y - y0
   ui_noclip();
 }
-// (a card narrower than the screen: its columns only, half the copying of an F-key menu's opening)
-void ui_band_cols(int x0, int x1) { band_x0 = x0 < 0 ? 0 : x0; band_x1 = x1 > UI_W ? UI_W : x1 < band_x0 ? band_x0 : x1; }
-static void band_copy(unsigned char * d, const unsigned char * s) {
-  if (!band_x0 && band_x1 == UI_W) { memcpy(d, s, (band_y1 - band_y0) * UI_W); return; }
-  for (int y = band_y0; y < band_y1; ++y, d += UI_W, s += UI_W) memcpy(d + band_x0, s + band_x0, band_x1 - band_x0);
-}
+static void band_copy(unsigned char * d, const unsigned char * s) { memcpy(d, s, (band_y1 - band_y0) * UI_W); }
 void ui_band_load(void) { band_copy(strip, FB + band_y0 * UI_W); }
 // The LCD reads the screen's memory row after row, 60 times a second, as the panel shows it: rows
 // rewritten while it reads them show half old, half new for a frame (a tear; the emulator's panel
@@ -107,17 +101,15 @@ void ui_band_drop(void) {
 // slots UC_HEAD...: DeltaCE's colored bar), the F-key bar white
 const ui_theme ui_theme_paper = {{
   {247, 248, 250}, {17, 20, 25}, {108, 117, 129}, {219, 224, 231}, {36, 92, 204}, {226, 234, 250},
-  {255, 255, 255}, {255, 255, 255}, {255, 255, 255}, {78, 86, 98}, {39, 140, 74}, {208, 214, 222},
-  {255, 255, 255}, {199, 68, 64}, {112, 72, 184}, {226, 118, 24}, {36, 92, 204}, {247, 248, 250},
-  {247, 248, 250}, {36, 92, 204}, {108, 117, 129}, {219, 224, 231}, {236, 240, 246}, {255, 255, 255}},
-  {30, 36, 46}, 36};
+  {255, 255, 255}, {255, 255, 255}, {255, 255, 255}, {78, 86, 98}, {39, 140, 74},
+  {255, 255, 255}, {199, 68, 64}, {112, 72, 184}, {226, 118, 24}, {36, 92, 204},
+  {247, 248, 250}, {36, 92, 204}, {108, 117, 129}, {219, 224, 231}, {236, 240, 246}}};
 // Night: the prototype's dark theme (UC_WHITE, text on a colored chip: dark here)
 const ui_theme ui_theme_night = {{
   {12, 15, 20}, {234, 238, 243}, {134, 145, 158}, {38, 46, 58}, {100, 165, 255}, {24, 40, 64},
-  {7, 11, 17}, {22, 28, 36}, {16, 21, 28}, {150, 160, 173}, {86, 200, 130}, {4, 6, 9},
-  {7, 11, 17}, {255, 112, 102}, {182, 146, 255}, {255, 170, 82}, {100, 165, 255}, {12, 15, 20},
-  {12, 15, 20}, {100, 165, 255}, {134, 145, 158}, {38, 46, 58}, {33, 41, 53}, {16, 21, 28}},
-  {0, 0, 0}, 50};
+  {7, 11, 17}, {22, 28, 36}, {16, 21, 28}, {150, 160, 173}, {86, 200, 130},
+  {7, 11, 17}, {255, 112, 102}, {182, 146, 255}, {255, 170, 82}, {100, 165, 255},
+  {12, 15, 20}, {100, 165, 255}, {134, 145, 158}, {38, 46, 58}, {33, 41, 53}}};
 
 // more > Themes: seven more, after well-liked palettes (Solarized, Nord, Gruvbox, Rose Pine Dawn,
 // Dracula), each slot as Paper's or Night's: Sand (cream, burnt orange), Mint (teal), Arctic (blue
@@ -127,46 +119,39 @@ const ui_theme ui_theme_night = {{
 // looked alike there. The levels were picked on a calculator (tools/dev/theme_tints.py).
 static const ui_theme T_sand = {{
   {246, 225, 174}, {0, 39, 49}, {89, 110, 118}, {225, 203, 150}, {207, 71, 4}, {232, 210, 186},
-  {255, 255, 255}, {252, 241, 214}, {252, 241, 214}, {82, 104, 111}, {133, 153, 5}, {215, 191, 133},
-  {255, 255, 255}, {229, 21, 31}, {107, 111, 204}, {181, 137, 6}, {13, 139, 216}, {246, 225, 174},
-  {246, 225, 174}, {207, 71, 4}, {89, 110, 118}, {225, 203, 150}, {236, 214, 159}, {248, 230, 187}},
-  {0, 43, 54}, 36};
+  {255, 255, 255}, {252, 241, 214}, {252, 241, 214}, {82, 104, 111}, {133, 153, 5},
+  {255, 255, 255}, {229, 21, 31}, {107, 111, 204}, {181, 137, 6}, {13, 139, 216},
+  {246, 225, 174}, {207, 71, 4}, {89, 110, 118}, {225, 203, 150}, {236, 214, 159}}};
 static const ui_theme T_mint = {{
   {198, 244, 223}, {4, 18, 13}, {88, 107, 98}, {167, 223, 199}, {3, 128, 112}, {201, 226, 219},
-  {255, 255, 255}, {232, 253, 244}, {232, 253, 244}, {66, 88, 79}, {25, 142, 53}, {157, 213, 189},
-  {255, 255, 255}, {204, 52, 66}, {118, 77, 195}, {217, 114, 9}, {28, 98, 211}, {198, 244, 223},
-  {198, 244, 223}, {3, 128, 112}, {88, 107, 98}, {167, 223, 199}, {186, 238, 215}, {209, 252, 232}},
-  {20, 38, 32}, 36};
+  {255, 255, 255}, {232, 253, 244}, {232, 253, 244}, {66, 88, 79}, {25, 142, 53},
+  {255, 255, 255}, {204, 52, 66}, {118, 77, 195}, {217, 114, 9}, {28, 98, 211},
+  {198, 244, 223}, {3, 128, 112}, {88, 107, 98}, {167, 223, 199}, {186, 238, 215}}};
 static const ui_theme T_arctic = {{
   {37, 75, 106}, {254, 255, 255}, {202, 212, 230}, {59, 101, 138}, {119, 195, 216}, {73, 102, 121},
-  {36, 41, 51}, {51, 90, 125}, {43, 83, 116}, {202, 212, 230}, {158, 193, 127}, {19, 56, 82},
-  {36, 41, 51}, {206, 83, 99}, {187, 137, 178}, {222, 127, 97}, {120, 162, 203}, {37, 75, 106},
-  {37, 75, 106}, {119, 195, 216}, {200, 210, 228}, {59, 101, 138}, {63, 105, 144}, {43, 83, 116}},
-  {0, 0, 0}, 45};
+  {36, 41, 51}, {51, 90, 125}, {43, 83, 116}, {202, 212, 230}, {158, 193, 127},
+  {36, 41, 51}, {206, 83, 99}, {187, 137, 178}, {222, 127, 97}, {120, 162, 203},
+  {37, 75, 106}, {119, 195, 216}, {200, 210, 228}, {59, 101, 138}, {63, 105, 144}}};
 static const ui_theme T_ember = {{
   {71, 51, 39}, {255, 247, 226}, {190, 175, 153}, {114, 85, 67}, {253, 128, 29}, {98, 68, 42},
-  {40, 40, 40}, {82, 59, 45}, {77, 55, 41}, {188, 173, 151}, {184, 187, 9}, {51, 32, 20},
-  {40, 40, 40}, {253, 70, 49}, {216, 130, 154}, {253, 188, 21}, {128, 166, 152}, {71, 51, 39},
-  {71, 51, 39}, {253, 128, 29}, {187, 172, 150}, {114, 85, 67}, {97, 71, 55}, {77, 55, 41}},
-  {0, 0, 0}, 50};
+  {40, 40, 40}, {82, 59, 45}, {77, 55, 41}, {188, 173, 151}, {184, 187, 9},
+  {40, 40, 40}, {253, 70, 49}, {216, 130, 154}, {253, 188, 21}, {128, 166, 152},
+  {71, 51, 39}, {253, 128, 29}, {187, 172, 150}, {114, 85, 67}, {97, 71, 55}}};
 static const ui_theme T_rose = {{
   {255, 213, 217}, {57, 50, 89}, {106, 102, 131}, {246, 199, 200}, {185, 95, 121}, {228, 208, 210},
-  {255, 255, 255}, {255, 236, 235}, {255, 236, 235}, {103, 99, 127}, {27, 106, 135}, {236, 187, 186},
-  {255, 255, 255}, {221, 126, 122}, {145, 120, 173}, {240, 154, 3}, {78, 149, 162}, {255, 213, 217},
-  {255, 213, 217}, {185, 95, 121}, {107, 103, 132}, {246, 199, 200}, {252, 204, 206}, {255, 221, 224}},
-  {40, 34, 52}, 36};
+  {255, 255, 255}, {255, 236, 235}, {255, 236, 235}, {103, 99, 127}, {27, 106, 135},
+  {255, 255, 255}, {221, 126, 122}, {145, 120, 173}, {240, 154, 3}, {78, 149, 162},
+  {255, 213, 217}, {185, 95, 121}, {107, 103, 132}, {246, 199, 200}, {252, 204, 206}}};
 static const ui_theme T_grape = {{
   {67, 47, 76}, {255, 255, 253}, {167, 178, 223}, {97, 77, 113}, {190, 145, 253}, {80, 68, 119},
-  {40, 42, 54}, {78, 57, 90}, {72, 52, 83}, {165, 176, 221}, {29, 254, 108}, {49, 29, 53},
-  {40, 42, 54}, {255, 85, 85}, {255, 121, 198}, {255, 184, 108}, {136, 233, 254}, {67, 47, 76},
-  {67, 47, 76}, {190, 145, 253}, {165, 175, 221}, {97, 77, 113}, {97, 77, 113}, {72, 52, 83}},
-  {0, 0, 0}, 50};
+  {40, 42, 54}, {78, 57, 90}, {72, 52, 83}, {165, 176, 221}, {29, 254, 108},
+  {40, 42, 54}, {255, 85, 85}, {255, 121, 198}, {255, 184, 108}, {136, 233, 254},
+  {67, 47, 76}, {190, 145, 253}, {165, 175, 221}, {97, 77, 113}, {97, 77, 113}}};
 static const ui_theme T_forest = {{
   {21, 47, 31}, {252, 255, 254}, {163, 188, 174}, {49, 85, 63}, {83, 212, 143}, {43, 80, 62},
-  {14, 22, 18}, {30, 60, 41}, {25, 54, 36}, {157, 182, 169}, {150, 209, 78}, {11, 33, 19},
-  {14, 22, 18}, {254, 99, 112}, {188, 151, 254}, {253, 159, 103}, {118, 161, 255}, {21, 47, 31},
-  {21, 47, 31}, {83, 212, 143}, {154, 179, 165}, {49, 85, 63}, {43, 77, 56}, {25, 54, 36}},
-  {0, 0, 0}, 50};
+  {14, 22, 18}, {30, 60, 41}, {25, 54, 36}, {157, 182, 169}, {150, 209, 78},
+  {14, 22, 18}, {254, 99, 112}, {188, 151, 254}, {253, 159, 103}, {118, 161, 255},
+  {21, 47, 31}, {83, 212, 143}, {154, 179, 165}, {49, 85, 63}, {43, 77, 56}}};
 const ui_theme * const ui_themes[UI_NTHEMES] = {&ui_theme_paper, &ui_theme_night, &T_sand, &T_mint, &T_arctic, &T_ember, &T_rose, &T_grape, &T_forest};
 const char * const ui_theme_names[UI_NTHEMES] = {"Paper", "Night", "Sand", "Mint", "Arctic", "Ember", "Rose", "Grape", "Forest"};
 #define TH0 &ui_theme_paper // (the starting theme)
@@ -176,7 +161,6 @@ const char * const ui_theme_names[UI_NTHEMES] = {"Paper", "Night", "Sand", "Mint
 // search 12, the graph 9), the cards 11 (an application's form; the graph's table 10): 23 and 17
 enum { BANK0 = 70, MAXR = (BANK0 - UC_COUNT) / 2, MAXR1 = (128 - BANK0 - UC_COUNT) / 2 };
 static const ui_theme * TH = TH0;
-static int dimmed;
 static unsigned char rfg[2][MAXR], rbg[2][MAXR], nr[2];
 static unsigned char ridx[2][MAXR][4];
 
@@ -187,11 +171,7 @@ static unsigned short rgb565(int r, int g, int b) {
   return (unsigned short)(((r & 0xf8) << 7) | ((g & 0xf8) << 2) | (b >> 3));
 }
 // slot s of bank: base color s < UC_COUNT, else mid (s - UC_COUNT) & 1 of ramp (s - UC_COUNT) / 2
-static void base_rgb(int s, int * c) { // a theme color; UC_DIM, UC_DIMBAR: the background, the bar dimmed
-  const int dim = s == UC_DIM || s == UC_DIMBAR;
-  const unsigned char * a = TH->rgb[s == UC_DIM ? UC_BG : s == UC_DIMBAR ? UC_BAR : s];
-  for (int i = 0; i < 3; ++i) c[i] = a[i] + (dim ? ((TH->dim_to[i] - a[i]) * TH->dim_pct) / 100 : 0);
-}
+static void base_rgb(int s, int * c) { for (int i = 0; i < 3; ++i) c[i] = TH->rgb[s][i]; }
 static void slot_rgb(int bank, int s, int * c) {
   if (s < UC_COUNT) base_rgb(s, c);
   else {
@@ -201,10 +181,10 @@ static void slot_rgb(int bank, int s, int * c) {
     for (int i = 0; i < 3; ++i) c[i] = a[i] + ((b[i] - a[i]) * t) / 3;
   }
 }
-// the colors as worked out when a slot is written (bank 0 plain and dimmed): ui_dim and ui_set_theme
+// the colors as worked out when a slot is written: ui_set_theme and ui_fade
 // copy them in (working them out, divisions are helper calls, took ~10 ms each time: on every
 // display update, and when a card opened or closed)
-static unsigned short pal0[2][BANK0], pal1[128 - BANK0];
+static unsigned short pal0[BANK0], pal1[128 - BANK0];
 // the scene's colors fade/256 of the way from its background to themselves (256: as they are; the
 // start screen's way out and the console's way in). It holds until changed: slots written meanwhile
 // (new ramps) and ui_set_theme's repairs take it too.
@@ -214,17 +194,13 @@ static unsigned short mix16(unsigned short a, unsigned short c, int t) { // t/25
   const int r = ar + (((c >> 10 & 31) - ar) * t >> 8), g = ag + (((c >> 5 & 31) - ag) * t >> 8), bl = ab + (((c & 31) - ab) * t >> 8);
   return (unsigned short)((c & 0x8000) | r << 10 | g << 5 | bl);
 }
-static unsigned short faded(unsigned short c) { return fade >= 256 ? c : mix16(pal0[0][UC_BG], c, fade); }
-unsigned short ui_mix16(unsigned short a, unsigned short b, int t) { return mix16(a, b, t); }
-unsigned short ui_slot16(int s) { return pal0[dimmed][s]; }
+static unsigned short faded(unsigned short c) { return fade >= 256 ? c : mix16(pal0[UC_BG], c, fade); }
 static void write_slot(int bank, int s) {
   int c[3];
   slot_rgb(bank, s, c);
   if (bank == 0) {
-    pal0[0][s] = rgb565(c[0], c[1], c[2]);
-    for (int i = 0; i < 3; ++i) c[i] += ((TH->dim_to[i] - c[i]) * TH->dim_pct) / 100;
-    pal0[1][s] = rgb565(c[0], c[1], c[2]);
-    PALETTE[128 + s] = faded(pal0[dimmed][s]);
+    pal0[s] = rgb565(c[0], c[1], c[2]);
+    PALETTE[128 + s] = faded(pal0[s]);
   } else PALETTE[128 + BANK0 + s] = pal1[s] = rgb565(c[0], c[1], c[2]);
 }
 static void write_bank(int bank) {
@@ -236,7 +212,7 @@ void ui_set_theme(const ui_theme * t) {
   static const ui_theme * done;
   if (t == done) {
     if (fade < 256) ui_fade(fade);
-    else memcpy((void *)&PALETTE[128], pal0[dimmed], 2 * (UC_COUNT + 2 * nr[0]));
+    else memcpy((void *)&PALETTE[128], pal0, 2 * (UC_COUNT + 2 * nr[0]));
     memcpy((void *)&PALETTE[128 + BANK0], pal1, 2 * (UC_COUNT + 2 * nr[1]));
     return;
   }
@@ -246,19 +222,19 @@ void ui_set_theme(const ui_theme * t) {
 const ui_theme * ui_theme_now(void) { return TH; }
 void ui_fade(int t) {
   fade = t < 0 ? 0 : t > 256 ? 256 : t;
-  for (int s = 0; s < UC_COUNT + 2 * nr[0]; ++s) PALETTE[128 + s] = faded(pal0[dimmed][s]);
+  for (int s = 0; s < UC_COUNT + 2 * nr[0]; ++s) PALETTE[128 + s] = faded(pal0[s]);
 }
 int ui_fading(void) { return fade < 256; }
 // entries 32-127 lent to a card (their colors back at ui_borrow_end)
 static unsigned short lent[96];
 static unsigned char lent_on[96];
-void ui_lend16(int i, unsigned short c) {
+static void lend16(int i, unsigned short c) {
   const int k = i - 32;
   if (k < 0 || k >= 96) return;
   if (!lent_on[k]) { lent_on[k] = 1; lent[k] = PALETTE[i]; }
   PALETTE[i] = c;
 }
-void ui_borrow(int i, const unsigned char * c) { ui_lend16(i, rgb565(c[0], c[1], c[2])); }
+void ui_borrow(int i, const unsigned char * c) { lend16(i, rgb565(c[0], c[1], c[2])); }
 void ui_borrow_mix(int i, const unsigned char * a, const unsigned char * b, int t) {
   unsigned char c[3];
   for (int j = 0; j < 3; ++j) c[j] = (unsigned char)(a[j] + (b[j] - a[j]) * t / 3);
@@ -266,11 +242,6 @@ void ui_borrow_mix(int i, const unsigned char * a, const unsigned char * b, int 
 }
 void ui_borrow_end(void) {
   for (int k = 0; k < 96; ++k) if (lent_on[k]) { PALETTE[32 + k] = lent[k]; lent_on[k] = 0; }
-}
-void ui_dim(int on) {
-  if (dimmed == on) return;
-  dimmed = on;
-  memcpy((void *)&PALETTE[128], pal0[on], 2 * (UC_COUNT + 2 * nr[0]));
 }
 unsigned char ui_col(int bank, int c) { return (unsigned char)(128 + bank * BANK0 + c); }
 
@@ -372,8 +343,7 @@ static int disc_level(int q, const int lim[3]) {
   return q < lim[0] ? 3 : q < lim[1] ? 2 : q < lim[2] ? 1 : 0;
 }
 // The shades of a corner box (r x r, the top left one: the others are its mirror images) by
-// distance to the arc, 24-bit integers only (r <= 60); ring 1: the 1 px arc, 2: the box but the
-// disc (ui_fillet). Worked out once per radius and kind and kept (a few in use: tiles, cards,
+// distance to the arc, 24-bit integers only (r <= 60); ring 1: the 1 px arc. Worked out once per radius and kind and kept (a few in use: tiles, cards,
 // chips): the arithmetic per pixel was a third of a menu's opening.
 static void corner_shades(unsigned char * t, int r, int ring) {
   int R = r * 8, lim[3], lim1[3];
@@ -384,8 +354,7 @@ static void corner_shades(unsigned char * t, int r, int ring) {
     int ey = j * 8 + 4 - R, ex = 4 - R, d2 = ex * ex + ey * ey, step = 16 * ex + 64;
     for (int i = 0; i < r; ++i, ++t) {
       // a 1 px ring is the disc of radius r minus the disc of radius r - 1
-      int lv = ring == 1 ? disc_level(d2, lim) - disc_level(d2, lim1) : disc_level(d2, lim);
-      *t = (unsigned char)(ring == 2 ? 3 - lv : lv);
+      *t = (unsigned char)(ring ? disc_level(d2, lim) - disc_level(d2, lim1) : disc_level(d2, lim));
       d2 += step; step += 128; // d2 = ex^2 + ey^2, ex += 8 per pixel
     }
   }
@@ -423,7 +392,7 @@ static void shade(unsigned char * p, int lv, const unsigned char * ramp) {
   const int ol = o == ramp[3] ? 3 : o == ramp[2] ? 2 : o == ramp[1] ? 1 : 0;
   if (lv > ol) *p = ramp[lv];
 }
-// the corners of a 1 px rounded frame (ring 1) or of a fillet (ring 2): their r x r boxes from the
+// the corners of a 1 px rounded frame (ring 1): their r x r boxes from the
 // table, inside the clip
 static void corners(int x, int y, int w, int h, int r, const unsigned char * ramp, int ring) {
   if (r <= 0 || r > 60) return;
@@ -507,18 +476,6 @@ void ui_rframe(int bank, int x, int y, int w, int h, int r, int c, int bg) {
   corners(x, y, w, h, r, ramp, 1);
 }
 
-void ui_fillet(int bank, int x, int y, int r, int q, int c, int bg) {
-  // the box is a corner box of a 2r x 2r square whose corner arc is centered at its corner q (the
-  // other boxes clipped away)
-  const int c0 = ui_cx0, c1 = ui_cx1, r0 = ui_cy0, r1 = ui_cy1;
-  if (x > ui_cx0) ui_cx0 = x;
-  if (x + r < ui_cx1) ui_cx1 = x + r;
-  if (y > ui_cy0) ui_cy0 = y;
-  if (y + r < ui_cy1) ui_cy1 = y + r;
-  corners(q & 1 ? x : x - r, q & 2 ? y : y - r, 2 * r, 2 * r, r, ui_ramp(bank, c, bg), 2);
-  ui_cx0 = c0; ui_cx1 = c1; ui_cy0 = r0; ui_cy1 = r1;
-}
-
 // The stroke across one line of pixels (d: its first; steep: a row, else a column), from v - hw to
 // v + hw (1/256 px), in the pixels p0 to p1 - 1: each shaded by the part of it that is covered
 typedef union { int v; struct __attribute__((packed)) { unsigned char f; short p; } s; } px8; // 1/256 px: the part, the pixel (>> 8 is a helper call)
@@ -584,7 +541,7 @@ void ui_seg16(int ax, int ay, int bx, int by, int th, const unsigned char * ramp
   if (steep ? dy < 0 : dx < 0) { const int tx = ax, ty = ay; ax = bx; ay = by; dx = tx - ax; dy = ty - ay; }
   const int au = steep ? ay : ax, av = steep ? ax : ay, dv = steep ? dx : dy;
   int du = steep ? dy : dx;
-  // a short segment (the math signs', the bar's icons): its values in 24-bit integers, the same
+  // a short segment (the math signs'): its values in 24-bit integers, the same
   // ones (32-bit multiplications, divisions and the square root were slow helper calls: ~19 ms an
   // integral sign at the steps' size)
   const int small = adx < 2048 && ady < 2048 && th < 64 && av > -16384 && av < 16384;

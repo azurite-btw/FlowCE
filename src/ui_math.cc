@@ -90,8 +90,8 @@ const mi_metrics & ui_math_metrics(int lv, int flags) {
   if (lv < 0) lv = 0;
   if (lv >= UI_NSIZES) lv = UI_NSIZES - 1;
   if (!met_ready) {
-    MET = (mi_metrics (*)[UI_NSIZES])calloc(5 * UI_NSIZES, sizeof(mi_metrics));
-    for (int k = 0; k < 5; ++k)
+    MET = (mi_metrics (*)[UI_NSIZES])calloc(7 * UI_NSIZES, sizeof(mi_metrics));
+    for (int k = 0; k < 7; ++k)
       for (int l = 0; l < UI_NSIZES; ++l) {
         mi_metrics & m = MET[k][l];
         int s = ui_math_sizes[l], ss = ui_math_sizes[script(l)];
@@ -103,11 +103,11 @@ const mi_metrics & ui_math_metrics(int lv, int flags) {
         m.gap = (short)(rnd(s, 13) < 2 ? 2 : rnd(s, 13));
         m.rad = (short)rnd(s, 56);
         m.isw = (short)rnd(s, 50);
-        m.flags = (short)(k == 1 ? MI_F_IMPLDOT : k == 2 ? MI_F_CALLBOX : k == 3 ? MI_F_TIDY : k == 4 ? MI_F_CALLBOX | MI_F_HINTS : 0);
+        m.flags = (short)(k == 1 ? MI_F_IMPLDOT : k == 2 ? MI_F_CALLBOX : k == 3 ? MI_F_TIDY : k == 4 ? MI_F_CALLBOX | MI_F_HINTS : k == 5 ? MI_F_CALLBOX | MI_F_HINTS | MI_F_SYSTEM : k == 6 ? MI_F_TIDY | MI_F_SYSTEM : 0);
       }
     met_ready = 1;
   }
-  return MET[(flags & MI_F_IMPLDOT) ? 1 : (flags & MI_F_HINTS) ? 4 : (flags & MI_F_CALLBOX) ? 2 : (flags & MI_F_TIDY) ? 3 : 0][lv];
+  return MET[(flags & MI_F_SYSTEM) ? ((flags & MI_F_HINTS) ? 5 : 6) : (flags & MI_F_IMPLDOT) ? 1 : (flags & MI_F_HINTS) ? 4 : (flags & MI_F_CALLBOX) ? 2 : (flags & MI_F_TIDY) ? 3 : 0][lv];
 }
 
 int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int flags, mi_layout & L) {
@@ -299,8 +299,10 @@ void ui_math_draw(const mi_layout & L, const char * s, int lv, int x, int y, int
     case MI_LBRACE: case MI_RBRACE: {
       int l = o.code == MI_LBRACE, xo = (l ? ox + w - 1 : ox + 1) * 16, xm = (ox * 16) + w * 8, xi = (l ? ox : ox + w) * 16;
       int y0 = oy * 16 + 8, y1 = (oy + h) * 16 - 8, mid = (y0 + y1) / 2;
-      int p[] = {xo, y0, xm, y0 + 24, xm, mid - 16, xi, mid, xm, mid + 16, xm, y1 - 24, xo, y1};
-      ui_poly16(p, 7, th - 6, r);
+      const int k = w * 8 < h * 3 ? w * 8 : h * 3, q = (xo - xm) / 4; // the curls' height, their bend
+      int p[] = {xo, y0, xm + q, y0 + k / 4, xm, y0 + k, xm, mid - k, xm - q, mid - k / 4, xi, mid,
+                 xm - q, mid + k / 4, xm, mid + k, xm, y1 - k, xm + q, y1 - k / 4, xo, y1};
+      ui_poly16(p, 11, th - 6, r);
     } break;
     case MI_BAR: ui_fill(ox + w / 2, oy, osz >= 24 ? 2 : 1, h, r[3]); break;
     case MI_BOX: ui_rframe(bank, ox, oy, w, h, osz >= 24 ? 3 : 2, acc, bg); (void)ra; break;

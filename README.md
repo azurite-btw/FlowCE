@@ -263,7 +263,7 @@ Gruvbox, Rosé Pine, Dracula).
 | `enter` after an answer | its steps (calculus, equations, inequalities, factoring, divisions) |
 | `▶` after an answer | the row of next steps: `◀` `▶` move, `enter` does it |
 | left, right on the steps | the step before, the next one |
-| F5 on the steps | all steps on one long page, and back |
+| F5 on the steps or an analysis | everything on one long page, and back |
 | F4 on the steps page | another method, when there is one (long or synthetic division) |
 | `math` | templates: fraction, root, integrals, derivative, limit, sum; `0`: log with any base |
 | ▲ / ▼ | history / search every command |

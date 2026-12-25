@@ -113,12 +113,12 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 
 ### Interface
 
-- ∫, Σ, √ and the bar's icons are drawn once and kept. The menus' formulas are laid out while the calculator is idle.
+- ∫, Σ, √ are drawn once and kept. The menus' formulas are laid out while the calculator is idle.
 - A digit pressed after a menu key acts without waiting for the menu to be drawn.
 - Each formula is read once, not once per font size tried.
 - **History:** only the entries that can be seen are measured. The others keep their last height or a guess, and are measured while idle. When a guess above the screen is corrected, the scroll position moves with it, so nothing on screen shifts.
 - **Catalog search:** the packed descriptions are searched as they are, without unpacking them.
-- **Menus:** another menu's key draws its card over the open one, the console staying dimmed. Rows where the old card would show beside the new one are composed from the console first.
+- **Menus:** another menu's key draws its card over the open one. Rows where the old card would show beside the new one are composed from the console first.
 - **Highlights:** the row left and the row reached are drawn in one strip when it holds both.
 - **History moves:** the pixels move once, when the new entry is ready to be shown. Each row is drawn once.
 - **Enter:** the line moves into the history together with its answer. If the calculation takes more than 0.1 s, it moves then. Factorials and powers of 2 digits and up move at once, because giac may work on them without calling back.
@@ -201,6 +201,19 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - One step: about 0.1 to 0.2 s, 0.5 s on average and 1 s at worst with large fractions. A key pressed while a step is drawn is taken at once.
   - Checks: `cardtest.py` (to the answer and back, 8 problems, the first screen against the finished one); the long page is the one of build 22 but for one or two pixels of a letter (`steptest.py`, and 120 problems in `stepsession.py`, through F5).
   - Cost: 5.7 KB of flash.
+- **Build 24:** the interface overhaul: the answer screen in the look of the steps, and menu functions shown without their call.
+  - Answer: what was typed in the strip at the top, the answer alone and centered, one line of keys; the right arrow turns that line into the actions. The end of the calculation before is not shown over it any more.
+  - Solve, factor, expand, simplify and partial fractions: a line that is one such call shows its argument only, and the status bar says "Solve for x" (`fn_view` in `src/focus.cc`). The text stays the call. Before the name or after the last parenthesis the call is shown as typed. The history and the answer's strip name the function too.
+  - Also analyze, `subst` ("Value at x=2") and a system: its equations one under the other after a brace (`MI_F_SYSTEM` in `src/mathinput.cc`), a comma adds one. Right from the end goes to the end of the letters or the value in the status bar.
+  - Menus: whole pages with thin lines (`src/focus_menu.cc`), the algebra menu by name with an example. The scene is not dimmed any more, and nothing beside a card is repainted. Key press to ready, build 23 and now: algebra 215 and 100 ms, calculus 205 and 145, trig 175 and 125, symbols 195 and 125, more 140 and 75. Closing takes the same 95 ms. The graph is hidden while one of its menus is open.
+  - Analyze: one part on a screen, the function in the strip, F5 the whole report as before (`report_` in `src/focus_steps.cc`). A period or a window shown stands under the domain. The time to the first screen is unchanged (1.8 s for x^3-3x, 10.8 s for (x^3+1)/(x^2-4)), a part takes 0.1 to 0.4 s. `cardtest.py` with `ANA=1` walks eight functions both ways, `anasession.py` compares the whole report.
+  - History, home, key bar: no frame around the selected entry; the keys as words and small triangles (`focus_key_hint` in `src/focus.cc`), no keycaps; the bar's tabs are words, their icons are gone. A move in the history takes 20 to 90 ms, as before.
+  - Command search, value prompt, messages: pages with the strip at the top and the keys at the bottom (`plain_page` in `src/focus_menu.cc`), no card, chips or magnifier. A long message goes on several lines (it was cut). Nothing dims the screen any more: `ui_dim` and the colors `UC_DIM`, `UC_DIMBAR` and `UC_SHADOW` are gone.
+  - Functions by name: implicit dy/dx and the commands of the 2nd and alpha menus with one or two arguments (`FNS` in `src/focus.cc`), the help line under those with two. With three or more (`powmod`, `quo`, `matrix`) the call stays, as its boxes name the arguments. "Type an expression" goes with the first key typed.
+  - Start screen: the name, its line and the wave rise together and fade, then the whole console fades in. The wave no longer flies to the trig tab; the way out takes 0.6 s (0.9 s before).
+  - The old text menu is gone: `doMenu` opens the list page at any length (Load session, over 40 variables), left and right move a page. 8.4 KB of flash free.
+  - Checks: `fntest.py` (left, right and delete from every place of nineteen lines, against build 23). On purpose, the arrows skip the places between the call's hidden brackets, where delete left `solv(` or half a system.
+  - `check.py full` against build 19: answers, steps, analyses, cursor and long graph sessions equal; every scene of the interface and the history, and the last one of each graph, differs by the new look (all looked at).
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -208,7 +221,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 177 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 186 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

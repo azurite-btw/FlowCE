@@ -3,6 +3,7 @@
 // navigation and evaluation stay the console's (console.cc).
 #ifndef FOCUS_H
 #define FOCUS_H
+#include "ui_gfx.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -34,9 +35,7 @@ int focus_act();                        // (DeltaCE) the action row's action sel
 int focus_act_select(int k);            // selects action k of the row (-1: none); 0 if no row is shown
 const mi_metrics & focus_metrics();     // metrics of the edit line as drawn (caret moves)
 int focus_result_line();                // the output line F4 cycles (selected, or shown large); -1
-void focus_stage_band(int y0, int y1);  // stage rows [y0, y1) into the band being drawn
 void focus_repaint(int y0, int y1);     // repaints stage rows [y0, y1) from the model
-void focus_repaint_over(int y0, int y1, void (*over)(int, int)); // the same, over(b, e) drawing a card over each band [b, e) before it shows
 int focus_hist_line(int dir);           // history by calculations: the line for up/down/left/right
 // a card over the dimmed stage: a title, n choices; returns the index chosen, -1 if cancelled
 int focus_choose(const char * title, const char * const * labels, int n);
@@ -44,7 +43,7 @@ int focus_choose(const char * title, const char * const * labels, int n);
 // sel: the item selected first. Returns the item chosen, -1 if cancelled.
 // syms: a column of symbols before the labels (==, %: the program editor's menus), drawn large
 int focus_list(const char * title, const char * const * labels, int n, int sel, const char * const * hints = 0, const char * const * syms = 0);
-void focus_note(const char * title, const char * text); // a message card; the caller reads the key
+void focus_note(const char * title, const char * text); // a message, on a page; the caller reads the key
 // About, Shortcuts: a text to read; fk: F1-F5 close it too. Returns the key that closed it
 int focus_text(const char * title, const char * text, int fk = 0);
 void focus_splash(int first);           // the start screen (first: tips, "press any key")
@@ -54,11 +53,11 @@ void focus_debug(const char * const * lines, int n, int cur, const char * const 
 // the graph's table of values: head[ncol], cells row by row, hint on the last line
 void focus_table(const char * const * head, int ncol, const char * const * cells, int nrow, const char * hint);
 // focus_prompt(title, label, std::string & s, numeric): a value prompt (KhiCAS's inputline) as
-// a card, KEY_CTRL_EXE or KEY_CTRL_EXIT (declared where std::string is known: console.cc)
+// a page, KEY_CTRL_EXE or KEY_CTRL_EXIT (declared where std::string is known: console.cc)
 // KhiCAS's F-key menus (console_menu) as cards: idx = key - F1 after console_menu's renumbering.
 // Returns the entry chosen, -1 if cancelled, -2 - j to open menu j instead.
 int focus_fmenu(int idx, const char * const * entries, int n);
-int focus_screen();                     // 1 if the screen shows the Focus console (popovers can dim it)
+int focus_screen();                     // 1 if the screen shows the Focus console (menus open over it)
 extern int focus_view;                  // 1 while another view (the graph) owns the screen: popovers
                                         // do not repaint the console when they close
 void focus_bar_redraw();                // repaints the F-key bar
@@ -71,14 +70,9 @@ void focus_status_keep(const char * msg); // a message now and there, until a ke
 void focus_hist_load();                 // the restored history's entries, before the first paint
 void focus_splash_exit();               // the start screen's way out (then the console fades in)
 void focus_fade_in();                   // focus_disp: the console faded in after focus_splash_exit
-void focus_wave_spot(int & x, int & y); // where the start screen's wave lands: the trig tab's icon (px)
-int focus_revealing();                  // the console's bar is to be revealed (after focus_splash_exit)
-void focus_wave_landed();               // bar_draw: the wave where it landed (under a word)
-void focus_reveal_bar(int icons);       // bar_draw: the bar just drawn (band) in lent entries by tab
 extern bool focus_hold;                 // no console painting (the start screen while the session loads)
 void focus_status_label(const char * s); // a view's label in the status bar ("COMMANDS"); 0: the console's
-void focus_tab_open_box(int i);           // (DeltaCE) tab i's open shape, joined to the card above
-void focus_tab_card(int c0, int c1);      // the card over the next open tab: its columns [c0, c1) (0, 0: none)
+void focus_tab_open_box(int i);           // tab i drawn as an open menu's
 int focus_card_list(int col, const char * word, const char * const * maths, const char * const * labels, const char * const * hints, int n, int sel);
 void focus_graph_points(const float * x, const float * y, int n); // (DeltaCE) data points the next graph draws with its curves (a copy; n = 0: none)
 void focus_stats();                     // (DeltaCE) statistics: data, a column's statistics, fitted curves (focus_stats.cc)
@@ -86,18 +80,22 @@ void focus_prob();                      // (DeltaCE) probability: distributions,
 int focus_graph_input(const char * in); // (DeltaCE) plot, plotparam, plotpolar, plotfield, plotode: the graph screen (focus_graph.cc); 0: not a plot, -1: one it cannot draw
 void focus_tab(int i, int on, int bank); // the standard layer's tab of F-key i (on: its menu is open)
 void focus_bar_tabs(const char * const * labels, int on); // the F-key bar as 5 text tabs, tab on selected
-enum { IC_X2, IC_INT, IC_WAVE, IC_PI, IC_FORMS, IC_MORE, IC_SEARCH };
-void focus_icon(int ic, int x, int cy, int bank, int c, int bg); // the prototype's icons
-// a chip (exact F4, steps enter) at x (x < 0: none drawn), text baseline cy, filled if on: its width
-int focus_chip(int bank, int x, int cy, const char * w, const char * k, int on, int bg);
+// a key (a word, or ^ v < > for a triangle) and what it does, in the scene's color c, from x, the text's
+// baseline at base; the x of the next one (draw 0: only that)
+int focus_key_hint(int x, int base, const char * k, const char * label, int c = UC_SUB, int draw = 1);
+void focus_text_wrapped(const char * s, int top, int bot, int w); // a text centered in rows [top, bot), 4 lines at most
 
-// focus_menu.cc: F1-F5 and the math key open a popover over the dimmed stage. Returns FA_NONE
+// focus_menu.cc: F1-F5 and the math key open a page over the stage. Returns FA_NONE
 // (closed), FA_INSERT with the template to insert (*text, then the caret back *back chars), or
 // an action for the console.
 enum { FA_NONE, FA_INSERT, FA_CATALOG, FA_PLOT, FA_FILE, FA_CLEAR, FA_GRAPH, FA_THEME, FA_STATS, FA_PROB, FA_APPS, FA_VEC, FA_VAPPS, FA_QUIT, FA_RUN };
 // FA_RUN: *text is a calculation to run (an application's form, the calculus card's Applications),
 // which took the line typed when the menu opened (focus_form_line, set by the console)
 extern const char * focus_form_line;
+// the edit line as drawn (a menu function's argument, its name in the status bar: focus.cc fn_view)
+int focus_move(const char * s, int caret, int dir); // mi_move on it
+bool focus_fn_del(char * s, int * caret); // DEL where only it knows the line as drawn
+int focus_fn_end(const char * s);      // s such a call: the end of its argument, else -1
 int focus_theme();                     // the theme (of ui_themes, ui_gfx.h)
 void focus_set_theme(int i);           // theme i at once (the palette), saved in the appvar FocusUI
 int focus_popover(int key, const char ** text, int * back);
