@@ -473,6 +473,10 @@ void ui_rrect_r(int x, int y, int w, int h, int r, const unsigned char * ramp) {
 }
 
 // rows [y, y + h) are the selected item's: a line in the accent color at the screen's left edge
+void ui_strip(int y, int h, int bank) {
+  ui_fill(0, y, UI_W, h, ui_col(bank, UC_BG));
+  ui_fill(0, y + h - 1, UI_W, 1, ui_ramp(bank, UC_SUB, UC_BG)[2]); // (between the text's gray and the page: seen in every theme)
+}
 void ui_mark(int y, int h, int bank) { ui_fill(0, y, 3, h, ui_col(bank, UC_ACC)); }
 
 void ui_rframe(int bank, int x, int y, int w, int h, int r, int c, int bg) {

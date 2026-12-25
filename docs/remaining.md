@@ -1,14 +1,16 @@
-# Left to fix after build 27
+# Left to fix after build 28
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
 Every item was seen on build 18's sources or later, on the PC build or the emulator. Function names are given instead of lines, which move.
 
-## Order (set 2026-12-24)
+## Order (set 2026-12-25)
 
-1. **Math packs:** make them fit without losing the speed, then test them.
+1. **Wrong answers:** items 4 to 7 under Fixes.
+2. **Slow steps:** under Slow.
+3. **Math packs:** put off by the user, as the largest hurdle. Make them fit without losing the speed, then test them.
 
-Decided: the plain app (`p0000`) stays the default, and the freed flash goes to speed (`LTOINL=50`), not to the packs. 180 KB is free. After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
+Decided: the plain app (`p0000`) stays the default, and the freed flash goes to speed (`LTOINL=50`), not to the packs. 170 KB is free. After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
 
 ## Fixes
 
@@ -23,11 +25,12 @@ Decided: the plain app (`p0000`) stays the default, and the freed flash goes to 
 
 ## Interface
 
-The look (builds 24 and 27): one thing on a screen, no filled or rounded blocks, the subject in the gray strip at the top, the keys in one line at the bottom. The accent color marks only what is selected or comes next: a line at the screen's left edge in a list, under the name in a grid, under the text in a form, over the tab of an open menu. Text starts at 14 and ends at 306.
+The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: a line at the screen's left edge in a list, the words and formula themselves in a grid and in the tab of an open menu, a line under the text in a form. Text starts at 14 and ends at 306.
 
 1. **The largest math font (34 px) out:** 14 KB; short expressions show one size smaller. Advice: only if the packs need the room, since it changes what the user sees most.
 2. **Curve colors weak on their page:** orange in Rose (contrast 1.6), Sand, Mint and Paper (2.5 to 3), red in Rose and Arctic (2.2). In the tables of `src/ui_gfx.c`.
 3. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
+4. **More applications for the Algebra menu:** it has the difference quotient, opened straight from the Applications bar. The user has not chosen others; offered: completing the square, the inverse of a function, the line through two points. With a second one the bar opens a card, as in Calculus (`FA_DQ`, `m_alg` in `src/focus_menu.cc`).
 
 ## Math packs
 

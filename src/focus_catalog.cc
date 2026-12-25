@@ -323,17 +323,17 @@ static int text_cut(const ui_face * f, const char * s, int n, int x, int base, i
 
 static void field_text() { // the strip: the query and caret (or the placeholder), the count
   cat_state & s = *S;
-  ui_fill(0, ST, UI_W, CH, col(UC_CARD));
+  ui_strip(ST, CH, 0);
   int x = 14, base = ST + 15;
-  if (s.ql) x += ui_draw_text(&ui_tb12, s.q, -1, x, base, ramp(UC_INK, UC_CARD), 0) + 1;
-  else ui_draw_text(&ui_tr12, "Type to search", -1, x + 5, base, ramp(UC_SUB, UC_CARD), 0);
+  if (s.ql) x += ui_draw_text(&ui_tb12, s.q, -1, x, base, ramp(UC_INK, UC_BG), 0) + 1;
+  else ui_draw_text(&ui_tr12, "Type to search", -1, x + 5, base, ramp(UC_SUB, UC_BG), 0);
   ui_fill(x, ST + 4, 1, CH - 7, col(UC_ACC));
   char m[20], d[8];
   int k = 0, j = 0, n = s.ni;
   do d[k++] = (char)('0' + n % 10); while (n /= 10);
   while (k) m[j++] = d[--k];
   m[j] = 0;
-  ui_draw_text(&ui_tr10, m, -1, 306 - ui_text_width(&ui_tr10, m, -1), base, ramp(UC_SUB, UC_CARD), 0);
+  ui_draw_text(&ui_tr10, m, -1, 306 - ui_text_width(&ui_tr10, m, -1), base, ramp(UC_SUB, UC_BG), 0);
 }
 
 static void row_draw(int r) { // row r of the view: the name; the selected one, its arguments too
@@ -351,6 +351,7 @@ static void row_draw(int r) { // row r of the view: the name; the selected one, 
 static void footer_draw() { // the selected entry: what it does, its example, the key
   cat_state & s = *S;
   ui_fill(0, LB, UI_W, SBOT - LB, col(UC_CARD));
+  ui_fill(0, LB, UI_W, 1, col(UC_SUB));
   if (!s.ni) return;
   const catalogFunc & c = s.C[s.idx[s.sel]];
   if (c.desc) text_cut(&ui_tr12, catalog_desc(c.desc), -1, 14, DY, 292, ramp(UC_INK, UC_CARD));

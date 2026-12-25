@@ -161,6 +161,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
 #endif
   {"det(A)", nullptr, D("Determinant of matrix A."), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
   {"diff(f,var,[n])", nullptr, D("Derivative of expression f with respect to var (order n, n=1 by default), for example diff(sin(x),x) or diff(x^3,x,2). For the derivative in x, f' also works. For the gradient of f, var is the list of variables."), "sin(x),x", "sin(x^2),x,3", CAT_CATEGORY_CALCULUS},
+  {"diffquot(f)", nullptr, D("The difference quotient (f(x+h)-f(x))/h, simplified. Steps: enter after the answer."), "x^2+3x", "1/x", CAT_CATEGORY_ALGEBRA | (CAT_CATEGORY_CALCULUS << 8)},
   {"draw_arc(x1,y1,rx,ry,theta1,theta2,c)", nullptr, D("Pixelised arc of ellipse."), "100,100,60,80,0,pi,magenta", nullptr, CAT_CATEGORY_PROGCMD},
   {"draw_circle(x1,y1,r,c)", nullptr, D("Pixelised circle. Option: filled"), "100,100,60,cyan+filled", nullptr, CAT_CATEGORY_PROGCMD},
   {"draw_line(x1,y1,x2,y2,c)", nullptr, D("Pixelised line."), "100,50,300,200,blue", nullptr, CAT_CATEGORY_PROGCMD},

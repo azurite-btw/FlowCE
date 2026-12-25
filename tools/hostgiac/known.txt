@@ -263,3 +263,9 @@ a*x<=b	a>0: x<=b/a; a<0: x>=b/a; a=0, b>=0: every x
 (a+1)*x>=2	a>-1: x>=2/(a+1); a<-1: x<=2/(a+1)
 a*ln(x)<=1	a>0: ln(x)<=1/a; a<0: ln(x)>=1/a; a=0: every x in the domain
 (a-2)*cos(x)<4	a>2: cos(x)<4/(a-2); a<2: cos(x)>4/(a-2); a=2: every x
+diffquot(x^2+3x)	2*x+h+3
+diffquot(1/x)	-1/(x*(x+h))
+diffquot(sqrt(x))	1/(sqrt(x+h)+sqrt(x))
+diffquot(5)	0
+diffquot(sin(x))	(sin(x+h)-sin(x))/h
+diffquot(x*h)	Write f without the letter h

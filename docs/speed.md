@@ -236,6 +236,14 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - Interval notation: an analysis writes its domain, slope and concavity in it (missing points stay x ≠ 2), and an inequality's answer has it underneath, on the answer screen and in its steps (`interval_text`, `interval_of` in `src/answer.cc`; pieces that touch are joined). `[`, `]` and ∪ are characters of their own in `src/mathinput.h`, because a bracket may face a parenthesis; ∪ came into the math fonts with `tools/fonts/add_union.py`. Not shown: regions (y < x+1), and an interval too wide for the screen. 5 KB.
   - "as x → −∞" beside a horizontal asymptote is drawn as math: the text font has no arrow or ∞, and "as x −" was shown.
   - Checks: full, against build 25, before the intervals and again on the packed build. The 1,448 PC answers, the 264 known ones, the emulator sets (+0.3% and −0.4% time), 1,339 step texts, 1,637 cursor texts and `fncomma.py` equal, no session stuck; every screen differs by design, a sample of each kind looked at. 179,846 B of flash free (build 26: 179,750). After them: analyses of 1,000 functions equal to the old inequalities rewritten as intervals (3,996 lines), 24 cases in `tools/hostgiac/intervals.txt` (`hostgiac -I`), and the answers, step texts and cursor texts again; 174,486 B of flash free. Times over the emulator sets: +2.2% and +0.3% against build 25 (short answers 10 to 20 ms longer).
+- **Build 28:** the user's ten notes on build 27's look, and the difference quotient.
+  - Grid menus have thin lines between their cells, and the selected one is marked by its color alone. The open menu's tab too. All tabs, 2nd's and alpha's as well, have one size (10 px) and one color.
+  - The strip at the top has the page's own color with a line under it (`ui_strip` in `src/ui_gfx.c`): menus, forms, search, answers, steps. A darker line separates the search's list from its description.
+  - A step or a part of an analysis taller than the screen says "more above" and "more below" over the rows where it goes on, with a scroll bar (`c_signs` in `src/focus_steps.cc`).
+  - Algebra is a grid like Calculus, with Inequality (key 3) and Solve in C (9) added: Factor to Value at x moved from keys 3 to 7 to keys 4 to 8.
+  - `diffquot(f)`, on the Applications bar (key 0): (f(x+h) − f(x))/h with its steps, by expanding, one fraction or the conjugate (`dq_` in `src/steps.cc`). Other functions (sin x, eˣ, ln x, |x|, sums with a root) stay as the quotient, in one step.
+  - Checks: the 1,448 PC answers, 1,339 step texts, 24 intervals and 1,643 cursor texts are unchanged, 270 known answers (six new). Screens differ from the reference by design; compared with build 27, 120 step pages, 120 analyses and the history and graph scenes differ only in the strips, the tabs and missed keys, which build 27 has as often (F1: 4 of 30 on both). Looked at in all ten themes: the Algebra menu; in five, search and a long analysis.
+  - Algebra takes 135 ms to open instead of 90, for its ten formulas. Flash: 4.4 KB more.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -243,7 +251,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 174 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 170 KB of flash is free in the variant tested. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

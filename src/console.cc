@@ -1865,7 +1865,9 @@ static __attribute__((noinline)) int console_empty_slot(const char * s){
       str=!str;
     if (str)
       continue;
-    if (c=='=' && i+1<n && (s[i+1]==')' || s[i+1]==',')) // x=2's value
+    if ((c=='=' || c=='<' || c=='>') && i+1<n && (s[i+1]==')' || s[i+1]==',')) // x=2's value
+      return i+1;
+    if (c=='(' && i+1<n && (s[i+1]=='<' || s[i+1]=='>')) // the algebra menu's solve(>,x)
       return i+1;
     if ((c=='(' || c==',') && i+1<n && (s[i+1]==',' || (c==',' && s[i+1]==')')))
       if (!app_call_at(s,i+1))

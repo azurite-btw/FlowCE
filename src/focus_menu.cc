@@ -24,14 +24,18 @@ struct fm_item { const char * text; signed char back; const char * pv; const cha
 // preview, label and hint in a row: the steps build's Applications)
 struct fm_menu { char grid, cols; short n; const fm_item * items; char wide; };
 
-static const fm_item m_alg[] = { // (each name with an example of what it takes or gives)
+static const fm_item m_alg[] = { // (each example of what it takes or gives over its name)
   {"solve(,x)", 3, "x^2=4", "Solve for x", 0, 0},
   {"solve([,],[x,y])", 9, "x+y=3,x-y=1", "Solve a system", 0, 0}, // (DeltaCE: its steps, elimination)
+  {"solve(>,x)", 4, "x^2>4", "Inequality", 0, 0},
   {"factor()", 1, "x(x+1)", "Factor", 0, 0},
   {"expand()", 1, "x^2+x", "Expand", 0, 0},
   {"simplify()", 1, "sqrt(8)", "Simplify", 0, 0},
   {"partfrac()", 1, "1/x-1/(x+1)", "Partial fractions", 0, 0},
   {"subst(,x=)", 4, "subst(x^2,x=3)", "Value at x", 0, FA_VALUE}, // (DeltaCE; a fraction is the / key)
+  {"csolve()", 1, "x^2=-4", "Solve in C", 0, 0},
+  // shortcut: the bar opens its one application's form; with a second one, give them a card, as m_apps
+  {0, 0, "(f(x+h)-f(x))/h", "Applications", "difference quotient", FA_DQ},
 };
 static const fm_item m_calc[] = {
   {"integrate(,x)", 3, 0, "Antiderivative", 0, 0},
@@ -137,7 +141,7 @@ static const fm_menu M_VAPPS = {0, 1, N(m_vapps), m_vapps}; // (a list, each its
 #endif
 #define CALC_MENU {2, 3, N(m_calc), m_calc, 1}
 static const fm_menu MENUS[6] = { // F1 F2 F3 F4 F5 math
-  {0, 1, N(m_alg), m_alg}, CALC_MENU, {1, 3, N(m_trig), m_trig},
+  {2, 3, N(m_alg), m_alg, 1}, CALC_MENU, {1, 3, N(m_trig), m_trig},
   {1, 4, N(m_sym), m_sym}, {0, 1, N(m_more), m_more}, {1, 3, N(m_math), m_math},
 };
 #undef N
@@ -336,10 +340,10 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
   if (!m.grid && y + h < SBOT - 3) ui_fill(X0, y + h - 1, X1 - X0, 1, line);
   if (bar) ui_fill(X0, y, X1 - X0, 1, line);
   if (on && (!m.grid || bar)) ui_mark(y, h, 1);
-  if (on && m.grid && !bar) { // a cell: a line under its name, or its formula
-    const int lw = it.label ? ui_text_width(PLV[k] < 0 ? &ui_tr12 : &ui_tr10, it.label, -1) : PLV[k] < 0 ? 0 : PL[k].width;
-    const int u = lw < 20 ? 20 : lw;
-    ui_fill(x + (w - u) / 2, y + h - 4, u, 2, ui_col(1, UC_ACC));
+  if (m.grid && !bar) { // a cell: the grid's lines at its right and under it, none along the page's edges
+    const int c = x / w, last = k - c + m.cols >= m.n - m.wide;
+    if (c < m.cols - 1) ui_fill(x + w - 1, y, 1, h - (last ? 4 : 0), line);
+    if (!last) ui_fill(c ? x : X0, y + h - 1, (c < m.cols - 1 ? x + w : X1) - (c ? x : X0), 1, line);
   }
   if (bar) { // the bar: its preview, the label over the hint, a chevron
     preview(k, t, X0, y + h / 2, 64, fg, bg, 0);
@@ -378,12 +382,12 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
 // the page's ground and its strip, the name t in it (a key's word: its first letter made large)
 static void page_bg(const char * t) {
   ui_fill(0, PT, UI_W, SBOT - PT, ui_col(1, UC_BG));
-  ui_fill(0, ST, UI_W, PT - ST, ui_col(1, UC_CARD));
+  ui_strip(ST, PT - ST, 1);
   char b[40];
   while (*t == ' ') ++t;
   strncpy(b, t, 39); b[39] = 0;
   if (b[0] >= 'a' && b[0] <= 'z') b[0] -= 32;
-  ui_draw_text(&ui_tr12, b, -1, X0, ST + 15, ui_ramp(1, UC_SUB, UC_CARD), 0);
+  ui_draw_text(&ui_tr12, b, -1, X0, ST + 15, ui_ramp(1, UC_INK, UC_BG), 0);
 }
 // a band's end at an item's edge, the last one up to e (an item split between two bands was
 // painted twice), else e
@@ -445,16 +449,16 @@ static void repaint_sel(const fm_menu & m, int old, int sel) {
   only = -1;
 }
 
-static void tab_text(int i, const char * w, int fg);
+static void tab_text(int i, const char * w);
 // opens page m (its geometry set) over the stage, tab col of the bar drawn open (layer 0: its
 // word; 2nd, alpha: its label)
 static const char * tab_word_; // (DeltaCE) the open tab's word instead of the console's (the graph's menus)
 static void open_tab(int col, int layer) {
   const int band = ui_band_open(32) >= 32;
   if (band) { ui_band_begin(SBOT, UI_H); ui_band_load(); }
-  if (tab_word_) tab_text(col, tab_word_, UC_ACC);
+  if (tab_word_) tab_text(col, tab_word_);
   else if (!layer) focus_tab(col, 1, 1);
-  else tab_text(col, console_fkey_label(layer, col), layer == 1 ? UC_BLUE : UC_GREEN);
+  else tab_text(col, console_fkey_label(layer, col));
   ui_noclip();
   if (band) ui_band_end();
 }
@@ -637,7 +641,7 @@ void focus_table(const char * const * head, int ncol, const char * const * cells
     else ui_clip(0, b, UI_W, e);
     full_page("", "more", "back");
     for (int c = 0; c < ncol; ++c)
-      head_name(head[c], c * cwid + (cwid - head_name(head[c], 0, 0, 0)) / 2, ST + 14, ui_ramp(0, UC_SUB, UC_CARD));
+      head_name(head[c], c * cwid + (cwid - head_name(head[c], 0, 0, 0)) / 2, ST + 14, ui_ramp(0, UC_INK, UC_BG));
     for (int r = 0; r < nrow; ++r) {
       const int y = PT + r * rh2;
       if (r < nrow - 1) ui_fill(X0, y + rh2 - 1, X1 - X0, 1, ui_col(0, UC_LINE));
@@ -932,7 +936,7 @@ static const char * fm_label(const char * s) {
   return 0;
 }
 // the open menu's tab when the bar shows text (2nd, alpha): bright, in bank 1
-static void tab_text(int i, const char * w, int fg) {
+static void tab_text(int i, const char * w) {
   char b[16];
   int n = 0;
   while (*w == ' ') ++w;
@@ -940,10 +944,8 @@ static void tab_text(int i, const char * w, int fg) {
   while (n && b[n - 1] == ' ') --n;
   b[n] = 0;
   if (b[0] >= 'a' && b[0] <= 'z') b[0] -= 32;
-  const ui_face * f = fg == UC_ACC && ui_text_width(&ui_tr12, b, -1) < 62 ? // (2nd and alpha: as in the bar)
-                      &ui_tr12 : &ui_tr10;
-  focus_tab_ground(i, 1, 1);
-  ui_draw_text(f, b, -1, 32 + 64 * i - ui_text_width(f, b, -1) / 2, SBOT + 16, ui_ramp(1, fg, UC_BAR), 0);
+  focus_tab_ground(i, 1);
+  ui_draw_text(&ui_tr10, b, -1, 32 + 64 * i - ui_text_width(&ui_tr10, b, -1) / 2, SBOT + 16, ui_ramp(1, UC_ACC, UC_BAR), 0);
   ui_noclip();
 }
 // (DeltaCE) a list on F-key col's tab (word: the tab's), its items' math (or 0) and words, 6 rows
@@ -1073,18 +1075,18 @@ static const af_field & af_field_of(char c) {
 #ifdef FLOWCE_VECTORS
 enum { AF_VEC = 6 };
 static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB",
-  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "fn"};
+  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "f", "fn"};
 static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(",
-  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "subst("};
-#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
+  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "diffquot(", "subst("};
+#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
 #else
 enum { AF_VEC = 99 };
-static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn"};
-static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "subst("};
-#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : m_apps[k].label)
+static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "f", "fn"};
+static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "diffquot(", "subst("};
+#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : m_apps[k].label)
 #endif
 
-enum { AF_VALUE = sizeof(AF_SPEC) / sizeof(*AF_SPEC) - 1 }; // (the last one: the algebra menu's value at x)
+enum { AF_VALUE = sizeof(AF_SPEC) / sizeof(*AF_SPEC) - 1, AF_DQ = AF_VALUE - 1 }; // (the last two: the algebra menu's value at x, its difference quotient)
 
 // application k's call from its fields; 0 (*bad: the field to fill first, af_err why) if one is missing
 static const char * af_call(int k, int * bad) {
@@ -1101,6 +1103,7 @@ static const char * af_call(int k, int * bad) {
   }
   strcpy(c, AF_NAME[k]);
   if (k == AF_VALUE) { strcat(c, af_val[AF_F]); strcat(c, ",x="); strcat(c, af_val[AF_V]); strcat(c, ")"); return c; }
+  if (k == AF_DQ) { strcat(c, af_val[AF_F]); strcat(c, ")"); return c; }
 #ifdef FLOWCE_VECTORS
   if (k >= AF_VEC) for (int i = 0;; ++i) {
     if (!sp[i]) { strcat(c, ")"); return c; } // (a point typed (4,0,-3): [4,0,-3]; an empty optional box: 0)
@@ -1441,6 +1444,16 @@ int focus_popover(int key, const char ** text, int * back) {
         drop_pl();
         af_tab = (signed char)id;
         if (!(*text = app_form(AF_VALUE))) { focus_form_line = ""; continue; }
+        close_page(0, 1);
+        return FA_RUN;
+      }
+    }
+    if (res == FA_DQ) { // the algebra menu's application (not over a form: nothing)
+      res = FA_NONE;
+      if (!af_nest && !focus_view) {
+        drop_pl();
+        af_tab = (signed char)id;
+        if (!(*text = app_form(AF_DQ))) { focus_form_line = ""; continue; }
         close_page(0, 1);
         return FA_RUN;
       }

@@ -68,6 +68,7 @@ void ui_rrect_r(int x, int y, int w, int h, int r, const unsigned char * ramp); 
 void ui_borrow(int i, const unsigned char * rgb);
 void ui_borrow_mix(int i, const unsigned char * a, const unsigned char * b, int t); // a, t/3 of the way to b
 void ui_borrow_end(void);
+void ui_strip(int y, int h, int bank); // the page's name or subject over it, rows [y, y + h): the page's color, a line under it
 void ui_mark(int y, int h, int bank); // the line at the left of the item selected, rows [y, y + h)
 // 1 px rounded outline in color c over background bg
 void ui_rframe(int bank, int x, int y, int w, int h, int r, int c, int bg);

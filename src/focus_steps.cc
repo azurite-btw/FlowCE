@@ -415,7 +415,7 @@ static int steps_able(const char * s, const char * ans) {
   // (an antiderivative giac left as an integral with a root in it, or in rootof: no method of the steps finds it)
   if (ans && (strstr(ans, "rootof(") || (strstr(ans, "integrate(") && strstr(ans, "sqrt("))) && indefinite(s)) return 0;
   static const char * const ops[] = {"diff(", "integrate(", "int(", "derive(", "limit(", "series(", "taylor(", "sum(",
-                                     "area(", "volume(", "arclength(", "surfacearea(", "average("};
+                                     "area(", "volume(", "arclength(", "surfacearea(", "average(", "diffquot("};
   for (const char * p = s; *p; ++p)
     if (p == s || !isalnum((unsigned char)p[-1]))
       for (unsigned k = 0; k < sizeof(ops) / sizeof(ops[0]); ++k)
@@ -970,9 +970,9 @@ static void strip_fit(strip & t, const char * tag, const char * s, int n) {
   t.base = Y0 + (t.h + t.H.asc - t.H.desc) / 2;
 }
 static void strip_draw(const strip & t, int ink) {
-  ui_fill(0, Y0, UI_W, t.h, ui_col(0, UC_CARD));
-  ui_draw_text(&ui_tr12, t.tag, -1, X, t.base, ui_ramp(0, UC_SUB, UC_CARD), 0);
-  ui_math_draw(t.H, t.s, t.lv, t.x, t.base, 0, ink, UC_CARD, UC_ACC);
+  ui_strip(Y0, t.h, 0);
+  ui_draw_text(&ui_tr12, t.tag, -1, X, t.base, ui_ramp(0, UC_SUB, UC_BG), 0);
+  ui_math_draw(t.H, t.s, t.lv, t.x, t.base, 0, ink, UC_BG, UC_ACC);
 }
 // ------------------------------------------------------------------ one step at a time
 // what part sec works out: the left side of its first equation, or of the next part's at its depth
@@ -1039,6 +1039,21 @@ static void c_arrow(int x, int dx, int dy) { // a small triangle at x, pointing 
 }
 // part cur, off rows scrolled: the line saying what it is about, its title and formula, its math
 // centered under them, the keys. Stops at a key (kept for the next getkey), false then
+// a step taller than the screen: over rows [a, b), where it goes on above and below, and a bar at the right
+enum { SGN = 14 };
+static __attribute__((noinline)) void c_signs(int a, int b, int off) {
+  for (int k = 0; k < 2; ++k) {
+    if (k ? off >= c_max : !off) continue;
+    static const char * const t[] = {"more above", "more below"};
+    const int y = k ? b - SGN : a, x = (UI_W - 11 - ui_text_width(&ui_tr10, t[k], -1)) / 2;
+    ui_fill(0, y, UI_W, SGN, ui_col(0, UC_BG));
+    for (int i = 0; i < 4; ++i) ui_fill(x + i, k ? y + 5 + i : y + 8 - i, 7 - 2 * i, 1, ui_col(0, UC_ACC));
+    ui_draw_text(&ui_tr10, t[k], -1, x + 11, y + 11, ui_ramp(0, UC_ACC, UC_BG), 0);
+  }
+  const int h = b - a - 8, bh = h * (b - a) / (b - a + c_max);
+  ui_fill(UI_W - 5, a + 4, 2, h, ui_col(0, UC_LINE));
+  ui_fill(UI_W - 5, a + 4 + (h - bh) * off / c_max, 2, bh, ui_col(0, UC_SUB));
+}
 static __attribute__((noinline)) bool card(int cur, int off, int methods) {
   const item * const l = line_of(cur);
   const char * s = HEAD, * in = 0;
@@ -1056,6 +1071,7 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
   key_latch(); // (here and below: each formula takes 50 to 200 ms, a quick press was lost)
   const int sh = H.h;
   c_place(cur, Y0 + sh);
+  const int ya = Y0 + sh + (off > 0 ? SGN : 0), yb = CB - (off < c_max ? SGN : 0); // the step's rows, its signs left out
   const item * bl = 0; // the equation with the integral worked out next, from x0 to BL's caret
   mi_layout BL;
   int x0 = 0;
@@ -1088,7 +1104,7 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
     ui_fill(0, b, UI_W, e - b, ui_col(0, UC_BG));
     ui_clip(0, b, UI_W, e);
     if (b < Y0 + sh) strip_draw(H, s && s == in ? UC_ACC : UC_INK);
-    const int t0 = b > Y0 + sh ? b : Y0 + sh, t1 = e < CB ? e : CB;
+    const int t0 = b > ya ? b : ya, t1 = e < yb ? e : yb;
     for (const item * p = P; p < P + NP && t0 < t1; ++p) {
       if (c_skip(*p, cur)) continue;
       const int y = c_y + c_row(*p) - c_in - off + (c_head(*p) ? 0 : c_sh);
@@ -1104,6 +1120,7 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
       }
     }
     ui_clip(0, b, UI_W, e);
+    if (c_max) c_signs(Y0 + sh, CB, off);
     if (e > CB) {
       ui_fill(0, CB, UI_W, 1, ui_col(0, UC_LINE));
       c_arrow(X, -1, 0); c_arrow(X + 8, 1, 0);

@@ -135,6 +135,7 @@ static const fndef FNS[] = {
   {"simplify(", "Simplify", 0, 0, 0},
   {"partfrac(", "Partial fractions", 0, 0, "Type a fraction, like 1/(x^2-1)"},
   {"analyze(", "Analyze", 0, 0, "Type a function of x"},
+  {"diffquot(", "Difference quotient", 0, 0, "Type a function of x"},
   {"implicitdiff(", "Implicit dy/dx", " in ", 2, "Type an equation in x and y"},
   {"irem(", "Remainder", 0, 1, "Type a number, then its divisor"},
   {"ifactor(", "Prime factors", 0, 0, T_INT},
@@ -876,14 +877,14 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       const fitc c = fitted(v.s + v.off, 5, sw, 34, fl, v.n);
       const int sh = c.a + c.d + 6 > 20 ? c.a + c.d + 6 : 20, sb = top + (sh + c.a - c.d) / 2;
       if (in_band(top, top + sh)) {
-        ui_fill(0, top, UI_W, sh, col(UC_CARD));
-        ui_text(&ui_tr12, tag, x0, sb, UC_SUB, UC_CARD, 0);
+        ui_strip(top, sh, 0);
+        ui_text(&ui_tr12, tag, x0, sb, UC_SUB, UC_BG, 0);
         const int cx1 = ui_cx1;
         if (c.w > sw) { // too long even small: its start, "..." after it (it ran off the screen)
-          ui_text(&ui_tr10, "...", UI_W - 14, sb, UC_SUB, UC_CARD, 2);
+          ui_text(&ui_tr10, "...", UI_W - 14, sb, UC_SUB, UC_BG, 2);
           ui_cx1 = UI_W - 28;
         }
-        draw_math(v.s + v.off, c, sx, sb, UC_INK, UC_CARD, fl, v.n);
+        draw_math(v.s + v.off, c, sx, sb, UC_INK, UC_BG, fl, v.n);
         ui_cx1 = cx1;
       }
       top += sh;
@@ -1148,19 +1149,19 @@ static int forms_key(); // F4 shows forms (a result is selected, or shown large)
 static const char * const tab_word[5] = {"Algebra", "Calculus", "Trig", "Symbols", "More"};
 enum { LB = 16 }; // the labels' baseline under SBOT
 
-// tab i's ground; on, an open menu's: a line in the accent color over it
-void focus_tab_ground(int i, int on, int bank) {
+// tab i's ground (an open menu's tab has its word in the accent color)
+void focus_tab_ground(int i, int bank) {
   const int x = 64 * i;
   ui_clip(x, SBOT, x + 64, UI_H);
   ui_fill(x, SBOT, 64, MB, ui_col(bank, UC_BAR));
-  ui_fill(x, SBOT, 64, on ? 2 : 1, ui_col(bank, on ? UC_ACC : UC_BARLINE));
+  ui_fill(x, SBOT, 64, 1, ui_col(bank, UC_BARLINE));
 }
 // The key bar: a word per key, the menus' names (focus_menu.cc; F4: an answer's forms); 2nd and
 // alpha show KhiCAS's own menus. The tab of F-key i in the standard layer; on: its menu is open
 void focus_tab(int i, int on, int bank) {
-  focus_tab_ground(i, on, bank);
+  focus_tab_ground(i, bank);
   const char * w = i == 3 && forms_key() ? "Forms" : tab_word[i];
-  ui_draw_text(&ui_tr12, w, -1, 32 + 64 * i - ui_text_width(&ui_tr12, w, -1) / 2, SBOT + LB, ui_ramp(bank, on ? UC_ACC : UC_BARINK, UC_BAR), 0);
+  ui_draw_text(&ui_tr10, w, -1, 32 + 64 * i - ui_text_width(&ui_tr10, w, -1) / 2, SBOT + LB, ui_ramp(bank, on ? UC_ACC : UC_BARINK, UC_BAR), 0);
   ui_noclip();
 }
 
@@ -1204,9 +1205,8 @@ static void bar_draw(int keyflag, int force) {
   } else {
     ui_fill(0, SBOT, UI_W, MB, col(UC_BAR));
     ui_fill(0, SBOT, UI_W, 1, col(UC_BARLINE));
-    int fg = layer == 1 ? UC_BLUE : layer ? UC_GREEN : UC_BARINK;
     for (int i = 0; i < 5; ++i) {
-      ui_text(&ui_tr10, lab[i], 32 + 64 * i, SBOT + LB, fg, UC_BAR, 1);
+      ui_text(&ui_tr10, lab[i], 32 + 64 * i, SBOT + LB, UC_BARINK, UC_BAR, 1);
     }
   }
   ui_noclip();
@@ -1225,8 +1225,7 @@ void focus_bar_tabs(const char * const * labels, int on) {
   ui_fill(0, SBOT, UI_W, MB, col(UC_BAR));
   ui_fill(0, SBOT, UI_W, 1, col(UC_BARLINE));
   for (int i = 0; i < 5; ++i) {
-    focus_tab_ground(i, i == on, 0);
-    ui_text(&ui_tr12, labels[i], 32 + 64 * i, SBOT + LB, i == on ? UC_ACC : UC_BARINK, UC_BAR, 1);
+    ui_text(&ui_tr10, labels[i], 32 + 64 * i, SBOT + LB, i == on ? UC_ACC : UC_BARINK, UC_BAR, 1);
   }
   ui_noclip();
   if (band) ui_band_end();

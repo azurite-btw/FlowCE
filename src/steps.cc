@@ -27,7 +27,7 @@ enum {
   R_UNB, R_FTC, R_EQV, R_PART, R_ABSI, R_FTC1, R_LSUB, R_LLAW, R_LALG, R_LCONJ, R_LHOP, R_LDIV, R_LQUOT,
   R_LEXP, R_LINFV, R_LDNE, R_LSQZ, R_LCOMP, R_LFRAC, R_LDOM, R_TDER, R_TVAL, R_TAYLOR,
   R_SDIV, R_SRAT, R_SGEOM, R_PSUM, R_PSUMT, R_SLIM, R_PSER, R_LCMP, R_LFORM, R_AST, R_RATIO, R_ROOT, R_LNQ, R_ITEST, R_COSPI, R_LOSC, R_LDIVQ,
-  R_AREA, R_DISK, R_WASH, R_SHELL, R_ARC, R_ARCP, R_SURF, R_AVG, R_MEET, R_SQ, R_LINE, R_SGEOMD, R_SCONV, R_LSIDE,
+  R_AREA, R_DISK, R_WASH, R_SHELL, R_ARC, R_ARCP, R_SURF, R_AVG, R_DQ, R_MEET, R_SQ, R_LINE, R_SGEOMD, R_SCONV, R_LSIDE,
   R_ADIST, R_ALCD, R_ASWAP, R_ASUB, R_AADD, R_ADIV, R_ACONT, R_ATRUE, R_AFALSE,
   R_QSTD, R_QABC, R_QFORM, R_QDISC, R_QSIMP, R_ALINE, R_QTWO, R_QTWO2, R_QONE, R_QNONE,
   R_FGCF, R_FDSQ, R_FSUMC, R_FDIFC, R_FPSQ, R_FTWO, R_FSPLIT, R_FGROUP, R_FQUAD, R_FROOT, R_FZERO, R_FSOLVE, R_FNOREAL, R_FPRIME, R_FPRIME2, R_FREORD, R_FQFORM, R_FSOAP, R_FCHECK,
@@ -214,6 +214,7 @@ static const rule_t RULES[]={
   {ST("Arc length of a parametric curve"),ST("L=integrate(sqrt(diff(x,t)^2+diff(y,t)^2),t,a,b)"),T_diff_x_and_V_is_A_and_diff_y_and_V_is_B},
   {ST("Surface area"),ST("S=2*pi*integrate(r(x)*sqrt(1+diff(f(x),x)^2),x,a,b)"),T_r_V_is_A_and_diff_f_V_and_V_is_B},
   {ST("Average value"),ST("integrate(f(x),x,a,b)/(b-a)"),T_A_is_B},
+  {ST("Difference quotient"),ST("(f(x+h)-f(x))/h"),T_A},
   {ST("Where the curves meet"),0,T_A_is_B},
   {ST("A perfect square"),0,T_sqrt_A_is_B},
   {ST(""),0,T_A},
@@ -4740,7 +4741,7 @@ gen steps_derivative(const gen & f,const gen & x,GIAC_CONTEXT){
 // One curve and a, b: with the x-axis (area(x^2,0,2)). Curves in x, as y=f(x), or in y (x=g(y),
 // or y alone): then dy. The axis: y=c or x=c (default the x-axis); washers when it runs along the
 // variable's axis, shells across it. No a, b: where the curves meet.
-static const char * const APPS[]={"area","volume","arclength","surfacearea","average"};
+static const char * const APPS[]={"area","volume","arclength","surfacearea","average","diffquot"}; // (the last one: the algebra menu's, dq_ below)
 static NOINL bool named(const gen & g,const char * s){ return g.type==_IDNT && !strcmp(g._IDNTptr->id_name,s); }
 // u-v as v-u, else -h: the positive way to write a distance. Differences as u+(-v), as norm writes
 // them (giac prints a binary minus x-(x^2))
@@ -4893,11 +4894,83 @@ static NOINL gen app_(const gen & call,bool show,gen & lhs){
   }
   return r;
 }
+// diffquot(f), the algebra menu's: (f(x+h)-f(x))/h without its h below the line where f allows it, by
+// expanding, by one fraction or by the conjugate; undef: not this call (or appmsg_ for one it cannot read)
+// a sum's terms as textbooks order them: the highest degree first, x before h (x^2+2xh+h^2+3x, 2x+h+3)
+static NOINL gen dqsort(const gen & g,const gen & h){
+  if (g.type==_SYMB && !g.is_plus() && (g.is_prod() || g.is_inv() || g.is_neg() || g.is_pow())){ // (its factors: x(x+h))
+    gen a=arg(g);
+    if (a.type==_VECT){ vecteur w=*a._VECTptr; EACHW(it,w) *it=dqsort(*it,h); a=gen(w,a.subtype); }
+    else a=dqsort(a,h);
+    return symbolic(g._SYMBptr->sommet,a);
+  }
+  if (!g.is_plus()) return g;
+  vecteur t; flat(at_plus,g,t);
+  std::vector<int> d;
+  EACH(it,t){ const gen a=_degree(makesequence(*it,X),CTX),b=_degree(makesequence(*it,h),CTX); const int i=a.type==_INT_?a.val:0,j=b.type==_INT_?b.val:0; d.push_back((i+j)*64+i); }
+  for (unsigned i=1;i<t.size();++i)
+    for (unsigned j=i;j && d[j]>d[j-1];--j){ const gen s=t[j]; t[j]=t[j-1]; t[j-1]=s; const int k=d[j]; d[j]=d[j-1]; d[j-1]=k; }
+  return t.size()==1?t.front():symb_plus(t);
+}
+static gen dq0_; // the quotient as it is set up: the steps' problem
+static NOINL gen dq_(const gen & call,bool show){
+  appmsg_=0;
+  if (!is(call,at_of) || arg(call).type!=_VECT || arg(call)._VECTptr->size()!=2 || !named(arg(call,0),APPS[5]) || ev(arg(call,0))!=arg(call,0)) return undef;
+  const gen h(identificateur("h")),f=ev(arg(call,1));
+  if (f.type==_VECT || is(f,at_equal)){ appmsg_="Use diffquot(f), f a function of x"; return undef; }
+  if (dep(f,h)){ appmsg_="Write f without the letter h"; return undef; }
+  gen v(identificateur("x")),* old=var_;
+  if (!dep(f,v)){ const vecteur ids=lidnt(f); if (ids.size()==1 && evf(ids.front()).type!=_DOUBLE_) v=ids.front(); }
+  var_=&v;
+  const gen f1=subst(f,v,symb_plus(v,h),true,CTX),n=subt(f1,f),ih=symb_inv(h);
+  const vecteur vs=lvar(f);
+  bool rat=true;
+  EACH(it,vs) rat=rat && it->type==_IDNT;
+  gen q=undef,q1=undef;
+  int r=R_SIMP;
+  if (!dep(f,v)) q=0;
+  else if (rat){
+    const gen n1=rn(n);
+    if (!dep(dnm(f),v)){ // a polynomial: its terms, then the ones left
+      vecteur t; flat(at_plus,dqsort(nrm(ev(f1)),h),t); flat(at_plus,dqsort(nrm(-f),h),t);
+      if (show) q1=symb_prod(symb_plus(t),ih);
+      r=R_EXPAND;
+    }
+    else { r=R_LFRAC; q1=symb_prod(dqsort(_factor(n1,CTX),h),ih); }
+    q=r==R_EXPAND?dqsort(nrm(rn(n1/h)),h):dqsort(_factor(rn(n1/h),CTX),h);
+  }
+  else {
+    const gen c=conjof(n);
+    if (!is_zero(c)){
+      const gen n1=rn(nrm(ev(n*c))),w=rn(n1/h);
+      bool ok=true;
+      const vecteur ws=lvar(n1);
+      EACH(it,ws) ok=ok && it->type==_IDNT;
+      if (ok && !dep(dnm(rn(w)),h)){ r=R_LCONJ; q1=symb_prod(n1,symb_inv(symb_prod(h,c))); q=symb_prod(w,symb_inv(c)); }
+    }
+  }
+  const gen q0=symb_prod(n,ih);
+  dq0_=q0;
+  if (is_undef(q)) q=q0;
+  if (show){
+    S(R_DQ,q0);
+    if (!is_undef(q1)){
+      S(r,q0,q1);
+      const gen n1=dqsort(nrm(ev(n)),h);
+      if (r==R_EXPAND){ const gen q2=symb_prod(n1,ih); S(R_SIMP,q1,q2); q1=q2; }
+      S(R_LALG,q1,q);
+    }
+    else if (is_zero(q)) S(R_SIMP,q0,q);
+  }
+  var_=old;
+  return q;
+}
 gen steps_app(const gen & g,const char ** msg,GIAC_CONTEXT){
   *msg=0;
   if (!is(g,at_of)) return 0;
   gen x(identificateur("x")),lhs,* old=var_;
   ctx_=contextptr; var_=&x;
+  { const gen d=dq_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; return SYM(at_quote,d); } } // (quoted: 0 is an answer too)
   gen r=app_(g,false,lhs);
   var_=old;
   *msg=appmsg_;
@@ -4913,6 +4986,8 @@ static NOINL gen m3_problem(const gen & input); // (steps_m3.inc)
 #endif
 gen steps_problem(const gen & input0,GIAC_CONTEXT){
   const gen input=steps_fixvar(input0,contextptr);
+  ctx_=contextptr;
+  if (!is_undef(dq_(input,false))) return dq0_;
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   { ctx_=contextptr; gen x(identificateur("x")); gen * ov=var_; var_=&x; const gen h=m3_problem(input); var_=ov; if (!is_zero(h)) return h; } // (u x v, proj_v u as the course writes them)
 #endif
@@ -7596,7 +7671,7 @@ static NOINL void letters(const gen & g,const vecteur & in,vecteur & vs,vecteur 
   if (g.type==_VECT){ EACH(it,*g._VECTptr) letters(*it,in,vs,o); return; }
   if (g.type!=_SYMB) return;
   if (is(g,at_of) && arg(g).type==_VECT && arg(g)._VECTptr->size()==2)
-    for (int k=0;k<5;++k) if (named(arg(g,0),APPS[k])){ // (area(x^2,0,2): in x or y, a curve's in t)
+    for (int k=0;k<6;++k) if (named(arg(g,0),APPS[k])){ // (area(x^2,0,2): in x or y, a curve's in t)
       vecteur i1=in;
       for (const char * p="xyt";*p;++p){ i1.push_back(gen(identificateur(std::string(1,*p)))); vs.push_back(i1.back()); }
       letters(arg(g,1),i1,vs,o);
@@ -7750,6 +7825,8 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (input.is_symb_of_sommet(at_propfrac)) return div_steps(input) && !out.empty();
   if (input.is_symb_of_sommet(at_partfrac)) return pf_steps(input) && !out.empty();
   if (div_of(input,true)) return !out.empty(); // (DeltaCE) a division of polynomials typed: its long division
+  if (!is_undef(dq_(input,true))) return true;
+  if (appmsg_) return false;
   gen lhs=0,ap=app_(input,true,lhs); // an application: its setup, then its integral's steps
   var_=&x;
   if (appmsg_) return false;
