@@ -383,6 +383,15 @@ static __attribute__((noinline)) bool two_meanings(const char * s) {
 std::string cases_text(const giac::gen & g); // answer.cc: g printed, a piecewise function as cases(...)
 int focus_steps_able(const char * s, const char * ans) {
   if (const char * c = strstr(s, "cases(")) { // a piecewise function: worked out, in one operation (steps_pw.inc)
+    if (ans && starts(ans, "undefined") && !starts(s, "limit(")) return 0; // (no piece holds there)
+    if (c > s && c[-1] == '=') { // f(2)=cases(...): its value (answer.cc)
+      char * const v = (char *)malloc(2 * strlen(s) + 64);
+      if (!v) return 0;
+      strcpy(v, s); typed_call(v, 2 * strlen(s) + 64);
+      const int r = starts(v, "subst(");
+      free(v);
+      return r;
+    }
     static const char * const ops[] = {"solve(", "diff(", "integrate(", "limit(", "subst("};
     for (unsigned k = 0; k < sizeof(ops) / sizeof(*ops); ++k) if (starts(s, ops[k])) return !strpbrk(s, "<>") || !strstr(c + 1, "cases(");
     return 0;
@@ -433,9 +442,10 @@ static int steps_able(const char * s, const char * ans) {
   if (starts(s, "solve(")) { int k = ineq_able(s); if (k >= 0) return k; k = more_able(s); if (k >= 0) return k; }
   if (starts(s, "canonical_form(") || starts(s, "propfrac(") || starts(s, "partfrac(")) return one_name(s) && !holds(s);
   // (an antiderivative giac left as an integral with a root in it, or in rootof: no method of the steps finds it)
+  if (ans && starts(ans, "integrate(") && indefinite(s)) return 0; // (it came back: no formula)
   if (ans && (strstr(ans, "rootof(") || (strstr(ans, "integrate(") && strstr(ans, "sqrt("))) && indefinite(s)) return 0;
   static const char * const ops[] = {"diff(", "integrate(", "int(", "derive(", "limit(", "series(", "taylor(", "sum(",
-                                     "area(", "volume(", "arclength(", "surfacearea(", "average(", "diffquot(", "combfg("};
+                                     "area(", "volume(", "arclength(", "surfacearea(", "average(", "diffquot(", "combfg(", "tangent("};
   for (const char * p = s; *p; ++p)
     if (p == s || !isalnum((unsigned char)p[-1]))
       for (unsigned k = 0; k < sizeof(ops) / sizeof(ops[0]); ++k)

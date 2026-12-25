@@ -2068,7 +2068,8 @@ static int console_apply_action(const char * text,bool menu){
   for (unsigned i=0;i<sizeof(acts)/sizeof(acts[0]) && act<0;++i)
     if (open-text+1==(int)strlen(acts[i]) && !strncmp(text,acts[i],open-text+1)) act=i;
   if (act==14 && !menu) return 0;
-  if (act<0 && !focus_fn_named(text)) return 0;
+  const int named=focus_fn_named(text);
+  if (act<0 && !named) return 0;
   const char * e=(const char *)Edit_Line;
   const int len=strlen(e),caret=console_caret();
   int off=0,n=len;
@@ -2079,14 +2080,18 @@ static int console_apply_action(const char * text,bool menu){
     for (int i=caret;at_end && i<len;++i)
       at_end=e[i]==')';
   if (at_end && caret>0 && caret<len && e[caret-1]=='(') at_end=false;
+  // solve, factor, analyze...: the whole line wherever the caret is, but in a place left to fill (2*, an empty box)
+  const bool whole=len && caret>=0 && (named==2 || act==8 || act==15) && !(caret>0 && strchr("+-*/^=(,<>",e[caret-1]) && strchr("+*/^=),<>",e[caret]));
+  if (whole) at_end=true;
   const bool eq=!strncmp(text,"solve(",6) || !strncmp(text,"csolve(",7) || !strncmp(text,"fsolve(",7) || !strncmp(text,"implicitdiff(",13) || !strncmp(text,"desolve(",8) ||
     (!(isalpha((unsigned char)e[off]) && e[off+1]=='(') && (!strncmp(text,"factor(",7) || !strncmp(text,"expand(",7) || !strncmp(text,"simplify(",9) || !strncmp(text,"cfactor(",8))); // (both sides; not of a definition, f(x)=...)
   std::string expr;
   { std::string t(e+off,n); if (at_end && console_wrappable(t.c_str(),eq,!strncmp(open,"([,]",4))) expr=t; }
-  if (expr.empty() && (sys==2 || (at_end && focus_fn_named(text) && top_sign(e+off,'=')>=0 && console_wrappable(e+off,true,true)))){ // (nothing sensible to put after it either)
-    focus_status_keep(sys==2?"Not for a system":"Not for an equation");
+  if (expr.empty() && (sys==2 || (at_end && named && top_sign(e+off,'=')>=0 && console_wrappable(e+off,true,true)))){ // (nothing sensible to put after it either)
+    focus_status_keep(sys==2?"Not for a system":act==0 && top_sign(e+off,',')>=0?"Use Solve a system":"Not for an equation");
     return 1;
   }
+  if (expr.empty() && whole){ focus_status_keep("Not for this line"); return 1; }
   if (expr.empty()){
     if (!len && act>=0 && act<11 && focus_result_line()>=0
 #ifdef FLOWCE_SERIES // (not after a definition or an equation, a_n=(2n+1)/(3n): lim Ans a_n was typed)
@@ -2317,6 +2322,7 @@ int Console_GetKey(){
       }
       if (a==FA_PLOT)
         return Console_FMenu(KEY_CTRL_F3);
+      if (a==FA_MATRIX) return Console_FMenu(KEY_CTRL_F10);
       if (a==FA_QUIT) // ("more"'s Quit: as 2nd mode)
         return -2;
       if (a==FA_STATS || a==FA_PROB){ // (DeltaCE) statistics, probability (focus_stats.cc)
@@ -3158,7 +3164,7 @@ int Console_Init()
   return CONSOLE_SUCCEEDED;
 }
 
-  constexpr const char conf_standard[] = "F1 algebra\nsimplify(\nfactor(\npartfrac(\ntcollect(\ntexpand(\nsum(\noo\nproduct(\nF2 calculus\n'\ndiff(\nintegrate(\nlimit(\nseries(\nsolve(\ndesolve(\n=\nF3  plot  \nplot(\nplotparam(\nplotpolar(\nplotfield(\nplotode(\nF5 menu\nreserved\nF6  arithm. \n mod \nirem(\nifactor(\ngcd(\nisprime(\nnextprime(\npowmod(\niegcd(\nF7   reals\nexact(\napprox(\nfloor(\nceil(\nround(\nsign(\nmax(\nmin(\nF8 complexes\nabs(\narg(\nre(\nim(\nconj(\ncsolve(\ncfactor(\ncpartfrac(\nF9   polynomials\nproot(\npcoeff(\nquo(\nrem(\ngcd(\negcd(\nresultant(\nF:   lin. alg.\nmatrix(\ndet(\nmatpow(\nranm(\nrref(\ntran(\negvl(\negv(\nF;  misc\n()/()\n!\nrand()\nrandint(\nbinomial(\n and \n or \nF?   colors\nred\ngreen\nblue\nmagenta\ncyan\nyellow\nwhite\nfilled\nF<   lists\nmakelist(\nrange(\nseq(\nlen(\nappend(\nranv(\nsort(\napply(\n\nF=   program\n:\nhex(\nbin(\nf(x):=\nF@ mat\n[A]\n[B]\n[C]\n[D]\n[E]\n[F]\n[G]\n[H]";
+  constexpr const char conf_standard[] = "F1 algebra\nsimplify(\nfactor(\npartfrac(\ntcollect(\ntexpand(\nsum(\noo\nproduct(\nF2 calculus\n'\ndiff(\nintegrate(\nlimit(\nseries(\nsolve(\ndesolve(\n=\nF3  plot  \nplot(\nplotparam(\nplotpolar(\nplotfield(\nplotode(\nF5 menu\nreserved\nF6  integers \n mod \nirem(\nifactor(\ngcd(\nisprime(\nnextprime(\npowmod(\niegcd(\nF7  numbers\nexact(\napprox(\nfloor(\nceil(\nround(\nsign(\nmax(\nmin(\nF8 complexes\nabs(\narg(\nre(\nim(\nconj(\ncsolve(\ncfactor(\ncpartfrac(\nF9   polynomials\nproot(\npcoeff(\nquo(\nrem(\ngcd(\negcd(\nresultant(\nF:   matrices\nmatrix(\ndet(\nmatpow(\nranm(\nrref(\ntran(\negvl(\negv(\ninv(\nF;  misc\n()/()\n!\nrand()\nrandint(\nbinomial(\n and \n or \nF?   colors\nred\ngreen\nblue\nmagenta\ncyan\nyellow\nwhite\nfilled\nF<   lists\nmakelist(\nrange(\nseq(\nlen(\nappend(\nranv(\nsort(\napply(\n\nF=   program\n:\nhex(\nbin(\nf(x):=\nF@ mat\n[A]\n[B]\n[C]\n[D]\n[E]\n[F]\n[G]\n[H]";
 
 // constexpr const char conf_standard[] = "F1 arit\ngcd(\nlcm(\niegcd(\npowmod(\nisprime(\nnextprime(\nifactor(\nfrom arit import *\nF2 math\nfloor(\nceil(\nround(\nmin(\nmax(\nabs(\ndef f(x): return \nfrom math import *\nF3 char\nchar table\n:\n;\n_\n<\n>\n%\nimport \nF4 menu\nreserved\nF5 A<>a\nreserved\nF6 none\nF7 arit\ngcd(\nlcm(\niegcd(\npowmod(\nisprime(\nnextprime(\nifactor(\nfrom arit import *\nF8 math\nfloor(\nceil(\nround(\nmin(\nmax(\nabs(\ndef f(x): return \nfrom math import *\nF9 cmath\n.real\n.imag\nphase(\nfrom cmath import *;i=1j\nrandint(\nrandom()\nchoice(\nfrom random import *\nF: plot\naxis(\nplot(\ntext(\narrow(\nscatter(\nboxplot(\nshow()\nfrom matplotl import *\nF; draw\nclear_screen();\ndraw_pixel(\ndraw_line(\ndraw_rectangle(\ndraw_arc(\ndraw_circle(\ndraw_string(\nfrom graphic import *\nF< logo\nforward(\nbackward(\nleft(\nright(\npencolor(\ncircle(\nreset()\nfrom turtle import *\nF= numpy\narray(\nreshape(\narange(\nlinspace(\nsolve(\neig(\ninv(\nfrom numpy import *;i=1j\nF> linalg\nmatrix(\nadd(\nsub(\nmul(\ninv(\nrref(\ntranspose(\nfrom linalg import *\nF? char\nchar table\n:\n;\n_\n<\n>\n%\nimport \nF@ fill\ndraw_filled_rectangle\ndraw_filled_circle(\ndraw_filled_polygon(\ndraw_filled_arc\nfrom graphic import *\nFA color\nred\nblue\nmagenta\ncyan\ngreen\nyellow\nwhite\nblack\nFB prog\nprint(\ninput(\nhex(\nbin(\ngetkey()\nsleep()\nmonotonic()\nfrom ion import *\nFC list\nlist(\nrange(\nlen(\nappend(\nzip(\nsorted(\nmap(\nreversed(\n";
 

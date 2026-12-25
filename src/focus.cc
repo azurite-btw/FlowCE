@@ -121,47 +121,48 @@ static void draw_math(const char * s, const fitc & c, int x, int base, int ink, 
 // function being named apart (the status bar while it is typed, the strip over an answer, the history):
 // solve(x^2=4,x) is x^2=4, "Solve for x"; solve([a,b],[x,y]) the equations after a brace, "Solve for x,y";
 // subst(f,x=2) is f, "Value at x=2". The text itself stays the call.
-struct fnview { const char * s; int off, n; const char * name, * sep; int vo, vn, fl, extra, num; const char * want; }; // s[off, off+n): the argument;
+struct fnview { const char * s; int off, n; const char * name, * sep; int vo, vn, fl, extra; const char * want; }; // s[off, off+n): the argument;
   // sep: the word before a second one, s[vo, vo+vn), shown with the name (0: none); fl: MI_F_SYSTEM; extra: it has more commas than it needs
   // (subst: s[off, off+n) is the whole call, drawn as f | x=2)
-struct fndef { const char * f, * name, * sep; char c0; const char * want; char num; }; // c0: its commas (sep 0: any number, all shown); want: what to type (0: an expression); num: it gives a number, a sum may go on after it: right at its end leaves it
+struct fndef { const char * f, * name, * sep; char c0; const char * want; char whole; }; // c0: its commas (sep 0: any number, all shown); want: what to type (0: an expression); whole: from a menu it takes the whole line, wherever the caret is
   // (Not here: a function of 3 arguments and more, whose boxes name them.)
 static const char T_MAT[] = "Type a matrix, like [[1,2],[3,4]]", T_LIST[] = "Type a list, like [3,1,2]", T_INT[] = "Type a whole number",
   T_NUM[] = "Type a number", T_CPX[] = "Type a complex number, like 2+3i", T_NUMS[] = "Type two numbers or more";
 static const fndef FNS[] = {
-  {"solve(", "Solve", " for ", 1, "Type an equation; a comma adds another"},
-  {"subst(", "Value", 0, 1, "Type an expression, then the value of x"},
-  {"factor(", "Factor", 0, 0, 0},
-  {"expand(", "Expand", 0, 0, 0},
-  {"simplify(", "Simplify", 0, 0, 0},
-  {"partfrac(", "Partial fractions", 0, 0, "Type a fraction, like 1/(x^2-1)"},
-  {"analyze(", "Analyze", 0, 0, "Type a function of x"},
-  {"diffquot(", "Difference quotient", 0, 0, "Type a function of x"},
-  {"combfg(", "Combine", 0, 0, "Type f(g(x)), then f=... and g=..."},
-  {"implicitdiff(", "Implicit dy/dx", " in ", 2, "Type an equation in x and y"},
-  {"irem(", "Remainder", 0, 1, "Type a number, then its divisor", 1},
-  {"ifactor(", "Prime factors", 0, 0, T_INT},
-  {"gcd(", "GCD", 0, 1, "Type two numbers or polynomials", 1},
-  {"isprime(", "Is prime?", 0, 0, T_INT},
-  {"nextprime(", "Next prime", 0, 0, T_INT, 1},
+  {"solve(", "Solve", " for ", 1, "Type an equation; a comma adds another", 1},
+  {"subst(", "Value", 0, 1, "Type an expression, then the value of x", 1},
+  {"factor(", "Factor", 0, 0, 0, 1},
+  {"expand(", "Expand", 0, 0, 0, 1},
+  {"simplify(", "Simplify", 0, 0, 0, 1},
+  {"partfrac(", "Partial fractions", 0, 0, "Type a fraction, like 1/(x^2-1)", 1},
+  {"analyze(", "Analyze", 0, 0, "Type a function of x", 1},
+  {"tangent(", "Tangent line", " at x = ", 1, "Type a function, then the value of x", 1},
+  {"diffquot(", "Difference quotient", 0, 0, "Type a function of x", 1},
+  {"combfg(", "Combine", 0, 0, "Type f(g(x)), then f=... and g=...", 1},
+  {"implicitdiff(", "Implicit dy/dx", " in ", 2, "Type an equation in x and y", 1},
+  {"irem(", "Remainder", 0, 1, "Type a number, then its divisor"},
+  {"ifactor(", "Prime factors", 0, 0, T_INT, 1},
+  {"gcd(", "GCD", 0, 1, "Type two numbers or polynomials"},
+  {"isprime(", "Is prime?", 0, 0, T_INT, 1},
+  {"nextprime(", "Next prime", 0, 0, T_INT},
   {"iegcd(", "Bezout", 0, 1, "Type two whole numbers"},
   {"egcd(", "Bezout", 0, 1, "Type two polynomials"},
-  {"exact(", "Exact", 0, 0, "Type a decimal", 1},
-  {"approx(", "Decimal", 0, 0, 0, 1},
+  {"exact(", "Exact", 0, 0, "Type a decimal"},
+  {"approx(", "Decimal", 0, 0, 0},
   {"floor(", "Floor", 0, 0, T_NUM},
   {"ceil(", "Ceiling", 0, 0, T_NUM},
-  {"round(", "Round", 0, 0, T_NUM, 1},
-  {"sign(", "Sign", 0, 0, T_NUM, 1},
-  {"max(", "Maximum", 0, 1, T_NUMS, 1},
-  {"min(", "Minimum", 0, 1, T_NUMS, 1},
-  {"arg(", "Argument", 0, 0, T_CPX, 1},
-  {"re(", "Real part", 0, 0, T_CPX, 1},
-  {"im(", "Imaginary part", 0, 0, T_CPX, 1},
+  {"round(", "Round", 0, 0, T_NUM},
+  {"sign(", "Sign", 0, 0, T_NUM},
+  {"max(", "Maximum", 0, 1, T_NUMS},
+  {"min(", "Minimum", 0, 1, T_NUMS},
+  {"arg(", "Argument", 0, 0, T_CPX},
+  {"re(", "Real part", 0, 0, T_CPX},
+  {"im(", "Imaginary part", 0, 0, T_CPX},
   {"conj(", "Conjugate", 0, 0, T_CPX},
-  {"csolve(", "Solve in C", " for ", 1, "Type an equation"},
-  {"cfactor(", "Factor in C", 0, 0, 0},
-  {"cpartfrac(", "Partial fractions in C", 0, 0, 0},
-  {"proot(", "Roots", 0, 0, "Type a polynomial"},
+  {"csolve(", "Complex solutions", " for ", 1, "Type an equation", 1},
+  {"cfactor(", "Complex factors", 0, 0, 0, 1},
+  {"cpartfrac(", "Complex partial fractions", 0, 0, 0, 1},
+  {"proot(", "Roots", 0, 0, "Type a polynomial", 1},
   {"pcoeff(", "From roots", 0, 0, "Type a list of roots, like [1,2]"},
   {"det(", "Determinant", 0, 0, T_MAT},
   {"matpow(", "Matrix power", 0, 1, "Type a matrix, then the power"},
@@ -170,37 +171,37 @@ static const fndef FNS[] = {
   {"tran(", "Transpose", 0, 0, T_MAT},
   {"egvl(", "Eigenvalues", 0, 0, T_MAT},
   {"egv(", "Eigenvectors", 0, 0, T_MAT},
-  {"randint(", "Random integer", 0, 1, "Type the lowest number, then the highest", 1},
+  {"randint(", "Random integer", 0, 1, "Type the lowest number, then the highest"},
   {"binomial(", "Binomial", 0, 1, "Type n, then k: ways to choose k of n"},
   {"range(", "Range", 0, 0, "Type the start, then the end (left out)"},
-  {"len(", "Length", 0, 0, T_LIST, 1},
+  {"len(", "Length", 0, 0, T_LIST},
   {"append(", "Append", 0, 1, "Type a list, then the item to add"},
   {"ranv(", "Random list", 0, 0, "Type how many numbers"},
   {"sort(", "Sort", 0, 0, T_LIST},
   {"apply(", "Apply", 0, 1, "Type a function, then a list"},
-  {"desolve(", "Diff. equation", " in ", 2, "Type an equation, like y'=x*y"},
-  {"laplace(", "Laplace", " in ", 2, "Type a function of t"},
-  {"ilaplace(", "Inverse Laplace", " in ", 2, "Type a function of s"},
-  {"fsolve(", "Solve in decimals", " for ", 1, "Type an equation"},
+  {"desolve(", "Diff. equation", " in ", 2, "Type an equation, like y'=x*y", 1},
+  {"laplace(", "Laplace", " in ", 2, "Type a function of t", 1},
+  {"ilaplace(", "Inverse Laplace", " in ", 2, "Type a function of s", 1},
+  {"fsolve(", "Solve in decimals", " for ", 1, "Type an equation", 1},
   {"quo(", "Quotient", 0, 1, "Type a polynomial, then its divisor"},
   {"rem(", "Remainder", 0, 1, "Type a polynomial, then its divisor"},
   {"resultant(", "Resultant", 0, 1, "Type two polynomials"},
-  {"propfrac(", "Long division", 0, 0, "Type a fraction, like (x^2+1)/(x-1)"},
-  {"degree(", "Degree", 0, 0, "Type a polynomial", 1},
-  {"iquo(", "Quotient", 0, 1, "Type a number, then its divisor", 1},
-  {"lcm(", "LCM", 0, 1, "Type two numbers or polynomials", 1},
+  {"propfrac(", "Long division", 0, 0, "Type a fraction, like (x^2+1)/(x-1)", 1},
+  {"degree(", "Degree", 0, 0, "Type a polynomial"},
+  {"iquo(", "Quotient", 0, 1, "Type a number, then its divisor"},
+  {"lcm(", "LCM", 0, 1, "Type two numbers or polynomials"},
   {"idivis(", "Divisors", 0, 0, T_INT},
   {"powmod(", "Power mod", 0, 2, "Type a, the power n, then m"},
-  {"texpand(", "Expand trig", 0, 0, 0},
-  {"tcollect(", "Collect trig", 0, 0, 0},
-  {"tlin(", "Linearize trig", 0, 0, 0},
-  {"mean(", "Mean", 0, 0, T_LIST, 1},
-  {"median(", "Median", 0, 0, T_LIST, 1},
-  {"stddev(", "Standard deviation", 0, 0, T_LIST, 1},
-  {"variance(", "Variance", 0, 0, T_LIST, 1},
+  {"texpand(", "Expand trig", 0, 0, 0, 1},
+  {"tcollect(", "Collect trig", 0, 0, 0, 1},
+  {"tlin(", "Linearize trig", 0, 0, 0, 1},
+  {"mean(", "Mean", 0, 0, T_LIST},
+  {"median(", "Median", 0, 0, T_LIST},
+  {"stddev(", "Standard deviation", 0, 0, T_LIST},
+  {"variance(", "Variance", 0, 0, T_LIST},
   {"charpoly(", "Characteristic poly", " in ", 1, T_MAT},
   {"inv(", "Inverse", 0, 0, T_MAT},
-  {"trace(", "Trace", 0, 0, T_MAT, 1},
+  {"trace(", "Trace", 0, 0, T_MAT},
   {"angle(", "Angle between", 0, 1, "Type two vectors, like [1,2],[3,4]"},
   {"hex(", "Hexadecimal", 0, 0, T_INT},
   {"bin(", "Binary", 0, 0, T_INT},
@@ -219,7 +220,6 @@ static bool fn_view(const char * s, fnview & v) {
       else if (s[i] == ',' && !d && !c++) at = i;
     }
     v.sep = c ? f.sep : 0; // (solve(z^2=1), without its letter)
-    v.num = f.num;
     if (s[i] != ')' || s[i + 1]) return false;
     // shortcut: a second argument too long for the status bar shows the call: draw its end there if it ever matters
     if (v.sep && (c > f.c0 || (int)(strlen(f.name) + strlen(f.sep)) + i - at > FNW - 4)) return false;
@@ -243,9 +243,9 @@ static void fn_words(const fnview & v, char * b) {
 static bool fn_edit(const char * s, int caret, fnview & v) {
   return s && fn_view(s, v) && (caret < 0 || (caret >= v.off && caret <= v.off + v.n) || (v.sep && caret >= v.vo && caret <= v.vo + v.vn));
 }
-bool focus_fn_named(const char * s) {
-  for (unsigned k = 0; k < sizeof(FNS) / sizeof(*FNS); ++k) if (!strncmp(s, FNS[k].f, strlen(FNS[k].f))) return true;
-  return false;
+int focus_fn_named(const char * s) {
+  for (unsigned k = 0; k < sizeof(FNS) / sizeof(*FNS); ++k) if (!strncmp(s, FNS[k].f, strlen(FNS[k].f))) return 1 + FNS[k].whole;
+  return 0;
 }
 int focus_fn_arg(const char * s, int * off, int * n) {
   fnview v;
@@ -267,11 +267,11 @@ int focus_move(const char * s, int caret, int dir) { // mi_move on the line as d
     if (q < 0) return q;
     if (q != p) return q + v.off;
     if (dir >= 2) return caret;
-    return dir && v.sep ? v.vo + v.vn : !v.num ? caret : dir ? len : 0; // (off its end: to the second argument's; out of the call only where a number may go on)
+    return dir && v.sep ? v.vo + v.vn : caret; // (off its end: to the second argument's, never out of the call)
   }
   if (dir < 2 && fn_view(s, v)) { // back into it, not between its brackets
     if (dir && caret < v.off) return v.off;
-    if (!dir && caret > v.vo) return v.vo + v.vn;
+    if (caret > v.vo) return v.vo + v.vn;
   }
   return mi_move(s, len, caret, dir, focus_metrics());
 }
@@ -942,12 +942,13 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     const char * const why = steps_why && !strcmp((const char *)Line[e.out].str, console_approx_for) ? steps_why : 0;
     const bool dom = why && !strncmp(why, "domain: ", 8); // (f and g combined: its domain, in that place)
     const bool gr = !strcmp((const char *)Line[e.out].str, "Graph"), er = console_error_text((const char *)Line[e.out].str), st = er || gr || steps_input(e) != 0, check = e.in >= 0 && is_antideriv(Line[e.in].str);
-    char val[112] = "";
+    char val[140] = "";
     if (!is_text(r)) {
       const char * fn = console_form_of((const char *)Line[e.out].str) ? console_form_name : "";
       const char * ap = !strcmp((const char *)Line[e.out].str, console_approx_for) ? console_approx() : "";
-      if (*ap) { strcpy(val, "\xe2\x89\x88 "); strncat(val, ap, 32); } // ≈ value
-      if (why && (!dom || is_text(why + 8))) { if (*val) strcat(val, ", "); strncat(val, steps_why, 64); }
+      if (*ap) { strcpy(val, "\xe2\x89\x88 "); strncat(val, ap, 48); } // ≈ value
+      if (why && (!dom || is_text(why + 8))) { if (*val) strcat(val, strchr(val, ',') ? "   " : ", "); // (after a list of values: apart from it
+        strncat(val, steps_why, 64); }
       if (strcmp(fn, "exact")) { if (*val && *fn) strcat(val, "   "); strncat(val, fn, 40); }
     }
     // an inequality's answer: the same in interval notation, there

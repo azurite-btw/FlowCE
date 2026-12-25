@@ -27,6 +27,8 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
   - **Loops and typed programs:** `for`, `while`, `repeat`, `if ... then`, `switch`, `try`, blocks with `local`, `return`, `print`, `input`. `NO_PROGRAMS` in giac's `config.h` leaves out their keywords (`lexer_tab_int.h`, `input_lexer.cc`), the parser's rules (`input_parser.cc`) and the functions (`kprog.cc`). The words are plain names now.
   - **The 34 px math font:** short expressions are drawn at 28 px. Level 0 of the sizes stays as a number and gives level 1 (`ui_math.cc`).
   - **Rare commands without a use in class,** 42 entries: `randrange`, `sleep`, `cat`, `cas_setup`, `integer_format`, `halftan_hyp2exp`, `gaussquad`, `bitand` and its kind, internal ones (`pnt`, `algvar`, `array_sto`...).
+- **With build 40:** what those programs left behind, 20 KB, all under `NO_PROGRAMS`. `a+=3`, `a++`, `a::b`, methods like `L.append(4)` and entries of a table or a text (`t[3]:=4` for a new t) are errors now. `f(x):=`, storing, and changing an entry of a list or matrix work as before.
+- **Big-number shortcuts** (`mp_toom_*`, `mp_karatsuba_*`): from about 360 digits on only, the plain product gives the same.
 - The shortcut `randbinomial` took above 1,000 trials: 11 KB, and it gave wrong values (`randbinomial(5000,0.5)` was 1537610289). All trials are now counted one by one, which is slower but right.
 
 ## Kept on purpose

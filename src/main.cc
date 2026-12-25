@@ -500,7 +500,7 @@ void console_cycle_form(int l){
     answer_forms_input=0; // (DeltaCE) its input, for the check of an antiderivative
     for (int k=l-1;k>=0 && k>=l-8;--k)
       if (Line[k].type==LINE_TYPE_INPUT){ answer_forms_input=(const char *)Line[k].str; break; }
-    answer_forms_start(*forms,orig,*console_approx() && orig==console_approx_for);
+    answer_forms_start(*forms,orig,*console_approx() && orig==console_approx_for && orig.find('=')==std::string::npos); // (not a list of solutions)
     form_idx=0;
   }
   const std::string cur((const char *)Line[l].str);

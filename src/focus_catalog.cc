@@ -25,7 +25,7 @@ extern "C" volatile unsigned char focus_phase;
 
 enum { ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB, CH = 20, LT = ST + CH, RH = 22, ROWS = 5, LB = LT + ROWS * RH, // (under the rows: the selected command's panel)
        DY = LB + 15, DH = 14, // (the description's lines, DL at most, the example under them)
-       DL = 4, QMAX = 15, SEL = 0x4000 };
+       DL = 4, QMAX = 23, SEL = 0x4000 };
 
 // the search, on the heap while it is open (KhiCAS's static data is nearly full)
 struct cat_state {
@@ -217,18 +217,74 @@ static int in_text(const char * s, const char * q, int ql) {
 // the entry's match class: 0 its name starts with the query, 1 its name contains it, 2 its
 // description does, 3 none or not in the tab; with no query 0 names starting with a letter, 1
 // the others (symbols, units). Entries starting with a space (programming constructs) are out.
+static int in_tab(const catalogFunc * c) {
+  if (!S->tab) return 1;
+  const unsigned char * t = TCAT[S->tab - 1], * b = (const unsigned char *)&c->category; // any of its 3 category bytes in the tab's categories
+  for (int k = 0; k < 3; ++k)
+    if (b[k] && (b[k] == t[0] || b[k] == t[1] || b[k] == t[2])) return 1;
+  return 0;
+}
+// the words a textbook has for what a command does, by command (its name in the catalog): the query starts one of them
+static const char WORDS[] =
+  "solve:equation,inequality,zeros,roots,x intercepts,absolute value,system of equations,quadratic formula,intersection,unknown\n"
+  "analyze:vertex,maximum,minimum,local extrema,absolute extrema,critical points,inflection points,concavity,increasing,decreasing,asymptotes,domain and range,end behavior,even or odd,period,amplitude,holes,optimization,first derivative test,second derivative test\n"
+  "tangent:tangent line,linear approximation,linearization,slope at a point,point slope form\n"
+  "diff:slope,rate of change,velocity,acceleration,product rule,quotient rule,chain rule,power rule\n"
+  "implicitdiff:related rates\n"
+  "integrate:area under a curve,u substitution,integration by parts,indefinite integral,improper integral,trig substitution\n"
+  "limit:continuity,lhopital\n"
+  "sum:series,converge,diverge,convergence test,ratio test,sigma notation,geometric series,telescoping,interval of convergence,radius of convergence,power series,alternating series\n"
+  "taylor:maclaurin series,power series\n"
+  "volume:disk,washer,shell,solid of revolution\n"
+  "arclength:arc length\n"
+  "surfacearea:surface area\n"
+  "average:mean value\n"
+  "diffquot:average rate of change,limit definition\n"
+  "factor:gcf,difference of squares,grouping,trinomial,perfect square\n"
+  "canonical_form:completing the square,vertex form\n"
+  "expand:foil,distribute,multiply out,binomial theorem\n"
+  "simplify:reduce,combine like terms,trig identity\n"
+  "partfrac:decompose\n"
+  "propfrac:synthetic division,polynomial division\n"
+  "texpand:double angle,sum formula,expand logs\n"
+  "tlin:power reducing,product to sum\n"
+  "rref:augmented matrix,gaussian elimination,echelon\n"
+  "lcm:common denominator\n"
+  "log:change of base\n"
+  "binomial:combinations,ncr,probability\n"
+  "idivis:factors\n"
+  "ifactor:prime factorization\n"
+  "csolve:imaginary\n"
+  "exact:decimal to fraction,repeating decimal\n"
+  "approx:fraction to decimal\n"
+  "subst:evaluate,plug in,value at x,function notation\n"
+  "cases:piecewise function\n"
+  "combfg:composite function,composition\n"
+  "desolve:separable,initial value,slope field\n"
+  "linear_regression:line of best fit,scatter plot\n"
+  "plot:graph,draw,sketch\n"
+  "plotfield:direction field\n"
+  "stddev:spread\n"
+  ;
+static __attribute__((noinline)) void by_words() { // the commands they name: with the names that contain the query
+  cat_state & s = *S;
+  for (const char * p = WORDS; *p; ++p) {
+    const char * const nm = p;
+    while (*p != ':') ++p;
+    const int n = p - nm;
+    int hit = 0;
+    for (; *p != '\n'; ++p)
+      if (!letter(*p) && !hit) hit = at(p + 1, s.q, s.ql);
+    if (hit) for (int i = 0; i < s.nc; ++i)
+      if (!strncmp(s.C[i].name, nm, n) && s.C[i].name[n] == '(' && s.cls[i] > 1 && in_tab(s.C + i)) s.cls[i] = 1;
+  }
+}
 static int __attribute__((noinline)) classify(const catalogFunc * c) {
   cat_state & s = *S;
   const char * nm = c->name;
   if (nm[0] == ' ') return 3;
   if (!strncmp(nm, "tabvar", 6)) return 3; // not in this build (makefile FEATURE_DEFS)
-  if (s.tab) { // any of its 3 category bytes in the tab's categories
-    const unsigned char * t = TCAT[s.tab - 1], * b = (const unsigned char *)&c->category;
-    int k = 0;
-    for (; k < 3; ++k)
-      if (b[k] && (b[k] == t[0] || b[k] == t[1] || b[k] == t[2])) break;
-    if (k == 3) return 3;
-  }
+  if (!in_tab(c)) return 3;
   if (!s.ql) return letter(nm[0]) ? 0 : 1;
   int n = name_len(nm);
   if (n >= s.ql && at(nm, s.q, s.ql)) return 0;
@@ -249,6 +305,7 @@ static void filter(int narrow) {
     const catalogFunc * c = s.C;
     for (int i = 0; i < s.nc; ++i, ++c) s.cls[i] = (unsigned char)classify(c);
   }
+  if (s.ql > 1) by_words();
   s.ni = 0;
   for (int k = 0; k < 3; ++k)
     for (int i = 0; i < s.nc; ++i)
@@ -544,7 +601,7 @@ int focus_catalog(const char * query, char * out, int outsize) {
     if (k == KEY_CTRL_SHIFT) { reset_kbd(); plain = 1; continue; } // 2nd: the next key unshifted (digits)
     if (plain && k == KEY_CTRL_SETUP) break; // (2nd quit)
     if (plain) { plain = 0; lock_alpha(); }
-    int ch = (k >= 'a' && k <= 'z') || (k >= '0' && k <= '9') ? k : k >= 'A' && k <= 'Z' ? k + 32 : k == KEY_CHAR_PMINUS || k == '?' ? '_' : 0; // (the (-) key: ? with alpha locked)
+    int ch = (k >= 'a' && k <= 'z') || (k >= '0' && k <= '9') ? k : k >= 'A' && k <= 'Z' ? k + 32 : k == KEY_CHAR_PMINUS || k == '?' ? '_' : k == ' ' && s.ql ? ' ' : 0; // (the (-) key: ? with alpha locked)
     // F1-F5: the tabs (with alpha locked, the keys read as F11-F15)
     int t = k >= KEY_CTRL_F1 && k <= KEY_CTRL_F5 ? k - KEY_CTRL_F1 : k >= KEY_CTRL_F11 && k <= KEY_CTRL_F15 ? k - KEY_CTRL_F11 : -1;
     if (k == KEY_CTRL_EXIT || k == KEY_CTRL_AC || (k == KEY_CTRL_DEL && !s.ql)) break;

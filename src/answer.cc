@@ -2683,7 +2683,7 @@ static giac::gen hold_vars(const giac::gen & g){
   }
   if (g.type!=_SYMB || g.is_symb_of_sommet(at_program)) return g;
   gen f=g._SYMBptr->feuille;
-  if (isv(g,at_of,2) && f[0].type==_IDNT && (!strcmp(f[0]._IDNTptr->id_name,"diffquot") || !strcmp(f[0]._IDNTptr->id_name,"combfg"))){ // (functions of x)
+  if (isv(g,at_of,2) && f[0].type==_IDNT && (!strcmp(f[0]._IDNTptr->id_name,"diffquot") || !strcmp(f[0]._IDNTptr->id_name,"combfg") || !strcmp(f[0]._IDNTptr->id_name,"tangent"))){ // (functions of x)
     const gen x(identificateur("x"));
     return holds(x)?sym2(at_of,f[0],renamed(f[1],x)):g;
   }
@@ -2717,12 +2717,50 @@ static giac::gen hold_vars(const giac::gen & g){
   }
   return sym1(&g._SYMBptr->sommet,hold_vars(f));
 }
+extern const char * steps_why;    // steps.cc: which test a series with a value converges by
+// a number's decimal value as text, n digits
+static std::string dec_text(giac::gen a,int n){
+  if (n<6){ // (print has 6 digits always)
+    double d=a._DOUBLE_val,p=1,m=1;
+    for (;n>1;--n) m*=10;
+    while (d!=0 && fabs(d)*p<m) p*=10;
+    a=floor(d*p+0.5)/p;
+  }
+  std::string s=a.print(contextptr);
+  plain_decimal(a,s);
+  const char * t=s.c_str(),* z=strstr(t,".0"); // 2.0: 2
+  if (z && z>t && !z[2]) s.erase(z-t,2);
+  return s;
+}
+// solutions x=..., x=... that are not all whole numbers or fractions: their decimal values, while they fit under the answer
+static __attribute__((noinline)) void solutions_approx(const giac::gen & g){
+  using namespace giac;
+  const vecteur v=g.type==_VECT?*g._VECTptr:vecteur(1,g);
+  vecteur d;
+  bool hard=false;
+  if (v.size()>8) return;
+  for (const_iterateur it=v.begin();it!=v.end();++it){
+    if (!isv(*it,at_equal,2) || it->_SYMBptr->feuille[0].type!=_IDNT || taille(*it,64)>=64) return;
+    const gen & r=it->_SYMBptr->feuille[1];
+    { const vecteur ids=lidnt(r); for (const_iterateur jt=ids.begin();jt!=ids.end();++jt) if (holds(*jt)) return; }
+    const gen a=evf(r);
+    if (a.type!=_DOUBLE_ || is_inf(a) || is_undef(a)) return;
+    hard=hard || r.type==_SYMB;
+    d.push_back(a);
+  }
+  for (int n=6;hard && n>3;n-=2){
+    std::string s;
+    for (const_iterateur it=d.begin();it!=d.end();++it){ if (!s.empty()) s+=", "; s+=dec_text(*it,n); }
+    if (int(s.size())<(steps_why?32:46)){ *approx_text=s; return; }
+  }
+}
 void result_approx(const giac::gen & g){
   using namespace giac;
   if (!approx_text)
     approx_text=new std::string;
   approx_text->clear();
   console_approx_for="";
+  if (g.type==_VECT || isv(g,at_equal,2)){ solutions_approx(g); return; }
   if (g.type==_INT_ || g.type==_ZINT || g.type==_DOUBLE_ || g.type==_FLOAT_ || g.type==_STRNG || g.type==_VECT
       || taille(g,64)>=64 // (pi/2 has an identifier, pi: evalf below tells numbers from expressions)
       || contains(g,at_sum)) // (evalf would try it numerically: 87 s on a sum known_sum gave up)
@@ -4744,6 +4782,33 @@ static __attribute__((noinline)) void book_names(char * buf,int cap){
     p=a+t.size()-1;
   }
 }
+// f(2)=cases(...), a piecewise function copied with a number for its letter: its value there (an equation otherwise)
+static __attribute__((noinline)) void typed_piece(char * buf,int cap){
+  char * c=strstr(buf,"=cases("),* o=strchr(buf,'(');
+  if (!c || !o || o>c || o==buf || c[-1]!=')' || buf[strlen(buf)-1]!=')') return;
+  for (const char * p=buf;p<o;++p) if (!isalpha((unsigned char)*p)) return;
+  char let='x';
+  int d=0,k=0;
+  for (const char * p=c+7;*p;++p){ // its letter: the first one in a condition
+    if (*p=='(' || *p=='[') ++d;
+    else if (*p==')' || *p==']'){ if (!d--){ if (p[1]) return; break; } }
+    else if (*p==',' && !d) ++k;
+    else if ((k&1) && isalpha((unsigned char)*p) && !isalpha((unsigned char)p[-1]) && !word_char(p[1]) && p[1]!='(' && *p!='e' && *p!='i'){ let=*p; break; }
+  }
+  const std::string a(o+1,c-o-2);
+  bool one=true; // (one name: a definition)
+  d=0;
+  for (unsigned i=0;i<a.size();++i){
+    const char u=a[i];
+    if (u=='(') ++d;
+    else if (u==')'){ if (!d--) return; }
+    if (u==',' || (u==let && (!i || !isalpha((unsigned char)a[i-1])) && (i+1==a.size() || !word_char(a[i+1])))) return;
+    one=one && (i?word_char(u):isalpha((unsigned char)u)!=0);
+  }
+  if (one && a!="pi" && a!="e") return;
+  const std::string r="subst("+std::string(c+1)+","+let+"="+a+")";
+  if (int(r.size())<cap) strcpy(buf,r.c_str());
+}
 // y'=2y, y''+y=0, dy/dx=x*y typed alone, y(0)=1 after it: desolve(...) (y' alone was the derivative of a constant, 0)
 static __attribute__((noinline)) void typed_de(char * buf,int cap){
   if (!strchr(buf,'=') || strstr(buf,"desolve(") || strstr(buf,":=") || strchr(buf,'\n')) return;
@@ -4816,6 +4881,7 @@ static __attribute__((noinline)) void typed_system(char * buf,int cap){
 // for the steps' offer (focus_steps.cc): the call a typed equation, system or book name stands for
 void typed_call(char * buf,int cap){
   book_names(buf,cap);
+  typed_piece(buf,cap);
   typed_de(buf,cap);
   if (strncmp(buf,"desolve(",8) && (strchr(buf,',') || strstr(buf," and "))){
     khicas_implicit_mult(buf,cap);
@@ -4823,7 +4889,7 @@ void typed_call(char * buf,int cap){
   }
 }
 void answer_prepass(char * buf,int cap,bool focus){
-  if (focus){ book_names(buf,cap); typed_de(buf,cap); }
+  if (focus){ book_names(buf,cap); typed_piece(buf,cap); typed_de(buf,cap); }
   cases_in(buf,cap);
   // paper notation and TI implicit multiplication (2sinx -> 2*sin(x), f(x)=... -> f(x):=...)
   // here and not in the console, so that the history keeps what the user typed
@@ -5416,7 +5482,6 @@ static giac::gen degree_node(const giac::gen & g,const giac::gen & f,const giac:
   if (s==at_asin || s==at_acos || s==at_atan) return sym1(&s,f)/k;
   return sym1(&s,f);
 }
-extern const char * steps_why;    // steps.cc: which test a series with a value converges by
 // solve(eq,x) with one piecewise function in eq: each piece's solutions, those its condition (and none before it)
 // lets through; giac lost them all when no piece is without a condition. "?": could not be solved
 static __attribute__((noinline)) giac::gen cases_solve(const giac::gen & g){
@@ -5933,6 +5998,29 @@ static giac::gen open_power(const giac::gen & g,const giac::gen & f,const giac::
   }
   return symbolic(g._SYMBptr->sommet,f);
 }
+// an equation in sin, cos and tan of x only: its solutions v are those of one turn (a period further there are more)
+static __attribute__((noinline)) bool one_turn(const giac::gen & e,const giac::gen & x,const giac::gen & v){
+  using namespace giac;
+  if (!isv(e,at_equal,2)) return false;
+  const vecteur l=lvarx(evl(e._SYMBptr->feuille[0]-e._SYMBptr->feuille[1]),x),w=v.type==_VECT?*v._VECTptr:vecteur(1,v);
+  if (l.empty() || w.empty()) return false;
+  for (const_iterateur it=l.begin();it!=l.end();++it)
+    if (!(it->is_symb_of_sommet(at_sin) || it->is_symb_of_sommet(at_cos) || it->is_symb_of_sommet(at_tan)) || lvarx(it->_SYMBptr->feuille,x)!=vecteur(1,x) || !free_of(dv(it->_SYMBptr->feuille,x),x)) return false;
+  const double top=angle_radian(contextptr)?6.2831853:359.99999;
+  for (const_iterateur it=w.begin();it!=w.end();++it){
+    if (!isv(*it,at_equal,2)) return false;
+    const gen d=evf(it->_SYMBptr->feuille[1]);
+    if (d.type!=_DOUBLE_ || d._DOUBLE_val<0 || d._DOUBLE_val>=top) return false;
+  }
+  return true;
+}
+static const char * turn_text(const giac::gen & x){ // for 0 <= x < 2pi
+  static char b[40];
+  strcpy(b,"for 0 \xe2\x89\xa4 ");
+  strncat(b,x._IDNTptr->id_name,12);
+  strcat(b,angle_radian(contextptr)?" < 2\xcf\x80":" < 360");
+  return b;
+}
 void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen & graw){
   using namespace giac;
 #if defined FLOWCE_SERIES || defined HOSTGIAC
@@ -6194,7 +6282,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     else if (g.type==_VECT && g._VECTptr->empty()){
       msg="no solution";
       const gen c=complex_solutions(a.sol_eq,a.var,contextptr); // (x^2+9=0: x=3i, x=-3i, not "no solution": issue #3)
-      if (c.type==_VECT && !c._VECTptr->empty()){ msg.clear(); g=solutions_as_equations(c,a.var); }
+      if (c.type==_VECT && !c._VECTptr->empty()){ msg.clear(); g=solutions_as_equations(c,a.var); steps_why="no real solution"; }
       static const short ts[]={1,3,4,6,50,140,220,320};
       for (int i=0;i<8;++i){
         if (is_one(evf(sbs(a.sol_eq,a.var,gen(int(ts[i])))))) msg="could not be solved"; // (csc(x)>=1/2, true there: giac finds nothing)
@@ -6206,6 +6294,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
       if ((inequality(e) || isv(e,at_equal,2)) && is_zero(evl(sbs(e._SYMBptr->feuille[0]-e._SYMBptr->feuille[1],a.var,0))))
         g=map_nodes(g,bound_node,vecteur(1,a.var));
       g=solutions_as_equations(g,a.var);
+      if (!steps_why && one_turn(e,a.var,g)) steps_why=turn_text(a.var);
     }
   }
   else if (a.vars.type==_VECT){
@@ -6214,6 +6303,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     else
       g=system_as_equations(g,a.vars);
   }
+  if (!steps_why && a.ivar.type==_IDNT && contains(g,at_integrate)) steps_why=g.is_symb_of_sommet(at_integrate)?"no formula found":"no formula found for the integral left";
   g=unheld(g); graw=unheld(graw);
 }
 
@@ -6223,7 +6313,7 @@ std::string answer_print(const giac::gen & g0,const giac::gen & graw,const answe
   const gen & g=g0;
   std::string printed=g.print(contextptr);
   plain_decimal(g,printed);
-  if (a.var.type==_IDNT || a.vars.type==_VECT || g.is_symb_of_sommet(at_and) || (g.type==_VECT && !g._VECTptr->empty() && g._VECTptr->front().is_symb_of_sommet(at_equal))){ // solutions: x=-sqrt(2),x=sqrt(2), not
+  if (a.var.type==_IDNT || a.vars.type==_VECT || isv(g,at_equal,2) || g.is_symb_of_sommet(at_and) || (g.type==_VECT && !g._VECTptr->empty() && g._VECTptr->front().is_symb_of_sommet(at_equal))){ // solutions: x=-sqrt(2),x=sqrt(2), not
     strip_equation_parens(printed);              // x=(-sqrt(2)),x=(sqrt(2))
     chain_inequalities(printed);
   }

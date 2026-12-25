@@ -3,7 +3,7 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-25):** build 37 is the last one packed, checked, committed and pushed, in one commit with build 36 (37: the steps that jumped, the combiner's highlight; 36: right answers for typed lines, keys); before it build 35 (the work behind each part of an analysis, two themes, 34 KB of parser out; build 34: steps for piecewise functions, differential equations and systems of inequalities, shaded regions, the fixes of its check; builds 30 to 33 in one commit: all four math packs in the one app; a menu function takes the typed line, programs, the largest font and rare commands out; sum values and right answers in the packs; piecewise functions and functions combined). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
+- **Now (2026-12-25):** build 40 is the last one packed, checked and committed, in one commit with builds 38 and 39, not pushed (40: 25 KB freed in giac, integer routines in RAM; 39: the search knows textbook words, a tangent line form, matrices in More, a small line under answers; 38: menu functions take the whole line, piecewise functions at a value and as a form); the last one pushed is build 37; before it build 35 (the work behind each part of an analysis, two themes, 34 KB of parser out; build 34: steps for piecewise functions, differential equations and systems of inequalities, shaded regions, the fixes of its check; builds 30 to 33 in one commit: all four math packs in the one app; a menu function takes the typed line, programs, the largest font and rare commands out; sum values and right answers in the packs; piecewise functions and functions combined). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -27,12 +27,12 @@ Run from `~/Projects/flowce-bench`. One command builds, installs and compares wi
     python3 check.py ref <state>                                   # after a test build is accepted: compare with it from now on
 
 - **Two tiers.** Use `quick` while working and `full` once at the end. Group several changes into one build.
-- The reference is build 33 (`ref/STATE`). Everything `full` reports is new since then: look at all of it.
+- The reference is build 39 (`ref/STATE`). Move it on after each accepted build: every screen changed on purpose is drawn again, which doubled the time of `full`. Everything `full` reports is new since then: look at all of it.
 - The PC build and the app both have all four packs, but `#ifdef FLOWCE_SERIES` without `HOSTGIAC` differs: try sums, series and limits on the emulator too.
 - Before `ref`, install the build under its own name: `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly <name> shots`. `dev` is overwritten by every check. `ref` also copies the PC build in `host/bin`, so run it while that matches the same sources (after `check.py full`).
-- The variant tested is `en-steps-p1111-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (11 KB now).
+- The variant tested is `en-steps-p1111-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (25 KB now).
 - Apps built with the plain v15 toolchain (`*-v15`) reset at the first key in this emulator: use them for size only.
-- The PC has 7 GB of RAM and no swap: one build at a time, at most about 10 emulators at once.
+- The PC has 7 GB of RAM and no swap: one build at a time. An emulator takes only a few MB: `check.py` runs up to 16 at once (`EMUS`), its parts side by side; what the reference showed in the steps and analyses is kept in `ref/<state>/` (`refcache.py`).
 - Put temporary files in `flowce-bench/tmp`. Screenshots add up fast and `/tmp` has a small quota.
 
 Finding what is slow (each script's first lines explain its arguments; run `. ./env.sh` first):
@@ -55,17 +55,20 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `anatime.py <a> <b>` | time to an analysis' first screen and per part, two builds |
 | `fntest.py <a> <b>` | left, right and delete in lines shown without their function's name, two builds (over 2 min) |
 | `fncomma.py <state>` | comma, `)` and DEL in every function shown by name: the call must not come back (2 min), and functions in longer lines |
-| `keyways.py <state>` | nine pairs of key presses that must end on the same screen: 2nd quit, undo, enter through the steps (10 s) |
+| `keyways.py <state>` | 13 pairs of key presses that must end on the same screen: 2nd quit, undo, enter through the steps, a menu function inside the line (15 s) |
 | `endtest.py` | the ends of the interval of convergence in the steps against the answer, 140 power series (PC, seconds) |
 | `regiontest.py <state>` | shaded regions of ten systems of inequalities against the inequalities, pixel by pixel |
 | `steptime.py`, `lateprof.py` | time per search step, function names every 2.5 s |
 | `hotfn.py`, `exp.sh` | time by function and giac file; build, install and time an experiment |
 | `prove.sh save`, `prove.sh cmp` | removing dead code: the smallest and fullest pack sets must stay byte-identical (builds are reproducible) |
 | `mapdiff.py`, `unused.py`, `notlinked.py` | functions whose size changed, that nothing names, that the link drops |
+| `neverrun.py` | giac functions that no test problem runs, by flash size (its first lines: how to make the coverage build) |
+| `bootprof.py <state> <problems>` | time in the boot ROM and RAM, with the callers |
+| `ramtest.py <state>` | the integer routines in `src/ramcode.c` against the boot code's (40 s): after any change there |
 | `keeps.py [a+b...]` | bytes of flash that go when these commands or functions leave the app (no names: every command) |
 | `flowprof.py`, `pcprof.py` | time by function after a key, then by address inside one function |
 
-The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. Older ones: `hostgiac-v13` to `-v33`, the original: `hostgiac-orig`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly dev shots`.
+The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. Older ones: `hostgiac-v13` to `-v33`, `ref/v37/hostgiac`, `ref/v38/hostgiac`, the original: `hostgiac-orig`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly dev shots`.
 
 Function names in profiles can be wrong: the linker merges identical functions, so an unrelated giac name often stands for a UI one.
 

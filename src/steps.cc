@@ -28,7 +28,7 @@ enum {
   R_UNB, R_FTC, R_EQV, R_PART, R_ABSI, R_FTC1, R_LSUB, R_LLAW, R_LALG, R_LCONJ, R_LHOP, R_LDIV, R_LQUOT,
   R_LEXP, R_LINFV, R_LDNE, R_LSQZ, R_LCOMP, R_LFRAC, R_LDOM, R_TDER, R_TVAL, R_TAYLOR,
   R_SDIV, R_SRAT, R_SGEOM, R_PSUM, R_PSUMT, R_SLIM, R_PSER, R_LCMP, R_LFORM, R_AST, R_RATIO, R_ROOT, R_LNQ, R_ITEST, R_COSPI, R_LOSC, R_LDIVQ,
-  R_AREA, R_DISK, R_WASH, R_SHELL, R_ARC, R_ARCP, R_SURF, R_AVG, R_DQ, R_MEET, R_SQ, R_LINE, R_SGEOMD, R_SCONV, R_LSIDE,
+  R_AREA, R_DISK, R_WASH, R_SHELL, R_ARC, R_ARCP, R_SURF, R_AVG, R_DQ, R_TGP, R_TGS, R_TGL, R_MEET, R_SQ, R_LINE, R_SGEOMD, R_SCONV, R_LSIDE,
   R_ADIST, R_ALCD, R_ASWAP, R_ASUB, R_AADD, R_ADIV, R_ACONT, R_ATRUE, R_AFALSE,
   R_QSTD, R_QABC, R_QFORM, R_QDISC, R_QSIMP, R_ALINE, R_QTWO, R_QTWO2, R_QONE, R_QNONE,
   R_FGCF, R_FDSQ, R_FSUMC, R_FDIFC, R_FPSQ, R_FTWO, R_FSPLIT, R_FGROUP, R_FQUAD, R_FROOT, R_FZERO, R_FSOLVE, R_FNOREAL, R_FPRIME, R_FPRIME2, R_FREORD, R_FQFORM, R_FSOAP, R_FCHECK,
@@ -220,6 +220,9 @@ static const rule_t RULES[]={
   {ST("Surface area"),ST("S=2*pi*integrate(r(x)*sqrt(1+diff(f(x),x)^2),x,a,b)"),T_r_V_is_A_and_diff_f_V_and_V_is_B},
   {ST("Average value"),ST("integrate(f(x),x,a,b)/(b-a)"),T_A_is_B},
   {ST("Difference quotient"),ST("(f(x+h)-f(x))/h"),T_A},
+  {ST("The point: x put into the function"),0,T_A},
+  {ST("The slope: x put into the derivative"),0,T_A},
+  {ST("The line through that point with that slope"),ST("y-y_1=m*(x-x_1)"),T_A},
   {ST("Where the curves meet"),0,T_A_is_B},
   {ST("A perfect square"),0,T_sqrt_A_is_B},
   {ST(""),0,T_A},
@@ -5162,6 +5165,50 @@ static NOINL gen dq_(const gen & call,bool show){
   var_=old;
   return q;
 }
+// tangent(f,a), the calculus menu's: y = the tangent line to y=f(x) at x=a
+static NOINL gen plugged(const gen & y,const gen & f,const gen & v,const gen & a,const gen & r){ // y=2^2=4, or y=5
+  const gen q=quotesubst(f,v,a,CTX);
+  return pr(q)==pr(r)?symb_equal(y,r):line3("%0=%1=%2",y,q,r);
+}
+static gen tg0_; // its curve, y=f: the steps' problem
+static NOINL gen tg_(const gen & call,bool show){
+  appmsg_=0;
+  if (!is(call,at_of) || arg(call).type!=_VECT || arg(call)._VECTptr->size()!=2 || !named(arg(call,0),"tangent") || ev(arg(call,0))!=arg(call,0)) return undef;
+  const gen & w=arg(call,1);
+  if (w.type!=_VECT || w._VECTptr->size()!=2){ appmsg_="Use tangent(f,a): a function, then the value of x"; return undef; }
+  gen f=ev(is(w[0],at_equal)?arg(w[0],1):w[0]),a=ev(is(w[1],at_equal)?arg(w[1],1):w[1]),v(identificateur("x")),y(identificateur("y")),* old=var_;
+  if (f.type==_VECT || a.type==_VECT){ appmsg_="Use tangent(f,a): a function, then the value of x"; return undef; }
+  if (!dep(f,v)){ const vecteur ids=lidnt(f); if (ids.size()==1 && evf(ids.front()).type!=_DOUBLE_) v=ids.front(); }
+  if (dep(a,v)){ appmsg_="Type a number for x"; return undef; }
+  var_=&v;
+  const gen fa=nrm(ev(sub(f,v,a))),d=D(f,v),m=nrm(ev(sub(d,v,a)));
+  if (!finv(fa) || has_i(fa)) appmsg_="The function has no value there";
+  else if (!finv(m) || has_i(m)) appmsg_="No tangent line there, or a vertical one";
+  else {
+    const gen ad=evf(a),md=evf(m); // (|x| at 0: giac's derivative there is 0; the slopes on both sides say no)
+    if (ad.type==_DOUBLE_ && md.type==_DOUBLE_) for (int s=-1;s<2;s+=2){
+      const double h=s*1e-4*(1+fabs(ad._DOUBLE_val));
+      const gen q=evf(sub(f,v,ad+h))-evf(fa);
+      if (q.type==_DOUBLE_ && !(fabs(q._DOUBLE_val/h-md._DOUBLE_val)<=0.05*(1+fabs(md._DOUBLE_val)))) appmsg_="No tangent line there: a corner or a jump";
+    }
+  }
+  if (appmsg_){ var_=old; return undef; }
+  const gen r=symb_equal(y,nrm(ev(m*v+fa-m*a)));
+  tg0_=symb_equal(y,f);
+  if (show){
+    S(R_TGP,plugged(y,f,v,a,fa));
+    if (dep(f,v)){
+      S(R_PART,SYM2(at_derive,f,v));
+      ++depth_; const gen d1=dsteps(norm(f)); --depth_;
+      S(R_TGS,plugged(identificateur("m"),is_undef(d1)?d:nrm(d1),v,a,m));
+    }
+    const gen l=symb_equal(subt(y,fa),symb_prod(m,subt(v,a)));
+    S(R_TGL,l);
+    if (!is_zero(fa) || !is_zero(a)) S(R_ALINE,r); // (through (0,0): y=m x already)
+  }
+  var_=old;
+  return r;
+}
 // combfg(f(g(-1)),f=x^2,g=x+1), the algebra menu's: f and g combined, at x or at a number
 static gen fg0_;           // its problem, as the steps show it
 static char fgdom_[128];   // its domain, "domain: ..." (empty: not known)
@@ -5257,6 +5304,7 @@ gen steps_app(const gen & g,const char ** msg,GIAC_CONTEXT){
   gen x(identificateur("x")),lhs,* old=var_;
   ctx_=contextptr; var_=&x;
   { const gen d=dq_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; return SYM(at_quote,d); } } // (quoted: 0 is an answer too)
+  { const gen d=tg_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; return SYM(at_quote,d); } }
   { const gen d=fg_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; if (*fgdom_ && !appmsg_) steps_why=fgdom_; return SYM(at_quote,d); } }
   gen r=app_(g,false,lhs);
   var_=old;
@@ -5276,6 +5324,7 @@ gen steps_problem(const gen & input0,GIAC_CONTEXT){
   const gen input=steps_fixvar(input0,contextptr);
   ctx_=contextptr;
   if (!is_undef(dq_(input,false))) return dq0_;
+  if (!is_undef(tg_(input,false))) return tg0_;
   if (!is_undef(fg_(input,false))) return fg0_;
   { const gen h=iq_problem(input); if (!is_zero(h)) return h; }
 #ifdef WITH_DESOLVE
@@ -8306,6 +8355,8 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (input.is_symb_of_sommet(at_partfrac)) return pf_steps(input) && !out.empty();
   if (div_of(input,true)) return !out.empty(); // (DeltaCE) a division of polynomials typed: its long division
   if (!is_undef(dq_(input,true))) return true;
+  if (appmsg_) return false;
+  if (!is_undef(tg_(input,true))) return true;
   if (appmsg_) return false;
   if (!is_undef(fg_(input,true))) return !out.empty();
   if (appmsg_) return false;

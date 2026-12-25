@@ -252,7 +252,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - Checks: full, against build 28. Screens, cursor positions, graphs and analyses equal, 282 known answers (12 new), the 1,448 PC answers equal, the emulator sets −0.1% and +0.5% time. Three of 1,339 step texts have terms in another order. Two of 120 step pages differed: the test's F5 landed on the home screen, once in each build. Flash: 2.3 KB more, 10 KB with the notes below.
   - The user's eight notes on build 28 are in it too:
     - Menu titles are centered. Value at x and Difference quotient open empty, and the calculus forms keep their inputs. The search's descriptions wrap (4 lines at most, `wrap_desc` in `src/focus_catalog.cc`).
-    - The caret stays inside a line shown by its function's name (`solve(...)` came back after 2nd right). Only functions that give a number can be left, with right at their end: `num` in `FNS`, `src/focus.cc`.
+    - The caret stays inside a line shown by its function's name (`solve(...)` came back after 2nd right). No key leaves it (up to build 37 right did, at the end of one that gives a number).
     - The 2nd and alpha menus show pictures (`fm_lab` in `src/focus_menu.cc`), one of them with λ (`tools/fonts/add_lambda.py`).
     - floor, ceil, conj, det, tran, matpow, binomial and product are drawn with their symbols, in lines and answers (`spec` in `src/mathinput.cc`).
     - A typed matrix is a grid in every build. New matrix asks for the size, then shows empty cells (`focus_matrix_new`).
@@ -338,14 +338,39 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - The combiner's chosen operation: colored whole, as in a menu, without the line.
   - Times, emulated, build 33 to 37, Enter to all steps ready: x^2-5x+6=0 1.4 to 1.9 s, the fraction (3x+5)/(x^2-x-6) 4.1 to 5.8 s, sin(x)^5 3.9 to 3.2 s, a power series with its ends 4 to 6 s. 120 problems in a row: +9%, none stuck.
   - Checks: full. Every steps page differs from build 33 (the count, the titles, the new steps); menus, history and graphs only as in build 36. All 1,448 PC answers as in build 36, no problem lost its steps.
+- **Build 38:** the user's notes on build 37. 2 KB of flash.
+  - A function chosen in a menu that is for a whole line (solve, factor, analyze...: `whole` in `FNS`, `src/focus.cc`) takes it wherever the caret is; it was typed into the middle as `solve(`. It still goes in at the caret where something is missing (`2*`, an empty box). Functions with a value (gcd, integral, derivative) go in at the caret as before (`console_apply_action`, `src/console.cc`).
+  - Right at the end of a function that gives a number does not bring the call back (`gcd(12,18)`). To go on with its value: enter, then `+1`.
+  - `f(2)=` before the pieces of a piecewise function is its value there, with steps (`typed_piece`, `src/answer.cc`); it was solved as an equation, "no solution".
+  - Applications, Piecewise function is a form: the pieces after their brace and "at x ="; without a value of x it is kept as f(x). In a longer line (`f(x)=`) the template is inserted as before.
+  - Menus: no line at the left edge of the item selected; its words and formula in the accent color are enough.
+  - 7 more known answers; `keyways.py` has four more pairs (a menu function inside the line, the piecewise form).
+  - `check.py full` takes 6.5 minutes instead of 13: the reference is build 37, its parts run side by side, a difference seen twice the same is not tried again, and the long sessions are tried again when a key press was lost.
+  - Checks: full, against build 37. 29 screens differ, all only by the mark removed from the menus. The 1,448 PC answers are the same. Math problems -0.5 and +1.5% emulated.
+- **Build 39:** groups C and E of the proposals: finding things, the small line under an answer. 8 KB of flash.
+  - The search knows the words of a textbook (`WORDS` in `src/focus_catalog.cc`: vertex, inequality, converge, foil...) and takes the space key and 23 letters. Of 109 words tried 104 find a command. New in the list: cases, combfg, expand, rref, tangent, canonical_form, dot, cross, perm.
+  - Tangent line: `tangent(f,a)`, a form in Calculus, Applications (7), with steps (`tg_` in `src/steps.cc`). A corner, a jump and a vertical tangent are said to have none.
+  - Matrices is 9 in More; Quit is 0. Inverse is new on that card.
+  - Names: Complex solutions (Solve in C), Sum or series, Analyze: max, min, and the tabs matrices (lin. alg.), numbers (reals), integers (arithm.).
+  - Under an answer: the decimals of solutions that are not whole numbers or fractions, "no real solution" with complex ones, "for 0 <= x < 2 pi" (360 in degrees) with a trig equation's, "no formula found" with an integral that comes back, which offers no steps any more (`solutions_approx`, `one_turn` in `src/answer.cc`).
+  - 8 more known answers.
+  - Checks: full, against build 38. 65 screens differ, all by the new names, Matrices and the tangent line. The 1,448 PC answers are the same but for the new notes. Math problems -0.1 and -0.2% emulated. `fncomma.py` 200 of 200, `keyways.py` 13 of 13.
+- **Build 40:** room, from giac: 25 KB of flash is free, 1 KB before.
+  - What typed programs left behind, under `NO_PROGRAMS` ([pruning.md](pruning.md)): 20 KB.
+  - Multiplying numbers of over 360 digits by the plain method only (`bn_mp_mul.c`, `bn_mp_sqr.c`): the same digits, 4 KB.
+  - Eight integer routines of the boot code run from RAM (`src/ramcode.c`: and, multiply, shifts, 16-bit division), 190 bytes of the heap. Answers 1.8% faster together, most of them 3 to 5%. `ramtest.py` compares each with the boot code's on 1,000 inputs.
+  - `extend` in the command list opens with two boxes and shows `extend([1,2],[3])`: its example was the form `l1.extend(l2)`, which is gone.
+  - 18 more known answers: storing, `f(x):=`, lists, matrices, big numbers.
+  - Checks: full, against build 39: no screen, step or analysis differs; of the 1,448 PC answers only `l.append(x)` and `l1.extend(l2)`. Math problems -1.8 and -3.6% emulated. `fncomma.py` 200 of 200, `keyways.py` 13 of 13.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
 
+- A time can move by up to 20% from build to build without a cause in the change: `integrate(-6csc(5x)^2 e^(cot(5x)),x)` takes 5.0 to 6.0 s, and its neighbor with 4x the other way round.
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 17 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 25 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

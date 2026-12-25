@@ -33,11 +33,11 @@ static const fm_item m_alg[] = { // (each example of what it takes or gives over
   {"simplify()", 1, "sqrt(8)", "Simplify", 0, 0},
   {"partfrac()", 1, "1/x-1/(x+1)", "Partial fractions", 0, 0},
   {"subst(,x=)", 4, "f(3)=6", "Value at x", 0, FA_VALUE}, // (DeltaCE; a fraction is the / key)
-  {"csolve()", 1, "x^2=-4", "Solve in C", 0, 0},
+  {"csolve()", 1, "x^2=-4", "Complex solutions", 0, 0},
   {0, 0, "cases(x^2,x<0,x,x>0)", "Applications", "piecewise, f(g(x)), difference quotient", FA_AAPPS},
 };
 static const fm_item m_aapps[] = { // the algebra menu's applications
-  {"cases(,,,)", 4, "cases(x^2,x<0,x+1,x>0)", "Piecewise function", 0, 0}, // (value, condition, ...: answer.cc)
+  {"cases(,,,)", 4, "cases(x^2,x<0,x+1,x>0)", "Piecewise function", 0, FA_PW}, // (value, condition, ...: answer.cc)
   {0, 0, "f(g(x))", "Combine functions", 0, FA_CB},
   {0, 0, "(f(x+h)-f(x))/h", "Difference quotient", 0, FA_DQ},
 };
@@ -46,10 +46,10 @@ static const fm_item m_calc[] = {
   {"integrate(,x,,)", 5, 0, "Definite integral", 0, 0},
   {"diff(,x)", 3, 0, "Derivative", 0, 0},
   {"limit(,x,)", 4, 0, "Limit", 0, 0},
-  {"sum(,k,,)", 5, 0, "Sum", 0, 0},
+  {"sum(,k,,)", 5, 0, "Sum or series", 0, 0},
   {"series(,x,0,5)", 7, 0, "Taylor series", 0, 0},
   {"implicitdiff(,x,y)", 5, "(dy)/(dx)", "Implicit dy/dx", 0, 0}, // (DeltaCE: kmisc.cc, steps.cc)
-  {"analyze()", 1, "f(x)", "Analyze f(x)", 0, 0}, // (DeltaCE: analyze.cc, the report on the steps' page)
+  {"analyze()", 1, "f(x)", "Analyze: max, min", 0, 0}, // (DeltaCE: analyze.cc, the report on the steps' page)
 #ifdef WITH_DESOLVE // (the differential equations' pack)
   {"desolve(diff(y,x)=,x,y)", 5, "diff(y,x)=f", "Diff. equation", 0, 0},
 #elif defined FLOWCE_SERIES // (without it: the Taylor series in summation notation, steps.cc ksigma)
@@ -57,7 +57,7 @@ static const fm_item m_calc[] = {
 #else
   {"limit(,n,inf)", 7, 0, "Limit at infinity", 0, 0},
 #endif
-  {0, 0, "integrate(f-g,x,a,b)", "Applications", "area, volume, arc length, more", FA_APPS},
+  {0, 0, "integrate(f-g,x,a,b)", "Applications", "area, volume, tangent line, more", FA_APPS},
 };
 #ifdef FLOWCE_VECTORS
 // the vectors' card (3.0's vectors pack, opened from "more"): r(t) in t, u x v, u.v, |u|, proj, scal, the
@@ -99,6 +99,7 @@ static const fm_item m_apps[] = { // (each opens its form: app_form)
   {0, 0, "integrate(sqrt(1+(dy/dx)^2),x,a,b)", "Arc length", 0, 0},
   {0, 0, "integrate(2*pi*r,s)", "Surface area", 0, 0},
   {0, 0, "1/(b-a)*integrate(f,x,a,b)", "Average value", 0, 0},
+  {0, 0, "y-f(a)=f'(a)*(x-a)", "Tangent line", 0, 0},
 };
 static const fm_item m_trig[] = {
   {"sin()", 1, 0, 0, 0, 0}, {"cos()", 1, 0, 0, 0, 0}, {"tan()", 1, 0, 0, 0, 0},
@@ -127,6 +128,7 @@ static const fm_item m_more[] = {
   {0, 0, 0, "Probability", "curves, tests", FA_PROB}, // (DeltaCE: focus_stats.cc)
 #endif
   {0, 0, 0, "File", "sessions", FA_FILE},
+  {0, 0, 0, "Matrices", "det, inverse, row reduce", FA_MATRIX},
   {0, 0, 0, "Quit", "or 2nd mode", FA_QUIT},
 };
 static const fm_item m_math[] = {
@@ -348,7 +350,6 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
   // the thin lines: under a row (not under the last, on the key bar), over a grid's bar
   if (!m.grid && y + h < SBOT - 3) ui_fill(X0, y + h - 1, X1 - X0, 1, line);
   if (bar) ui_fill(X0, y, X1 - X0, 1, line);
-  if (on && (!m.grid || bar)) ui_mark(y, h, 1);
   if (m.grid && !bar) { // a cell: the grid's lines at its right and under it, none along the page's edges
     const int c = x / w, last = k - c + m.cols >= m.n - m.wide;
     if (c < m.cols - 1) ui_fill(x + w - 1, y, 1, h - (last ? 4 : 0), line);
@@ -371,7 +372,7 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
   else if (m.grid) preview(k, t, x + 4, y + h / 2, w - 8, fg, bg, 1);
   else { // a row: its digit, its words, a hint or an example at the right; a formula: its label at the right
     const int b = y + h / 2 + 4, xr = w == UI_W ? X1 : w - 8;
-    if (k < 9) { const char num[2] = {(char)('1' + k), 0}; ui_draw_text(&ui_tr10, num, -1, X0, b, ui_ramp(1, sub, bg), 0); }
+    if (k < 10) { const char num[2] = {(char)(k < 9 ? '1' + k : '0'), 0}; ui_draw_text(&ui_tr10, num, -1, X0, b, ui_ramp(1, sub, bg), 0); }
     int lx = X0 + 20;
     if (it.text && !named(it)) {
       if (it.label) ui_draw_text(&ui_tr12, it.label, -1, xr - ui_text_width(&ui_tr12, it.label, -1), b, ui_ramp(1, sub, bg), 0);
@@ -540,10 +541,7 @@ static int run_keys(const fm_menu & m, int sel, int (*fk)(int)) {
     }
     if (k >= KEY_CHAR_1 && k <= KEY_CHAR_9 && k < KEY_CHAR_1 + n) return k - KEY_CHAR_1; // not = < > (past 9)
     if (k == KEY_CHAR_0 && m.wide) return n - 1; // (the bar: the steps build's Applications)
-    if (k == KEY_CHAR_0 && m.grid && n >= 10) return 9; // (0 is the tenth, as on the OS: the math card's log base)
-#ifdef FLOWCE_VECTORS
-    if (k == KEY_CHAR_0 && m.items == m_vapps) return 9; // (the curves' list: its tenth)
-#endif
+    if (k == KEY_CHAR_0 && n >= 10) return 9; // (0 is the tenth, as on the OS: the math card's log base)
     if (k == KEY_CTRL_EXE || k == KEY_CTRL_OK) return sel;
     if (ns != sel) {
       int old = sel, nt = ns < top ? ns : ns >= top + vis ? ns - vis + 1 : top;
@@ -930,13 +928,13 @@ static const char * const fm_lab[] = { // command, label, picture (0: the call w
   "approx", "Decimal", "pi \xe2\x89\x88" "3.14", "floor", "Floor", "floor(x)", "ceil", "Ceiling", "ceil(x)",
   "round", "Round", "2.7->3", "sign", "Sign", "\xc2\xb1" "1", "max", "Maximum", "max(a,b)",
   "min", "Minimum", "min(a,b)", "abs", "Modulus", "abs(z)", "arg", "Argument", "arg(z)", "re", "Real part", "re(z)",
-  "im", "Imag. part", "im(z)", "conj", "Conjugate", "conj(z)", "csolve", "Solve in C", "x^2=-4",
-  "cfactor", "Factor in C", "(x-i)(x+i)", "cpartfrac", "Partial fr. C", "1/(x-i)", "proot", "Roots", "p(x)=0",
+  "im", "Imag. part", "im(z)", "conj", "Conjugate", "conj(z)", "csolve", "Solve", "x^2=-4",
+  "cfactor", "Factor", "(x-i)(x+i)", "cpartfrac", "Partial fr.", "1/(x-i)", "proot", "Roots", "p(x)=0",
   "pcoeff", "From roots", "(x-a)(x-b)", "quo", "Quotient", "p/q", "rem", "Remainder", "p % q",
   "egcd", "Bezout", "pu+qv=d", "resultant", "Resultant", "Res(p,q)", "matrix", "New matrix", "[[,],[,]]",
   "det", "Determinant", "det(A)", "matpow", "Power", "A^n", "ranm", "Random", "[[3,1],[4,8]]",
   "rref", "Row reduce", "[[1,0],[0,1]]", "tran", "Transpose", "tran(A)", "egvl", "Eigenvalues", "\xce\xbb",
-  "egv", "Eigenvectors", "Av=\xce\xbb" "v", "makelist", "New list", "[f(k)]", "range", "Range", "[0,1,2]",
+  "inv", "Inverse", "A^(-1)", "egv", "Eigenvectors", "Av=\xce\xbb" "v", "makelist", "New list", "[f(k)]", "range", "Range", "[0,1,2]",
   "seq", "Sequence", "[f(1),f(2)]", "len", "Length", "n(L)", "append", "Append", "[1,2,x]",
   "ranv", "Random", "[5,2,9]", "sort", "Sort", "1<=2<=3", "apply", "Apply", "f(L)", "hex", "Hexadecimal", "255->FF",
   "bin", "Binary", "5->101", "f", "Function", 0, "plot", "Function", "y=f(x)",
@@ -1036,8 +1034,6 @@ int focus_fmenu(int idx, const char * const * e, int n) {
   prepare(m);
   title = idx >= 5 && idx < 15 ? console_fkey_label(idx / 5, col) : "Plots";
   while (*title == ' ') ++title;
-  if (!strncmp(title, "arithm", 6)) title = "Arithmetic"; // (their tabs are short)
-  if (!strncmp(title, "lin.", 4)) title = "Linear algebra";
   open_page(m, col, idx / 5, 0);
   cur = idx;
   int res = run_keys(m, 0, fk_kh);
@@ -1084,9 +1080,9 @@ const char * focus_matrix_new(void) {
 // one, the applications' card again. The values stay for the next form (the volume of the region
 // whose area was just found); a line typed before the menu goes in the first field.
 const char * focus_form_line;
-enum { AF_F, AF_G, AF_A, AF_B, AF_X, AF_V, AF_CF, AF_CG, AF_CO, AF_CX, AF_W = 64, AF_BOT = 20 };
-static short af_rh, af_top, af_fx, af_fw; // the form shown: its rows' height, the first one's top; its boxes' left and width (af_place)
-static char af_val[10][AF_W];    // the curve, the other curve, the bounds, the axis, the value of x; the functions to combine, the x they are at
+enum { AF_F, AF_G, AF_A, AF_B, AF_X, AF_V, AF_CF, AF_CG, AF_CO, AF_CX, AF_PW, AF_PX, AF_NF, AF_W = 96, AF_BOT = 20 };
+static short af_rh, af_r0, af_top, af_fx, af_fw; // the form shown: its rows' height, the first one's, its top; its boxes' left and width (af_place)
+static char af_val[AF_NF][AF_W];    // the curve, the other curve, the bounds, the axis, the value of x; the functions to combine, the x they are at; a piecewise function, its x
 // how f and g are combined (AF_CO: a row to choose from), at x: % its place
 static const char * const AF_OPS[] = {"f(%)+g(%)", "f(%)-g(%)", "f(%)*g(%)", "f(%)/g(%)", "f(g(%))", "g(f(%))"};
 static const char * const AF_OPN[] = {"f+g", "f-g", "f*g", "f/g", "f(g(x))", "g(f(x))"};
@@ -1099,9 +1095,9 @@ struct af_field { char role; const char * word, * var, * empty, * hint; }; // em
 // curve, A B its bounds, y x its axis (empty: y = 0, x = 0)
 static const af_field & af_field_of(char c) {
 #ifdef FLOWCE_VECTORS
-  static const char codes[] = "12abcfAByxnFGoXuvLMrpsqdiwSPQE";
+  static const char codes[] = "12abcfAByxnFGoX{}uvLMrpsqdiwSPQE";
 #else
-  static const char codes[] = "12abcfAByxnFGoX";
+  static const char codes[] = "12abcfAByxnFGoX{}";
 #endif
   static const af_field F[] = {
     {AF_F, "between", "y", 0, "a curve, in x"},
@@ -1119,6 +1115,8 @@ static const af_field & af_field_of(char c) {
     {AF_CG, 0, "g(x)", 0, "another function, in x"},
     {AF_CO, 0, 0, "", "left, right: how to combine them"},
     {AF_CX, "at", "x", "any x", "a number, or empty for the formula"},
+    {AF_PW, 0, "f(x)", 0, "a value, its condition; comma: one more piece"},
+    {AF_PX, "at", "x", "none: keep it as f(x)", "a number: the value there"},
 #ifdef FLOWCE_VECTORS
     {AF_F, "split", "u", 0, "the vector: (a,b,c), or its name"},
     {AF_G, "along", "v", 0, "the direction: (a,b,c), or its name"},
@@ -1141,20 +1139,20 @@ static const af_field & af_field_of(char c) {
 }
 // m_apps' order, then (vectors pack) m_vapps' from AF_VEC on
 #ifdef FLOWCE_VECTORS
-enum { AF_VEC = 6 };
-static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB",
-  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "FGoX", "f", "fn"};
-static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(",
-  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "combfg(", "diffquot(", "subst("};
-#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
+enum { AF_VEC = 7 };
+static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn",
+  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "{}", "FGoX", "f", "fn"};
+static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "tangent(",
+  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "cases(", "combfg(", "diffquot(", "subst("};
+#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : (k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
 #else
 enum { AF_VEC = 99 };
-static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "FGoX", "f", "fn"};
-static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "combfg(", "diffquot(", "subst("};
-#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : m_apps[k].label)
+static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn", "{}", "FGoX", "f", "fn"};
+static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "tangent(", "cases(", "combfg(", "diffquot(", "subst("};
+#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : m_apps[k].label)
 #endif
 
-enum { AF_VALUE = sizeof(AF_SPEC) / sizeof(*AF_SPEC) - 1, AF_DQ = AF_VALUE - 1, AF_CB = AF_DQ - 1 }; // (the last three: the algebra menu's value at x, its difference quotient, its functions to combine)
+enum { AF_VALUE = sizeof(AF_SPEC) / sizeof(*AF_SPEC) - 1, AF_DQ = AF_VALUE - 1, AF_CB = AF_DQ - 1, AF_PC = AF_CB - 1 }; // (the last four: the algebra menu's value at x, difference quotient, functions to combine, piecewise function)
 
 // application k's call from its fields; 0 (*bad: the field to fill first, af_err why) if one is missing
 static const char * af_call(int k, int * bad) {
@@ -1169,8 +1167,16 @@ static const char * af_call(int k, int * bad) {
       return 0;
     }
   }
+  if (k == AF_PC) { // subst(cases(...),x=2); without a value of x: f(x)=cases(...)
+    const char * const v = af_val[AF_PW], * const x = af_val[AF_PX];
+    if (strstr(v, "(,") || strstr(v, ",,")) { *bad = 0; af_err = "fill in each piece first"; return 0; }
+    strcpy(c, *x ? "subst(" : "f(x)="); strcat(c, v);
+    if (*x) { strcat(c, ",x="); strcat(c, x); strcat(c, ")"); }
+    return c;
+  }
   strcpy(c, AF_NAME[k]);
   if (k == AF_VALUE) { strcat(c, af_val[AF_F]); strcat(c, ",x="); strcat(c, af_val[AF_V]); strcat(c, ")"); return c; }
+  if (af_field_of(sp[1] ? sp[1] : *sp).role == AF_V) { strcat(c, af_val[AF_F]); strcat(c, ","); strcat(c, af_val[AF_V]); strcat(c, ")"); return c; } // tangent(f,a)
   if (k == AF_DQ) { strcat(c, af_val[AF_F]); strcat(c, ")"); return c; }
   if (k == AF_CB) { // combfg(f(g(-1)),f=x^2,g=x+1)
     char * e = c + strlen(c);
@@ -1245,10 +1251,12 @@ static int af_edit(char * s, int * p, int key, const mi_metrics & m) {
 
 static mi_layout AFL[5]; // the fields laid out
 static signed char AFV[5], af_k, af_sel; // (af_k, af_sel: the form shown, its field typed)
+static int af_y(int i) { return af_top + (i ? af_r0 + (i - 1) * af_rh : 0); } // row i: its top, its height
+static int af_h(int i) { return i ? af_rh : af_r0; }
 static void af_layout(const char * sp, int i, int caret) {
   if (sp[i] == 'o') return;
   const char * s = af_val[af_field_of(sp[i]).role];
-  AFV[i] = (signed char)ui_math_fit(s, strlen(s), caret, 4, 2 * (af_fw - 12), af_rh - 10, MI_F_CALLBOX, AFL[i]);
+  AFV[i] = (signed char)ui_math_fit(s, strlen(s), caret, 4, (sp[i] == '{' ? 1 : 2) * (af_fw - 12), af_h(i) - 10, MI_F_CALLBOX, AFL[i]);
   key_latch(); // (the form opens in half a second: a key typed meanwhile is kept)
 }
 // a field's name, right-aligned at x (the word, the variable in math, =); its width. by 0: only that
@@ -1276,17 +1284,19 @@ static void af_place(const char * sp) {
   for (int i = 0; i < n; ++i) { const int w = af_name(af_field_of(sp[i]), 0, 0); if (w > nw) nw = w; }
   af_rh = (short)(room / n < 44 ? room / n : 44);
   af_top = (short)(PT + (room - n * af_rh) / 2);
-  af_fw = (short)(X1 - X0 - nw - 10 < 200 ? X1 - X0 - nw - 10 : 200);
+  af_r0 = af_rh;
+  if (*sp == '{') { af_rh = 36; af_r0 = (short)(room - 36); af_top = PT; } // (its pieces, one under the other)
+  af_fw = (short)(X1 - X0 - nw - 10 < 200 || *sp == '{' ? X1 - X0 - nw - 10 : 200);
   af_fx = (short)((UI_W - nw - 10 - af_fw) / 2 + nw + 10);
 }
 // the form's rows [b, e) in the band being drawn (all: with the card)
 static void af_band(int b, int e, int all) {
   const int k = af_k, sel = af_sel;
   const char * sp = AF_SPEC[k];
-  const int n = strlen(sp), fx = af_fx, fw = af_fw, rh = af_rh, hy = SBOT - AF_BOT;
+  const int n = strlen(sp), fx = af_fx, fw = af_fw, hy = SBOT - AF_BOT;
   if (all) page_bg(AF_LABEL(k)); // the page, the application's name
   for (int i = 0; i < n; ++i) { // a field: its name, its text over a thin line (the one typed in: thicker, the accent color)
-    const int y = af_top + i * rh, my = y + rh / 2, by = my + 5, on = i == sel;
+    const int rh = af_h(i), y = af_y(i), my = y + rh / 2, by = my + 5, on = i == sel;
     if (y >= e || y + rh <= b) continue;
     const af_field & f = af_field_of(sp[i]);
     const char * s = af_val[f.role];
@@ -1355,7 +1365,10 @@ static const char * form_run(int k) {
   const char * sp = AF_SPEC[k];
   const int n = strlen(sp);
   int caret[5];
+  static const char PW0[] = "cases(,,,)"; // (the pieces' box when empty)
+  if (k == AF_PC && !*af_val[AF_PW]) strcpy(af_val[AF_PW], PW0);
   for (int i = 0; i < n; ++i) caret[i] = strlen(af_val[af_field_of(sp[i]).role]);
+  if (k == AF_PC && !strcmp(af_val[AF_PW], PW0)) caret[0] = 6;
   af_k = (signed char)k;
   af_sel = 0;
   af_place(sp);
@@ -1375,7 +1388,7 @@ static const char * form_run(int k) {
     const mi_metrics & m = ui_math_metrics(AFV[sel], MI_F_CALLBOX);
     af_err = 0;
     if (sp[sel] == 'o') { // (a row to choose from: nothing typed)
-      if (key == KEY_CTRL_LEFT || key == KEY_CTRL_RIGHT) { af_op = (signed char)((af_op + (key == KEY_CTRL_RIGHT ? 1 : AF_NOP - 1)) % AF_NOP); af_paint(af_top + sel * af_rh, af_top + (sel + 1) * af_rh, 0); continue; }
+      if (key == KEY_CTRL_LEFT || key == KEY_CTRL_RIGHT) { af_op = (signed char)((af_op + (key == KEY_CTRL_RIGHT ? 1 : AF_NOP - 1)) % AF_NOP); af_paint(af_y(sel), af_y(sel) + af_h(sel), 0); continue; }
       if (key != KEY_CTRL_EXE && key != KEY_CTRL_OK && key != KEY_CTRL_UP && key != KEY_CTRL_DOWN && key != KEY_CTRL_EXIT && key != KEY_CTRL_AC && key != KEY_CTRL_QUIT) continue;
     }
     if (key == KEY_CTRL_EXE || key == KEY_CTRL_OK) {
@@ -1383,9 +1396,10 @@ static const char * form_run(int k) {
       else if (const char * c = af_call(k, &sel)) return c;
     }
     else if (key == KEY_CTRL_EXIT || key == KEY_CTRL_AC) {
-      if (!*s) return 0;
-      *s = 0;
-      caret[sel] = 0;
+      const bool pw = sp[sel] == '{';
+      if (!strcmp(s, pw ? PW0 : "")) return 0;
+      strcpy(s, pw ? PW0 : "");
+      caret[sel] = pw ? 6 : 0;
     }
     else if (key == KEY_CTRL_QUIT) return 0;
     else if (key == KEY_CTRL_UP || key == KEY_CTRL_DOWN) { // in a fraction, else to the field above or below
@@ -1415,11 +1429,11 @@ static const char * form_run(int k) {
     else if (!af_edit(s, &caret[sel], key, m)) continue;
     af_sel = (signed char)sel;
     af_layout(sp, sel, caret[sel]);
-    const int y = af_top + sel * af_rh, hy = SBOT - AF_BOT;
-    af_paint(y, y + af_rh, 0);
+    const int y = af_y(sel), hy = SBOT - AF_BOT;
+    af_paint(y, y + af_h(sel), 0);
     if (os != sel) {
       af_layout(sp, os, -1);
-      af_paint(af_top + os * af_rh, af_top + (os + 1) * af_rh, 0);
+      af_paint(af_y(os), af_y(os) + af_h(os), 0);
     }
     if (os != sel || oe || af_err) af_paint(hy, hy + AF_BOT, 0);
   }
@@ -1552,8 +1566,9 @@ int focus_popover(int key, const char ** text, int * back) {
         return FA_RUN;
       }
     }
-    if (res == FA_DQ || res == FA_CB) { // the algebra menu's application (not over a form: nothing)
-      const int f = res == FA_CB ? AF_CB : AF_DQ;
+    if (res == FA_PW && (af_nest || focus_view || (focus_form_line && *focus_form_line && strncmp(focus_form_line, "cases(", 6)))) res = FA_INSERT; // (in a longer line: its template)
+    if (res == FA_DQ || res == FA_CB || res == FA_PW) { // the algebra menu's application (not over a form: nothing)
+      const int f = res == FA_CB ? AF_CB : res == FA_PW ? AF_PC : AF_DQ;
       res = FA_NONE;
       if (!af_nest && !focus_view) {
         drop_pl();

@@ -1,4 +1,4 @@
-# Left to fix after build 37
+# Left to fix after build 40
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,30 +6,27 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **Room:** 11 KB is free.
-2. **The next batch:** build 38: piecewise functions at a value first (below, asked for by the user), then groups C and E of the proposals.
-3. **What is left of piecewise and combined functions:** Requests on build 30.
+1. **Room:** 25 KB is free.
+2. **What is left of piecewise and combined functions:** Requests on build 30.
 
 The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
 
-## Proposals from the scan of build 35 (2026-12-25)
+## Giac, measured (2026-12-25)
 
-Three agents looked at ease of use; what is here was seen on the PC build or in the code. Groups A (wrong answers) and B (keys) are in build 36, D (thin steps) in build 37. These two are the next batch.
+`neverrun.py`, `bootprof.py`, `hotfn.py` and `keeps.py` in `flowce-bench`; what they found is done in build 40 ([speed.md](speed.md)). Left:
 
-**C. Finding things**
-1. Of 72 textbook words 41 find nothing in the search (vertex, inequality, tangent line, converge, rref...); the space key does nothing there (`classify`, `focus_catalog.cc`; `completeCaten`, `menufr.cc`).
-2. Matrices are only behind apps and 2nd graph: More, 9 in the place of Quit.
-3. No tangent line at a point but on the graph: a form in Calculus, Applications.
-4. Names: Solve in C, Lin. alg., Reals, Arithm., Sum, Analyze f(x).
+1. **The keyword reader, a few KB:** two thirds of `giac_yylex` never ran (signs like `+=` and `<<`, kinds of brackets no key types). Not touched: every typed line goes through it.
+2. **Only if the room is needed:** list and row tools (13 KB), special functions like the incomplete gamma (10 KB), eigenvalues of matrices with decimals (7.5 KB). The user wants to keep what a class might use.
+3. **Speed is flat:** no giac function takes over 2.5% of an answer.
 
-**Seen while building A and B:** a list in braces, `{1,2,3,4}`, is a syntax error, stored or not.
+## Seen while building the proposals (builds 36 to 39)
 
-**Seen while building D:** the ends of an interval of convergence stay untested in the steps when a test is not known for the series there, 1/ln(n) in `sum(x^n/ln(n),n,2,inf)`: the steps end at -1 < x < 1, the answer says -1 <= x < 1 (`ser_end` in `src/steps.cc`, `converges_at` in `src/answer.cc`).
+The proposals of the scan of build 35 are all built (A and B: build 36, D: 37, C and E: 39).
 
-**Piecewise functions at a value (found by the user, 2026-12-25):** `f(2)=cases(8+2x,-3<=x<=-1,5-x,-1<x<=2,x+1,2<x<=5)`, a problem from a worksheet typed on the calculator, is read as an equation: "no solution" when f is defined, given back as typed when not. It should be 3, the value at 2, with its steps (f(-2) = 4, f(-1) = 6, f(3) = 4). The Piecewise application only puts the template on the line, with nothing about `f(x)=` before it or a value of x: a form like Combine functions (pieces, conditions, "at x =") would show it. Not in the README either.
-
-**E. The small line under an answer**
-Decimals of solutions, "no real solution" before complex ones, "for 0 <= x < 2 pi" for a trig equation, "no formula found" for an integral that comes back.
+1. **A list in braces**, `{1,2,3,4}`, is a syntax error, stored or not.
+2. **The ends of an interval of convergence stay untested in the steps** when a test is not known for the series there, 1/ln(n) in `sum(x^n/ln(n),n,2,inf)`: the steps end at -1 < x < 1, the answer says -1 <= x < 1 (`ser_end` in `src/steps.cc`, `converges_at` in `src/answer.cc`).
+3. **`integrate(e^(2x)cos(e^x),x)` says "no formula found" but has one:** u = e^x gives u cos(u), so e^x sin(e^x) + cos(e^x). The substitution is not tried with a power of e^x left over.
+4. **Words the search does not know:** degrees, radians, percent, sequence, newton (`WORDS` in `src/focus_catalog.cc`; the first two are settings, not commands).
 
 ## Left from the check of build 34 (2026-12-25)
 
@@ -56,7 +53,7 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 
 ## Interface
 
-The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: a line at the screen's left edge in a list, the words and formula themselves in a grid and in the tab of an open menu, a line under the text in a form, a tint behind the selected cell of the data table (the one fill, chosen by the user). Text starts at 14 and ends at 306.
+The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: the words and formula themselves in every menu and in the tab of an open one, a line at the screen's left edge in the history, the search and the steps, a line under the text in a form, a tint behind the selected cell of the data table (the one fill, chosen by the user). Text starts at 14 and ends at 306.
 
 1. **Curve colors weak on their page:** orange in Rose (contrast 1.6), Sand, Mint and Paper (2.5 to 3), red in Rose and Arctic (2.2). In the tables of `src/ui_gfx.c`.
 2. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
@@ -64,7 +61,7 @@ The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blo
 
 ## Math packs
 
-All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. 11 KB is free, and it has to hold what is below. If it runs out, the steps of item 1 go first. Reserves: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
+All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. 9 KB is free, and it has to hold what is below. If it runs out, the steps of item 1 go first. Reserves: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 

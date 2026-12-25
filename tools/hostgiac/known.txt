@@ -544,3 +544,40 @@ expand((x-3y)^3)	x^3-27*y^3-9*x^2*y+27*x*y^2
 [1,2]*[1,2,3]	The sizes do not match
 [[1,2],[3,4]]+[[1,2,3]]	The sizes do not match
 [[1,2],[3,4]]*[1,2]	[5, 11]
+# a piecewise function with a number for its letter: its value (build 38)
+f(-2)=cases(8+2x,-3<=x<=-1,5-x,-1<x<=2,x+1,2<x<=5)	4
+f(-1)=cases(8+2x,-3<=x<=-1,5-x,-1<x<=2,x+1,2<x<=5)	6
+f(2)=cases(8+2x,-3<=x<=-1,5-x,-1<x<=2,x+1,2<x<=5)	3
+f(3)=cases(8+2x,-3<=x<=-1,5-x,-1<x<=2,x+1,2<x<=5)	4
+f(7)=cases(8+2x,-3<=x<=-1,5-x,-1<x<=2,x+1,2<x<=5)	undefined (no piece holds there)
+f(sqrt(2))=cases(x^2,x<1,x^4,x>=1)	4
+h(-3)=cases(a*x,x<0,x+1)	-3*a
+# the tangent line at a point (build 39)
+tangent(x^2,2)	y=4*x-4
+tangent(x^3-3x,2)	y=9*x-16
+tangent(sqrt(x),4)	y=x/4+1
+tangent(x*e^x,0)	y=x
+tangent(y=x^2,x=3)	y=6*x-9
+tangent(5,1)	y=5
+tangent(1/x,0)	The function has no value there
+tangent(cases(x,x<1,x^2+1,x>=1),1)	No tangent line there: a corner or a jump
+# storing, f(x):= and lists still work without the code of typed programs (build 40); purge last: one session
+qq:=5	5
+qq+1	6
+qf(x):=x^2+qq	(x)->x^2+qq
+qf(3)	14
+qf(t+1)	(t+1)^2+5
+qg(x,y):=x*y	(x, y)->x*y
+qg(2,3)	6
+qp(x):=when(x<0,1,x^2)	(x)->when(x<0,1,x^2)
+qp(-1)	1
+qp(3)	9
+ql:=[1,2,3]	[1, 2, 3]
+ql[1]:=7	[1, 7, 3]
+ql[1]	7
+qm:=[[1,2],[3,4]]	[[1, 2],
+qm[0,1]	2
+diff(x^5,x$3)	60*x^2
+2^2000/2^1990	1024
+(10^400+1)*(10^400-1)-10^800	-1
+purge(qq,qf,qg,qp,ql,qm)	5,  (x)->x^2+qq,  (x, y)->x*y,  (x)->when(x<0,1,x^2),
