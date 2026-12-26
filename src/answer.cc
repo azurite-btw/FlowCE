@@ -6701,7 +6701,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     else if (g.type==_VECT && g._VECTptr->size()==1 && g._VECTptr->front()==a.var)
       msg="all x in the domain"; // sin(x)<2, (x-1)/(x-1)>0
     else if (g.type==_VECT && g._VECTptr->empty()){
-      msg="no solution";
+      msg=a.gin.is_symb_of_sommet(at_fsolve)?"no real solution":"no solution";
       const gen c=complex_solutions(a.sol_eq,a.var,contextptr); // (x^2+9=0: x=3i, x=-3i, not "no solution": issue #3)
       if (c.type==_VECT && !c._VECTptr->empty()){ msg.clear(); g=solutions_as_equations(c,a.var); steps_why="no real solution"; }
       static const short ts[]={1,3,4,6,50,140,220,320};

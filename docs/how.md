@@ -67,6 +67,7 @@ Texts are packed as well: the catalog's descriptions and the steps' rules are ke
 | 57, repeated commands out | all four | 4.5 KB |
 | 58 | all four | 3.8 KB |
 | 59, machine code shared twice, number routines too | all four | 146 KB |
+| 60 | all four | 145 KB |
 
 The room between builds 31 and 49 went into features: piecewise functions, functions combined, steps for differential equations, systems of inequalities with shaded regions, the work behind each part of an analysis.
 
@@ -86,5 +87,6 @@ A build this large meets faults in the compiler itself. A script looks for each 
 - **Sharing runs shorter than 7 bytes:** larger, and slower.
 - **Sharing code that differs in one number:** 28 KB at the very most, counted as if a register were free at every place and the call cost nothing more (build 53, not built).
 - **A new list of slow functions in place of the old one:** answers 3.4% slower. A function made fast no longer shows in the profile, and dropped out of the list. New ones are added to the old list instead.
+- **Ordering each function's variables by use,** so that the busiest are in short reach: 2.4 KB (build 59).
 - **Rewriting the interface to save room:** it is a small part of the app. Giac is about 70%.
 - **Moving more code to RAM:** each byte comes out of the memory left for calculations.

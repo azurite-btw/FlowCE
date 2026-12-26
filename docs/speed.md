@@ -26,7 +26,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 | Threshold 5, not 0 (kept, build 17) | 18 KB | answers −7%, steps −3% |
 | Threshold 10, not 0: does not fit | 46 KB | answers −7.5%, steps −6% |
 | Threshold 15, not 0: does not fit | 62 KB | answers −8%, steps −6% |
-| `kgen.cc` at `-O2` | 46 KB | −4.5% |
+| `kgen.cc` at `-O2` (with build 59: 50 KB, −2%, and `analyze(x^3-3x)` clears the calculator's RAM: not to be used) | 46 KB | −4.5% |
 | Six busy giac files at `-Os` | 73 KB, does not fit | about −4% |
 | Float comparisons as calls (kept) | −98 KB | none measured |
 | giac's small allocator from RAM | 0, but 800 B of heap | −0.2 to −2% |
@@ -116,6 +116,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 | 57 | **One Bezout:** `egcd` takes whole numbers too, `iegcd` is out: egcd(12,18) gives 12(−1)+18(1)=6 (it said 12(1)+18(0)=12). Seven names that repeat another command are out ([pruning.md](pruning.md)); Solve takes the place of Roots in the Polynomials menu, Power left the Matrices menu (the ^ key). `sort` is in the command search. 1.6 KB of room |
 | 58 | **2nd clear drops the function in the header and keeps the expression** (`focus_fn_drop` in `src/focus.cc`): analyze(x²−4x) is x²−4x again, from anywhere in the line, also after an analysis or from the history. It keeps the expression alone, without the letter or the point; a function of several numbers (gcd) keeps them all. The status bar names the key, except beside a very long name. In any other line 2nd clear erases it, as clear does |
 | 59 | **142 KB of room**, no screen or answer changed: the link step (`tools/dev/share.py`) shares runs with number routines in them and shorter ones, goes over its own result once more, gives stack frames of one size one entry, and picks short jumps last. The list of functions left alone is that of build 52 again (`tools/dev/hot.txt`, 460). Medians against build 58: answers 2.3% slower, steps 1.8%, analyses 2.7%; graphs 1% at most, keys 1 to 5 ms |
+| 60 | **`fsolve` without a start** finds the roots of polynomials with whole or fractional coefficients, and of equations that lead to one (ln(x)=1, sin(x)=1/2): it said "could not be solved", in the original too (`_realroot` was given arguments `_proot` refuses). Each root once and in order, also (x−2)³=0; "no real solution" where there is none (`fsolve_roots` in `ksolve.cc`). **`solve` and `csolve` in decimals** end with Newton steps (`root_steps` in `kvecteur.cc`): x⁶−3x+1=0 gave 0.333788 for 0.333794. Analyze takes its points from them: 22 of 1,000 reports changed in the last digits, the 15 worked out exactly all right now (an inflection of atan(x)−1/(x−9) at 4.4253, not 4.42538). 1,600 random equations with known roots: none wrong (`fsolvetest.py`) |
 
 ### Things that went wrong, and why
 
@@ -169,7 +170,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 146 KB of flash is free with the four packs (build 59). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) far more, part of it spent on speed.
+- 145 KB of flash is free with the four packs (build 60). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) far more, part of it spent on speed.
 - A port to the TI-84 Evo was looked at and set aside (2026-12-26). The math engine alone is 1.83 MB there (Cortex-M33, `-Os`; `flowce-bench/evo/size.mk`), and the largest block of memory measured with the rEVOluTIon jailbreak is about 390 KB (`~/Projects/calcplex-port/docs`). It would have to run from flash; whether that can work was not settled.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 

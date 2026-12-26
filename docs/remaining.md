@@ -1,4 +1,4 @@
-# Left to fix after build 59
+# Left to fix after build 60
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,10 +6,9 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-26)
 
-1. **More speed or room** (the user, after build 59): 146 KB of flash is free. Speed: profile build 59 and leave alone in `share.py` the functions that slow answers and steps most. Room: split the largest functions of the app (`analyze_of` 19 KB, `ssteps` 19, `answer_after` 17, `Console_GetKey` 15), which gave 2.7 KB in the inverse.
-2. `fsolve(x^2=2,x)` (Fixes, 7).
-3. One "Divide" for whole numbers, then the rest of the table below, as the user chooses.
-4. The other items, none of them urgent.
+1. **More speed or room** (looked at after build 59, 145 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
+2. One "Divide" for whole numbers, then the rest of the table below, as the user chooses.
+3. The other items, none of them urgent.
 
 **The settings of `share.py`, measured on build 59** (room, answers slower than build 58): `SHARE=5` with the list of 556 functions (`git show c5dabaf:tools/dev/hot.txt`) 85 KB, 0.6%; `SHARE=3` with it 126 KB, 1.5%; as it is now 146 KB, 2.3%; without a list 289 KB, 37%. The user takes up to 10%.
 
@@ -63,7 +62,7 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`); not with a second term in x (`a*x^2+x>1`) or another power.
 5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught), 8^x−3·2^(−x), a cube inside another cube, piecewise functions, x·|x| and √(x+1)−√x (`iv_solve` in `src/steps_inv.inc`). ln in the answer of a base: 100(1/2)^(x/5) gives ln((x/100)⁵)/(−ln 2).
 6. **y'+2y=−2/y** is right but awkward: √(−C1²+C1e^(−4x))/C1, not √(C1e^(−4x)−1) (`dn_bernoulli` in `src/steps_dn.inc`).
-7. **`fsolve(x^2=2,x)` says "could not be solved"** (build 55 too); with a start, `x=1`, or bounds, `x=0..2`, it answers.
+7. **`fsolve`, what is left** (`in_fsolve` in `src/giac/ksolve.cc`): `fsolve(x^2=2,x,0,3)` gives −1.41421, because giac reads 0 as the start and 3 as a method, not as bounds (`x=0..3` is right). With a start or bounds the answer has no "x=": 1.41421, [1.41421]. A root where the curve only touches the axis is missed when the equation is not a polynomial, or comes out as −7.9e−9 for 0 (e^(2x)−2e^x+1).
 8. **`propfrac(17/5)`** reads past the end of a list (`_propfrac` in `src/giac/kifactor.cc`, in the original too): the PC build stops there, the app shows 17/5.
 
 ## Interface
