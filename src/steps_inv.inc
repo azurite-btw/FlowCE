@@ -369,6 +369,12 @@ static NOINL bool iv_frac(gen & E,const gen & u,const gen & y,gen & R){ // E, a 
   E=u;
   return true;
 }
+static NOINL void iv_log(gen & R,const gen & b){ // R's logarithm in base b: -ln(x)/ln(3) for 1/3
+  const gen l=ev(SYM(at_ln,b));
+  const bool neg=num(l)<0;
+  R=symb_prod(SYM(at_ln,R),symb_inv(neg?ev(-l):l));
+  if (neg) R=symb_neg(R);
+}
 static NOINL bool iv_undo(gen & E,const gen & u,const gen & y,gen & R){ // u itself undone
   int r=R_IVFN,n=0; // n: u is an n-th root
   gen x;
@@ -388,12 +394,13 @@ static NOINL bool iv_undo(gen & E,const gen & u,const gen & y,gen & R){ // u its
     else { const gen k=ev(symb_inv(x)); if (k.type==_INT_) n=k.val; else if (k==gen(2)) n=2; if (n<2) return false; }
   }
   else if (is(u,at_sqrt)) n=2;
-  if (n){ // a square root, a cube root, a fourth root
+  if (n && E.is_pow() && !dep(arg(E,0),y) && num(arg(E,0))>0){ E=symb_prod(x,arg(E,1)); x=arg(arg(u,0),0); n=0; iv_log(R,x); r=R_GLN; } // (1/2)^(y/5), read as ((1/2)^y)^(1/5)
+  else if (n){ // a square root, a cube root, a fourth root
     if (!(n&1)) iv_pos(R);
     R=is(R,at_exp)?iv_exp(ev(n*arg(R))):n==2?iv_sq(R):ev(symb_pow(R,n)); r=n==2?R_RSQ:R_IVPOW;
   }
   else if (u.is_pow()){ // b^y
-    R=symb_prod(SYM(at_ln,R),symb_inv(ev(SYM(at_ln,E)))); E=x; r=R_GLN;
+    iv_log(R,E); E=x; r=R_GLN;
   }
   else if (is(u,at_ln)){ R=iv_exp(R); r=R_DEEXP; }
   else if (is(u,at_exp)){ R=ev(SYM(at_ln,R)); r=R_GLN; }

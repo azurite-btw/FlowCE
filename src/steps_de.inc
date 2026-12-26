@@ -143,6 +143,23 @@ int steps_de_able(const char * s,GIAC_CONTEXT){ // offered: read and of a kind k
   deq e;
   return de_sum(g)==de_seen_ || de_read(g,e) || !is_zero(dn_value(g));
 }
+// two solutions r and -r as roots of their square, newc: with another constant (C1/2, -1/C1...) where that is shorter:
+// sqrt(C1*exp(-4x)-1), not sqrt(-C1^2+C1*exp(-4x))/C1
+static NOINL void de_pair(vecteur & v,bool newc){
+  if (v.size()!=2 || pr(v[0]).find("sqrt(")==std::string::npos || !is_zero(smp(v[0]+v[1]))) return;
+  const gen C(idn("c_0"));
+  gen w=rn(_lin(expand(symb_pow(v[0],2),CTX),CTX));
+  if (pr(w).find("sqrt(")!=std::string::npos) return;
+  const gen cs[]={C,C/2,2*C,symb_inv(C)},w0=w;
+  unsigned best=~0u;
+  for (int i=0;i<(newc?8:0);++i){
+    const gen u=rn(sub(w0,C,i&1?-cs[i/2]:cs[i/2]));
+    const unsigned n=pr(u).size()+(dep(nmr(u),C) && dep(dnm(u),C)?20:0); // (1/(C1*exp(2x)+1), not C1/(C1+exp(2x)))
+    if (n<best){ best=n; w=u; }
+  }
+  const gen r=ev(SYM(at_sqrt,w));
+  if (taille(r,400)<taille(v[0],400)){ v[0]=r; v[1]=ev(-r); }
+}
 // giac's solutions v, made right: only those through the given point (sqrt(x^2+4), not -sqrt(x^2+4) too), and y'=(2x+1)(4-y),
 // which giac leaves as an integral or, with a point, as nothing
 static NOINL vecteur de_sols(deq & e,const gen & s){
@@ -154,6 +171,7 @@ static NOINL vecteur de_sols(deq & e,const gen & s){
     const gen r=rn(-q/p);
     return vecteur(1,symb_plus(r,e.ic?symb_prod(rn(e.y0-r),SYM(at_exp,rn(G-ev(sub(G,e.x,e.x0))))):symb_prod(gen(idn("c_0")),SYM(at_exp,G))));
   }
+  if (!e.ic) de_pair(v,true);
   if (!e.ic || v.size()<2) return v;
   EACH(it,v){
     const gen d=evd(ev(sub(*it,e.x,e.x0))-e.y0);

@@ -5823,6 +5823,7 @@ static __attribute__((noinline)) giac::gen divide_call(const giac::gen & g,const
 void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   using namespace giac;
   steps_why=0;
+  a.near=false;
   normal_in=0; // (a calculation stopped by ON)
   giac::int_failed.clear();
   steps_forget();
@@ -5981,6 +5982,10 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   if (a.var.type!=_IDNT && (g.is_symb_of_sommet(at_solve) || g.is_symb_of_sommet(at_csolve) || g.is_symb_of_sommet(at_fsolve))){
     if (g._SYMBptr->feuille.type==_VECT && g._SYMBptr->feuille._VECTptr->size()==2 && g._SYMBptr->feuille._VECTptr->back().type==_IDNT)
       a.var=g._SYMBptr->feuille._VECTptr->back();
+    else if (g.is_symb_of_sommet(at_fsolve) && g._SYMBptr->feuille.type==_VECT && g._SYMBptr->feuille._VECTptr->size()>1){ // fsolve(eq,x=0..3), fsolve(eq,x,1)
+      const gen & v=(*g._SYMBptr->feuille._VECTptr)[1],& x=v.is_equal()?v._SYMBptr->feuille[0]:v;
+      if (x.type==_IDNT){ a.var=x; a.near=true; }
+    }
     else if (g._SYMBptr->feuille.type!=_VECT) // solve(expr): giac solves for x
       a.var=gen("x",contextptr);
   }
@@ -6573,7 +6578,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   if (msg.empty() && g==unsigned_inf && !a.typed_limit && !a.typed_sum) // (DeltaCE) 1/0, x/0: giac's unsigned infinity
     msg="undefined (a division by 0)";
   if (msg.empty() && is_undef(g) && g.type!=_STRNG && g.type!=_VECT && !a.definite && !a.typed_sum) // (DeltaCE) 0/0: giac's undef (not its errors)
-    msg=a.typed_limit?"no limit found":"undefined"; // (x*cos(x) at infinity)
+    msg=a.typed_limit?"no limit found":a.near?"no solution found there":a.gin.is_symb_of_sommet(at_fsolve)?"no solution found":"undefined"; // (x*cos(x) at infinity)
 #if defined FLOWCE_SERIES || defined HOSTGIAC
   // a power series giac has no value for (undef, the sum left): its interval of convergence, by
   // the steps' ratio test (the course's sum((k^2+1)/8^k*(x-1)^(3k),k,0,inf): -1 < x < 3)
@@ -6730,6 +6735,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     g=positive_first(g);
   trace_step("positive_first",g);
   focus_phase=85;
+  if (a.near && g.type==_DOUBLE_) g=vecteur(1,g); // (one start: one solution)
   if (a.var.type==_IDNT){
     if (g.type==_VECT && inequality(a.sol_eq) && !(g._VECTptr->size()==1 && g._VECTptr->front()==a.var)){
       vecteur w(*g._VECTptr);
@@ -6746,7 +6752,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     else if (g.type==_VECT && g._VECTptr->size()==1 && g._VECTptr->front()==a.var)
       msg="all x in the domain"; // sin(x)<2, (x-1)/(x-1)>0
     else if (g.type==_VECT && g._VECTptr->empty()){
-      msg=a.gin.is_symb_of_sommet(at_fsolve)?"no real solution":"no solution";
+      msg=a.near?"no solution found there":a.gin.is_symb_of_sommet(at_fsolve)?"no real solution":"no solution";
       const gen c=complex_solutions(a.sol_eq,a.var,contextptr); // (x^2+9=0: x=3i, x=-3i, not "no solution": issue #3)
       if (c.type==_VECT && !c._VECTptr->empty()){ msg.clear(); g=solutions_as_equations(c,a.var); steps_why="no real solution"; }
       static const short ts[]={1,3,4,6,50,140,220,320};

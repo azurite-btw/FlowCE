@@ -1,4 +1,4 @@
-# Left to fix after build 61
+# Left to fix after build 62
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,7 +6,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-26)
 
-1. **More speed or room** (looked at after build 59, 144 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
+1. **More speed or room** (looked at after build 59, 140 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
 2. The rest of the table below, as the user chooses.
 3. The other items, none of them urgent.
 
@@ -59,10 +59,8 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 2. **sin(xy)=1/2 and its kind still take 5 to 13 s to open or zoom,** 6 to 7 to move. What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
 3. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`, `0<sin(x)<x`), of sines with different periods, or with a letter besides x: as typed or "could not be solved" (`any_of` in `src/answer.cc`). None of them has steps.
 4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`); not with a second term in x (`a*x^2+x>1`) or another power.
-5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught), 8^x−3·2^(−x), a cube inside another cube, piecewise functions, x·|x| and √(x+1)−√x (`iv_solve` in `src/steps_inv.inc`). ln in the answer of a base: 100(1/2)^(x/5) gives ln((x/100)⁵)/(−ln 2).
-6. **y'+2y=−2/y** is right but awkward: √(−C1²+C1e^(−4x))/C1, not √(C1e^(−4x)−1) (`dn_bernoulli` in `src/steps_dn.inc`).
-7. **`fsolve`, what is left** (`in_fsolve` in `src/giac/ksolve.cc`): `fsolve(x^2=2,x,0,3)` gives −1.41421, because giac reads 0 as the start and 3 as a method, not as bounds (`x=0..3` is right). With a start or bounds the answer has no "x=": 1.41421, [1.41421]. A root where the curve only touches the axis is missed when the equation is not a polynomial, or comes out as −7.9e−9 for 0 (e^(2x)−2e^x+1).
-8. **`propfrac(17/5)`** reads past the end of a list (`_propfrac` in `src/giac/kifactor.cc`, in the original too): the PC build stops there, the app shows 17/5.
+5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught), 8^x−3·2^(−x), a cube inside another cube, piecewise functions, x·|x| and √(x+1)−√x (`iv_solve` in `src/steps_inv.inc`).
+6. **`fsolve`, what is left** (`touching_root`, `bisection_solver` in `src/giac/ksolve.cc`): on the calculator, with 7 digits, a root where the curve is very flat is right to about 4: (sin(x)−1)²=0 gives 1.57075 and 7.85419. A root at the end of the domain is missed between bounds: √(x−2)=0 from 1 to 3.
 
 ## Interface
 
@@ -113,7 +111,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 58 on a real calculator.
+- Builds 47 to 62 on a real calculator.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

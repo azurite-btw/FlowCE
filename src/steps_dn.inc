@@ -76,13 +76,14 @@ static NOINL bool dn_bernoulli(deq & e,vecteur & out){ // y'+P y=Q y^n
   PL(R_DNLIN,"%0'&1=%2",u,ev(p*u),q);
   const vecteur us=dn_first(ev(q-p*u),e.x,u,e.ic,e.x0,e.ic?ev(symb_pow(e.y0,m)):gen(0));
   if (us.size()!=1 || is(us[0],at_equal)) return false;
-  const gen & U=us[0];
+  const gen U=rn(_lin(us[0],CTX)); // (exp(2x)*exp(-2x): 1)
   PL(R_DNBACK,"%0^#1=%2",y,m,sub(U,gen(idn("c_0")),txt("C1")));
   const bool neg=spos(-m),ev2=m.type==_INT_ && !(m.val&1);
   const gen w=neg?rn(1/U):U,a=neg?gen(-m):m; // y^a=w
   const gen r=is_one(a)?w:a==gen(2)?ev(SYM(at_sqrt,w)):ev(symb_pow(w,symb_inv(a)));
   if (!ev2 || !e.ic || num(e.y0)>0) out.push_back(r);
   if (ev2 && (!e.ic || num(e.y0)<0)) out.push_back(ev(-r));
+  if (!e.ic) de_pair(out,false);
   return dn_done(e,out);
 }
 static NOINL bool dn_exact(deq & e,vecteur & out){ // M dx+N dy=0
