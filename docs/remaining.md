@@ -1,4 +1,4 @@
-# Left to fix after build 65
+# Left to fix after build 66
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -7,16 +7,12 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 ## Order (set 2026-12-26)
 
 1. **More speed or room** (looked at after build 59, 138 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
-2. **Next (2026-12-26):** Analyze for piecewise functions with sines in Degrees (Requests on build 30, item 1), and release 1.2 when the user says so.
+2. **Next (2026-12-26):** release 1.2 when the user says so, then Analyze for piecewise functions with sines in Degrees (Requests on build 30, item 1).
 3. The other items, none of them urgent.
 
 **The settings of `share.py`, measured on build 59** (room, answers slower than build 58): `SHARE=5` with the list of 556 functions (`git show c5dabaf:tools/dev/hot.txt`) 85 KB, 0.6%; `SHARE=3` with it 126 KB, 1.5%; as it is now 146 KB, 2.3%; without a list 289 KB, 37%. The user takes up to 10%.
 
 The app is the one with all four packs (`p1111`). After large changes add to `tools/dev/hot.txt` what `flowce-bench/hotlist.py` finds, and drop nothing without timing it.
-
-## Seen while working on build 65
-
-1. **F4 on a matrix with a polynomial in it** ([[x²−1,2],[3,4]]) shows nonsense as "long division", with `poly1` in it; build 64 has the same code. A matrix has no such form: `form_compute` in `src/answer.cc`.
 
 ## Requests of 2026-12-26
 
@@ -63,7 +59,7 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 3. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`, `0<sin(x)<x`), of sines with different periods, or with a letter besides x: as typed or "could not be solved" (`any_of` in `src/answer.cc`). None of them has steps.
 4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`); not with a second term in x (`a*x^2+x>1`) or another power.
 5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught), 8^x−3·2^(−x), a cube inside another cube, piecewise functions, x·|x| and √(x+1)−√x (`iv_solve` in `src/steps_inv.inc`).
-6. **`fsolve`, what is left** (`touching_root`, `bisection_solver` in `src/giac/ksolve.cc`): on the calculator, with 7 digits, a root where the curve is very flat is right to about 4: (sin(x)−1)²=0 gives 1.57075 and 7.85419. A root at the end of the domain is missed between bounds: √(x−2)=0 from 1 to 3.
+6. **`fsolve`, what is left** (`touching_root`, `bisection_solver` in `src/giac/ksolve.cc`): on the calculator, with 7 digits, a root where the curve is very flat is right to about 4: (sin(x)−1)²=0 gives 1.57075 and 7.85419. So is one too near the edge of the domain, where the curve is steep: √(x−2)=0.01 (2.0001) is not found there.
 
 ## Interface
 
@@ -114,7 +110,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 64 on a real calculator.
+- Builds 47 to 66 on a real calculator, but for a first look at 64.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

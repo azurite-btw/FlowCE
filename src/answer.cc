@@ -3809,6 +3809,7 @@ static __attribute__((noinline)) void form_compute(answer_forms & F,int k){
   if ((f==FORM_RAT && has_i(F.g)) || (f==FORM_DEC && !F.number && (contains(F.g,at_log10) || F.g.print(contextptr).find("ln(10)")!=std::string::npos))) // (DeltaCE) (-i)/(1-i) for
     return; // 1/2-i/2; log(x)+log(y) in decimals: 0.434294*ln(x)+...
   const gen & g=F.g;
+  if (g.type==_VECT && f!=FORM_DEC) return; // a matrix, a vector, solutions: the others are for one expression (poly1[...] as "long division")
   if (f==FORM_CHECK || f==FORM_CHECKD){ // (DeltaCE) the derivative of an antiderivative
     if (!F.chk) return;
     gen d=ratn(dv(g,F.cx));
@@ -3961,6 +3962,13 @@ static __attribute__((noinline)) void form_compute(answer_forms & F,int k){
   textbook_constants(text);
   if (f==FORM_DEC && !F.number)
     text=no_point_zero(text); // 0.5*ln(abs(x+1)), not 0.5*ln(abs(x+1.0))
+  const size_t eq=text.find("=(");
+  if (g.is_symb_of_sommet(at_equal) && eq!=std::string::npos){ // x=((sqrt(2)+1)/2): without the brackets, no new form
+    size_t e=eq+1;
+    int d=0;
+    do d+=text[e]=='('?1:text[e]==')'?-1:0; while (d && ++e<text.size());
+    if (e+1==text.size()) text=text.substr(0,eq+1)+text.substr(eq+2,e-eq-2);
+  }
   if (long_one_term(text))
     return;
   F.text[k]=text;

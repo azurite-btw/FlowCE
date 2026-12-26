@@ -755,3 +755,9 @@ egcd(x^2-1,0)	(x^2-1)*(1)+0*(0)=x^2-1
 egcd(x+1,x^2-2,x)	(x+1)*(-x+2)+(x^2-2)*(1)=x
 egcd(x^2-1,x-1,x)	no solution: the gcd is x-1
 iabcuv(48,18,12)	Use Bezout: egcd(a,b,c)
+fsolve(sqrt(x-2)=0,x=1..3)	x=2.0
+fsolve(sqrt(4-x^2)=0,x=-3..3)	x=-2.0, x=2.0
+fsolve(acos(x)=0,x=-3..3)	x=1.0
+fsolve(x*ln(x)=0,x=-1..3)	x=1.0
+fsolve((x-2)*e^x=0,x=2..5)	x=2.0
+fsolve(x/sqrt(x-3)=0,x=-5..5)	no solution found there
