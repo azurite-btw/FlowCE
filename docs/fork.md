@@ -186,6 +186,7 @@ What was removed and why: [pruning.md](pruning.md).
 | giac `kintg.cc` (+582 −46) | roots of quadratics, early proofs that there is no formula |
 | giac `kgen.cc`, `gen.h`, `poly.h` | cheaper copies and comparisons |
 | giac `ksym2poly.cc`, `kvecteur.cc`, `kalg_ext.cc`, `kseries.cc`, `kusual.cc`, `kmoyal.cc`, `input_parser.cc` | polynomial roots, remembered signs, wrong answers and crashes |
+| giac `kreader.cc` (new) | cuts the typed line into signs, words and numbers in place of the generated `input_lexer.cc` (build 42) |
 | giac `static_lexer.h`, `static_lexer_.h` | typed commands left out |
 
 ## Where the original is better

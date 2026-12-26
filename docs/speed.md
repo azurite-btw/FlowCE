@@ -362,6 +362,18 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - `extend` in the command list opens with two boxes and shows `extend([1,2],[3])`: its example was the form `l1.extend(l2)`, which is gone.
   - 18 more known answers: storing, `f(x):=`, lists, matrices, big numbers.
   - Checks: full, against build 39: no screen, step or analysis differs; of the 1,448 PC answers only `l.append(x)` and `l1.extend(l2)`. Math problems -1.8 and -3.6% emulated. `fncomma.py` 200 of 200, `keyways.py` 13 of 13.
+- **Build 41 (packed with 42):** each sum, difference and product looks through its operands for undef once instead of twice (`sym_add_`, `sym_sub_`, `sym_mult_` in giac's `kgen.cc`), and the two scans (`has_undef`, `may_hold_program`) read numbers and names without a call each. The 42 answers 77.6 to 75.5 s (-2.7%), 14 steps pages 85.7 to 84.9 s (-1%), 1.8 KB of flash back.
+- **Build 42 (packed): a line reader of our own.** `src/giac/kreader.cc` (700 lines) cuts the typed line into signs, words and numbers in place of the generated lexer (`input_lexer.cc`, now empty for us). 37.6 KB of flash back: 65 KB is free.
+  - First made equal in everything, oddities included, then compared token by token with the old one (`flowce-bench/reader/cmp`): 333,000 strings of up to three pieces, 800,000 random ones, the 4,233 texts our tests read and 517 traps: no difference. That gave 27 KB.
+  - Then the signs that no key, menu, example or printed answer gives were left out ([pruning.md](pruning.md)), with the parser's rules for them and its modes for other calculators: 10.7 KB. What stays was compared again the same way.
+  - Right now: `x--y` and `x++y` (they were "lower x by one": a syntax error), `a%b` and `5%x` (`%b` was read as a name), `7%%(3)`. A syntax error next to a quoted text says so instead of showing the text.
+  - Checks: full, against build 39: no screen, step or analysis differs; of the 1,448 PC answers only `l.append(x)` and `l1.extend(l2)`, syntax errors now. Math problems -3.9% (build 41: -4.5%): only `integrate(-6*csc(5*x)^2*exp(cot(5*x)),x)` is slower, 5.05 to 5.55 s; it took 6.0 s in builds 33 and 38, its search depends on where functions lie in memory. Reading a line is 0.15% of an answer. Stored values and functions come back after leaving the app.
+- **Build 43 (packed): what the line reader still read wrong.**
+  - `[5,6][1]` is the entry 6 and `a[1][2]` an entry of an entry; a comma is put between `][` only for the rows of a matrix, `[[1,2][3,4]]`, now with a space too. `[1,2][3,4]` alone was two lists and is an index out of range.
+  - `and(a,b)`, `or(a,b)`, `xor(a,b)` and `mod(7,3)` work as functions where a value begins; `mod(a,b)` is `irem(a,b)`, while `7 mod 3` stays giac's `1 % 3`.
+  - `x>y?1:2`: `?` is no longer part of a name or a number (`5?` was the interval [4,6]; no key help or example had it).
+  - `5°` is pi/36, or 5 in degrees. Minutes and seconds, `1°30′`, are no longer read: no key types them.
+  - `irem`: a zero divisor is undefined (it crashed the PC build), `irem(x^2,x-1)` is 1 (was x^2), `irem(k,3)` is `k-3*floor(k/3)` (was k, so `sum(irem(k,3),k,1,10)` gave 55 for 10). giac's own rule for (-1)^(3n) keeps the old one, `irem_coeffs`.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -370,7 +382,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 25 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 65 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

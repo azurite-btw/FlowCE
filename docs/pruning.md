@@ -24,10 +24,17 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
   - numbers and lists: `iratrecon`, `chinrem`, `count`, `count_eq`, `count_inf`, `count_sup`, `float2rational`, `epsilon2zero`
   - integration by parts by hand: `ibpu`, `ibpdv`
 - **With build 31, chosen by the user:** 46.6 KB together, 67 KB is free.
-  - **Loops and typed programs:** `for`, `while`, `repeat`, `if ... then`, `switch`, `try`, blocks with `local`, `return`, `print`, `input`. `NO_PROGRAMS` in giac's `config.h` leaves out their keywords (`lexer_tab_int.h`, `input_lexer.cc`), the parser's rules (`input_parser.cc`) and the functions (`kprog.cc`). The words are plain names now.
+  - **Loops and typed programs:** `for`, `while`, `repeat`, `if ... then`, `switch`, `try`, blocks with `local`, `return`, `print`, `input`. `NO_PROGRAMS` in giac's `config.h` leaves out their keywords (`lexer_tab_int.h`, `kreader.cc`), the parser's rules (`input_parser.cc`) and the functions (`kprog.cc`). The words are plain names now.
   - **The 34 px math font:** short expressions are drawn at 28 px. Level 0 of the sizes stays as a number and gives level 1 (`ui_math.cc`).
   - **Rare commands without a use in class,** 42 entries: `randrange`, `sleep`, `cat`, `cas_setup`, `integer_format`, `halftan_hyp2exp`, `gaussquad`, `bitand` and its kind, internal ones (`pnt`, `algvar`, `array_sto`...).
 - **With build 40:** what those programs left behind, 20 KB, all under `NO_PROGRAMS`. `a+=3`, `a++`, `a::b`, methods like `L.append(4)` and entries of a table or a text (`t[3]:=4` for a new t) are errors now. `f(x):=`, storing, and changing an entry of a list or matrix work as before.
+- **With build 42, in the line reader:** signs and words of other programs, which no key, menu, example or printed answer gives. They are syntax errors now (the words: plain names).
+  - `+=`, `-=`, `*=`, `/=`, `^=`, `**=`, `%=`, `&=`, `|=`, `===`, `=<`, `=%`, `<<`, `>>`, `/%`, `%/`, `%$`, `&*`, `&^`, `^*`, `@`, `@@`, `@1`, `#a`, `a.b`, `a::b`, `-/-`, `/* */`
+  - brackets: `%[ %]`, `%%[ %%]`, `%%%[ %%%]`, `%_( %_)`, `%%( %%)`, `%%%( %%%)`, `%%%%( %%%%)`, `matrix[`, `curve[`, `halfline[`, `logo[`, `rpn_func[`. Those a printed value can have stay: `poly1[ set[ list[ assume[ seq[ group[ line[ pnt[ point[ tuple[ vector[ i[ {/ %{ %%{ %%%{`
+  - operators as texts, `'+'`, `'-'`, `'*'`; `$x` alone, `5=>,`, `integer x`
+  - words: `ou`, `feuille` (`op` stays), `args`, `label`, `throw`, `augmente_de`, `diminue_de`, `est_divise_par`, `est_multiplie_par`, `est_eleve_puissance`, and `xcas_mode`, the only way into the modes for Maple, MuPAD and the TI-89
+  - `&`, `|`, `~`, `=>*` and `=>+` stay: they are in the catalog.
+  - with build 43: `5?` (an interval) and minutes and seconds, `1°30′`
 - **Big-number shortcuts** (`mp_toom_*`, `mp_karatsuba_*`): from about 360 digits on only, the plain product gives the same.
 - The shortcut `randbinomial` took above 1,000 trials: 11 KB, and it gave wrong values (`randbinomial(5000,0.5)` was 1537610289). All trials are now counted one by one, which is slower but right.
 

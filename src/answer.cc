@@ -5549,7 +5549,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   if (!a.appmsg && not_square(g)) a.appmsg="The matrix must be square";
   if (!a.appmsg && sizes_clash(g)) a.appmsg="The sizes do not match";
   if (cases_gap) a.appmsg="Fill in every piece and its condition";
-  if (!a.appmsg && is_undef(g) && first_error_line(contextptr)) a.appmsg="syntax error"; // (sin(1+, 2+*3)
+  if (!a.appmsg && (is_undef(g) || g.type==_STRNG) && first_error_line(contextptr)) a.appmsg="syntax error"; // (sin(1+, 2+*3; a text: apply('+',[1,2]))
   if (a.appmsg) g=0; // (a call it cannot read: its message instead of an answer)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   if (!a.appmsg){ // (M3: proj_v u, scal_v u, the angle, u = P+N: the steps' own values)

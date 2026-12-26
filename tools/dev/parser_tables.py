@@ -3,8 +3,8 @@
 
 The grammar file is not here, so the full tables in input_parser.cc are read back into the parser's
 states; those that no token of the lexer can reach go, states that behave the same become one, and the rest
-is packed again. Then every reachable pair of states of the two parsers is compared on every token.
-Run it after a change to the parser's tables, the lexer's tokens or NO_PROGRAMS: it says what it left."""
+is packed again. The rules in CUT are left out too: what they read is a syntax error. Then every reachable pair of states of the two parsers is compared on every token.
+Run it after a change to the parser's tables, the tokens of kreader.cc or NO_PROGRAMS: it says what it left."""
 import os, re, subprocess, sys
 G = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/giac/')
 src = open(G + 'input_parser.cc', encoding='latin-1').read()
@@ -17,11 +17,11 @@ NN = len(pgoto)
 # the tokens the lexer returns: its own, those of its words and commands
 tok = {m[1]: int(m[2]) for m in re.finditer(r'#define (TI?_[A-Z_0-9]+) (\d+)', src)}
 def pre(text): # preprocessed for the calculator; names stay names
-    r = subprocess.run(['g++', '-E', '-P', '-x', 'c++', '-DTICE', '-DFLOWCE', '-DHAVE_CONFIG_H', '-DHOSTGIAC', '-DNO_PROGRAMS', '-DWITH_LAPLACE', '-DWITH_DESOLVE', '-DWITH_EQW', '-DWITH_PLOT', '-DWITH_STATS', '-DFLOWCE_SERIES', '-DFLOWCE_VECTORS', '-'],
+    r = subprocess.run(['g++', '-E', '-P', '-x', 'c++', '-DTICE', '-DFLOWCE', '-DHAVE_CONFIG_H', '-DHOSTGIAC', '-DNO_PROGRAMS', '-DFLOWCE_READER', '-DWITH_LAPLACE', '-DWITH_DESOLVE', '-DWITH_EQW', '-DWITH_PLOT', '-DWITH_STATS', '-DFLOWCE_SERIES', '-DFLOWCE_VECTORS', '-'],
                        input=re.sub(r'(?m)^\s*#\s*include.*', '', text).encode('latin-1'), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
     return r.stdout.decode('latin-1')
 rd = lambda f: open(G + f, encoding='latin-1').read()
-lx = pre(rd('input_lexer.cc'))
+lx = pre(rd('kreader.cc'))
 odd = [x for x in re.findall(r'return\s+([^;]*T_[^;]*);', lx) if not re.fullmatch(r'\(?\s*TI?_[A-Z_0-9]+\s*\)?', x)]
 used = set(re.findall(r'\bTI?_[A-Z_0-9]+\b', lx + pre(rd('lexer_tab_int.h')))) # (named at all: enough)
 code = {tok[t] for t in used if t in tok}
@@ -29,11 +29,14 @@ code |= {(int(x) + (512 if int(x) < 0 else 256)) for x in re.findall(r'\{"[^"]*"
 code.add(tok['T_SYMBOL']) # (find_or_make_symbol)
 live = sorted({trans[c] for c in code} | {0, 1, 2}) # end, error, undefined
 
+# a=>, (22: a=>*, 21: a=>+ and 20: a=>cos stay) a=>=> 'restart' 'list' $x (a union b%) list x
+CUT = {23, 24, 79, 91, 96, 100, 154}
+defact = [0 if r in CUT else r for r in defact]
 def act(s, t): # what state s does with token t: ('s', state), ('r', rule), ('e',)
     n = pact[s]
     if n != PINF and 0 <= n + t <= LAST and check[n + t] == t:
         v = table[n + t]
-        return ('s', v) if v > 0 else ('e',) if v == TINF or v == 0 else ('r', -v)
+        return ('s', v) if v > 0 else ('e',) if v == TINF or v == 0 or -v in CUT else ('r', -v)
     return ('r', defact[s]) if defact[s] else ('e',)
 def goto(s, a):
     n = pgoto[a] + s

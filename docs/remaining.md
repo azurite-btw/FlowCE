@@ -1,4 +1,4 @@
-# Left to fix after build 40
+# Left to fix after build 43
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,7 +6,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **Room:** 25 KB is free.
+1. **Room:** 65 KB is free.
 2. **What is left of piecewise and combined functions:** Requests on build 30.
 
 The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
@@ -15,9 +15,9 @@ The app is the one with all four packs (`p1111`). After large changes make `tool
 
 `neverrun.py`, `bootprof.py`, `hotfn.py` and `keeps.py` in `flowce-bench`; what they found is done in build 40 ([speed.md](speed.md)). Left:
 
-1. **The keyword reader, a few KB:** two thirds of `giac_yylex` never ran (signs like `+=` and `<<`, kinds of brackets no key types). Not touched: every typed line goes through it.
+1. **An entry that is not there** (`[5,6][2]`, `l[7]`) shows giac's own text, "Index outside range : 2, vector size is 2, syntax compatibility mode xcas": say in plain words that entries count from 0 (the texts of `answer_before` in `src/answer.cc`).
 2. **Only if the room is needed:** list and row tools (13 KB), special functions like the incomplete gamma (10 KB), eigenvalues of matrices with decimals (7.5 KB). The user wants to keep what a class might use.
-3. **Speed is flat:** no giac function takes over 2.5% of an answer.
+3. **Looked at, not worth it:** remembering the results of `ratnormal` while steps are made (the last 16; no step text changed, but 14 steps pages took 84.85 s with it and 84.87 s without: the repeated calls are small ones); the scans for undef and programs run from RAM (no gain, 404 bytes of the heap); no giac function takes over 2.5% of an answer; the boot ROM's float routines (3%); one gcd method instead of three (the slow integrals use them); the fonts (50 KB, read while drawing).
 
 ## Seen while building the proposals (builds 36 to 39)
 
@@ -27,6 +27,7 @@ The proposals of the scan of build 35 are all built (A and B: build 36, D: 37, C
 2. **The ends of an interval of convergence stay untested in the steps** when a test is not known for the series there, 1/ln(n) in `sum(x^n/ln(n),n,2,inf)`: the steps end at -1 < x < 1, the answer says -1 <= x < 1 (`ser_end` in `src/steps.cc`, `converges_at` in `src/answer.cc`).
 3. **`integrate(e^(2x)cos(e^x),x)` says "no formula found" but has one:** u = e^x gives u cos(u), so e^x sin(e^x) + cos(e^x). The substitution is not tried with a power of e^x left over.
 4. **Words the search does not know:** degrees, radians, percent, sequence, newton (`WORDS` in `src/focus_catalog.cc`; the first two are settings, not commands).
+5. **Analyze of an antiderivative can go on for minutes:** `analyze(integrate((2x-3)/((2x^2+3)*(x-2)),x))` still says "Analyzing" after 55 s on the emulator and crashes the PC build (since build 30 at the latest): `decompose` in giac's `ksym2poly.cc` calls itself without end, from `analyze_of` (`src/analyze.cc`).
 
 ## Left from the check of build 34 (2026-12-25)
 

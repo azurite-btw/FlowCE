@@ -561,6 +561,34 @@ tangent(y=x^2,x=3)	y=6*x-9
 tangent(5,1)	y=5
 tangent(1/x,0)	The function has no value there
 tangent(cases(x,x<1,x^2+1,x>=1),1)	No tangent line there: a corner or a jump
+# the line reader kreader.cc: signs side by side, and those no key or menu gives (build 42)
+5--x	x+5
+x++y	x+y
+(x+1)--(x-1)	2*x
+7%%(3)	[2, 1]
+2+=3	syntax error
+2<<3	syntax error
+2/=3	syntax error
+2&=3	syntax error
+apply('+',[1,2])	syntax error
+2*0x1f+#b11	65
+1.5e3+1e2	1600.0
+# entries, words as functions, remainders (build 43)
+[5,6][1]	6
+[[5,6],[7,8]][1][0]	7
+[[1,2][3,4]]*[1,1]	[3, 7]
+[[1,2] [3,4]]*[1,1]	[3, 7]
+[x^2,x][0]+1	x^2+1
+and(1<2,2<1)	false
+or(1<2,2<1)	true
+mod(7,3)	1
+2*mod (-7,3)^2	8
+irem(7,0)	undefined
+mod(x^2,x-1)	1
+sum(irem(k,3),k,1,10)	10
+x>0?1:2	when(x>0,1,2)
+3>2?-1:2	-1
+90°	pi/2
 # storing, f(x):= and lists still work without the code of typed programs (build 40); purge last: one session
 qq:=5	5
 qq+1	6
