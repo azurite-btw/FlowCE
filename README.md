@@ -28,29 +28,29 @@
 FlowCE Speed is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) 3.0, itself built on
 KhiCAS and the Giac engine. It keeps what makes FlowCE good, and reworks the engine, the steps and
 the screens underneath. [**Download build 44**](https://github.com/azurite-btw/FlowCE/releases/latest)
-or read [how to install it](#install).
+or read [how to install it](#install). The source and the numbers here are at build 49, five builds newer.
 
 ## Against the original
 
 The same problems on the same emulated calculator (the older hardware with parallel flash):
 
-| | FlowCE 3.0 | Build 44 | |
+| | FlowCE 3.0 | Build 49 | |
 |---|--:|--:|--:|
-| 184 textbook problems, answers | 1,442.8 s | 411.7 s | **3.5×** |
+| 184 textbook problems, answers | 1,442.8 s | 415.7 s | **3.5×** |
 | of these, over 10 seconds | 38 | 2 | |
-| 60 functions analyzed | 882.2 s | 270.6 s | **3.3×** |
-| 15 graphs: open | 39.2 s | 24.3 s | **1.6×** |
-| 15 graphs: trace a step | 21.2 s | 8.7 s | **2.4×** |
+| 60 functions analyzed | 882.2 s | 271.1 s | **3.3×** |
+| 15 graphs: open | 39.2 s | 19.5 s | **2.0×** |
+| 15 graphs: trace a step | 21.2 s | 6.3 s | **3.4×** |
 | Open the Calculus menu | 0.43 s | 0.15 s | **2.9×** |
 | Move the cursor left | 45–50 ms | 10 ms | **4.5×** |
 
 From `enter` to the first step on screen:
 
-| Problem | FlowCE 3.0 | Build 44 |
+| Problem | FlowCE 3.0 | Build 49 |
 |---|--:|--:|
-| ∫ x·eˣ dx | 3.0 s | 1.9 s |
-| ∫ 1/(x² − 4) dx | 8.7 s | 4.1 s |
-| x² − 5x + 6 = 0 | 2.4 s | 1.7 s |
+| ∫ x·eˣ dx | 3.0 s | 1.6 s |
+| ∫ 1/(x² − 4) dx | 8.7 s | 2.3 s |
+| x² − 5x + 6 = 0 | 2.4 s | 1.1 s |
 | (x²·sin x)′ | 2.2 s | 1.2 s |
 | lim sin(x)/x, x → 0 | 4.1 s | 2.2 s |
 
@@ -106,7 +106,7 @@ Some of what the original gets wrong:
 ### Analyze, with the work
 
 `analyze(f)` gives the domain, intercepts, asymptotes, extrema, concavity and inflection points. Pick a
-part and press `enter`: it shows how that part is found.
+part and press `enter`: it shows how that part is found, a step at a time. Piecewise functions get a report too.
 
 | | | |
 |:-:|:-:|:-:|
@@ -115,8 +115,8 @@ part and press `enter`: it shows how that part is found.
 
 ### All four packs in one app
 
-Series, vectors, statistics and differential equations, together, with 60 KB to spare. With this
-toolchain the original is 274 KB too big for that.
+Series, vectors, statistics and differential equations, together. With this toolchain the original is
+274 KB too big for that: [how it fits](docs/how.md#room).
 
 | | | |
 |:-:|:-:|:-:|
@@ -133,7 +133,7 @@ for the calculator's pixels. Twelve themes change the whole screen as you move.
 | ![A definite integral being typed](docs/screenshots/typing_integral.png) | ![The calculus menu](docs/screenshots/menu_calculus.png) | ![The themes, as the selection moves](docs/flowce_themes.gif) |
 | what you type is what you see | menus drawn as math | twelve themes |
 
-## How it got fast
+## How it got fast, and how it fits
 
 A TI-84 Plus CE runs an eZ80 at 48 MHz, and code read from its flash costs about 10 cycles a byte.
 Most of the work went into avoiding that.
@@ -147,21 +147,26 @@ Most of the work went into avoiding that.
 - **Graphs skip what they can.** Smooth stretches are interpolated, points are reused when you pan,
   and empty blocks of implicit curves are never computed.
 
-Room was the other limit: an app has 43 flash pages.
+Room was the other limit: an app has 43 flash pages, and all four packs had to fit in them.
 
 - **Repeated machine code is shared.** A link step of our own finds identical instruction runs and turns
   them into functions: 440 KB freed (`tools/dev/share.py`), part of it spent again on speed.
+- **Speed only where it counts.** The 460 functions where the time goes are compiled for speed, all others
+  for size. One fast setting for everything would take 160 KB more (`tools/dev/cold_ir.py`).
 - **Float comparisons are calls.** 98 KB less, and right where the compiler's inline code went wrong.
 - **A line reader of our own** replaces the generated one, 38 KB smaller (`src/giac/kreader.cc`).
 
+The whole story, with the measuring tools, the compiler's faults and what did not work:
+[docs/how.md](docs/how.md).
+
 ## How it is checked
 
-- **607 problems with known answers,** each run on every full check.
-- **1,344 problems for steps:** 1,128 have them, 979 in the original (PC builds).
+- **655 problems with known answers,** each run on every full check.
+- **1,344 problems for steps:** 1,128 have them, 979 in the original (PC builds, counted at build 44).
 - **On the emulator:** the 184 timed problems, and sessions of 120 step problems and 120 analyses.
 - **Independent checks:** an analysis' points against a scan of the function, shaded regions pixel by pixel.
 
-Build 44 was checked on the emulator, not on a real calculator. Found a wrong answer?
+The checks and times are from the emulator, not from a real calculator. Found a wrong answer?
 [Open an issue](https://github.com/azurite-btw/FlowCE/issues) with what you typed.
 
 ## Install
@@ -249,6 +254,7 @@ exist only in the original. The list, with reasons: [docs/pruning.md](docs/pruni
 | | |
 |---|---|
 | [docs/fork.md](docs/fork.md) | this fork against the original, in full |
+| [docs/how.md](docs/how.md) | how it got fast, and how all four packs fit |
 | [docs/speed.md](docs/speed.md) | what each build changed, and by how much |
 | [docs/factoring.md](docs/factoring.md) | what the factoring steps explain, and their tests |
 | [docs/remaining.md](docs/remaining.md) | what is left to fix |

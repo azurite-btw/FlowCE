@@ -1,17 +1,17 @@
 # This fork and the original
 
-Build 27 (`0e43b62`) against the original FlowCE 3.0, compared on 2026-12-25; the tables under Speed and Steps were measured again with build 44: the code with `git diff`, the behaviour by running both.
+Build 27 (`0e43b62`) against the original FlowCE 3.0, compared on 2026-12-25; the tables under Speed were measured again with build 49, those under Steps with build 44: the code with `git diff`, the behaviour by running both.
 
 | | Original | Forked at | Newer on `main` | Ours since |
 |---|---|---|---|---|
-| FlowCE | [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) | `aa2c5cb` (2026-11-27, version 3.0) | nothing | 33 commits on `speed`, to build 44 |
-| giac | [tommyb3ll/ti-ce-giac](https://github.com/tommyb3ll/ti-ce-giac) | `95bfe97` (the submodule of that commit) | nothing | 13 commits on `speed` |
+| FlowCE | [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) | `aa2c5cb` (2026-11-27, version 3.0) | nothing | 39 commits on `speed`, to build 49 |
+| giac | [tommyb3ll/ti-ce-giac](https://github.com/tommyb3ll/ti-ce-giac) | `95bfe97` (the submodule of that commit) | nothing | 14 commits on `speed` |
 
 Two branches of the original hold work we do not have: [Not merged](#not-merged).
 
 ## In short
 
-- **Faster everywhere measured:** answers 3.5 times as fast in total, analyses 3.3, steps and graphs about 2, menus 2 to 3.
+- **Faster everywhere measured:** answers 3.5 times as fast in total, analyses 3.3, steps about 2, graphs 2 to 3.4, menus 2 to 3.
 - **More right answers:** divergent integrals, trig equations and inequalities, limits, `ifactor`, letters in inequalities.
 - **More steps:** of 1,344 problems, 1,128 have steps instead of 979.
 - **Another look:** no filled blocks, steps one at a time, interval notation.
@@ -28,51 +28,51 @@ Two branches of the original hold work we do not have: [Not merged](#not-merged)
 
 Emulated seconds, or milliseconds until the calculator takes the next key.
 
-| What | Original | Build 44 |
+| What | Original | Build 49 |
 |---|---|---|
-| 42 short problems, answers | 444.0 s | 74.3 s |
-| 142 textbook problems, answers | 998.8 s | 337.4 s |
-| 60 functions analyzed | 882.2 s | 270.6 s |
+| 42 short problems, answers | 444.0 s | 76.9 s |
+| 142 textbook problems, answers | 998.8 s | 338.8 s |
+| 60 functions analyzed | 882.2 s | 271.1 s |
 | All steps ready, 13 problems both finish (build 27) | 129.1 s | 64.2 s |
 | Start, until the home page is still (empty, with 8 entries) | 3.4 s, 3.4 s | 1.3 s, 2.3 s (build 27) |
 
-- Of the 184 answers 183 are faster, 1.8 times as fast in the median case. The totals are led by slow problems: 38 took over 10 s, now 2. The original was stopped at 90 s on two of them, so its total is too low.
+- Of 183 answers timed one by one, 178 are faster, 1.8 times as fast in the median case. The two that take clearly longer: the Taylor series of sin x (3.8 s instead of 3.5) and the limit of ∫4/(4−x²) from 0 to t as t nears 2 (7.4 s instead of 6.7). The totals are led by slow problems: 38 took over 10 s, now 2. The original was stopped at 90 s on two of them, so its total is too low.
 
 First steps screen, everyday problems:
 
-| Problem | Original | Build 44 |
+| Problem | Original | Build 49 |
 |---|---|---|
-| ∫x·eˣ | 3.0 s | 1.9 s |
-| ∫1/(x²−4) | 8.7 s | 4.1 s |
-| x²−5x+6=0 | 2.4 s | 1.7 s |
+| ∫x·eˣ | 3.0 s | 1.6 s |
+| ∫1/(x²−4) | 8.7 s | 2.3 s |
+| x²−5x+6=0 | 2.4 s | 1.1 s |
 | (x²·sin x)′ | 2.2 s | 1.2 s |
 | lim sin(x)/x at 0 | 4.1 s | 2.2 s |
 
 Graphs, 15 of them (the sum of all 15, and how many times as fast it is):
 
-| Action | Faster by | Original | Build 44 |
+| Action | Faster by | Original | Build 49 |
 |---|---|---|---|
-| Open | 1.6 times | 39.2 s | 24.3 s |
-| Move right | 2.0 | 23.1 s | 11.3 s |
-| Zoom in | 1.8 | 27.3 s | 15.2 s |
-| Trace on | 2.0 | 16.8 s | 8.3 s |
-| Trace a step | 2.4 | 21.2 s | 8.7 s |
+| Open | 2.0 times | 39.2 s | 19.5 s |
+| Move right | 2.5 | 23.1 s | 9.1 s |
+| Zoom in | 2.1 | 27.3 s | 13.2 s |
+| Trace on | 2.7 | 16.8 s | 6.1 s |
+| Trace a step | 3.4 | 21.2 s | 6.3 s |
 
 Parametric and polar graphs zoom at the same speed as before.
 
 Keys (busy time):
 
-| Action | Original | Build 44 |
+| Action | Original | Build 49 |
 |---|---|---|
 | Enter on `1+1`, short history | 205 ms | 140 ms (build 27) |
 | Enter with 34 entries | 360 ms | 155 ms (build 27) |
-| Open Algebra, Calculus, Trig, Symbols | 285, 425, 265, 240 ms | 145, 145, 125, 130 ms |
+| Open Algebra, Calculus, Trig, Symbols | 285, 425, 265, 240 ms | 145, 145, 130, 130 ms |
 | Left in a line | 45 to 50 ms | 10 ms |
 | Type a digit | 10 to 20 ms | 10 to 15 ms |
 
 Typing itself is about the same.
 
-**How:** the hot routines run from RAM (`src/ramcode.h`), giac copies and compares less, integrals with roots of quadratics have their own method, hopeless integrals are given up early, and history and menus are worked out while the calculator is idle. Build by build: [speed.md](speed.md).
+**How:** the hot routines run from RAM (`src/ramcode.h`), giac copies and compares less, integrals with roots of quadratics have their own method, hopeless integrals are given up early, and history and menus are worked out while the calculator is idle. The whole story: [how.md](how.md); build by build: [speed.md](speed.md).
 
 ## Answers
 
@@ -151,7 +151,7 @@ Other bugs of the original, found by an audit of build 13 and fixed here (the au
 
 | | Original | Ours |
 |---|---|---|
-| All four packs | 3,092,167 B: does not fit | 2,757,047 B: fits, 60 KB free (build 44, the default) |
+| All four packs | 3,092,167 B: does not fit | 2,817,431 B: fits, 0.6 KB free (build 49, the default) |
 | Statistics and differential equations (the original's release set) | 2,846,199 B: 28 KB too big | not built |
 | No packs | not recorded | 2,643,559 B: 174 KB free (build 27) |
 
@@ -163,15 +163,15 @@ The room comes from sharing repeated machine code (`tools/dev/share.py`), float 
 
 | | Files | Lines added | Lines removed |
 |---|---|---|---|
-| FlowCE, all | 368 | 14,666 | 22,046 |
+| FlowCE, all | 370 | 16,076 | 22,185 |
 | of these, new files | 34 | 4,020 | |
 | of these, deleted files | 240 | | 9,861 |
-| giac, all | 60 | 2,448 | 28,749 |
+| giac, all | 61 | 2,462 | 28,756 |
 | of these, deleted files | 38 | | 28,621 |
 
 What was removed and why: [pruning.md](pruning.md).
 
-The lines in this table are build 27's:
+The lines in the next table are build 27's:
 
 | File | Main changes |
 |---|---|
@@ -193,6 +193,7 @@ The lines in this table are build 27's:
 
 ## Where the original is better
 
+- **Two slower answers:** under [Speed](#speed), 0.4 and 0.8 s.
 - **One slower steps page:** ∫x²·e^(−x³) from 0 to ∞ has all its steps after 7.6 s (build 29) instead of 4.8 s. It has been so since build 14 at the latest.
 - **KhiCAS + Flow**, French, and installing from a web page exist only there.
 

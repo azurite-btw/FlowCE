@@ -1,0 +1,75 @@
+# How it got fast, and how it all fits
+
+What it took to make FlowCE 3.5 times as fast and to put all four math packs in one app. Build by build: [speed.md](speed.md). Against the original: [fork.md](fork.md).
+
+## The two limits
+
+- **Time.** The calculator runs an eZ80 at 48 MHz with no floating point unit, and on the older models it reads code from flash at about 10 cycles a byte. A float operation is a call into the calculator's system: thousands of cycles.
+- **Room.** An app can have 43 flash pages, 2,818,045 bytes. With this toolchain the original with all four packs needs 3,092,167: 274 KB too many.
+
+The two pull against each other: most ways to make code faster make it larger. So the room was won first, then spent on the few functions where the time goes.
+
+## Measuring first
+
+Nothing was changed on a guess. What had to exist before the work could start:
+
+- **An emulator driven by scripts** (`tools/emu/`, on CEmu): it types, waits, takes pictures of the screen and reads memory, up to 16 at once.
+- **Profiles from the running app:** time by function, by address inside a function, and by phase (search, text, layout, drawing). Typing, menus, graphs, steps and analyses each have their own.
+- **A PC build of the same engine** (`tools/hostgiac/`): thousands of answers in seconds, against minutes on the emulator.
+- **A reference build:** each full check compares answers, steps, analyses, graphs and screens with the last accepted build. A faster build that changes an answer shows at once.
+- **Reproducible builds:** the same sources give the same bytes. Removing dead code must leave the app byte-identical, which proves it was dead.
+
+## Time
+
+| What | How | Where |
+|---|---|---|
+| Hot code from RAM | Division, remainder, shifts, copies of expressions, the allocator, glyphs and lines are copied to RAM at the start. Our division takes 8 or 16 rounds for small numbers, the calculator's always 24 | `src/ramcode.c`, `RAMFUNC` |
+| Fewer copies in giac | Copies and comparisons of expressions are cheaper and fewer | `kgen.cc`, `gen.h`, `poly.h` |
+| Remembering | Signs of square roots, the last limits, integrals that failed and zeros already found are kept, so steps and analyses reuse what the answer worked out | `steps.cc`, `analyze.cc` |
+| Giving up early | Many integrals can be proved to have no formula by a quick test. The search for one took most of their time | `kintg.cc` (`genus_rule`, `trig_residue`) |
+| Direct methods | Roots of quadratics are integrated by a reduction, not the general search | `sqrt_quadratic` |
+| Idle time | History and menus are laid out while the calculator waits for a key. A key pressed meanwhile is kept | `focus.cc`, `key_latch` |
+| Graphs | Smooth parts are evaluated every 4th column (polynomials every 16th) and interpolated. A pan moves the points it has | `focus_graph.cc` |
+| Drawing | Only rows that changed are drawn, pages move their pixels, integer sums replace floats in the loops | `ui_gfx.c`, `focus_steps.cc` |
+
+## Room
+
+The largest gains, in the order a build applies them:
+
+1. **Leaving out what the app does not use** ([pruning.md](pruning.md)): KhiCAS's own screens, typed programs, rare commands. 48 KB in the first round, 47 KB with build 31, 20 KB with build 40.
+2. **A smaller reader for typed lines.** `kreader.cc` replaces the generated one: 38 KB. `tools/dev/parser_tables.py` rebuilds the parser's tables with only what a line can reach, 219 of 443 states.
+3. **Float comparisons as calls** (`tools/dev/fcmp_ir.py`). The compiler writes about 117 bytes for each comparison. Calls of three small functions free 98 KB, and are right where its own code was wrong.
+4. **Speed only where it counts** (`tools/dev/cold_ir.py`). About 460 functions from the profiles (`tools/dev/hot.txt`) are compiled for speed together with the short ones they call. All others are kept small. One fast setting for all would take 160 KB more.
+5. **Sharing repeated machine code** (`tools/dev/share.py`). Giac's machine code repeats itself: "clean up this expression" alone appears 25,000 times. Runs of equal instructions become one small function. It freed 440 KB and cost 7% of the time, so the hot functions are left alone. Each build expands the result back and must get the input.
+
+Texts are packed as well: the catalog's descriptions and the steps' rules are kept as byte pairs (`tools/catpack.py`).
+
+### The packs
+
+| Build | Packs in the app | Room left |
+|---|---|---|
+| Original, with this toolchain | all four | 274 KB too big |
+| 21 | none | 1.3 KB |
+| 22, with shared machine code | none | 190 KB |
+| 30, with speed only for the hot functions | all four | 21 KB |
+| 31, programs and rare commands out | all four | 67 KB |
+| 42, the reader of our own | all four | 65 KB |
+| 49 | all four | 0.6 KB |
+
+The room between builds 31 and 49 went into features: piecewise functions, functions combined, steps for differential equations, systems of inequalities with shaded regions, the work behind each part of an analysis.
+
+## The compiler's faults
+
+A build this large meets faults in the compiler itself. A script looks for each known one in the finished machine code and refuses the build:
+
+- **A call that is never made:** the flags of a test are overwritten before they are used (`v15_flagcheck.py`). It broke functions of *i* in build 12.
+- **A subtraction with a stale borrow** (`v15_carrycheck.py`): a 3-pixel tile was drawn over 16 million rows.
+- **A stack that ends in the wrong place** (`v15_biascheck.py`).
+- **Float comparisons with a wrong result.** The faulty instructions were not found. Calls replace them all.
+
+## What did not work
+
+- **Compiling all of giac for speed:** 46 KB for one file and 4.5% of time, 73 KB for six busy ones and 4%. Neither was worth its room.
+- **Sharing even shorter runs of machine code:** no smaller, and slower.
+- **Rewriting the interface to save room:** it is a small part of the app. Giac is about 70%.
+- **Moving more code to RAM:** each byte comes out of the memory left for calculations.

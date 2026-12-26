@@ -6,7 +6,7 @@ All times are from an emulated TI-84 Plus CE with parallel flash (hardware befor
 
 ## Results
 
-184 test problems take 412 s in build 44, about 1,443 s in the original and 520 s in build 5. Analyses, graphs, menus and first steps against the original: [fork.md](fork.md).
+184 test problems take 416 s in build 49, about 1,443 s in the original and 520 s in build 5. Analyses, graphs, menus and first steps against the original: [fork.md](fork.md).
 
 ## What changed
 
@@ -145,10 +145,10 @@ What each build brought, and the reasons worth knowing. The full log, with every
 
 ### How a build is checked
 
-`check.py full` compares answers, steps, analyses, graphs, screens and long sessions with the reference build; the scripts are in [CLAUDE.md](../CLAUDE.md). State at build 45, against build 44:
+`check.py full` compares answers, steps, analyses, graphs, screens and long sessions with the reference build; the scripts are in [CLAUDE.md](../CLAUDE.md). State at build 49, against build 48:
 
-- 607 of 607 known answers. Of the 1,448 PC answers none differs.
-- 1,308 step texts as in build 44. 120 problems with steps and 120 analyses in long sessions: none stuck.
+- 655 of 655 known answers. Of the 1,448 PC answers none differs.
+- 120 problems with steps and 120 analyses in long sessions: none stuck.
 - Earlier, by separate tests: 466 differential equations put back in numerically, 1,200 random systems of inequalities at 7,300 points each, 960 results on random piecewise functions, 259,016 cursor moves.
 - Graphs: at most 13 pixels a screen differ by a shade (rows between evaluated ones); along the edge of a shaded region up to 70, and an axis midway between two pixels can move by one.
 - Not tried: a real calculator.
@@ -159,7 +159,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 55 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 0.6 KB of flash is free with the four packs. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

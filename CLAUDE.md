@@ -3,7 +3,7 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-25):** build 44 is released as `speed-1.0`, the first release. Builds 45 (first steps, graphs), 46 (answers in proper form, `or`), 47 (deeper Analyze, piecewise, systems), 48 (layout) and 49 (colors) are packed and committed, not pushed. What each build changed: [docs/speed.md](docs/speed.md). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
+- **Now (2026-12-25):** build 44 is released as `speed-1.0`, the first release. Builds 45 (first steps, graphs), 46 (answers in proper form, `or`), 47 (deeper Analyze, piecewise, systems), 48 (layout) and 49 (colors) are pushed, not released. What each build changed: [docs/speed.md](docs/speed.md). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -13,6 +13,7 @@ A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make i
 | [docs/remaining.md](docs/remaining.md) | what to do next |
 | [docs/fork.md](docs/fork.md) | this fork against the original: speed, answers, interface, size, code; how to compare and merge |
 | [docs/speed.md](docs/speed.md) | what each build changed, its times and checks, known limits |
+| [docs/how.md](docs/how.md) | how it got fast and how the packs fit: the write-up for readers |
 | [docs/pruning.md](docs/pruning.md) | what was removed, and what was kept on purpose |
 | [docs/factoring.md](docs/factoring.md) | what the factoring steps explain, their tests |
 
