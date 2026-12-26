@@ -6084,7 +6084,7 @@ static __attribute__((noinline)) giac::gen cases_out(const giac::gen & g,bool se
     if (i+1==v.size()){ if (settle && w.empty()) return v[i]; w.push_back(v[i]); break; }
     if (!settle){ w.push_back(v[i+1]); w.push_back(string2gen(cond_text(v[i]),false)); continue; }
     if (lidnt(v[i]).empty()){
-      const gen t=eval(v[i],1,contextptr);
+      const gen t=isv(v[i],at_equal,2)?gen(is_zero(ratnormal(v[i]._SYMBptr->feuille[0]-v[i]._SYMBptr->feuille[1],contextptr))?1:0):eval(v[i],1,contextptr); // (0=0: true)
       if (is_zero(t)) continue;
       if (is_one(t)){ if (w.empty()) return v[i+1]; w.push_back(v[i+1]); break; }
     }

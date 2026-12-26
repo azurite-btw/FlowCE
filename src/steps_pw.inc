@@ -9,7 +9,7 @@ struct pwl { vecteur lo,hi,f,i; unsigned size() const { return i.size(); } int a
 static NOINL bool pw_cuts(const gen & c,vecteur & b){
   if (c.type!=_SYMB || arg(c).type!=_VECT) return !dep(c);
   if (is(c,at_and) || is(c,at_ou)){ EACH(it,*arg(c)._VECTptr) if (!pw_cuts(*it,b)) return false; return true; }
-  if (arg(c)._VECTptr->size()!=2 || !(is(c,at_superieur_strict) || is(c,at_superieur_egal) || is(c,at_inferieur_strict) || is(c,at_inferieur_egal))) return false;
+  if (arg(c)._VECTptr->size()!=2 || !(is(c,at_superieur_strict) || is(c,at_superieur_egal) || is(c,at_inferieur_strict) || is(c,at_inferieur_egal) || is(c,at_equal))) return false;
   const gen u=arg(c,0),v=arg(c,1);
   vecteur z;
   if (u==X) z.push_back(ev(v)); else if (v==X) z.push_back(ev(u)); else z=meet(u,v);
@@ -20,6 +20,7 @@ static NOINL bool pw_cuts(const gen & c,vecteur & b){
 static NOINL int pw_at(const vecteur & v,const gen & c){
   for (unsigned i=0;2*i<v.size();++i){
     if (2*i+1==v.size()) return i;
+    if (is(v[2*i],at_equal)){ if (is_zero(rn(sub(arg(v[2*i],0)-arg(v[2*i],1),X,c)))) return i; continue; } // (x=1: a point of its own)
     gen t=ev(sub(v[2*i],X,c));
     if (!is_zero(t) && !is_one(t)) t=ev(sub(v[2*i],X,evf(c)));
     if (is_one(t)) return i;
@@ -61,10 +62,69 @@ static NOINL gen pw_make(const vecteur & v,const pwl & P,const vecteur & g,const
   }
   return symbolic(at_piecewise,gen(w,_SEQ__VECT));
 }
+static NOINL gen pw_short(const gen & g){ // simplified when that is shorter: 2x+2 for 2(x+1), but (x+1)^9 as it is
+  const gen a=norm(g),b=norm(rn(g));
+  return pr(b).size()<=pr(a).size()?b:a;
+}
+// an expression with piecewise functions in it (2 times one, the sum of two, x times one): one piecewise function, cut
+// wherever one of them changes; show: each part's line and the whole as steps
+static NOINL bool pw_one(const gen & e,vecteur & v,bool show){
+  static const unary_function_ptr * const ops[]={at_equal,at_superieur_strict,at_superieur_egal,at_inferieur_strict,at_inferieur_egal,at_derive,at_integrate,at_limit,at_sum};
+  const vecteur ps=lop(e,at_piecewise);
+  if (e.type!=_SYMB || ps.empty()) return false;
+  vecteur ids,b;
+  gen rest=e;
+  EACH(it,ps){
+    if (arg(*it).type!=_VECT) return false;
+    const vecteur & w=*arg(*it)._VECTptr;
+    EACH(jt,w) if (has_op(*jt,*at_piecewise)) return false;
+    for (unsigned i=0;i+1<w.size();i+=2) if (!pw_cuts(w[i],b)) return false;
+    ids.push_back(identificateur("pw"+print_INT_(ids.size())));
+    rest=subst(rest,*it,ids.back(),true,CTX);
+  }
+  for (unsigned i=0;i<sizeof(ops)/sizeof(*ops);++i) if (has_op(rest,*ops[i])) return false;
+  if (b.empty()) return false;
+  for (unsigned i=1;i<b.size();++i)
+    for (unsigned j=i;j && is_strictly_greater(b[j-1],b[j],CTX);--j) swapgen(b[j-1],b[j]);
+  // between the cuts and at them (2i: the i-th interval, 2i+1: the cut after it): the piece of each that holds
+  const int n=2*b.size()+1;
+  vecteur key;
+  for (int i=0;i<n;++i){
+    const int k=i/2;
+    const gen c=i&1?b[k]:!k?b[0]-1:i==n-1?b[k-1]+1:(b[k-1]+b[k])/2;
+    vecteur t;
+    EACH(it,ps){ int q=pw_at(*arg(*it)._VECTptr,c); if (q==-2) return false; if ((i&1) && q>=0 && !finv(ev(sub(pw_f(*arg(*it)._VECTptr,q),X,c)))) q=-1; t.push_back(q); } // (x*(1/x) has no value at 0)
+    key.push_back(t);
+  }
+  v.clear();
+  for (int i=0;i<n;){
+    int j=i;
+    while (j+1<n && key[j+1]==key[i]) ++j;
+    vecteur fs;
+    bool all=true;
+    for (unsigned q=0;q<ps.size();++q){ const int k=key[i][q].val; all=all && k>=0; fs.push_back(pw_f(*arg(ps[q])._VECTptr,k)); }
+    if (all){
+      const gen typed=norm(subst(subst(rest,ids,fs,true,CTX),X,i==j && (i&1)?b[i/2]:X,true,CTX)),f=pw_short(ev(typed));
+      gen lo=undef,hi=undef,c;
+      if (i) lo=symbolic(i&1?at_superieur_egal:at_superieur_strict,makesequence(X,b[(i-1)/2]));
+      if (j<n-1) hi=symbolic(j&1?at_inferieur_egal:at_inferieur_strict,makesequence(X,b[j/2]));
+      c=is_undef(lo)?hi:is_undef(hi)?lo:i==j && (i&1)?symb_equal(X,b[i/2]):gen(symbolic(at_and,makesequence(lo,hi)));
+      if (is_undef(c)) return false; // (the same everywhere)
+      if (show){ const std::string s=pr(typed),t=pr(f); S(v.empty()?R_PWSEG:R_PWNEXT,symbolic(at_piecewise,makesequence(c,s==t?f:txt(s+"="+t)))); }
+      v.push_back(c); v.push_back(f);
+    }
+    i=j+1;
+  }
+  if (v.empty()) return false;
+  if (show) S(R_PWONE,symbolic(at_piecewise,gen(v,_SEQ__VECT)));
+  return true;
+}
 // g worked out is one piecewise function: its conditions and pieces in v
-static NOINL bool pw_of(const gen & g,vecteur & v){
+static NOINL bool pw_of(const gen & g,vecteur & v,bool show=false){
   const gen e=is(g,at_piecewise)?g:ev(g);
-  if (!is(e,at_piecewise) || arg(e).type!=_VECT) return false;
+  if (e.type!=_SYMB) return false;
+  if (!is(e,at_piecewise)) return pw_one(e,v,show);
+  if (arg(e).type!=_VECT) return false;
   v=*arg(e)._VECTptr;
   EACHW(it,v) if (has_op(*it,*at_piecewise)) return false;
   return v.size()>1;
@@ -99,7 +159,7 @@ static NOINL gen pw_calc(const vecteur & v,bool der,bool show){
     gen r=o>=0?g[o]:ev(op);
     if (show && o<0) pw_sub(op);
     if (is_undef(r) || (!der && has_op(r,*at_integrate))) return undef;
-    g.push_back(r);
+    g.push_back(der?pw_short(r):r);
   }
   vecteur ends(2*P.size()+2,zero); // (then the derivatives there)
   bool moved=false;
@@ -173,9 +233,47 @@ static NOINL gen pw_whole(const vecteur & v,const vecteur & a,bool lim){
   }
   return s;
 }
+// 2 times a piecewise function, the sum of two, ... as one, not inside a call; undef: not that
+static NOINL gen pw_alone(const gen & g,bool show,GIAC_CONTEXT){
+  if (!(is(g,at_plus) || is(g,at_prod) || is(g,at_neg) || is(g,at_binary_minus) || is(g,at_division) || is(g,at_inv) || is(g,at_pow))) return undef;
+  ctx_=contextptr;
+  gen e=g;
+  if (!has_op(g,*at_piecewise)){ // (f(x)+g(x), defined as piecewise functions)
+    const vecteur c=lop(g,at_of);
+    bool any=false;
+    EACH(it,c) any=any || !lidnt(arg(*it).type==_VECT?gen(arg(*it)._VECTptr->back()):arg(*it)).empty();
+    if (!any) return undef;
+    e=ev(g);
+    if (!has_op(e,*at_piecewise)) return undef;
+  }
+  gen x=0,* const old=var_;
+  const vecteur ps=lop(e,at_piecewise);
+  EACH(it,ps){ // the letter of the conditions
+    if (arg(*it).type!=_VECT) return undef;
+    const vecteur ids=lidnt(arg(*it,0));
+    if (ids.size()!=1 || (!is_zero(x) && !(x==ids[0]))) return undef;
+    x=ids[0];
+  }
+  if (x.type!=_IDNT) return undef;
+  var_=&x;
+  vecteur v;
+  const bool ok=!is(e,at_piecewise) && pw_one(ev(e),v,show);
+  var_=old;
+  return ok?gen(symbolic(at_piecewise,gen(v,_SEQ__VECT))):undef;
+}
+// analyze.cc: g with piecewise functions in it as one; undef: not worked out
+gen steps_pw_join(const gen & g,const gen & x_,GIAC_CONTEXT){
+  gen x=x_,* const old=var_;
+  ctx_=contextptr; var_=&x;
+  vecteur v;
+  const bool ok=pw_one(g,v,false);
+  var_=old;
+  return ok?gen(symbolic(at_piecewise,gen(v,_SEQ__VECT))):undef;
+}
 // answer.cc: diff(f,x), integrate(f,x), a limit or an integral over an infinite interval of a piecewise function; undef: not one
 gen steps_pw_value(const gen & g,GIAC_CONTEXT){
   const bool lim=is(g,at_limit);
+  { const gen r=pw_alone(g,false,contextptr); if (!is_undef(r)) return r; }
   if (!(is(g,at_derive) || is(g,at_integrate) || lim) || arg(g).type!=_VECT || arg(g)._VECTptr->size()<2 || arg(g,1).type!=_IDNT) return undef;
   const vecteur a=*arg(g)._VECTptr;
   const bool whole=lim?a.size()>2:is(g,at_integrate) && a.size()==4 && (is_inf(ev(a[2])) || is_inf(ev(a[3]))); // (not for others: it works the inside of a double integral out)
@@ -188,13 +286,14 @@ gen steps_pw_value(const gen & g,GIAC_CONTEXT){
   var_=old;
   return r;
 }
-// analyze.cc: g cut into its pieces: e[i] on (lo[i],hi[i]), undef where none holds; false: a condition not understood
-bool steps_pw_pieces(const gen & g,const gen & x_,vecteur & lo,vecteur & hi,vecteur & e,GIAC_CONTEXT){
+// analyze.cc: g cut into its pieces: e[i] on (lo[i],hi[i]), undef where none holds; in: 1 where lo[i], then hi[i] belongs to it; false: a condition not understood
+bool steps_pw_pieces(const gen & g,const gen & x_,vecteur & lo,vecteur & hi,vecteur & e,vecteur * in,GIAC_CONTEXT){
   if (!is(g,at_piecewise) || arg(g).type!=_VECT) return false;
   gen x=x_,* const old=var_;
   ctx_=contextptr; var_=&x;
   pwl P;
   const bool ok=pw_split(*arg(g)._VECTptr,P);
+  for (unsigned k=0;ok && in && k<P.size();++k) for (int s=0;s<2;++s){ const gen & c=s?P.hi[k]:P.lo[k]; in->push_back(!is_inf(c) && P.at(k)>=0 && pw_at(*arg(g)._VECTptr,c)==P.at(k)?1:0); }
   var_=old;
   lo=P.lo; hi=P.hi; e=P.f;
   return ok;
@@ -207,6 +306,7 @@ static NOINL gen pw_user(const gen & g){
   return is(f,at_piecewise)?symbolic(at_subst,makesequence(f,symb_equal(x,arg(g,1)))):gen(0);
 }
 static NOINL bool pw_steps(const gen & input){
+  if (!is_undef(pw_alone(input,true,CTX))) return true;
   const gen us=pw_user(input),g=is_zero(us)?input:us;
   if (g.type!=_SYMB || arg(g).type!=_VECT || arg(g)._VECTptr->size()<2) return false;
   const vecteur & a=*arg(g)._VECTptr;
@@ -251,7 +351,7 @@ static NOINL bool pw_steps(const gen & input){
       if (ok) S(R_PWRES,r.empty()?txt("none"):r.size()==1?r[0]:gen(r,_SEQ__VECT));
     }
   }
-  else if (!pw_of(a[0],v) || !pw_split(v,P)) ;
+  else if (!pw_of(a[0],v,true) || !pw_split(v,P)) ;
   else if (is(g,at_subst)){
     const int i=pw_at(v,c);
     if (i>=0){

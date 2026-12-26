@@ -3,7 +3,7 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-26):** build 44 is released as `speed-1.0`, the first release. Builds 45 (first steps, graphs), 46 (answers in proper form, `or`), 47 (deeper Analyze, piecewise, systems), 48 (layout), 49 (colors), 50 (room, right powers of large numbers) and 51 (dead code out) are not released; up to 49 they are pushed. What each build changed: [docs/speed.md](docs/speed.md). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
+- **Now (2026-12-26):** build 44 is released as `speed-1.0`, the first release. Builds 45 (first steps, graphs), 46 (answers in proper form, `or`), 47 (deeper Analyze, piecewise, systems), 48 (layout), 49 (colors), 50 (room, right powers of large numbers), 51 (dead code out) and 52 (piecewise work) are not released; up to 49 they are pushed. What each build changed: [docs/speed.md](docs/speed.md). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -28,10 +28,10 @@ Run from `~/Projects/flowce-bench`. One command builds, installs and compares wi
     python3 check.py ref <state>                                   # after a test build is accepted: compare with it from now on
 
 - **Two tiers.** Use `quick` while working and `full` once at the end. Group several changes into one build.
-- The reference is build 51 (`ref/STATE`). Move it on after each accepted build: every screen changed on purpose is drawn again, which doubled the time of `full`. Everything `full` reports is new since then: look at all of it.
+- The reference is build 52 (`ref/STATE`). Move it on after each accepted build: every screen changed on purpose is drawn again, which doubled the time of `full`. Everything `full` reports is new since then: look at all of it.
 - The PC build and the app both have all four packs, but `#ifdef FLOWCE_SERIES` without `HOSTGIAC` differs: try sums, series and limits on the emulator too.
 - Before `ref`, install the build under its own name: `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly <name> shots`. `dev` is overwritten by every check. `ref` also copies the PC build in `host/bin`, so run it while that matches the same sources (after `check.py full`).
-- The variant tested is `en-steps-p1111-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (30 KB now).
+- The variant tested is `en-steps-p1111-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (16 KB now).
 - Apps built with the plain v15 toolchain (`*-v15`) reset at the first key in this emulator: use them for size only.
 - The PC has 7 GB of RAM and no swap: one build at a time. An emulator takes only a few MB: `check.py` runs up to 16 at once (`EMUS`), its parts side by side; what the reference showed in the steps and analyses is kept in `ref/<state>/` (`refcache.py`).
 - Put temporary files in `flowce-bench/tmp`. Screenshots add up fast and `/tmp` has a small quota.
@@ -68,6 +68,7 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `keyways.py <state>` | 13 pairs of key presses that must end on the same screen: 2nd quit, undo, enter through the steps, a menu function inside the line (15 s) |
 | `hb.sh` | the PC build in one word, errors only |
 | `work.sh <function> [part]` | the work behind the parts of an analysis (PC); `worktime.py <a> <b>`: time to its first step and to all of it; `workput.py`: every number put in, checked |
+| `pwwork.py [seed]` | the work behind an analysis of 60 random piecewise functions, sums and products of them, and their steps, against the functions (PC, seconds) |
 | `pwan.py [seed]` | Analyze on 150 random piecewise functions against a scan of them (PC, seconds) |
 | `nltest.py [seed]` | systems that are not linear: the steps' solutions against the answer and the equations (PC, seconds) |
 | `trigand.py`, `casetest.py` | 0<sin x<1/2 and its kind, and a·x²>1 by cases, against their values (PC, seconds) |

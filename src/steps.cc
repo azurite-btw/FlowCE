@@ -58,7 +58,7 @@ enum {
   R_CINTG, R_CIC, R_CSUBS, R_CPTS, R_CCOMP, R_CALL, R_CNONE, R_CRNG, R_CNOCUT, R_CPART, R_PLET, R_PPUT, R_PSOLV, R_PELL, R_PCS, R_PEVERY, R_PNOT, R_PSIGN, R_DCOND, R_DSOLV, R_DOUT, R_FEQ, R_FSOLV, R_FEX, R_VLN,
 #endif
   R_FGPUT, R_FGNUM, R_FGIN, R_FGDOM, R_FGVAL, R_FGDEF,
-  R_PWON, R_PWPICK, R_PWSPL, R_PWRES, R_PWJOIN, R_PWJUMP, R_PWCORN, R_PWMEET, R_PWIN, R_PWOUT, R_PWALL, R_PWNEV, R_PWBOTH,
+  R_PWON, R_PWPICK, R_PWSPL, R_PWRES, R_PWJOIN, R_PWJUMP, R_PWCORN, R_PWMEET, R_PWIN, R_PWOUT, R_PWALL, R_PWNEV, R_PWBOTH, R_PWSEG, R_PWNEXT, R_PWONE,
   R_DEFORM, R_DESEP, R_DEINT, R_DECON, R_DEIC, R_DEPUT, R_DEEXP, R_DESOL, R_DESOLC, R_DELOST, R_DESTD, R_DEMU, R_DEMUL, R_DEDIV, R_DEZERO,
   R_D2TRY, R_D2CHAR, R_D2REAL, R_D2ONE, R_D2CPX, R_D2DER, R_D2SYS,
   R_NLALONE, R_NLSQ, R_NLPUT, R_NLONE, R_NLVAL, R_NLFOR, R_NLPROD, R_NLNO, R_NLNONE, R_NLNONE2, R_NLPT, R_NLSOLS,
@@ -593,6 +593,9 @@ static const rule_t RULES[]={
   {ST("True on this whole piece"),0,T_A},
   {ST("Never true on this piece"),0,T_A},
   {ST("Both sides agree"),0,T_A},
+  {ST("Work each part out on its own"),0,T_A},
+  {ST(""),0,T_A},
+  {ST("Together: one piecewise function"),0,T_A},
   {ST("Solve for the derivative"),0,T_A_is_B},
   {ST("Separate the variables"),0,T_A_is_B},
   {ST("Integrate both sides"),0,T_A_is_B},

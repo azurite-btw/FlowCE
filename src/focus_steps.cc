@@ -404,8 +404,8 @@ int focus_steps_able(const char * s, const char * ans) {
       return r;
     }
     static const char * const ops[] = {"solve(", "diff(", "integrate(", "limit(", "subst("};
-    for (unsigned k = 0; k < sizeof(ops) / sizeof(*ops); ++k) if (starts(s, ops[k])) return !strpbrk(s, "<>") || !strstr(c + 1, "cases(");
-    return 0;
+    for (unsigned k = 0; k < sizeof(ops) / sizeof(*ops); ++k) if (starts(s, ops[k])) return 1;
+    return ans && starts(ans, "cases(") && (c > s || strcmp(s, ans)) && !strchr(s, '='); // (2 times one, the sum of two: put together)
   }
   char * const w = strlen(s) < 300 && (strpbrk(s, "=<>") ? strchr(s, '\'') || strstr(s, "dy/dx") || (!starts(s, "solve(") && (strchr(s, ',') || strstr(s, " and "))) || (starts(s, "solve([") && !strstr(s, "],["))
                                     : strstr(s, "lim(") || strstr(s, "derivative(") || strstr(s, "integral(")) ? (char *)malloc(2 * strlen(s) + 64) : 0; // (a system, a differential equation typed alone)

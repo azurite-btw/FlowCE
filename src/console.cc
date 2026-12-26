@@ -1903,7 +1903,10 @@ int Console_GetKey(){
             break;
           }
           if (sel==CLEAR) {
-            confirm("Keep variables?","F1: keep,   F5: erase"); // shortcut: Erase erases nothing (docs/remaining.md), as before build 50
+            static const char * const which[]={"Clear history","Clear history and variables","Cancel"};
+            const int k=focus_choose("Clear the history?",which,3);
+            if (k<0 || k==2) break;
+            if (k==1) run("restart");
             Console_Init();
             Console_Clear_EditLine();
             break;

@@ -57,6 +57,7 @@ Texts are packed as well: the catalog's descriptions and the steps' rules are ke
 | 49 | all four | 0.6 KB |
 | 50, old text screens and one font size out | all four | 24 KB |
 | 51, dead code out | all four | 30 KB |
+| 52, piecewise work | all four | 16 KB |
 
 The room between builds 31 and 49 went into features: piecewise functions, functions combined, steps for differential equations, systems of inequalities with shaded regions, the work behind each part of an analysis.
 
