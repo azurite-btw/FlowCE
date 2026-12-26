@@ -97,8 +97,8 @@ LIBLOAD_OPTIONAL = fileioc
 include app_tools/makefile
 
 # Then repeated instruction runs become shared functions (tools/dev/share.py), except in the functions where the
-# time goes (HOT): 440 KB less for 7% more time without that list. SHARE=2 is no smaller and slower.
-SHARE ?= 5
+# time goes (HOT): without that list 143 KB less, and everything 35% slower. SHARE=5: 41 KB more and 1% faster; 1: larger and slower.
+SHARE ?= 3
 HOT ?= tools/dev/hot.txt
 # The link step's code generation, with the float comparisons as calls (tools/dev/fcmp_ir.py) and the inlining set by function (cold_ir.py) first. It
 # replaces the toolchain's rule for this file: make's "overriding recipe" warnings are expected.

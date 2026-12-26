@@ -1,4 +1,4 @@
-# Left to fix after build 58
+# Left to fix after build 59
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,9 +6,12 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-26)
 
-3.8 KB of flash is free (16.6 KB in build 55: the inverse took 13.8). What is left of the requests of 2026-12-26 comes next (below).
+1. **More speed or room** (the user, after build 59): 146 KB of flash is free. Speed: profile build 59 and leave alone in `share.py` the functions that slow answers and steps most. Room: split the largest functions of the app (`analyze_of` 19 KB, `ssteps` 19, `answer_after` 17, `Console_GetKey` 15), which gave 2.7 KB in the inverse.
+2. `fsolve(x^2=2,x)` (Fixes, 7).
+3. One "Divide" for whole numbers, then the rest of the table below, as the user chooses.
+4. The other items, none of them urgent.
 
-**If more room is needed:** the hot list of build 52 (`git show 302cf39:tools/dev/hot.txt`): 16 KB, for answers 1 to 2% slower.
+**The settings of `share.py`, measured on build 59** (room, answers slower than build 58): `SHARE=5` with the list of 556 functions (`git show c5dabaf:tools/dev/hot.txt`) 85 KB, 0.6%; `SHARE=3` with it 126 KB, 1.5%; as it is now 146 KB, 2.3%; without a list 289 KB, 37%. The user takes up to 10%.
 
 The app is the one with all four packs (`p1111`). After large changes add to `tools/dev/hot.txt` what `flowce-bench/hotlist.py` finds, and drop nothing without timing it.
 
@@ -30,7 +33,7 @@ Looked at and not the same, so kept: `evalc` (typing 1/(1+i√3) does not split 
 
 `neverrun.py`, `bootprof.py`, `hotfn.py` and `keeps.py` in `flowce-bench`; what they found is done in build 40 ([speed.md](speed.md)). Left:
 
-1. **Only if the room is needed:** list and row tools (13 KB), special functions like the incomplete gamma (10 KB), eigenvalues of matrices with decimals (7.5 KB). The user wants to keep what a class might use.
+1. **Only if the room is needed** (not now): list and row tools (13 KB), special functions like the incomplete gamma (10 KB), eigenvalues of matrices with decimals (7.5 KB). The user wants to keep what a class might use.
 2. **Looked at, not worth it:** remembering the results of `ratnormal` while steps are made (the last 16; no step text changed, but 14 steps pages took 84.85 s with it and 84.87 s without: the repeated calls are small ones); the scans for undef and programs run from RAM (no gain, 404 bytes of the heap); no giac function takes over 2.5% of an answer; the boot ROM's float routines (3%); one gcd method instead of three (the slow integrals use them); the fonts (50 KB, read while drawing).
 
 ## Seen while building the proposals (builds 36 to 39)

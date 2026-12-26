@@ -39,9 +39,10 @@ The largest gains, in the order a build applies them:
 1. **Leaving out what the app does not use** ([pruning.md](pruning.md)): KhiCAS's own screens, typed programs, rare commands. 48 KB in the first round, 47 KB with build 31, 20 KB with build 40.
 2. **A smaller reader for typed lines.** `kreader.cc` replaces the generated one: 38 KB. `tools/dev/parser_tables.py` rebuilds the parser's tables with only what a line can reach, 219 of 443 states.
 3. **Float comparisons as calls** (`tools/dev/fcmp_ir.py`). The compiler writes about 117 bytes for each comparison. Calls of three small functions free 98 KB, and are right where its own code was wrong.
-4. **Speed only where it counts** (`tools/dev/cold_ir.py`). About 550 functions from the profiles (`tools/dev/hot.txt`) are compiled for speed together with the short ones they call. All others are kept small. One fast setting for all would take 160 KB more.
-5. **Sharing repeated machine code** (`tools/dev/share.py`). Giac's machine code repeats itself: "clean up this expression" alone appears 25,000 times. Runs of equal instructions become one small function. It freed 440 KB and cost 7% of the time, so the hot functions are left alone. Each build expands the result back and must get the input.
-6. **Sharing the ends of functions** (the same script). What comes before a return is the same in many functions: they jump to one copy. 42 KB for up to 2% of the time, which 95 more functions in `hot.txt` (16 KB) win back.
+4. **Speed only where it counts** (`tools/dev/cold_ir.py`). About 460 functions from the profiles (`tools/dev/hot.txt`) are compiled for speed together with the short ones they call. All others are kept small. One fast setting for all would take 160 KB more.
+5. **Sharing repeated machine code** (`tools/dev/share.py`). Giac's machine code repeats itself: "clean up this expression" alone appears 25,000 times. Runs of equal instructions become one small function. Without a list of hot functions left alone, all would be 35% slower (143 KB less, build 59). Each build expands the result back and must get the input.
+6. **Sharing the ends of functions** (the same script). What comes before a return is the same in many functions: they jump to one copy. 42 KB for up to 2% of the time, which 95 more functions in `hot.txt` (16 KB) won back until build 59.
+7. **Sharing again** (build 59, the same script). Runs with calls of the number routines are shared too, which take their numbers in registers; a second round shares runs of what the first one made; shorter runs count. The first 8 bytes of 4,700 functions, which make room for their variables, are a call of 4. Jumps are chosen last, when it is known what is in reach. 142 KB for 2 to 3% of the time.
 
 Texts are packed as well: the catalog's descriptions and the steps' rules are kept as byte pairs (`tools/catpack.py`).
 
@@ -64,6 +65,8 @@ Texts are packed as well: the catalog's descriptions and the steps' rules are ke
 | 55, copies of functions merged | all four | 16.6 KB |
 | 56, inverse of more functions | all four | 2.8 KB |
 | 57, repeated commands out | all four | 4.5 KB |
+| 58 | all four | 3.8 KB |
+| 59, machine code shared twice, number routines too | all four | 146 KB |
 
 The room between builds 31 and 49 went into features: piecewise functions, functions combined, steps for differential equations, systems of inequalities with shaded regions, the work behind each part of an analysis.
 
@@ -80,7 +83,7 @@ A build this large meets faults in the compiler itself. A script looks for each 
 ## What did not work
 
 - **Compiling all of giac for speed:** 46 KB for one file and 4.5% of time, 73 KB for six busy ones and 4%. Neither was worth its room.
-- **Sharing even shorter runs of machine code:** no smaller, and slower.
+- **Sharing runs shorter than 7 bytes:** larger, and slower.
 - **Sharing code that differs in one number:** 28 KB at the very most, counted as if a register were free at every place and the call cost nothing more (build 53, not built).
 - **A new list of slow functions in place of the old one:** answers 3.4% slower. A function made fast no longer shows in the profile, and dropped out of the list. New ones are added to the old list instead.
 - **Rewriting the interface to save room:** it is a small part of the app. Giac is about 70%.

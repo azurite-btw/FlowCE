@@ -115,6 +115,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 | 56 | **The inverse of a function** (`invf`, `src/steps_inv.inc`) for more kinds of problems, each with its steps: on a part of f (`invf(x^2-4x,x>=2)`, or the second box of the form: x≥2, 0≤x≤3, sin x on −π/2≤x≤π/2), eˣ−e⁻ˣ, sinh, cosh, tanh, 4ˣ+2ˣ, x+√x, x+√(x²+1), ln(x)+ln(x+1), x^(3/2), (x³+2)⁵, x⁴−2x² for x≥1. The domain on a part comes from f's values at its ends (`iv_range`). "Not one-to-one" is said only where two x of the same value were found, with them when they are easy (x+1/x: f(−2) = f(−1/2)); a gap in the part is said. The step "take e to the power" read y+2=eˣ=0 in build 54 and 55. Checked: 3,000 random functions and 1,200 on a part against the functions (`invtest.py`), none wrong. Takes 13.8 KB |
 | 57 | **One Bezout:** `egcd` takes whole numbers too, `iegcd` is out: egcd(12,18) gives 12(−1)+18(1)=6 (it said 12(1)+18(0)=12). Seven names that repeat another command are out ([pruning.md](pruning.md)); Solve takes the place of Roots in the Polynomials menu, Power left the Matrices menu (the ^ key). `sort` is in the command search. 1.6 KB of room |
 | 58 | **2nd clear drops the function in the header and keeps the expression** (`focus_fn_drop` in `src/focus.cc`): analyze(x²−4x) is x²−4x again, from anywhere in the line, also after an analysis or from the history. It keeps the expression alone, without the letter or the point; a function of several numbers (gcd) keeps them all. The status bar names the key, except beside a very long name. In any other line 2nd clear erases it, as clear does |
+| 59 | **142 KB of room**, no screen or answer changed: the link step (`tools/dev/share.py`) shares runs with number routines in them and shorter ones, goes over its own result once more, gives stack frames of one size one entry, and picks short jumps last. The list of functions left alone is that of build 52 again (`tools/dev/hot.txt`, 460). Medians against build 58: answers 2.3% slower, steps 1.8%, analyses 2.7%; graphs 1% at most, keys 1 to 5 ms |
 
 ### Things that went wrong, and why
 
@@ -148,7 +149,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 
 **Size**
 - Only the functions in `tools/dev/hot.txt` and their short helpers are inlined fully (`tools/dev/cold_ir.py`). Without the helpers it is 22 KB smaller and steps are 5% slower.
-- Shared machine code alone frees 440 KB and costs 7% of time, so the 400 busiest functions are left out. The tool expands its result back at each build and compares.
+- Without the list of the 460 busiest functions, which stay unshared, 143 KB more would be free and answers, steps and analyses 34 to 37% slower (build 59). The tool expands its result back at each build and compares.
 - The parser's tables keep only what a token can reach: 219 of 443 states, 115 of 203 rules.
 - The line reader was first made equal to the old one, oddities included (over 1.1 million strings), then cut.
 
@@ -168,7 +169,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 3.8 KB of flash is free with the four packs. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 146 KB of flash is free with the four packs (build 59). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) far more, part of it spent on speed.
 - A port to the TI-84 Evo was looked at and set aside (2026-12-26). The math engine alone is 1.83 MB there (Cortex-M33, `-Os`; `flowce-bench/evo/size.mk`), and the largest block of memory measured with the rEVOluTIon jailbreak is about 390 KB (`~/Projects/calcplex-port/docs`). It would have to run from flash; whether that can work was not settled.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
