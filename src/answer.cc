@@ -3339,10 +3339,11 @@ static bool long_one_term(const std::string & t){
   return true;
 }
 
+bool steps_is_division(const giac::gen & g,giac::gen * rem,const giac::context * contextptr); // steps.cc: (x^3+1)/(x-2) typed
 // ---- F4's forms (answer.h) ----
-const char * const answer_form_names[]={"simplified","one fraction","factored","expanded","trig combined","trig expanded","in terms of sin","in terms of cos","in terms of tan","decimal","long division","completed square","mixed number","d/dx: matches the integrand","d/dx of the answer"};
+const char * const answer_form_names[]={"simplified","one fraction","factored","expanded","trig combined","trig expanded","in terms of sin","in terms of cos","in terms of tan","decimal","long division","completed square","mixed number","d/dx: matches the integrand","d/dx of the answer","remainder"};
 const char * answer_forms_input;
-static const unsigned char o_plain[]={FORM_CHECK,FORM_CHECKD,FORM_SIMP,FORM_RAT,FORM_FACT,FORM_SQR,FORM_DIV,FORM_EXPA,FORM_DEC},
+static const unsigned char o_plain[]={FORM_CHECK,FORM_CHECKD,FORM_REM,FORM_SIMP,FORM_RAT,FORM_FACT,FORM_SQR,FORM_DIV,FORM_EXPA,FORM_DEC},
   o_number[]={FORM_DEC,FORM_MIX,FORM_SIMP,FORM_RAT,FORM_FACT,FORM_EXPA},
   o_trig[]={FORM_CHECK,FORM_CHECKD,FORM_TLIN,FORM_TEXP,FORM_TSIN,FORM_TCOS,FORM_TTAN,FORM_SIMP,FORM_RAT,FORM_FACT,FORM_EXPA,FORM_DEC};
 
@@ -3818,6 +3819,13 @@ static __attribute__((noinline)) void form_compute(answer_forms & F,int k){
     F.form[k]=r;
     return;
   }
+  if (f==FORM_REM){
+    if (is_undef(F.rem)) return;
+    F.form[k]=F.rem.type==_SYMB?positive_first(F.rem):F.rem;
+    F.text[k]=F.form[k].print(contextptr);
+    textbook(F.text[k]);
+    return;
+  }
   // giac's simplify of trig is slow (2.6 s on the calculator for 2sin(x)cos(x)) and gives the tan
   // form (in terms of tan has it) or tan(x/2) messes, except for trig below a bar: sin(x)/(1+cos(x))
   // is tan(x/2)
@@ -3947,15 +3955,18 @@ void answer_forms_start(answer_forms & F,const std::string & orig,bool number){
     F.n=0;
   F.size=taille(F.g,400);
   F.below=F.trig && trig_below(F.g);
+  F.rem=undef;
   F.chk=false; // (DeltaCE) an antiderivative: integrate(f,x), int(f,x) or integrate(f) (in x)
   if (!number && !open && answer_forms_input && strlen(answer_forms_input)<400){
     const char * p=answer_forms_input;
     while (*p==' ') ++p;
-    if (!strncmp(p,"integrate(",10) || !strncmp(p,"int(",4)){
+    const bool in_int=!strncmp(p,"integrate(",10) || !strncmp(p,"int(",4);
+    if (in_int || (F.order==o_plain && strchr(p,'/'))){
       char buf[900];
       strcpy(buf,p);
       khicas_implicit_mult(buf,sizeof(buf));
       const gen in=hold_vars(gen(buf,contextptr));
+      if (!in_int && !steps_is_division(in.is_symb_of_sommet(at_propfrac)?in._SYMBptr->feuille:in,&F.rem,contextptr)) F.rem=undef;
       if (in.is_symb_of_sommet(at_integrate)){
         const gen & a=in._SYMBptr->feuille;
         if (a.type==_VECT && a._VECTptr->size()==2 && a._VECTptr->back().type==_IDNT){
@@ -6669,6 +6680,10 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
       g=e; // (2523-4*29*sqrt(29)-5046+348*sqrt(29)+2339)/16 is (29sqrt(29)-23)/2
   }
   focus_phase=115;
+  if (a.autosimp && g.type==_SYMB && steps_is_division(a.gin,0,contextptr)){ // (x^3+1)/(x-2): x^2+2x+4+9/(x-2)
+    const gen q=long_division(g);
+    if (!is_undef(q)) g=q;
+  }
   graw=g; // (the long-polynomial check of answer_print expands it: expand ignores a built division)
   if (!a.tabled && (g.type==_SYMB || g.type==_VECT) && taille(g,200)<200)
     g=map_nodes(g,frac_root,0); // (81/16)^(1/4): 3/2

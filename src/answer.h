@@ -68,8 +68,9 @@ std::string answer_print(const giac::gen & g,const giac::gen & graw,const answer
 // (FORM_DIV, FORM_SQR, FORM_MIX last: the trig forms are the range FORM_TLIN..FORM_TTAN)
 // (DeltaCE) FORM_CHECK, FORM_CHECKD first for an antiderivative (integrate(f,x)): its derivative,
 // shown as f when it is f ("d/dx: matches the integrand"), else as computed ("d/dx of the answer")
+// FORM_REM first for a division of polynomials ((x^3+1)/(x-2)): its remainder, 9
 enum { FORM_SIMP, FORM_RAT, FORM_FACT, FORM_EXPA, FORM_TLIN, FORM_TEXP, FORM_TSIN, FORM_TCOS, FORM_TTAN, FORM_DEC, FORM_DIV, FORM_SQR, FORM_MIX,
-       FORM_CHECK, FORM_CHECKD };
+       FORM_CHECK, FORM_CHECKD, FORM_REM };
 extern const char * answer_forms_input; // the result's input (main.cc sets it before answer_forms_start)
 extern const char * const answer_form_names[]; // "simplified", ... (by kind)
 struct answer_forms {
@@ -84,6 +85,7 @@ struct answer_forms {
   std::vector<std::string> seen;  // the texts shown in this round, the original first
   bool chk;                       // (DeltaCE) an antiderivative: its integrand ci in cx
   giac::gen ci, cx;
+  giac::gen rem;                  // a division of polynomials typed: its remainder, else undef
 };
 // a new result to cycle (number: its decimal value is shown under it)
 void answer_forms_start(answer_forms & F,const std::string & orig,bool number);

@@ -935,7 +935,7 @@ static const char * const fm_lab[] = { // command, label, picture (0: the call w
   "min", "Minimum", "min(a,b)", "abs", "Modulus", "abs(z)", "arg", "Argument", "arg(z)", "re", "Real part", "re(z)",
   "im", "Imaginary part", "im(z)", "conj", "Conjugate", "conj(z)", "csolve", "Solve", "x^2=-4",
   "cfactor", "Factor", "(x-i)(x+i)", "cpartfrac", "Partial fractions", "1/(x-i)", "proot", "Roots", "p(x)=0",
-  "pcoeff", "From roots", "(x-a)(x-b)", "quo", "Quotient", "p/q", "rem", "Remainder", "p % q",
+  "pcoeff", "From roots", "(x-a)(x-b)",
   "egcd", "Bezout", "pu+qv=d", "resultant", "Resultant", "Res(p,q)", "matrix", "New matrix", "[[,],[,]]",
   "det", "Determinant", "det(A)", "matpow", "Power", "A^n", "ranm", "Random", "[[3,1],[4,8]]",
   "rref", "Row reduce", "[[1,0],[0,1]]", "tran", "Transpose", "tran(A)", "egvl", "Eigenvalues", "\xce\xbb",

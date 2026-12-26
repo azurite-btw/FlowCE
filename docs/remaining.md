@@ -1,4 +1,4 @@
-# Left to fix after build 54
+# Left to fix after build 55
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,12 +6,18 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-26)
 
-1.3 KB of flash is free after build 54: **a new feature needs room first.** What is known to give some:
+16.6 KB of flash is free (1.3 KB in build 54). The requests of 2026-12-26 come next (below).
 
-1. **First:** `steps_inv.inc`, `steps_iq.inc` and `steps_nl.inc` written with the short helpers (`EF`, `PL`, `smp`, `evd`), as `steps_dn.inc` is: a few KB at no cost in speed, an estimate (the same work took 5.4 KB out of `src/steps.cc`). The step texts must stay the same (`cmpsteps.py`, `invtest.py`, `nltest.py`, `regiontest.py`). Before it, add `src/*.inc` to the list of sources in `flowce-bench/pack.sh`: its check that the build matches the sources leaves them out, so it would pack an old build after a change in one of them.
-2. **If that is not enough:** the hot list of build 52 (`git show 302cf39:tools/dev/hot.txt`): 16 KB, for answers 1 to 2% slower.
+**If more room is needed:** the hot list of build 52 (`git show 302cf39:tools/dev/hot.txt`): 16 KB, for answers 1 to 2% slower.
 
 The app is the one with all four packs (`p1111`). After large changes add to `tools/dev/hot.txt` what `flowce-bench/hotlist.py` finds, and drop nothing without timing it.
+
+## Requests of 2026-12-26
+
+In this order: the combining last, once Analyze and the inverse are settled.
+
+1. **The inverse of a function for more kinds of problems** (`iv_solve` in `src/steps_inv.inc`). Not answered now, of 150 typical ones: a restricted domain (x², x≥0), eˣ−e⁻ˣ and sinh, tanh, 4ˣ+2ˣ, x+√x, ln(x)+ln(x+1), x^(3/2), (x³+2)⁵, x+√(x²+1), pieces. "No formula found" where "Not one-to-one" is right: x+1/x, x/(x²+1), (eˣ+e⁻ˣ)/2, cot. Wrong: √x/(1+√x) says 0<x<1, 0 belongs to it.
+2. **Functions that relate to each other as one:** find where two or more commands, menu entries or answer forms can be combined into one, as `rem` went into the forms of a division, then remove the leftovers. Show the user the list before a command leaves.
 
 ## Giac, measured (2026-12-25)
 

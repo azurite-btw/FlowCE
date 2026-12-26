@@ -394,15 +394,15 @@ bool console_form_check(const char * s){
 }
 static void form_busy(){ statuslinemsg("computing..."); }
 // (DeltaCE) line s shows a form with steps (completed square, long division, factored): the command
-// that gives it from the result, canonical_form(x^2+6*x+5), propfrac(...), factor(...); 0 for none
+// that gives it from the result, propfrac(...), factor(...), or \1 and the result (its square completed: no command); 0 for none
 const char * console_form_steps(const char * s){
   static std::string * in; // (no static constructor in the app)
   if (!console_form_of(s) || !form_idx) return 0;
   const int f=forms->order[form_idx-1];
   if (f!=FORM_SQR && f!=FORM_DIV && f!=FORM_FACT) return 0;
   if (!in && !(in=new std::string)) return 0;
-  *in=f==FORM_SQR?"canonical_form(":f==FORM_DIV?"propfrac(":"factor(";
-  *in+=forms->orig; *in+=")";
+  *in=f==FORM_SQR?"\1":f==FORM_DIV?"propfrac(":"factor(";
+  *in+=forms->orig; if (f!=FORM_SQR) *in+=")";
   return in->c_str();
 }
 void console_cycle_form(int l){

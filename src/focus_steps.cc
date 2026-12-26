@@ -104,7 +104,7 @@ static int by_number(const char * s, const char * ans) {
   }
   return 0;
 }
-// (DeltaCE) one name besides the calls, no function of it (canonical_form(x^2+6x+5), propfrac((x^3+1)/(x-2)))
+// (DeltaCE) one name besides the calls, no function of it (x^2+6x+5, propfrac((x^3+1)/(x-2)))
 static int one_name(const char * s) {
   if (refused(s, N1)) return 0;
   int vn;
@@ -391,6 +391,7 @@ static __attribute__((noinline)) bool two_meanings(const char * s) {
 }
 std::string cases_text(const giac::gen & g); // answer.cc: g printed, a piecewise function as cases(...)
 int focus_steps_able(const char * s, const char * ans) {
+  if (*s == '\1') return one_name(s + 1) && !holds(s + 1); // (F4's completed square: main.cc)
   if (const char * r = strpbrk(s, "<>")) // 0<sin(x)<1/2, sin(x)>0 or ...: answered (answer.cc), no steps for two at once
     if ((strstr(s, "sin(") || strstr(s, "cos(") || strstr(s, "tan(")) && (strpbrk(r + 1, "<>") || strstr(s, " or ") || strstr(s, " and "))) return 0;
   if (const char * c = strstr(s, "cases(")) { // a piecewise function: worked out, in one operation (steps_pw.inc)
@@ -479,7 +480,7 @@ static int steps_able(const char * s, const char * ans) {
   }
   if (starts(s, "solve(") && strpbrk(s, "<>") && strstr(s, "])")) return steps_iq_able(s, contextptr);
   if (starts(s, "solve(")) { int k = ineq_able(s); if (k >= 0) return k; k = more_able(s); if (k >= 0) return k; }
-  if (starts(s, "canonical_form(") || starts(s, "propfrac(") || starts(s, "partfrac(")) return one_name(s) && !holds(s);
+  if (starts(s, "propfrac(") || starts(s, "partfrac(")) return one_name(s) && !holds(s);
   // (an antiderivative giac left as an integral with a root in it, or in rootof: no method of the steps finds it)
   if (ans && starts(ans, "integrate(") && indefinite(s)) return 0; // (it came back: no formula)
   if (ans && (strstr(ans, "rootof(") || (strstr(ans, "integrate(") && strstr(ans, "sqrt("))) && indefinite(s)) return 0;
@@ -1371,7 +1372,8 @@ static __attribute__((noinline)) const char * build(const char * in, const char 
   const int S = strlen(in), cap = 2 * S + 32 > 256 ? 2 * S + 32 : 256;
   char * buf = (char *)malloc(cap);
   if (!buf) return "Out of memory";
-  strcpy(buf, in);
+  const bool square = *in == '\1'; // (F4's completed square of what follows)
+  strcpy(buf, in + square);
   answer_prepass(buf, cap, true);
   std::vector<step_t> v;
   std::string head;
@@ -1379,6 +1381,7 @@ static __attribute__((noinline)) const char * build(const char * in, const char 
   giac::ctrl_c = giac::kbd_interrupted = giac::interrupted = false;
   {
     giac::gen g(buf, contextptr);
+    if (square) g = giac::symbolic(giac::at_canonical_form, g);
     if (!giac::interrupted) {
       const steps_free fr(g, contextptr);
       head = cases_text(steps_problem(g, contextptr));

@@ -88,6 +88,7 @@ std::string khicas_forms(const char * s){
   const size_t a=printed.find("  ~ ");
   const std::string bare=a==std::string::npos?printed:printed.substr(0,a);
   answer_forms F;
+  answer_forms_input=s;
   answer_forms_start(F,bare,*console_approx() && bare==console_approx_for);
   std::string out=printed,cur=bare;
   char b[32];

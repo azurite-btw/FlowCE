@@ -11,10 +11,13 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 
 ## Cut features, and how to bring them back
 
-Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 1.3 KB is free after build 54. None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
+Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 16.6 KB is free now (1.3 KB in build 54). None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
 
 | Cut | With | What is gone | Room | The way back |
 |---|---|---|---|---|
+| Ten commands that repeat another one | 55 | `ifactors` (`ifactor`), `inverse` (`inv`), `combine` (`lncollect`, `tlin`, `simplify`), `trigexpand`, `expexpand`, `lnexpand` (`texpand`), `expm1` (e^x-1), `simp2` (type the fraction), `preval` (f(b)-f(a)), `fmod` (`irem`): in no menu | 3 KB | take a command's line out of `#ifdef RELEASE` in both `static_lexer.h` and `static_lexer_.h` (giac) |
+| `canonical_form` (catalog, typed) | 55 | Analyze gives the vertex form with its work, F4 the completed square with its steps (also inside a root or a fraction). Not of a quadratic with letters, a·x²+b·x+c | none: both use it | its line in `src/menufr.cc`, and out of `#ifdef RELEASE` in both lexer tables (giac) |
+| `rem`, `quo` (menu, catalog, typed) | 55 | the user, 2026-12-26: a division typed gives both, F4 the remainder alone. Not where a factor cancels, (x^2-1)/(x^2-3x+2), nor with a second letter: `quorem(p,q)`, typed only, gives quotient and remainder there | 0.3 KB | their lines in `src/console.cc`, `src/focus.cc`, `src/focus_menu.cc`, `src/menufr.cc`, and out of `#ifdef RELEASE` in both lexer tables (giac) |
 | Factoring modulo a prime | 50 | `factor((x^2+1) % 5)` says "Bad Argument Type". gcd modulo a prime, `mod`, `powmod` stay | 2.9 KB | delete `NO_MOD_FACTOR` in `src/giac/config.h` |
 | The 24 px math size | 50 | answers too wide for 28 px are drawn at 20 | 8.7 KB | the faces from `git show 4bd5f7d:src/ui_fontdata.c` (each glyph has one number more there: its code, drop it), then level 2 in `level()` and the tables of `src/ui_math.cc`, `FACE` in `src/focus_steps.cc` |
 | Faster powers of large numbers | 50 | `isprime` takes 1.2 to 1.7 times as long; the fast way was wrong for some numbers | 5.1 KB | only with the fault found: the `#ifdef TICE` at the top of `src/tommath/bn_mp_exptmod.c` |
@@ -61,6 +64,7 @@ Everything a user could notice, newest first. "Room" is what the feature gave ba
 ## Kept on purpose
 
 - **The four packs** (series, vectors, statistics, differential equations) and `tools/dev/packs_build.sh`. Statistics with differential equations, the original's release set, was 143 KB over the limit with this toolchain before the last cuts. All four are in the app since build 30 ([speed.md](speed.md)).
+- **`makelist` and `range`** (the user, 2026-12-26), though `seq` does the same: they are in the menus.
 - **Commands** useful in class, in no menu or not: `rank`, `kernel`, `basis`, `image`, `diag`, `horner`, `lagrange`, `l2norm`, the trig rewriting ones (`tan2cossin2`, `acos2asin`...).
 - **Drawing commands:** they are in the catalog. `when`, `ifte`, `piecewise` and `f(x):=` do not count as programs.
 - **Eigenvalues, eigenvectors and `jordan`** (the user, 2026-12-25), and every rare command a math class might use: `horner`, `trigsimplify`, `lagrange`, `kernel`, `randmatrix`...

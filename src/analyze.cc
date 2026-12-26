@@ -128,6 +128,7 @@ static NOINL gen backx(const gen & g){ // a point to show
 // f, f' and f'' as giac's piecewise(...): cut into their pieces, each looked at alone where it holds
 bool steps_pw_pieces(const gen & g,const gen & x,vecteur & lo,vecteur & hi,vecteur & e,vecteur * in,GIAC_CONTEXT); // steps_pw.inc
 gen steps_pw_join(const gen & g,const gen & x,GIAC_CONTEXT); // several in an expression as one
+gen steps_vertex(const gen & f,gen x,gen & h,gen & k,bool & work,GIAC_CONTEXT); // steps.cc
 gen steps_pw_value(const gen & g,GIAC_CONTEXT); // its derivative, without a value at a corner
 std::string cases_text(const gen & g); // answer.cc
 static bool ispw(const gen & g){ return g.is_symb_of_sommet(at_piecewise); }
@@ -869,6 +870,7 @@ struct an_ord { gen dx,sh,d; vecteur fs; pts C,Q; std::vector<signed char> s; st
 struct an_kept {
   gen f,fe,x,un,wlo,whi,per; bool turn,win,ends,rat,pw; double lo,hi; // fe: f as shown; rat: a quotient of polynomials
   pts B,Z; std::vector<signed char> sd; std::vector<char> dp; an_line dom; // the domain's edges, its chart, its line; f's zeros
+  bool vx;                              // a quadratic with an x term: its square can be completed
   signed char sym;                      // 1 even, 2 odd, 3 neither, 4 the domain on one side only, 0 not asked
   gen N; vecteur cn,cd; int q;          // rat: its numerator; the coefficients at infinity, in x^(1/q)
   vecteur L;                            // at each of B its limits from the left and right (undef: none, or not asked)
@@ -1588,10 +1590,10 @@ static NOINL void work_joins(){
   }
 }
 bool analyze_work(const char * part,std::vector<an_line> * out,GIAC_CONTEXT){
-  static const char * const names[]={"Slope","Extrema","Concavity","Domain","Intercepts","Symmetry","Asymptotes","Joins"};
+  static const char * const names[]={"Slope","Extrema","Concavity","Domain","Intercepts","Symmetry","Asymptotes","Joins","Vertex form"};
   int k=0;
-  while (k<8 && strcmp(part,names[k])) ++k;
-  if (k==8 || !kept_ || (k<3 && kept_->n<=k/2) || (k==5 && !kept_->sym)) return false;
+  while (k<9 && strcmp(part,names[k])) ++k;
+  if (k==9 || !kept_ || (k<3 && kept_->n<=k/2) || (k==5 && !kept_->sym) || (k==8 && !kept_->vx)) return false;
   if (!out) return true;
   an_kept & w=*kept_;
   ctx_=contextptr; out_=out; var_=&w.x; f_=&w.f; unit_=&w.un; wlo_=&w.wlo; whi_=&w.whi;
@@ -1607,10 +1609,22 @@ bool analyze_work(const char * part,std::vector<an_line> * out,GIAC_CONTEXT){
   if (k==5) work_symmetry();
   if (k==6){ work_vertical(); work_far(); }
   if (k==7) work_joins();
+  if (k==8){ deg_=false; explain(symbolic(at_canonical_form,w.fe),8); } // (no angle in it)
   back(en);
   return true;
 }
 static NOINL std::string limit_text(const gen & g){ return std::string(is_undef(g)?"none":is_inf(g)?g==plus_inf?"oo":"-oo":P(nice(g)).c_str()); }
+// a quadratic's vertex form and vertex; whether there is a square to complete for it (not x^2+4)
+static NOINL bool vertex_part(const gen & f,const gen & x){
+  gen h,k;
+  bool work=false;
+  const gen r=steps_vertex(f,x,h,k,work,CTX);
+  if (is_undef(r)) return false;
+  lone(AN_SECTION,"Vertex form");
+  line(AN_ROW,"","f("+P(x)+")="+P(r));
+  line(AN_ROW,"Vertex",point(h,k));
+  return work;
+}
 const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT,bool keep){
   ctx_=contextptr; out_=&out;
   analyze_forget();
@@ -1661,6 +1675,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT,b
   all_trig_sol(win_,CTX);
   std::vector<zmem> zm; zm_=&zm;
   const bool rat=!pw && rlvarx(f,x).size()<2; // a quotient of polynomials
+  bool vx=false;
   std::string m;
   gen d1,d1n;
   { std::string h="f("; h+=P(x); h+=")="; h+=P(fe); line(AN_HEAD,0,h); }
@@ -1682,6 +1697,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT,b
   if (!n){ zm_=0; back(en); return win_ && !per_ && hi_<6?"Oscillates too fast":"No real values"; } // (none in the smaller window)
   if (!win_ && B.size()>1 && sd[0]==2 && sd[B.size()]==2){ ends_=true; lo_=B[0].d; hi_=B.back().d; }
   if (!win_) dom_=&B;
+  if (rat && !kp_ && B.empty()) vx=vertex_part(fe,x);
   lone(AN_SECTION,"Domain");
   {
     bool holes=true,all=true; // only points missing: x != a, b; none
@@ -1703,7 +1719,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT,b
     kept_=new an_kept;
     an_kept & w=*kept_;
     w.f=f; w.fe=fe; w.x=x; w.un=un; w.wlo=wlo; w.whi=whi; w.per=per; w.turn=turn_; w.win=win_; w.ends=ends_; w.rat=rat; w.pw=pw; w.lo=lo_; w.hi=hi_;
-    w.B=B; w.sd=sd; w.dp=dp; w.dom=out.back(); w.sym=0; w.q=1; w.n=0;
+    w.B=B; w.sd=sd; w.dp=dp; w.dom=out.back(); w.vx=vx; w.sym=0; w.q=1; w.n=0;
     for (int i=0;i<2;++i) w.inf[i]=w.M[i]=w.C[i]=undef;
   }
   // intercepts

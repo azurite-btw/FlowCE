@@ -184,8 +184,6 @@ static const fndef FNS[] = {
   {"laplace(", "Laplace", " in ", 2, "Type a function of t", 1},
   {"ilaplace(", "Inverse Laplace", " in ", 2, "Type a function of s", 1},
   {"fsolve(", "Solve in decimals", " for ", 1, "Type an equation", 1},
-  {"quo(", "Quotient", 0, 1, "Type a polynomial, then its divisor"},
-  {"rem(", "Remainder", 0, 1, "Type a polynomial, then its divisor"},
   {"resultant(", "Resultant", 0, 1, "Type two polynomials"},
   {"propfrac(", "Long division", 0, 0, "Type a fraction, like (x^2+1)/(x-1)", 1},
   {"degree(", "Degree", 0, 0, "Type a polynomial"},

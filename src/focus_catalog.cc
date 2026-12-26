@@ -229,7 +229,7 @@ static int in_tab(const catalogFunc * c) {
 // the words a textbook has for what a command does, by command (its name in the catalog): the query starts one of them
 static const char WORDS[] =
   "solve:equation,inequality,zeros,roots,x intercepts,absolute value,system of equations,quadratic formula,intersection,unknown\n"
-  "analyze:vertex,maximum,minimum,local extrema,absolute extrema,critical points,inflection points,concavity,increasing,decreasing,asymptotes,domain and range,end behavior,even or odd,period,amplitude,holes,optimization,first derivative test,second derivative test\n"
+  "analyze:completing the square,vertex form,vertex,maximum,minimum,local extrema,absolute extrema,critical points,inflection points,concavity,increasing,decreasing,asymptotes,domain and range,end behavior,even or odd,period,amplitude,holes,optimization,first derivative test,second derivative test\n"
   "tangent:tangent line,linear approximation,linearization,slope at a point,point slope form\n"
   "diff:slope,rate of change,velocity,acceleration,product rule,quotient rule,chain rule,power rule\n"
   "implicitdiff:related rates\n"
@@ -244,7 +244,6 @@ static const char WORDS[] =
   "diffquot:average rate of change,limit definition\n"
   "invf:inverse function,one-to-one\n"
   "factor:gcf,difference of squares,grouping,trinomial,perfect square\n"
-  "canonical_form:completing the square,vertex form\n"
   "expand:foil,distribute,multiply out,binomial theorem\n"
   "simplify:reduce,combine like terms,trig identity\n"
   "partfrac:decompose\n"

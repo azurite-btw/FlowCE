@@ -5617,6 +5617,7 @@ static NOINL gen line(const char * f,const gen & a,const gen & b,const gen & c,c
   const gen * v[6]={&a,&b,&c,&d,&e,&g};
   return txt(lstr(f,v));
 }
+static NOINL std::string str3(const char * f,const gen & a,const gen & b,const gen & c=zero){ const gen * v[6]={&a,&b,&c,&zero,&zero,&zero}; return lstr(f,v); } // (as text: a name with a space in it prints in quotes)
 // the value of a line, simplified: EF("(#0)*(#1)-#2",a,b,c); a call is a third of the size of the same operators written out
 static NOINL gen EF(const char * f,const gen & a,const gen & b=zero,const gen & c=zero,const gen & d=zero){
   const gen * v[6]={&a,&b,&c,&d,&zero,&zero};
@@ -7274,7 +7275,7 @@ static NOINL bool eq_steps(const gen & input){
 
 // ---------------------------------------------------------------- F4's forms (DeltaCE)
 gen positive_first(const gen & g); // answer.cc: a sum's positive term first (7-2x)
-// (canonical_form(f): f's square completed; propfrac(f): its long division. The console's F4
+// (at_canonical_form of f: f's square completed, for F4's form and Analyze's vertex form, not typed; propfrac(f): its long division. The console's F4
 // shows these forms; Enter on one shows its steps with these commands, focus.cc)
 // f's one variable (X), false if several or none
 static NOINL bool one_var(const gen & f){
@@ -7285,16 +7286,32 @@ static NOINL bool one_var(const gen & f){
   X=v;
   return true;
 }
-// q a quadratic with an x term (rational coefficients): a, b, c
-static NOINL bool quad(const gen & q,gen & a,gen & b,gen & c){
+// q a quadratic: a, b, c; whether it has an x term
+static NOINL bool quad(const gen & q,gen & a,gen & b,gen & c,bool any=false){
   if (!dep(q) || dep(dnm(ratn(q))) || degx(nmr(ratn(q)))!=2) return false;
   const gen p=evx(q);
   a=co(p,2); b=co(p,1); c=co(p,0);
-  return !is_zero(b) && !dep(a) && !dep(b) && !dep(c);
+  return (any || !is_zero(b)) && !dep(a) && !dep(b) && !dep(c);
+}
+// a (x+h)^2 + k as F4 writes it (answer.cc): (x+3)^2-4, 5-(x-2)^2
+static NOINL gen cs_form(const gen & a,const gen & h,const gen & k){
+  const gen s=symb_pow(is_zero(h)?X:X+h,plus_two),u=is_one(a)?s:is_minus_one(a)?symb_neg(s):symb_prod(a,s);
+  return is_zero(k)?u:spos(-a) && spos(k)?SYM2(at_plus,k,u):SYM2(at_plus,u,k);
+}
+// analyze.cc: f (of x) a quadratic: its vertex form, the vertex (h,k), whether it has an x term (a square to complete); else undef
+gen steps_vertex(const gen & f,gen x,gen & h,gen & k,bool & work,GIAC_CONTEXT){
+  gen a,b,c,r=undef,* const old=var_;
+  ctx_=contextptr; var_=&x;
+  if (quad(f,a,b,c,true)){
+    h=ratn(-ratq(b,a)/plus_two); k=ratn(c-a*h*h); work=!is_zero(b);
+    r=cs_form(a,-h,k);
+  }
+  var_=old;
+  return r;
 }
 // a x^2 + b x + c with its square completed as a textbook does it (a factored out of the x terms,
 // half the x coefficient squared, added and subtracted, the perfect square, the numbers
-// combined), then its vertex; the result written as F4 writes it (answer.cc): (x+3)^2-4, 5-(x-2)^2
+// combined), then its vertex
 static NOINL gen cs_quad(const gen & a,const gen & b,const gen & c,bool top){
   const gen B=ratq(b,a),h=ratq(B,plus_two),q=ratn(h*h),k=ratn(c-a*q);
   const bool one=is_one(a);
@@ -7311,8 +7328,7 @@ static NOINL gen cs_quad(const gen & a,const gen & b,const gen & c,bool top){
   t=A; if (!one) t+="("; t+=sq; t+=sg(evn(q)); if (!one) t+=")"; t+=sg(c);
   S(R_CSSQ,txt(t));
   if (!one){ t=A; t+=sq; t+=sg(ratn(-a*q)); t+=sg(c); S(R_CSDIST,txt(t)); }
-  const gen s=symb_pow(X+h,plus_two),u=one?s:is_minus_one(a)?symb_neg(s):symb_prod(a,s);
-  const gen r=is_zero(k)?u:spos(-a) && spos(k)?SYM2(at_plus,k,u):SYM2(at_plus,u,k);
+  const gen r=cs_form(a,h,k);
   if (pr(r)!=pr(txt(t))) S(R_CSCOMB,r);
   if (top) PL(R_CSVERT,"(%0,%1)",ratn(-h),k); // (inside sqrt(4x-x^2): no vertex)
   return r;
@@ -7424,6 +7440,25 @@ static NOINL bool div_of(const gen & e0,bool plain){
   const int mm=m[steps_method%k];
   steps_method_name=names[mm];
   return mm==2?cancel_steps(n,d):mm==1?synth_steps(n,d,plain):long_steps(n,d,plain);
+}
+// answer.cc: g as typed is a division that long division works out, nothing to cancel: its answer is quotient plus
+// remainder (rem: the remainder, of the top and bottom as typed: 18 for (2x^3+2)/(2x-4))
+bool steps_is_division(const gen & g,gen * rem,GIAC_CONTEXT){
+  const vecteur ps=lop(g,at_pow);
+  int k=1; // ((x+1)^30: its terms are not wanted, and are not written out to find that)
+  EACH(it,ps){
+    const gen e=arg(*it,1);
+    if (e.type!=_INT_ || e.val<0 || e.val>40 || (arg(*it,0).type!=_IDNT && (k*=e.val)>12)) return false;
+  }
+  gen x(idn("x")),n,d,* const old=var_;
+  ctx_=contextptr; var_=&x;
+  int dn=0,dd=1;
+  const bool q=poly_quo(g,n,d);
+  if (q){ lead(n,dn); lead(d,dd); }
+  const bool r=q && dn>=dd && dn-dd<12 && !dep(_gcd(makesequence(n,d),CTX));
+  if (r && rem) *rem=evx(_rem(makesequence(n,d,X),CTX));
+  var_=old;
+  return r;
 }
 static NOINL bool long_steps(const gen & n,const gen & d,bool plain){
   int dn,dd;

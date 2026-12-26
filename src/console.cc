@@ -664,57 +664,24 @@ static void to_edit_line(){ // from an entry selected in the history
   for (int g=0;Current_Line<Last_Line && g<1000;++g)
     Console_MoveCursor(CURSOR_DOWN);
 }
+static int insert_text(const Char * str,bool out) // at the cursor of the edit line; out: the line becomes an answer's
+{
+  console_changed=1;
+  if (Line[Current_Line].readonly) return out?CONSOLE_ARG_ERR:CONSOLE_NO_EVENT;
+  const int old_len = Line[Current_Line].disp_len;
+  const int r = Console_InsStr(Edit_Line, str, Current_Col);
+  if (r != CONSOLE_SUCCEEDED) return r;
+  if ((Line[Current_Line].disp_len = Console_GetDispLen(Edit_Line)) == CONSOLE_ARG_ERR) return CONSOLE_ARG_ERR;
+  if (out) Line[Current_Line].type = LINE_TYPE_OUTPUT;
+  for (int i = 0; i < Line[Current_Line].disp_len - old_len; i++) Console_MoveCursor(CURSOR_RIGHT);
+  return CONSOLE_SUCCEEDED;
+}
 int Console_Input(const Char *str)
 {
-  console_changed=1;
   if (*str) to_edit_line(); // (what was typed with an entry selected was lost)
-
-  if (!Line[Current_Line].readonly)
-    {
-      int old_len = Line[Current_Line].disp_len;
-      int return_val = Console_InsStr(Edit_Line, str, Current_Col);
-      if (return_val != CONSOLE_SUCCEEDED) return return_val;
-      if ((Line[Current_Line].disp_len = Console_GetDispLen(Edit_Line)) == CONSOLE_ARG_ERR) return CONSOLE_ARG_ERR;
-      for (int i = 0; i < Line[Current_Line].disp_len - old_len; i++)
-	{
-	  Console_MoveCursor(CURSOR_RIGHT);
-	}
-      return CONSOLE_SUCCEEDED;
-    }
-  else
-    {
-      return CONSOLE_NO_EVENT; // return CONSOLE_ARG_ERR;
-    }
+  return insert_text(str,false);
 }
-
-/*
-  The following functions are used to output the string to the current line.
-*/
-
-int Console_Output(const Char *str)
-{
-  console_changed=1;
-
-  if (!Line[Current_Line].readonly)
-    {
-      int old_len = Line[Current_Line].disp_len;
-
-      int return_val = Console_InsStr(Edit_Line, str, Current_Col);
-      if (return_val != CONSOLE_SUCCEEDED) return return_val;
-      if ((Line[Current_Line].disp_len = Console_GetDispLen(Edit_Line)) == CONSOLE_ARG_ERR) return CONSOLE_ARG_ERR;
-      Line[Current_Line].type = LINE_TYPE_OUTPUT;
-
-      for (int i = 0; i < Line[Current_Line].disp_len - old_len; i++)
-	{
-	  Console_MoveCursor(CURSOR_RIGHT);
-	}
-      return CONSOLE_SUCCEEDED;
-    }
-  else
-    {
-      return CONSOLE_ARG_ERR;
-    }
-}
+int Console_Output(const Char *str){ return insert_text(str,true); }
 
 void dConsolePut(const char * S){
   if (!dconsole_mode)
@@ -2303,7 +2270,7 @@ static const char menus[] =
   "F6  integers \0 mod \0irem(\0ifactor(\0gcd(\0isprime(\0nextprime(\0powmod(\0iegcd(\0"
   "F7  numbers\0exact(\0approx(\0floor(\0ceil(\0round(\0sign(\0max(\0min(\0"
   "F8 complexes\0abs(\0arg(\0re(\0im(\0conj(\0csolve(\0cfactor(\0cpartfrac(\0"
-  "F9   polynomials\0proot(\0pcoeff(\0quo(\0rem(\0gcd(\0egcd(\0resultant(\0"
+  "F9   polynomials\0proot(\0pcoeff(\0gcd(\0egcd(\0resultant(\0"
   "F:   matrices\0matrix(\0det(\0matpow(\0ranm(\0rref(\0tran(\0egvl(\0egv(\0inv(\0"
   "F;  misc\0()/()\0!\0rand()\0randint(\0binomial(\0 and \0 or \0"
   "F?   colors\0red\0green\0blue\0magenta\0cyan\0yellow\0white\0filled\0"

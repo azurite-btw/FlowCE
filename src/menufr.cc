@@ -110,7 +110,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"abcuv(a,b,c)", nullptr, D("Finds 2 polynomials u,v such that a*u+b*v=c"),"x+1,x^2-2,x", nullptr, CAT_CATEGORY_POLYNOMIAL},
   {"abs(x)", nullptr, D("Absolute value or norm of x"), "-3", "[1,2,3]", CAT_CATEGORY_COMPLEXNUM | (CAT_CATEGORY_REAL<<8)},
   {"acos(x)", nullptr, D("Inverse cosine arccos(x), between 0 and pi."), "1/2", nullptr, CAT_CATEGORY_TRIG},
-  {"analyze(f)", nullptr, D("Studies a function: domain, intercepts, symmetry, asymptotes, where it increases and decreases, extrema, concavity. Up and down go through the parts."), "x^3-3x", "(x^2-1)/(x-2)", CAT_CATEGORY_CALCULUS},
+  {"analyze(f)", nullptr, D("Studies a function: vertex form, domain, intercepts, symmetry, asymptotes, where it increases and decreases, extrema, concavity. Up and down go through the parts."), "x^3-3x", "(x^2-1)/(x-2)", CAT_CATEGORY_CALCULUS},
   {"append(l,x)", nullptr, D("Adds an element at the end of a list"),"[1,2,3],4", nullptr, CAT_CATEGORY_LIST},
   {"apply(f,l)", nullptr, D("Applies a function to each element of a list."), "x->x^2,[1,2,3]", nullptr, CAT_CATEGORY_LIST},
   {"approx(x)", nullptr, D("Decimal value of x."), "pi", nullptr, CAT_CATEGORY_REAL},
@@ -140,7 +140,6 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
 #ifdef WITH_STATS
   {"correlation(X,Y)", nullptr, D("Correlation coefficient r of the points (X[i], Y[i]): from -1 to 1. Statistics (more menu) shows it with a fitted line."), "[1,2,3,4],[2,4,5,9]", nullptr, CAT_CATEGORY_LIST},
 #endif
-  {"canonical_form(p)", nullptr, D("Completes the square: a(x-h)^2+k, the vertex form."), "x^2+4x+1", nullptr, CAT_CATEGORY_ALGEBRA | (CAT_CATEGORY_POLYNOMIAL << 8)},
   {"cos(x)", nullptr, D("Cosine."), "pi/3", nullptr, CAT_CATEGORY_TRIG},
   {"cosh(x)", nullptr, D("Hyperbolic cosine (e^x+e^-x)/2."), "0", nullptr, CAT_CATEGORY_TRIG},
   {"cot(x)", nullptr, D("Cotangent 1/tan(x)."), "pi/4", nullptr, CAT_CATEGORY_TRIG},
@@ -274,7 +273,6 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"purge(x)", nullptr, D("Clears stored variable x."), nullptr, nullptr, CAT_CATEGORY_PROGCMD},
   //{"python(f)", 0, "Displays f in Python syntax.", 0, 0, CAT_CATEGORY_PROGCMD},
   //{"python_compat(0|1|2)", 0, "python_compat(0) Xcas syntax, python_compat(1) Python syntax with ^ interpreted as power, python_compat(2) ^ as bit xor", "0", "1", CAT_CATEGORY_PROG},
-  {"quo(p,q,[x])", nullptr, D("Quotient of synthetic division of polynomials p and q (variable x)."), nullptr, nullptr, CAT_CATEGORY_POLYNOMIAL},
   {"quote(x)", nullptr, D("Returns expression x unevaluated."), nullptr, nullptr, CAT_CATEGORY_ALGEBRA},
   //{"rand()", "rand()", D("Random real between 0 and 1"), 0, 0, CAT_CATEGORY_REAL},
   {"randint(a,b)", nullptr, D("Random integer between a and b."), "1,6", nullptr, CAT_CATEGORY_REAL},
@@ -284,7 +282,6 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"ratnormal(x)", nullptr, D("Puts everything over a common denominator."), nullptr, nullptr, CAT_CATEGORY_ALGEBRA},
   {"re(z)", nullptr, D("Real part."), "1+i", nullptr, CAT_CATEGORY_COMPLEXNUM},
   {"red", "red", D("Display option"), "#display=red", nullptr, CAT_CATEGORY_OPTIONS},
-  {"rem(p,q,[x])", nullptr, D("Remainder of synthetic division of polynomials p and q (variable x)"), nullptr, nullptr, CAT_CATEGORY_POLYNOMIAL},
   {"resultant(p,q,[x])", nullptr, D("Resultant in x of polynomials p and q."), "#P:=x^3+p*x+q;resultant(P,P',x);", nullptr, CAT_CATEGORY_POLYNOMIAL},
   {"round(x,[n])", nullptr, D("Rounds x to an integer, or to n decimals."), "2.345,2", nullptr, CAT_CATEGORY_REAL},
   //{"rsolve(equation,u(n),[init])", 0, "Solve a recurrence relation.","u(n+1)=2*u(n)+3,u(n),u(0)=1", "([u(n+1)=3*v(n)+u(n),v(n+1)=v(n)+u(n)],[u(n),v(n)],[u(0)=1,v(0)=2]", CAT_CATEGORY_SOLVE},
