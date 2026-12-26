@@ -55,6 +55,7 @@ Texts are packed as well: the catalog's descriptions and the steps' rules are ke
 | 31, programs and rare commands out | all four | 67 KB |
 | 42, the reader of our own | all four | 65 KB |
 | 49 | all four | 0.6 KB |
+| 50, old text screens and one font size out | all four | 24 KB |
 
 The room between builds 31 and 49 went into features: piecewise functions, functions combined, steps for differential equations, systems of inequalities with shaded regions, the work behind each part of an analysis.
 
@@ -65,6 +66,7 @@ A build this large meets faults in the compiler itself. A script looks for each 
 - **A call that is never made:** the flags of a test are overwritten before they are used (`v15_flagcheck.py`). It broke functions of *i* in build 12.
 - **A subtraction with a stale borrow** (`v15_carrycheck.py`): a 3-pixel tile was drawn over 16 million rows.
 - **A stack that ends in the wrong place** (`v15_biascheck.py`).
+- **Powers of large numbers with a wrong result:** some primes of 9 to 17 digits were called composite. The cause was not found; another method, smaller and slower, is right.
 - **Float comparisons with a wrong result.** The faulty instructions were not found. Calls replace them all.
 
 ## What did not work

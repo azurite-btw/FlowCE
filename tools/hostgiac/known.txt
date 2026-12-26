@@ -660,3 +660,6 @@ mode([1,1,2])	1
 a*x^2>1	a>0: x<-sqrt(1/a) or x>sqrt(1/a); a<=0: no solution
 a/x>1	a>0: 0<x<a; a<0: a<x<0; a=0: no solution
 solve([x^2+x*y=0,y^2+x*y=3],[x,y])	[x=0, y=-sqrt(3)],
+isprime(1000000000000037)	true
+nextprime(10^15)	1000000000000037
+powmod(303712,667431,53607510845317)	52356003421834

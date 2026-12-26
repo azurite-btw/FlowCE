@@ -2,7 +2,7 @@
 
 What the `speed` branch changes, what it gained, and what is still slow. Everything against the original: [fork.md](fork.md). What is left to do: [remaining.md](remaining.md).
 
-All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 49; 44 was released as `speed-1.0`.
+All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 50; 44 was released as `speed-1.0`.
 
 ## Results
 
@@ -106,6 +106,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 | 47 | the work behind each part of Analyze told in full (the numbers put in, the second test, limits step by step), its first step at once; Analyze for piecewise functions, with how the pieces meet; steps for y''+by'+cy=0 and for systems with several solutions; Lagrange systems; `normalcdf`, `binompdf`, `mode` and their kind typed; a·x²>1 by cases, 0<sin x<1/2, ∫e^(2x)cos(eˣ)dx. Wrong before: x²+y²=4, xy=0 lost (0, ±2) and x²+xy=0, y²+xy=3 had "no solution" (a factor x was dropped, `iq_upright`); `sin(x)<0 or sin(x)=1` was "true". 43 KB of flash. The work of a part opens in 0.1 to 1.8 s (0.1 to 2.0 before, for much less of it) and is complete after up to 8.8 s (1.6) |
 | 48 | the layout gone over screen by screen (109 screens): 4 px more under a page's heading, grid cells centered between the page's margins (the outer columns were 7 px off), a last row of fewer cells fills its row, the steps' and answers' math in the middle of the free rows, the same margins and heading strip on the statistics, fit and probability pages, a system's solutions one a line. Wrong before: the tabs under Probability > Tests showed random letters (a list of names that was not there), k=(1/2) in a system's solutions, the last word of a message on a line of its own |
 | 49 | colors by what they mean: the accent only for what is selected, comes next or is a curve, black for names and values, gray for labels, hints and rules, red for errors and a low battery. In six themes the error red was hard to read or nearly the accent's color (two curves alike in Coal, Ember and Rose). The history keeps its keys on the bottom line while scrolling; the trace's values sit in the graph's corner |
+| 50 | 24 KB of room ([pruning.md](pruning.md)): the old text screens, the 24 px math size, factoring modulo a prime. Right answers for large numbers: `isprime(1000000000000037)`, `nextprime(10^15)` and 7 of 150 random powers modulo a number were wrong, in the original too; `isprime` takes 1.2 to 1.7 times as long |
 
 ### Things that went wrong, and why
 
@@ -159,7 +160,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 0.6 KB of flash is free with the four packs. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 24 KB of flash is free with the four packs. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

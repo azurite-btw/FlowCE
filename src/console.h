@@ -36,9 +36,7 @@ void console_disp_status(int keyflag);
   bool confirm_overwrite();
   void invalid_varname();
   const char * keytostring(int key,int keyflag,bool py);
-  int chartab();
 int print_msg12(const char * msg1,const char * msg2,int textY=40);
-void PrintMini(int x,int y,const char * s,int mode);
 void insert(std::string & s,int pos,const char * add);
 int inputline(const char * msg1,const char * msg2,std::string & s,bool numeric,int ypos=65);
   void set_pixel(int xc,int yc,unsigned short color);
@@ -53,7 +51,6 @@ void draw_filled_polygon(std::vector< std::vector<int> > & L,int xmin=0,int xmax
   void draw_polygon(std::vector< std::vector<int> > & L,int color=0);
   void draw_filled_arc(int x,int y,int rx,int ry,int theta1_deg,int theta2_deg,int color=0,int xmin=0,int xmax=384,int ymin=0,int ymax=218,bool segment=false);
 
-void printCentered(const char* text, int y) ;
 int giacmin(int a,int b);
 int giacmax(int a,int b);
 

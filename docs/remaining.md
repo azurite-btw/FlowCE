@@ -1,13 +1,19 @@
-# Left to fix after build 49
+# Left to fix after build 50
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
 Every item was seen on build 18's sources or later, on the PC build or the emulator. Function names are given instead of lines, which move.
 
-## Order (set 2026-12-25)
+## Order (set 2026-12-26)
 
-1. **Room:** 0.6 KB of flash is free after build 49 (45 KB before it), so the next feature needs a trim first. In reserve: `BARRETT=1` (7.6 KB), Possible trims below, `tools/dev/hot.txt` made again and shorter.
-2. **Work for a piecewise function's analysis:** Requests on build 30.
+24 KB of flash is free after build 50. First: dead code out, code simpler and faster, nothing lost (the user, 2026-12-26). Then:
+
+1. **Piecewise functions:** the work behind an analysis, steps for 2 times one and for the sum of two (Requests on build 30, 1).
+2. **Inequalities with a letter** as math (Interface, 2).
+3. **The inverse of a function** in the Algebra applications (Interface, 3).
+4. **Steps offered and missing, and an integral not found** (Fixes, 1; Seen while building the proposals, 2).
+5. **Differential equations without steps** (Math packs, 1).
+6. **Slow spots:** the pan of an implicit curve (Fixes, 3), then the table under Slow.
 
 The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
 
@@ -58,11 +64,11 @@ The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blo
 
 1. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
 2. **Cases of an inequality with a letter** (a·x²>1) are gray typed text, a line each: `x<-sqrt(1/a) or x>sqrt(1/a)`. As math they need "no solution" as a word inside `cases()` (`cases_geo` in `src/mathinput.cc`).
-3. **More applications for the Algebra menu,** offered and not chosen: completing the square, the inverse of a function, the line through two points. Chosen: Requests on build 30.
+3. **More applications for the Algebra menu,** chosen: the inverse of a function. Offered and not chosen: completing the square, the line through two points.
 
 ## Math packs
 
-All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. What is below has to fit in the room left. Reserves if it runs out: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
+All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. What is below has to fit in the room left. Reserves if it runs out: a shorter `tools/dev/hot.txt`.
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
@@ -71,10 +77,9 @@ The user's decisions (2026-12-25): one app, a little time lost is fine; an infin
 
 ## Possible trims
 
-Nothing visible changes with these, except the last.
+The list of what was cut, and how to bring it back: [pruning.md](pruning.md).
 
-- `ui_glyph.code`: 1.6 KB, not built; a glyph's address then needs a multiplication by 7.
-- `xcas_mode(n)` (other calculators' syntax, in no menu): about 7 KB, an estimate; the command would go.
+- Not worth it: packing the fonts' pixels. Runs and codes save 3 to 13% before the code that reads them.
 
 Decided earlier:
 
@@ -103,11 +108,12 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, the release, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Build 47 on a real calculator.
+- Builds 47 to 50 on a real calculator.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose
 
+- Tommath's Montgomery reduction is wrong on the calculator for numbers of 29 to 56 bits; the cause was not found, and it is not used any more (`src/tommath/bn_mp_exptmod.c`). `flowce-bench/modpow.py` checks the powers.
 - `partfrac`, `factor` and `expand` without a variable use the value x holds, as any expression does.
 - Two zeros of a function very close together can be missed by analyze when no sample lands near them.
 - Telescoping sums are found for terms that cancel up to 3 places apart.

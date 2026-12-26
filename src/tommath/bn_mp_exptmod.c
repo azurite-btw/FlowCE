@@ -1,7 +1,7 @@
 #include <tommath.h>
-#ifdef FLOWCE_BARRETT /* (DeltaCE) Barrett's reduction for every modulus: Montgomery's and the diminished
-                         radix code are out (7.6 KB); only mod powers of huge numbers (isprime) are slower.
-                         FlowCE: only in a pack combination that fits no other way (makefile BARRETT=1) */
+#ifdef TICE /* Barrett's reduction for every modulus: with Montgomery's, powers modulo numbers of 29 to 56 bits were
+               wrong on the calculator (7 of 150; isprime(1000000000000037) was false). 5.5 KB less, isprime takes
+               1.2 to 1.7 times as long. The PC keeps Montgomery's, which is right there. */
 #undef BN_MP_EXPTMOD_FAST_C
 #undef BN_MP_DR_IS_MODULUS_C
 #undef BN_MP_REDUCE_IS_2K_C

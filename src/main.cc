@@ -668,27 +668,11 @@ int restore_session(const char * fname){
       focus_status_keep("Kept as sessold");
     return loaded?1:0;
   }
-  clear_screen(); // Bdisp_AllClr_VRAM();
-  drawRectangle(0,0,LCD_WIDTH_PX,16,COLOR_BLACK);
-#ifdef WITH_DESOLVE
-  os_draw_string_medium_(0,0,"FlowCE");
-#else
-  os_draw_string_medium_(0,0,"FlowCE");
-#endif
-  os_draw_string_medium_(0,C18,"free software, GNU GPL v3");
-  // os_draw_string_medium_(0,3*C18,"");
-  os_draw_string_medium_(0,4*C18,"Press one of the 5 keys below the screen");
-  os_draw_string_medium_(0,5*C18,"will open a fast menu according to the legend");
-  os_draw_string_medium_(0,6*C18,"Press sto to save the session");
   const string filename(remove_path(remove_extension(fname)));
   if (load_console_state_smem((filename+".xw").c_str()))
     return 1;
-  else {
-    statuslinemsg("");
-    os_draw_string_medium_(0,9*C18,"Press any key");
-    int key; ck_getkey(&key);
-    return 0;
-  }
+  confirm("Could not load",filename.c_str());
+  return 0;
 }
 
 bool stringtodouble(const string & s1,double & d){

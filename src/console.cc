@@ -582,31 +582,9 @@ const char * paste_clipboard(){
   return clipboard()->c_str();
 }
 
-void PrintMini(int x,int y,const char * s,int mode){
-  x *=3;
-  y *=3;
-  x=os_draw_string_medium(x,y,COLOR_BLACK,mode?COLOR_SELECTED:COLOR_WHITE,s,false);
-}
-int print_msg12(const char * msg1,const char * msg2,int textY){
-  if ((focus_screen() || focus_view)){ // a Focus card; the caller reads the key
-    focus_note(msg1,msg2);
-    return 0;
-  }
-  drawRectangle(0, textY+10, LCD_WIDTH_PX, 60, SDK_WHITE);
-  drawRectangle(3,textY+10,300,3, SDK_BLACK);
-  drawRectangle(3,textY+10,3,60, SDK_BLACK);
-  drawRectangle(300,textY+10,3,60, SDK_BLACK);
-  drawRectangle(3,textY+70,300,3, SDK_BLACK);
-  int textX=30;
-  if (msg1){
-    textX=os_draw_string_medium(textX,textY,COLOR_BLACK,COLOR_WHITE,msg1,false);
-  }
-  textX=10;
-  textY+=25;
-  if (msg2){
-    textX=os_draw_string_medium(textX,textY,COLOR_BLACK,COLOR_WHITE,msg2,false);
-  }
-  return textX;
+int print_msg12(const char * msg1,const char * msg2,int){ // the caller reads the key
+  focus_note(msg1,msg2);
+  return 0;
 }
 
 void insert(string & s,int pos,const char * add){
@@ -617,13 +595,6 @@ void insert(string & s,int pos,const char * add){
   s=s.substr(0,pos)+add+s.substr(pos,s.size()-pos);
 }
 
-  void printCentered(const char* text, int y) {
-    const int len = strlen(text);
-    int x = LCD_WIDTH_PX/2-(len*6)/2;
-    x/=3;
-    Printxy(x,y,text,0);
-  }
-
 int giacmax(int a,int b){
   return a<b?b:a;
 }
@@ -633,80 +604,13 @@ int giacmin(int a,int b){
 }
 
 int focus_prompt(const char * title, const char * label, std::string & s, bool numeric); // focus_menu.cc
-int inputline(const char * msg1,const char * msg2,std::string & s,bool numeric,int ypos){
-  if ((focus_screen() || focus_view)) // a Focus card
-    return focus_prompt(msg1,msg2,s,numeric);
-  // s="";
-  int pos=s.size(),beg=0;
-  for (;;){
-    const int X1=print_msg12(msg1,msg2,ypos-25);
-    int textX=X1,textY=ypos;
-    drawRectangle(textX,textY+24,LCD_WIDTH_PX-textX-4,18,COLOR_WHITE);
-    if (pos-beg>36)
-      beg=pos-12;
-    if (int(s.size())-beg<36)
-      beg=giacmax(0,int(s.size())-36);
-    if (beg>pos)
-      beg=pos;
-    textX=X1;
-    const int cursorpos=os_draw_string_medium(textX,textY,SDK_BLACK,SDK_WHITE,s.substr(beg,pos-beg).c_str(),false); // PrintMini(&textX,&textY,(Char *)s.substr(beg,pos-beg).c_str(),0x02, 0xFFFFFFFF, 0, 0, COLOR_BLACK, COLOR_WHITE, 1, 0); int cursorpos=textX;
-    os_draw_string_medium(cursorpos,textY,SDK_BLACK,SDK_WHITE,s.substr(pos,s.size()-pos).c_str(),false);// PrintMini(&textX,&textY,(Char*)s.substr(pos,s.size()-pos).c_str(),0x02, 0xFFFFFFFF, 0, 0, COLOR_BLACK, COLOR_WHITE, 1, 0);
-    drawRectangle(cursorpos,textY+16,3,18,COLOR_BLACK); // cursor
-    Printmini(0,C58,"         |        |        |        |  A<>a  ",4);
-    const int keyflag = GetSetupSetting( (unsigned int)0x14);
-    int key;
-    ck_getkey(&key);
-    //if (key==KEY_CTRL_F5){ handle_f5(); continue;    }
-    if (key==KEY_CTRL_EXE){
-      reset_kbd();
-      return key;
-    }
-    if (key>=32 && key<128){
-      if (!numeric || key=='-' || key=='.' || key=='e' || key=='E' || (key>='0' && key<='9')){
-	s.insert(s.begin()+pos,char(key));
-	++pos;
-      }
-      continue;
-    }
-    if (key==KEY_CTRL_DEL){
-      if (pos){
-	s.erase(s.begin()+pos-1);
-	--pos;
-      }
-      continue;
-    }
-    if (key==KEY_CTRL_AC){
-      if (s=="")
-	return KEY_CTRL_EXIT;
-      s="";
-      pos=0;
-      continue;
-    }
-    if (key==KEY_CTRL_EXIT)
-      return key;
-    if (key==KEY_CTRL_RIGHT){
-      if (pos<s.size())
-	++pos;
-      continue;
-    }
-    // if (key==KEY_SHIFT_RIGHT){ pos=s.size(); continue; }
-    if (key==KEY_CTRL_LEFT){
-      if (pos)
-	--pos;
-      continue;
-    }
-    //if (key==KEY_SHIFT_LEFT){ pos=0;continue;}
-    if (const char * ans=keytostring(key,keyflag,false)){
-      insert(s,pos,ans);
-      pos+=strlen(ans);
-      continue;
-    }
-  }
+int inputline(const char * msg1,const char * msg2,std::string & s,bool numeric,int){
+  return focus_prompt(msg1,msg2,s,numeric);
 }
 
-// confirm() as a Focus card: the texts after "F1:" and "F5:" in msg2 are its two choices
+// the texts after "F1:" and "F5:" in msg2 are its two choices
 // (Cancel / Erase); a msg2 without them is a value under the title (graph: Root at, -3.14159)
-static __attribute__((noinline)) int focus_confirm(const char * msg1,const char * msg2,bool acexit){
+int confirm(const char * msg1,const char * msg2,bool acexit){
   const char * f[2]={msg2?strstr(msg2,"F1"):0,msg2?strstr(msg2,"F5"):0};
   int key;
   if (!f[0] || !f[1]){
@@ -731,29 +635,6 @@ static __attribute__((noinline)) int focus_confirm(const char * msg1,const char 
   }
   const int r=focus_list(msg1,L,strcmp(lab[0],lab[1])?2:1,0); // "F1 or F5: ok": one choice
   return r<0?(acexit?-1:KEY_CTRL_F5):r?KEY_CTRL_F5:KEY_CTRL_F1;
-}
-
-int confirm(const char * msg1,const char * msg2,bool acexit){
-  if ((focus_screen() || focus_view))
-    return focus_confirm(msg1,msg2,acexit);
-  print_msg12(msg1,msg2);
-  Printmini(0,C58,"    F1      |            |            |           |     F5    ",4);
-  int key=0;
-  while (key!=KEY_CTRL_F1 && key!=KEY_CTRL_F5){
-    ck_getkey(&key);
-    if (key==KEY_CTRL_EXE)
-      key=KEY_CTRL_F1;
-    if (key==KEY_CTRL_AC || key==KEY_CTRL_EXIT){
-      if (acexit) return -1;
-      key=KEY_CTRL_F5;
-    }
-    if (key>=KEY_CTRL_F7 && key<=KEY_CTRL_F12)
-      key -= 906;
-    if (key>=KEY_CTRL_F13 && key<=KEY_CTRL_F18)
-      key -= 912;
-    // set_xcas_status();
-  }
-  return key;
 }
 
 bool confirm_overwrite(){
@@ -1561,50 +1442,6 @@ bool inputdouble(const char * msg1,double & d){
     char c[sizeof("0xffffff")];
     boot_sprintf(c, "0x%x", i);
     return c;
-  }
-  int chartab(){
-    // display table
-    drawRectangle(0,18,LCD_WIDTH_PX,LCD_HEIGHT_PX-18,_WHITE);
-    // os_draw_string(0,0,_BLACK,_WHITE,"Select char");
-    Printxy(0,0, "Select char (zoom)",TEXT_MODE_NORMAL);
-    constexpr const int dy=16;
-    for (int r=0;r<6;++r){
-      for (int c=0;c<16;++c){
-        const int currc=32+16*r+c;
-        const char buf[8]={(char)(currc==127?'X':currc),32,0};
-        Printxy(1+14*c,dy+16*r,buf,0);
-      }
-    }
-    static int row=0,col=0;
-    for (;;){
-      col &= 0xf;
-      if (row<0) row=5; else if (row>5) row=0;
-      const int currc=32+16*row+col;
-      const char buf[8]={(char)(currc==127?'X':currc),32,0};
-      Printxy(1+14*col,dy+16*row,buf,1); // draw char selected
-      char s[sizeof("Current # 127 0x7f  ")];
-      boot_sprintf(s, "Current %c %d 0x%x  ", (char)currc, currc, currc);
-      Printxy(0,16*10,s,TEXT_MODE_NORMAL);
-      // interaction
-      int key; ck_getkey(&key);
-      Printxy(1+14*col,dy+16*row,buf,0); // undo draw char selected
-      if (key==KEY_CTRL_EXIT){
-	drawRectangle(0,18,LCD_WIDTH_PX,LCD_HEIGHT_PX-18,_WHITE);
-	return -1;
-      }
-      if (key==KEY_CTRL_EXE){
-	drawRectangle(0,18,LCD_WIDTH_PX,LCD_HEIGHT_PX-18,_WHITE);
-	return currc;
-      }
-      if (key==KEY_CTRL_LEFT)
-	--col;
-      if (key==KEY_CTRL_RIGHT)
-	++col;
-      if (key==KEY_CTRL_UP)
-	--row;
-      if (key==KEY_CTRL_DOWN)
-	++row;
-    }
   }
 
 
@@ -3036,85 +2873,16 @@ const char * console_menu(int key,Char* cfg_,int active_app){
   return nullptr;
 }
 
-//Draws and runs the asked for menu.
+// runs a menu as a page of its entries
 const char * Console_Draw_FMenu(int key, struct FMenu* menu,Char * cfg,int active_app)
 {
-  int i, nb_entries = 0, selector = 0, ret, longest = 0;
-  unsigned int input_key;
-  char quick[] = "*: ";
-  constexpr const int quick_len = 2;
-  DISPBOX box,box3;
-  int position_number = (key - KEY_CTRL_F1) % 5;
-
-  if (position_number<0 || position_number>5)
-    position_number=4;
-
-  char ** entries = menu->str;
-  nb_entries = menu->count;
-  if (((active_app==0 && focus_screen()) || (active_app==2 && focus_view))){ // the console or the program editor: a Focus card of the entries
-    const int r=focus_fmenu(key-KEY_CTRL_F1,(const char * const *)entries,nb_entries);
-    if (r>=0)
-      return entries[r];
-    if (r<=-2){ // another menu's F-key
-      const int j=-2-r;
-      return console_menu(j<6?KEY_CTRL_F1+j:KEY_CTRL_F7+(j-6),cfg,active_app);
-    }
+  const int r=focus_fmenu(key-KEY_CTRL_F1,(const char * const *)menu->str,menu->count);
+  if (r>=0)
+    return menu->str[r];
+  if (r==-1)
     return nullptr;
-  }
-  //dbg_printf("fmenu key=%i position_number=%i menu=%s\n",key,position_number,menu->str);
-
-  for(i=0; i<nb_entries; i++)
-    if(strlen(entries[i]) > longest) longest = strlen(entries[i]);
-
-  // screen resolution Graph90 384x(216-24), Graph35 128x64
-  // factor 3x3
-  int position_x = 21 * position_number;
-  if(position_x + longest*4 + quick_len*4 > 115) position_x = 115 - longest*4 - quick_len*4;
-  if (position_x<=2)
-    position_x=2;
-
-  box.left = position_x;
-  box.right = position_x + longest*3 + quick_len*3  + 6;
-  box.bottom = 69;
-  box.top = 69-nb_entries*7;
-  box3.left=3*box.left;
-  box3.right=3*position_x + longest*8 + quick_len*9  + 12;//3*box.right;
-  box3.bottom=3*box.bottom+STATUS_AREA_PX;
-  box3.top=3*box.top+STATUS_AREA_PX;
-
-  drawRectangle(box3.left,box3.top,box3.right-box3.left,box3.bottom-box3.top,COLOR_WHITE);
-  draw_line(box3.left, box3.top, box3.right, box3.top,COLOR_BLACK);
-  draw_line(box3.left, box3.bottom, box3.left, box3.top,COLOR_BLACK);
-  draw_line(box3.right, box3.bottom, box3.right, box3.top,COLOR_BLACK);
-  for (;;){
-    for(i=0; i<nb_entries; i++) {
-      quick[0] = '0'+(i+1);
-      PrintMini(3+position_x, box.bottom-7*(i+1)+2, quick, 0);
-      PrintMini(3+position_x+quick_len*4, box.bottom-7*(i+1)+2, entries[i], 0);
-    }
-    PrintMini(3+position_x+quick_len*4,box.bottom-7*(selector+1)+2, entries[selector], 4);
-    ck_getkey((int *)&input_key);
-    if (input_key == KEY_CTRL_EXIT || input_key==KEY_CTRL_AC) return nullptr;
-    if (input_key == KEY_CTRL_UP && selector < nb_entries-1) selector++;
-    if (input_key == KEY_CTRL_DOWN && selector > 0) selector--;
-
-    if (input_key == KEY_CTRL_EXE) return entries[selector];
-
-    if (input_key >= KEY_CHAR_1 && input_key < KEY_CHAR_1 + nb_entries) return entries[input_key-KEY_CHAR_1];
-
-    input_key=translate_fkey(input_key);
-
-    if ( active_app==0 &&
-	 ((input_key >= KEY_CTRL_F1 && input_key <= KEY_CTRL_F6) ||
-	  (input_key >= KEY_CTRL_F7 && input_key <= KEY_CTRL_F12) )
-	 ){
-      Console_Disp(1);
-      key=input_key;
-      return console_menu(key,cfg,active_app);
-    }
-  } // end while input_key!=EXE/EXIT
-
-  return nullptr; // never reached
+  const int j=-2-r; // another menu's F-key
+  return console_menu(j<6?KEY_CTRL_F1+j:KEY_CTRL_F7+(j-6),cfg,active_app);
 }
 
 int Console_Init()

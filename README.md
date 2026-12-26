@@ -28,7 +28,7 @@
 FlowCE Speed is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) 3.0, itself built on
 KhiCAS and the Giac engine. It keeps what makes FlowCE good, and reworks the engine, the steps and
 the screens underneath. [**Download build 44**](https://github.com/azurite-btw/FlowCE/releases/latest)
-or read [how to install it](#install). The source and the numbers here are at build 49, five builds newer.
+or read [how to install it](#install). The source and the numbers here are at build 50, six builds newer.
 
 ## Against the original
 
@@ -161,7 +161,7 @@ The whole story, with the measuring tools, the compiler's faults and what did no
 
 ## How it is checked
 
-- **655 problems with known answers,** each run on every full check.
+- **658 problems with known answers,** each run on every full check.
 - **1,344 problems for steps:** 1,128 have them, 979 in the original (PC builds, counted at build 44).
 - **On the emulator:** the 184 timed problems, and sessions of 120 step problems and 120 analyses.
 - **Independent checks:** an analysis' points against a scan of the function, shaded regions pixel by pixel.

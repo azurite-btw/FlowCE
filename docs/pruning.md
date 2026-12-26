@@ -9,6 +9,22 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 | Unused files in giac | 38 (28,600 lines) | 0 |
 | Free flash (packs left out), before build 12 used some | 2.9 KB | 50.9 KB |
 
+## Cut features, and how to bring them back
+
+Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 24 KB is free after build 50. None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
+
+| Cut | With | What is gone | Room | The way back |
+|---|---|---|---|---|
+| Factoring modulo a prime | 50 | `factor((x^2+1) % 5)` says "Bad Argument Type". gcd modulo a prime, `mod`, `powmod` stay | 2.9 KB | delete `NO_MOD_FACTOR` in `src/giac/config.h` |
+| The 24 px math size | 50 | answers too wide for 28 px are drawn at 20 | 8.7 KB | the faces from `git show 4bd5f7d:src/ui_fontdata.c` (each glyph has one number more there: its code, drop it), then level 2 in `level()` and the tables of `src/ui_math.cc`, `FACE` in `src/focus_steps.cc` |
+| Faster powers of large numbers | 50 | `isprime` takes 1.2 to 1.7 times as long; the fast way was wrong for some numbers | 5.1 KB | only with the fault found: the `#ifdef TICE` at the top of `src/tommath/bn_mp_exptmod.c` |
+| Signs and words of other programs | 42 | `+=`, `<<`, `@@`, Maple's and the TI-89's modes (full list below) | part of the reader's 38 KB | `signs` and `words` in `src/giac/kreader.cc`, then `tools/dev/parser_tables.py` |
+| Loops and typed programs | 31, 35, 40 | `for`, `while`, `if ... then`, `local`, `print`, `input`, `L.append(4)` | about 70 KB | `NO_PROGRAMS` in `src/giac/config.h`, and the entries taken from `kreader.cc`. Too big today |
+| The 34 px math font | 31 | short answers are drawn at 28 px | 14 KB | the faces from `git show c958c93:src/ui_fontdata.c`, level 0 in `src/ui_math.cc` |
+| Rare commands, 42 | 31 | `randrange`, `gaussquad`, `bitand` and its kind | about 10 KB | take a command's line out of `#ifdef RELEASE` in both `static_lexer.h` and `static_lexer_.h` (giac) |
+| Typed commands in no menu, about 40 | 11 | `chinrem`, `ptayl`, `hadamard`, `cond`, `ibpu`... | small, not kept apart | the same |
+| Units, periodic table, spreadsheet, script editor, French, KhiCAS + Flow, web installer | 11 | whole screens | about 48 KB with the rest of that round | from the original, [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE); too much has changed to switch them on |
+
 ## Removed
 
 - **KhiCAS + Flow**, the TI-84 look, the French texts, the spreadsheet, units, periodic table and plot viewer switches, and the classic screens the Focus interface replaced.
@@ -35,6 +51,9 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
   - words: `ou`, `feuille` (`op` stays), `args`, `label`, `throw`, `augmente_de`, `diminue_de`, `est_divise_par`, `est_multiplie_par`, `est_eleve_puissance`, and `xcas_mode`, the only way into the modes for Maple, MuPAD and the TI-89
   - `&`, `|`, `~`, `=>*` and `=>+` stay: they are in the catalog.
   - with build 43: `5?` (an interval) and minutes and seconds, `1°30′`
+- **With build 50:** 24.7 KB. The five of the table above that name it, and what nobody sees:
+  - **The old text screens,** 5.3 KB: two bitmap fonts, KhiCAS's menu box, its prompt and its question. The pages of the interface always open now; `draw_string` writes in the interface's font. A session that cannot be loaded says so.
+  - **Each glyph's code** in the font tables, 1.5 KB (`tools/fonts/slim.py`): the index tables find a glyph without it.
 - **Big-number shortcuts** (`mp_toom_*`, `mp_karatsuba_*`): from about 360 digits on only, the plain product gives the same.
 - The shortcut `randbinomial` took above 1,000 trials: 11 KB, and it gave wrong values (`randbinomial(5000,0.5)` was 1537610289). All trials are now counted one by one, which is slower but right.
 

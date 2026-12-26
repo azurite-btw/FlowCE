@@ -5,9 +5,7 @@
 # fits or too-big. A combination fits when its app is at most 2,818,045 B (43 flash pages: INST's
 # limit). The link inlines at 50 (makefile LTOINL); a combination too big at 50 is built again at 0, -10,
 # -20, then -30 (less inlining: smaller, slower, the same answers; the size is not
-# monotonic in it: the series pack alone is smallest at -20, 2026-11-27). Still too big: -20, then -30,
-# with BARRETT=1 (makefile: tommath's Barrett reduction only, 7.6 KB less; prime tests of very large
-# numbers slower), so the default and the others keep the full speed.
+# monotonic in it: the series pack alone is smallest at -20, 2026-11-27).
 # usage: tools/dev/packs_build.sh [codes...]   (default: all 16)
 set -u
 cd "$(dirname "$0")/../.."
@@ -17,7 +15,7 @@ codes=${*:-0000 0001 0010 0011 0100 0101 0110 0111 1000 1001 1010 1011 1100 1101
 : > "$SIZES"
 for c in $codes; do
   size="" inl=""
-  for i in 50 0 10 20 30 20b 30b; do
+  for i in 50 0 10 20 30; do
     v="en-steps-p$c-v15-nightly"
     [ "$i" = 50 ] || v="en-steps-p$c-i$i-v15-nightly"
     line=$(bash tools/dev/build.sh "$v" 2>&1 | grep -E '\[build\] (OK|FAILED)' | tail -1)

@@ -69,12 +69,6 @@ LTOINL ?= 50
 # (the functions where the time goes, tools/dev/hot.txt; 90 does not fit)
 LTOCOLD ?= -10
 # (all others, tools/dev/cold_ir.py: with it the four packs fit. 5 takes 27 KB more, one setting of 50 for all 160 KB more; -40 is refused by v15_flagcheck.py)
-# BARRETT=1: tommath's modular powers by Barrett's reduction only (src/tommath/bn_mp_exptmod.c: 7.6 KB less,
-# prime tests of very large numbers slower), for a pack combination that fits no other way (packs_build.sh)
-ifeq ($(BARRETT),1)
-CFLAGS += -DFLOWCE_BARRETT
-endif
-
 # giac's files inline as little as the LTO step (a small helper stays a call on the eZ80): 24 KB
 # less; FlowCE's own files keep the default inlining, except (DeltaCE 2.1) the ones not drawing
 # per pixel: answer, console, the catalog, the menus, main, menufr, the steps page (0.9 KB less;

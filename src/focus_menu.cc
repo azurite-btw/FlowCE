@@ -887,7 +887,7 @@ int focus_prompt(const char * t, const char * sub, std::string & s, bool numeric
   while (!res) {
     // the line, centered, a size smaller when long, then scrolled so that the caret shows
     const char * c = s.c_str();
-    const ui_face * f = ui_text_width(&ui_mu24, c, -1) > X1 - X0 ? &ui_mu17 : &ui_mu24;
+    const ui_face * f = ui_text_width(&ui_mu20, c, -1) > X1 - X0 ? &ui_mu17 : &ui_mu20;
     int beg = 0, n;
     while (ui_text_width(f, c + beg, pos - beg) > X1 - X0) ++beg;
     for (n = beg; c[n] && ui_text_width(f, c + beg, n + 1 - beg) <= X1 - X0;) ++n;

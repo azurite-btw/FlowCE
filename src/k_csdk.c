@@ -63,6 +63,7 @@ static const int STATUS_AREA_PX=18;
 #include "k_csdk.h"
 #include "focus.h"
 #include "ui_gfx.h"
+#include "ui_fontdata.h"
 #include <ti/getkey.h>
 #include <ti/getcsc.h>
 #include <ti/screen.h>
@@ -108,13 +109,6 @@ int handle_f5(){
     alphalock=2;
   alpha=1;
   return alpha;
-}
-void dbgprint(int i){
-  char buf[16]={0};
-  buf[0]='0'+i/100;
-  buf[1]='0'+(i % 100)/10;
-  buf[2]='0'+(i % 10);
-  os_draw_string(20,60,SDK_WHITE,SDK_BLACK,buf,false);
 }
 
 #define kb_On (*(volatile uint8_t*)0xF00020 & 1)
@@ -252,7 +246,6 @@ int getkey(int allow_suspend){
       }
       os_wait_1ms(10);      
     }
-    // dbgprint(i);
     int decal=(alpha>>1)<<5; // 0 or 32 for upper or lowercase
     int Alpha=alpha,Shift=shift;
     shift=0; prevalpha=alpha;
@@ -713,25 +706,23 @@ int os_get_pixel(int x,int y){
   return convertbackcolor(vGL_get_pixel(x,y));
 }
 
-int os_draw_string(int x,int y,int c,int bg,const char * s,int fake){
-  y+=STATUS_AREA_PX;
-  if (!fake)
-    vGL_putString(x,y,s,convertcolor(c),convertcolor(bg),14);
-  return x+7*strlen(s);
-}
-
-int os_draw_string_medium(int x,int y,int c,int bg,const char * s,int fake){
-  y+=STATUS_AREA_PX;
-  if (!fake)
-    vGL_putString(x,y,s,convertcolor(c),convertcolor(bg),14);
-  return x+7*strlen(s);
-}
-
+// text of draw_string (and of giac's own screens, which the app does not open), in the interface's font
 int os_draw_string_small(int x,int y,int c,int bg,const char * s,int fake){
+  const int w=ui_text_width(&ui_tr10,s,-1);
   y+=STATUS_AREA_PX;
-  if (!fake)
-    vGL_putString(x,y,s,convertcolor(c),convertcolor(bg),8);
-  return x+5*strlen(s);
+  if (!fake){
+    const unsigned char b=convertcolor(bg),f=convertcolor(c),r[4]={b,b,f,f};
+    vGL_setArea(x,y,x+w,y+13,b);
+    ui_noclip();
+    ui_draw_text(&ui_tr10,s,-1,x,y+10,r,0);
+  }
+  return x+w;
+}
+int os_draw_string_medium(int x,int y,int c,int bg,const char * s,int fake){
+  return os_draw_string_small(x,y,c,bg,s,fake);
+}
+int os_draw_string(int x,int y,int c,int bg,const char * s,int fake){
+  return os_draw_string_small(x,y,c,bg,s,fake);
 }
 
 int os_key_flags(void){ // for the Focus status bar: 1 2nd, 2 alpha, 4 alpha lock, 8 lowercase

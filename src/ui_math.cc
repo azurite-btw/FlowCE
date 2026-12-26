@@ -9,10 +9,11 @@ extern "C" volatile unsigned char focus_phase; // focus.cc: timing probe (tools/
 #include <stdlib.h>
 #include <string.h>
 
-const unsigned char ui_math_sizes[UI_NSIZES] = {28, 28, 24, 20, 17, 14, 12, 10};
-static const ui_face * const MU[UI_NSIZES] = {&ui_mu28, &ui_mu28, &ui_mu24, &ui_mu20, &ui_mu17, &ui_mu14, &ui_mu12, &ui_mu10};
-static const ui_face * const MI[UI_NSIZES] = {&ui_mi28, &ui_mi28, &ui_mi24, &ui_mi20, &ui_mi17, &ui_mi14, &ui_mi12, &ui_mi10};
+const unsigned char ui_math_sizes[UI_NSIZES] = {28, 28, 20, 20, 17, 14, 12, 10};
+static const ui_face * const MU[UI_NSIZES] = {&ui_mu28, &ui_mu28, &ui_mu20, &ui_mu20, &ui_mu17, &ui_mu14, &ui_mu12, &ui_mu10};
+static const ui_face * const MI[UI_NSIZES] = {&ui_mi28, &ui_mi28, &ui_mi20, &ui_mi20, &ui_mi17, &ui_mi14, &ui_mi12, &ui_mi10};
 
+static int level(int lv) { return lv < 1 ? 1 : lv == 2 ? 3 : lv >= UI_NSIZES ? UI_NSIZES - 1 : lv; } // (one that has a font)
 static int script(int lv) { return lv + 2 < UI_NSIZES ? lv + 2 : UI_NSIZES - 1; }
 static int rnd(int a, int pct) { return (a * pct + 50) / 100; }
 
@@ -89,8 +90,7 @@ static short axis(const ui_face * f) {
 static int met_ready;
 
 const mi_metrics & ui_math_metrics(int lv, int flags) {
-  if (lv < 1) lv = 1;
-  if (lv >= UI_NSIZES) lv = UI_NSIZES - 1;
+  lv = level(lv);
   if (!met_ready) {
     MET = (mi_metrics (*)[UI_NSIZES])calloc(8 * UI_NSIZES, sizeof(mi_metrics));
     for (int k = 0; k < 8; ++k)
@@ -115,7 +115,7 @@ const mi_metrics & ui_math_metrics(int lv, int flags) {
 }
 
 int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int flags, mi_layout & L) {
-  int lv = maxlv < 1 ? 1 : maxlv >= UI_NSIZES ? UI_NSIZES - 1 : maxlv;
+  int lv = level(maxlv);
   mi_measure(s, n, ui_math_metrics(lv, flags), false, L);
   if (!((L.width <= w && L.asc + L.desc <= h) || lv == UI_NSIZES - 1)) {
     // jump close to the size that fits (widths scale about linearly with the size), then step
@@ -124,7 +124,7 @@ int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int f
     int target = tw < th ? tw : th, nl = lv;
     while (nl + 1 < UI_NSIZES && ui_math_sizes[nl] > target) ++nl;
     if (nl > lv + 1) nl = nl - 1 > lv ? nl - 1 : nl; // one size above the estimate first
-    for (lv = nl; ; ++lv) {
+    for (lv = level(nl); ; lv = level(lv + 1)) {
       mi_measure(s, n, ui_math_metrics(lv, flags), true, L);
       if ((L.width <= w && L.asc + L.desc <= h) || lv == UI_NSIZES - 1) break;
     }
@@ -134,17 +134,17 @@ int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int f
 }
 
 int ui_math_refit(const char * s, int n, int caret, int maxlv, int lv0, int w, int h, int flags, mi_layout & L) {
-  if (maxlv < 1) maxlv = 1;
-  int lv = lv0 < maxlv ? maxlv : lv0 >= UI_NSIZES ? UI_NSIZES - 1 : lv0;
+  maxlv = level(maxlv);
+  int lv = lv0 < maxlv ? maxlv : level(lv0);
   mi_build(s, n, caret, ui_math_metrics(lv, flags), L);
   if (L.width > w || L.asc + L.desc > h) // too big now: step down from here
     return lv == UI_NSIZES - 1 ? lv : ui_math_fit(s, n, caret, lv + 1, w, h, flags, L);
   if (lv > maxlv) { // room for one size up? (widths scale about linearly; 8% margin)
-    int a = ui_math_sizes[lv], b = ui_math_sizes[lv - 1];
+    const int up = lv == 3 ? 1 : lv - 1, a = ui_math_sizes[lv], b = ui_math_sizes[up];
     if ((long)L.width * b * 108 <= (long)w * a * 100 && (long)(L.asc + L.desc) * b * 108 <= (long)h * a * 100) {
       const short w0 = L.width, a0 = L.asc, d0 = L.desc;
-      mi_measure(s, n, ui_math_metrics(lv - 1, flags), true, L);
-      if (L.width <= w && L.asc + L.desc <= h) { mi_place(caret, L); return lv - 1; }
+      mi_measure(s, n, ui_math_metrics(up, flags), true, L);
+      if (L.width <= w && L.asc + L.desc <= h) { mi_place(caret, L); return up; }
       L.width = w0; L.asc = a0; L.desc = d0;
     }
   }

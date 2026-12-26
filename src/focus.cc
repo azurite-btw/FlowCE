@@ -983,8 +983,14 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     else if (hero_matrix(r, top, bot, RW)) ;
     else {
       int anti = e.in >= 0 && is_antideriv(Line[e.in].str) && !console_form_check((const char *)Line[e.out].str);
-      const int cw = anti ? ui_text_width(&ui_mu24, "+ ", -1) + ui_text_width(&ui_mi24, "C", -1) + 6 : 0;
+      const ui_face * cu = &ui_mu20, * ci = &ui_mi20; // "+ C": as large as a large answer when it fits
+      const auto c_width = [&] { return ui_text_width(cu, "+ ", -1) + ui_text_width(ci, "C", -1) + 6; };
+      int cw = anti ? c_width() : 0;
       fitc c = fitted(r, HERO_LV, RW - cw, bot - top > 18 ? bot - top : 18, MI_F_IMPLDOT);
+      if (anti && c.lv == HERO_LV) {
+        cu = &ui_mu28; ci = &ui_mi28;
+        if (c.w + c_width() <= RW) cw = c_width(); else { cu = &ui_mu20; ci = &ui_mi20; }
+      }
       int x = (UI_W - c.w - cw) / 2, base, it, ib;
       ui_math_ink(layout_of(r, c.lv, MI_F_IMPLDOT, -1), r, c.lv, it, ib);
       base = top + (bot - top - (ib - it)) / 2 - it; // (its ink in the middle)
@@ -1008,8 +1014,8 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       } else draw_math(r, c, x, base, UC_INK, UC_BG, MI_F_IMPLDOT);
       if (anti) {
         int cx = x + c.w + 6;
-        cx += ui_draw_text(&ui_mu24, "+ ", -1, cx, base, ramp(UC_SUB, UC_BG), 0);
-        ui_draw_text(&ui_mi24, "C", -1, cx, base, ramp(UC_SUB, UC_BG), 0);
+        cx += ui_draw_text(cu, "+ ", -1, cx, base, ramp(UC_SUB, UC_BG), 0);
+        ui_draw_text(ci, "C", -1, cx, base, ramp(UC_SUB, UC_BG), 0);
       }
     }
     if (ivs && in_band(top - 4, end)) { // (cy, set above: a baseline for small text, 9 px high)

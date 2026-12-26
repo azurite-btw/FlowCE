@@ -7,8 +7,6 @@ extern "C" {
 #endif
 extern const ui_face ui_mu28;
 extern const ui_face ui_mi28;
-extern const ui_face ui_mu24;
-extern const ui_face ui_mi24;
 extern const ui_face ui_mu20;
 extern const ui_face ui_mi20;
 extern const ui_face ui_mu17;

@@ -619,8 +619,8 @@ static int cuts(const char * s, int n, short * at, int max) {
 
 // the math fonts by level (upright, italic): the = of a line going on, + C
 static const ui_face * const FACE[2][UI_NSIZES] = {
-  {&ui_mu28, &ui_mu28, &ui_mu24, &ui_mu20, &ui_mu17, &ui_mu14, &ui_mu12, &ui_mu10},
-  {&ui_mi28, &ui_mi28, &ui_mi24, &ui_mi20, &ui_mi17, &ui_mi14, &ui_mi12, &ui_mi10}};
+  {&ui_mu28, &ui_mu28, &ui_mu20, &ui_mu20, &ui_mu17, &ui_mu14, &ui_mu12, &ui_mu10},
+  {&ui_mi28, &ui_mi28, &ui_mi20, &ui_mi20, &ui_mi17, &ui_mi14, &ui_mi12, &ui_mi10}};
 static int gap(int lv) { return ui_math_metrics(lv, MI_F_IMPLDOT).opgap; }
 static int eqw(int lv) { return ui_text_width(FACE[0][lv], "=", -1) + 2 * gap(lv); } // " = "
 static int lay(const char * s, int n, int lv, mi_layout & L) {
