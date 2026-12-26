@@ -146,7 +146,7 @@ static const fndef FNS[] = {
   {"gcd(", "GCD", 0, 1, "Type two numbers or polynomials"},
   {"isprime(", "Is prime?", 0, 0, T_INT, 1},
   {"nextprime(", "Next prime", 0, 0, T_INT},
-  {"egcd(", "Bezout", 0, 1, "Type two numbers or polynomials"},
+  {"egcd(", "Bezout", 0, 1, "Type a, b; for au+bv=c, a comma and c"},
   {"exact(", "Exact", 0, 0, "Type a decimal"},
   {"approx(", "Decimal", 0, 0, 0},
   {"floor(", "Floor", 0, 0, T_NUM},

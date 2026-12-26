@@ -71,6 +71,7 @@ Texts are packed as well: the catalog's descriptions and the steps' rules are ke
 | 61 | all four | 144 KB |
 | 62 | all four | 140 KB |
 | 63 | all four | 139 KB |
+| 64 | all four | 138 KB |
 
 The room between builds 31 and 49 went into features: piecewise functions, functions combined, steps for differential equations, systems of inequalities with shaded regions, the work behind each part of an analysis.
 

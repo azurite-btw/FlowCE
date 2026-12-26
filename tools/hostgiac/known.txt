@@ -613,7 +613,7 @@ pcoeff([1,2,3])	x^3-6*x^2+11*x-6
 charpoly([[1,2],[3,4]])	x^2-5*x-2
 egcd(12,18)	12*(-1)+18*(1)=6
 egcd(x^2+1,x-1)	(x^2+1)*(1)+(x-1)*(-x-1)=2
-abcuv(x^2+1,x-1,2)	(x^2+1)*(1)+(x-1)*(-x-1)=2
+egcd(x^2+1,x-1,2)	(x^2+1)*(1)+(x-1)*(-x-1)=2
 polynomial_regression([1,2,3],[2,4,7],2)	y=x^2/2+x/2+1
 exponential_regression([1,2,3],[2,4,7])	y=1.0931*1.87083^x
 power_regression([1,2,3],[1,3,8])	y=0.949969*x^1.85964
@@ -746,3 +746,12 @@ texpand(sin(2x))	Type the expression alone, then press F4
 2tlin(sin(x)^2)	Type the expression alone, then press F4
 ifactors(12)	No such command
 xsin(x)	x*sin(x)
+egcd(48,18,12)	48*(1)+18*(-2)=12
+egcd(48,18,5)	no solution: the gcd is 6
+egcd(-2,-841,7)	(-2)*(417)+(-841)*(-1)=7
+egcd(-2,-3)	(-2)*(1)+(-3)*(-1)=1
+egcd(t^2-1,t-2)	(t^2-1)*(1)+(t-2)*(-t-2)=3
+egcd(x^2-1,0)	(x^2-1)*(1)+0*(0)=x^2-1
+egcd(x+1,x^2-2,x)	(x+1)*(-x+2)+(x^2-2)*(1)=x
+egcd(x^2-1,x-1,x)	no solution: the gcd is x-1
+iabcuv(48,18,12)	Use Bezout: egcd(a,b,c)

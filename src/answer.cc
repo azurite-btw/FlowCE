@@ -5850,6 +5850,33 @@ static __attribute__((noinline)) giac::gen divide_call(const giac::gen & g,const
   if (!whole && lidnt(makevecteur(a,b)).empty()) msg="Type whole numbers or polynomials";
   return symbolic(at_prod,makesequence(v[0],symbolic(at_inv,v[1])));
 }
+// egcd(a,b), "Bezout": a u+b v=gcd; egcd(a,b,c): a u+b v=c. Polynomials in the letter they have (giac: in x)
+static __attribute__((noinline)) giac::gen bezout_call(const giac::gen & g,const char * & msg){
+  using namespace giac;
+  const gen f=eval(g._SYMBptr->feuille,1,contextptr);
+  if (f.type!=_VECT) return g;
+  vecteur v(*f._VECTptr);
+  const unsigned n=v.size();
+  if (n<2 || n>3) return g;
+  bool whole=true;
+  for (unsigned i=0;i<n;++i) whole=whole && is_integer(v[i]);
+  const vecteur l=lidnt(makevecteur(v[0],v[1]));
+  const gen x(identificateur("x")),t=l.empty() || equalposcomp(l,x)?x:l[0];
+  if (n==3){
+    const gen d=gcd(v[0],v[1],contextptr);
+    if (is_zero(d) || !is_zero(whole?smod(v[2],d):_rem(makesequence(v[2],d,t),contextptr))){
+      static char b[80];
+      const std::string s=d.print(contextptr);
+      snprintf(b,sizeof(b),s.size()<40?"no solution: the gcd is %s":"no solution",s.c_str());
+      msg=b;
+      return g;
+    }
+  }
+  if (whole && n==2) v.push_back(gcd(v[0],v[1],contextptr)); // (egcd(-2,-3) in giac: -1)
+  if (whole && is_zero(v[2]) && n==2) return g; // egcd(0,0)
+  if (!whole) v.push_back(t);
+  return symbolic(!whole && n==2?at_egcd:whole?at_iabcuv:at_abcuv,gen(v,_SEQ__VECT));
+}
 void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   using namespace giac;
   steps_why=0;
@@ -5879,6 +5906,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   }
   if (focus && !a.appmsg) g=prob_calls(g,a.appmsg);
   if (!a.appmsg && isv(g,at_iquorem,2)) g=divide_call(g,a.appmsg);
+  if (!a.appmsg && isv(g,at_egcd,0)) g=bezout_call(g,a.appmsg);
   if (!a.appmsg && not_square(g)) a.appmsg="The matrix must be square";
   if (!a.appmsg && sizes_clash(g)) a.appmsg="The sizes do not match";
   if (const char * m=gone_command(buf)) a.appmsg=m;

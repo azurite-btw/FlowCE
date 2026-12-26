@@ -11,10 +11,11 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 
 ## Cut features, and how to bring them back
 
-Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 139 KB is free now. None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
+Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 138 KB is free now. None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
 
 | Cut | With | What is gone | Room | The way back |
 |---|---|---|---|---|
+| `abcuv`, `iabcuv` (catalog, typed) | 64 | the user, 2026-12-26: Bezout, `egcd(a,b,c)`, does both | none: `egcd` uses them | the `RELEASE` lines in `static_lexer.h` and `static_lexer_.h`, their lines in `src/menufr.cc`, and out of `gone` in `src/tiinput_glue.cc` |
 | `tlin`, `tcollect`, `texpand`, `trigsin`, `trigcos`, `trigtan` (menu, catalog, typed) | 63 | the user, 2026-12-26: F4 of the expression gives them. Not inside a longer line, not tan(x)² in terms of sin, nor e^(x+y) as e^x·e^y | none: F4 uses them | their lines in `src/menufr.cc`, `FNS` in `src/focus.cc`, the `RELEASE` lines in `static_lexer.h` and `static_lexer_.h`, and out of `gone` in `src/tiinput_glue.cc` |
 | Remainder and Quotient (menu, catalog) | 61 | the user, 2026-12-26: "Divide" (`iquorem`) gives both, 17=5·3+2. `irem` and `iquo` still work when typed | none | their lines in `src/menufr.cc`, `FNS` in `src/focus.cc`, `menus` in `src/console.cc` and `fm_lab` in `src/focus_menu.cc` |
 | Eight names that repeat another command (menus, catalog, typed) | 57 | the user, 2026-12-26: `iegcd` (`egcd`), `float` (`approx`), `sorted` (`sort`), `map` (`apply`, the function first), `proot` (`csolve`, not a list of coefficients), `matpow` (`^`, not a letter as the power), `eval` and `quote` (type the expression). Scripts of older sessions that use them no longer run them | 1.6 KB | as the ten below, and their lines in `src/menufr.cc`, `src/console.cc`, `src/focus.cc`, `src/focus_menu.cc`, `src/answer.cc` (proot) |

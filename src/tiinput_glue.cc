@@ -38,10 +38,10 @@ namespace {
     return TI_NAME_KEYWORD;
   }
 
-  // commands taken out whose letters end in another one: tlin( is not t*lin(. The first F4N are forms F4 gives
-  const char * const gone[]={"lnexpand","tcollect","texpand","tlin","trigcos","trigexpand","trigsin","trigtan",
+  // commands taken out whose letters end in another one: tlin( is not t*lin(. The first two are egcd now, the next up to F4N forms F4 gives
+  const char * const gone[]={"abcuv","iabcuv","lnexpand","tcollect","texpand","tlin","trigcos","trigexpand","trigsin","trigtan",
     "bitand","colnorm","fcoeff","halftan_hyp2exp","ichrem","icontent","iegcd","ifactors","lgcd","tcoeff"};
-  const int GONE=sizeof(gone)/sizeof(*gone),F4N=8;
+  const int GONE=sizeof(gone)/sizeof(*gone),F4N=10;
 
   int classify(const char * name,int len){
     char s[33];
@@ -95,7 +95,7 @@ const char * gone_command(const char * text){
     const std::string w(p,q);
     if (*q=='(')
       for (int k=0;k<GONE;++k)
-        if (w==gone[k]) return k<F4N?"Type the expression alone, then press F4":"No such command";
+        if (w==gone[k]) return k<2?"Use Bezout: egcd(a,b,c)":k<F4N?"Type the expression alone, then press F4":"No such command";
     p=q;
   }
   return 0;

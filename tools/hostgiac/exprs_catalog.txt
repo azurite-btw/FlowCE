@@ -10,7 +10,7 @@ x^4-1=>*
 15_ft=>_cm
 a2q([[1,2],[2,3]])
 a2q([[1,2],[2,3]],[x,y])
-abcuv(x+1,x^2-2,x)
+egcd(x+1,x^2-2,x)
 abs(-3)
 abs([1,2,3])
 l.append(x)
@@ -67,7 +67,7 @@ gcd(x^2-1,x^3-1)
 display=green
 halftan(cos(x))
 histogram(ranv(100)/100.,0,0.1)
-iabcuv(23,13,15)
+egcd(23,13,15)
 ichinrem([3,13],[2,7])
 idivis(10)
 idn(4)
