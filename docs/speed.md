@@ -165,6 +165,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
 - 1.3 KB of flash is free with the four packs. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- A port to the TI-84 Evo was looked at and set aside (2026-12-26). The math engine alone is 1.83 MB there (Cortex-M33, `-Os`; `flowce-bench/evo/size.mk`), and the largest block of memory measured with the rEVOluTIon jailbreak is about 390 KB (`~/Projects/calcplex-port/docs`). It would have to run from flash; whether that can work was not settled.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

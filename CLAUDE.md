@@ -111,6 +111,7 @@ Function names in profiles can be wrong: the linker merges identical functions, 
 - A large `malloc` can fail with plenty of memory free, because the heap is in pieces, and then the app quits. Set `oom_soft` around it and handle null.
 - Drawing or idle work longer than a few tens of ms should call `key_latch()`, so a key pressed meanwhile is kept.
 - `shortcut:` comments mark known limits.
+- The steps are in `src/steps.cc` and the `src/steps_*.inc` files it includes; each file's first lines say what it covers. `steps_quiet` runs steps that are thrown away: some answers come from their own steps that way (`steps_de_value`, `steps_int_value`).
 
 - The compiler can drop a guarded call when it zeroes a register between the test and the call (`x ? f(x) : 0`). `tools/dev/v15_flagcheck.py` refuses such a build: put the call in a small `noinline` function.
 - The link step replaces repeated instruction runs by shared functions named `__share_<n>` and repeated ends of functions by jumps to `__tail_<n>` (`tools/dev/share.py`); `obj/lto_c.s` is the assembly before it. Functions in `tools/dev/hot.txt` are left alone, and only they and their short helpers are inlined fully (`tools/dev/cold_ir.py`): when the slow parts change add what `python3 hotlist.py dev problems.txt steps-hot.txt packs-hot.txt ana-hot.txt` finds: a new list alone drops functions that are quiet because they are fast (answers 3.4% slower). To force the link step, delete `src15n/obj/lto.*` and `src15n/obj/DEMO.o`.
@@ -129,6 +130,10 @@ Function names in profiles can be wrong: the linker merges identical functions, 
 ## Test builds
 
 `./pack.sh <n>` packs `flowce-bench/test-on-calculator/FlowCE-speed-<n>.b84`, with the loose files in `files/` (the previous set is renamed `files-<n-1>`): every `AppIns*.8xv` of the build plus `app_tools/INST.8xp`. It checks the bundle against `files/`.
+
+## Release
+
+Only when the user asks, after both repositories are pushed: `gh release create speed-<version> -R azurite-btw/FlowCE --target speed --draft --title "FlowCE Speed <version> (build <n>)" --notes-file <file> <the .b84>`. Take the last release's notes as the pattern. Show the user the draft; on their OK, `gh release edit speed-<version> -R azurite-btw/FlowCE --draft=false --latest`. Then update **Now** above and the build's row in docs/speed.md.
 
 ## Reporting
 

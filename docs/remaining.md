@@ -8,10 +8,8 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 1.3 KB of flash is free after build 54: **a new feature needs room first.** What is known to give some:
 
-1. The hot list of build 52 (`git show 302cf39:tools/dev/hot.txt`): 16 KB for 1 to 2% of the time.
-2. `steps_inv.inc`, `steps_iq.inc` and `steps_nl.inc` written with the short helpers (`EF`, `PL`, `smp`, `evd`), as `steps_dn.inc` is: a few KB, an estimate (the same work took 5.4 KB out of `src/steps.cc`).
-
-Next: a look at a build for the TI-84 Evo with rEVOluTIon, its first step the size of the math engine on ARM.
+1. **First:** `steps_inv.inc`, `steps_iq.inc` and `steps_nl.inc` written with the short helpers (`EF`, `PL`, `smp`, `evd`), as `steps_dn.inc` is: a few KB at no cost in speed, an estimate (the same work took 5.4 KB out of `src/steps.cc`). The step texts must stay the same (`cmpsteps.py`, `invtest.py`, `nltest.py`, `regiontest.py`). Before it, add `src/*.inc` to the list of sources in `flowce-bench/pack.sh`: its check that the build matches the sources leaves them out, so it would pack an old build after a change in one of them.
+2. **If that is not enough:** the hot list of build 52 (`git show 302cf39:tools/dev/hot.txt`): 16 KB, for answers 1 to 2% slower.
 
 The app is the one with all four packs (`p1111`). After large changes add to `tools/dev/hot.txt` what `flowce-bench/hotlist.py` finds, and drop nothing without timing it.
 
@@ -98,7 +96,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 
 ## Not tested
 
-- Build 44, the release, on a real calculator: speed, and how the sharper small text looks on its screen.
+- Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
 - Builds 47 to 54 on a real calculator.
 - Pack sets other than all four: they build, nothing more is checked.
 
