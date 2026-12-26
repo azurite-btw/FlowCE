@@ -11,7 +11,7 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 
 ## Cut features, and how to bring them back
 
-Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 16 KB is free after build 52. None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
+Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 36 KB is free after build 53. None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
 
 | Cut | With | What is gone | Room | The way back |
 |---|---|---|---|---|

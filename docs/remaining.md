@@ -1,4 +1,4 @@
-# Left to fix after build 52
+# Left to fix after build 53
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,7 +6,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-26)
 
-16 KB of flash is free after build 52 (piecewise functions took 14). Next:
+36 KB of flash is free after build 53 (ends of functions shared). Next:
 
 1. **Inequalities with a letter** as math (Interface, 2).
 2. **The inverse of a function** in the Algebra applications (Interface, 3).
@@ -14,7 +14,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 4. **Differential equations without steps** (Math packs, 1).
 5. **Slow spots:** the pan of an implicit curve (Fixes, 3), then the table under Slow.
 
-The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
+The app is the one with all four packs (`p1111`). After large changes add to `tools/dev/hot.txt` what `flowce-bench/hotlist.py` finds, and drop nothing without timing it. 16 KB more is there for 1 to 2% of the time: the list of build 52 (`git show 302cf39:tools/dev/hot.txt`).
 
 ## Found with the release (build 44)
 
@@ -107,7 +107,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, the release, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 52 on a real calculator.
+- Builds 47 to 53 on a real calculator.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

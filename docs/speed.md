@@ -2,7 +2,7 @@
 
 What the `speed` branch changes, what it gained, and what is still slow. Everything against the original: [fork.md](fork.md). What is left to do: [remaining.md](remaining.md).
 
-All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 52; 44 was released as `speed-1.0`.
+All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 53; 44 was released as `speed-1.0`.
 
 ## Results
 
@@ -109,6 +109,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 | 50 | 24 KB of room ([pruning.md](pruning.md)): the old text screens, the 24 px math size, factoring modulo a prime. Right answers for large numbers: `isprime(1000000000000037)`, `nextprime(10^15)` and 7 of 150 random powers modulo a number were wrong, in the original too; `isprime` takes 1.2 to 1.7 times as long |
 | 51 | Dead code out, 5.7 KB and 0.4 KB of memory: the script editor's text store, the empty Python engine, the turtle, the menus' text cut up at each opening (a table now), 1,400 lines of source. No feature lost. The question "Keep variables?" shows its bottom bar |
 | 52 | Piecewise functions: every part of an analysis shows its work, each piece on its own, and the joins too; 2 times one, the sum of two or x times one becomes one piecewise function, with steps, also inside diff, integrate, limit and analyze. "Clear history" asks for history alone or with the variables (the old "Erase" erased nothing). A condition x=0 with its number put in is true or false. 14 KB |
+| 53 | 20 KB of room at the same speed: the ends of functions are shared too (`tools/dev/share.py`, 42 KB), and 95 functions of analyses, graphs and the packs joined the list of those built for speed (16 KB). No screen or answer changes |
 
 ### Things that went wrong, and why
 
@@ -162,7 +163,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 16 KB of flash is free with the four packs. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 36 KB of flash is free with the four packs. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

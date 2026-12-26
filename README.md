@@ -28,7 +28,7 @@
 FlowCE Speed is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) 3.0, itself built on
 KhiCAS and the Giac engine. It keeps what makes FlowCE good, and reworks the engine, the steps and
 the screens underneath. [**Download build 44**](https://github.com/azurite-btw/FlowCE/releases/latest)
-or read [how to install it](#install). The source here is at build 52, eight builds newer; the numbers are build 50's.
+or read [how to install it](#install). The source here is at build 53, nine builds newer; the numbers are build 50's.
 
 ## Against the original
 
@@ -150,8 +150,8 @@ Most of the work went into avoiding that.
 Room was the other limit: an app has 43 flash pages, and all four packs had to fit in them.
 
 - **Repeated machine code is shared.** A link step of our own finds identical instruction runs and turns
-  them into functions: 440 KB freed (`tools/dev/share.py`), part of it spent again on speed.
-- **Speed only where it counts.** The 460 functions where the time goes are compiled for speed, all others
+  them into functions: 440 KB freed, and 42 more from the ends of functions (`tools/dev/share.py`), part of it spent again on speed.
+- **Speed only where it counts.** The 550 functions where the time goes are compiled for speed, all others
   for size. One fast setting for everything would take 160 KB more (`tools/dev/cold_ir.py`).
 - **Float comparisons are calls.** 98 KB less, and right where the compiler's inline code went wrong.
 - **A line reader of our own** replaces the generated one, 38 KB smaller (`src/giac/kreader.cc`).

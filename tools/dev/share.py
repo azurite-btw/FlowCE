@@ -9,11 +9,14 @@ The compiler's own outliner leaves out runs that push arguments, and those are m
   address of the shared function would otherwise shift them). Runtime helpers are not in the .ll: never shared.
 min: bytes a run must be longer than a call by (1: smallest app, more calls). hot: a list of functions left alone, the ones
 where the time goes (tools/dev/hot.txt; flowce-bench/hotlist.py makes it from a profile).
-Self-check at each run: every shared run is expanded back and must give the input.
+Then the ends of functions (tail=<bytes>, 0: not): what comes before a return or a jump to another function, without a label
+or a branch inside, is the same in many. Each such end becomes a jump to one copy, a longer copy ends with a jump to a
+shorter one. Nothing can notice it: the stack and the registers are as before. tail: the least bytes of an end.
+Self-check at each run: every shared run and end is expanded back and must give the input.
 """
 import collections, heapq, os, re, subprocess, sys, tempfile
 SRC, LL, AS, OUT = sys.argv[1:5]; opt = dict(a.split('=', 1) for a in sys.argv[5:])
-MIN = int(opt.get('min', 5)); MAX = 24
+MIN = int(opt.get('min', 5)); TAIL = int(opt.get('tail', 7)); MAX = 24
 base = lambda n: re.sub(r'(\.\d+|\.llvm\.\d+)+$', '', n) # (the numbers of static functions change with each build)
 HOT = {base(n) for n in open(opt['hot']).read().split()} if opt.get('hot') else set()
 
@@ -108,5 +111,77 @@ for p, l in enumerate(lines):
 assert back == K, 'share.py: the shared runs do not expand to the input'
 for n, (w, _) in enumerate(shared):
     out += [f'\t.section\t.text.__share_{n},"ax",@progbits', f'__share_{n}:'] + ['\t' + text[k] for k in w] + ['\tret']
+
+def lengths(T): # the bytes of each instruction, from the assembler
+    with tempfile.TemporaryDirectory() as d:
+        T = [re.sub(r'\b\d+[fb]$', '0', re.sub(r'^jr\b', 'jp', t)) for t in T] # (a local label is not known here)
+        open(d + '/a.s', 'w').write('\t.assume adl=1\n' + ''.join(f'q{n}:\n\t{t}\n' for n, t in enumerate(T)) + f'q{len(T)}:\n')
+        subprocess.run([AS, '-march=ez80+full', '-o', d + '/a.o', d + '/a.s'], stderr=subprocess.DEVNULL, check=True)
+        nm = subprocess.run([os.path.join(os.path.dirname(AS), 'z80-none-elf-nm'), d + '/a.o'], capture_output=True, text=True, check=True).stdout
+        a = {int(m[2]): int(m[1], 16) for m in re.finditer(r'^(\w+) \w q(\d+)$', nm, re.M)}
+        return [a[n + 1] - a[n] for n in range(len(T))]
+
+def tails(lines):
+    sys.setrecursionlimit(9999)
+    ids = {}; text = []; I = []; code = skip = False # I: (line, instruction), -1: a label or anything else that ends a run
+    for i, l in enumerate(lines):
+        t = re.sub(r'\s+', ' ', l.split(';')[0]).strip()
+        if not t: continue
+        k = -1
+        if t.startswith('.section'): code = t.startswith('.section .text')
+        elif t in ('.text', '.data', '.bss'): code = t == '.text'
+        elif t.endswith(':'):
+            if not t.startswith('.'): skip = base(t[:-1]) in HOT
+        elif not (t[0] == '.' or not code or skip or re.match(r'd[bwl]\b|d24\b|d32\b|"', t) or '"' in t or "'" in t or '$' in t):
+            if t not in ids: ids[t] = len(text); text.append(t)
+            k = ids[t]
+        I.append((i, k))
+    size = lengths(text)
+    branch = [bool(re.match(r'(jr|jp) \w+ ?,|djnz|ret \w|(jr|jp) .*(\.L|\b\d+[fb]$)|jr\b', t)) for t in text]
+    end = [bool(re.match(r'(ret|reti|retn|jp [^,]+)$', t)) for t in text]
+    root = [{}, 0, 0, 0, None]; sites = [] # a node: its children by the instruction before, sites, those that end here, bytes, its number
+    for p, (_, k) in enumerate(I):
+        if k < 0 or not end[k] or branch[k]: continue
+        w = [k]; q = p - 1
+        while q >= 0 and I[q][1] >= 0 and not branch[I[q][1]] and not end[I[q][1]] and len(w) < 60: w.append(I[q][1]); q -= 1
+        nd = root; nd[1] += 1
+        for k in w:
+            nd = nd[0].setdefault(k, [{}, 0, 0, nd[3] + size[k], None]); nd[1] += 1
+        nd[2] += 1; sites.append((p, w))
+    memo = {}
+    def best(nd, b): # (bytes saved below nd, with a copy of b bytes to jump to; whether nd gets its own copy)
+        if (id(nd), b) in memo: return memo[id(nd), b]
+        def rest(b):
+            s = nd[2] * max(0, b - 4)
+            for c in nd[0].values(): s += best(c, b)[0] if c[1] > 1 else max(0, b - 4)
+            return s
+        x = rest(b); y = rest(nd[3]) - (nd[3] - b + (4 if b else 0)) if nd[3] >= TAIL and nd[3] > b + 4 else -1
+        memo[id(nd), b] = r = (y, True) if y > x else (x, False)
+        return r
+    saved = best(root, 0)[0]; body = []; place = {}
+    for p, w in sites:
+        nd = root; b = 0; at = None; n = 0
+        for d, k in enumerate(w):
+            nd = nd[0][k]
+            if nd[1] < 2: break
+            if best(nd, b)[1]:
+                if nd[4] is None: nd[4] = len(body); body.append((w[n:d + 1][::-1], at))
+                at = nd[4]; b = nd[3]; n = d + 1
+        if at is not None: place[p] = (n, at)
+    def whole(n): return body[n][0] + (whole(body[n][1]) if body[n][1] is not None else [])
+    cut = {}
+    for p, (n, at) in place.items():
+        assert [k for _, k in I[p - n + 1:p + 1]] == whole(at), 'share.py: an end does not expand to the input'
+        cut[I[p - n + 1][0]] = (I[p][0], at)
+    out = []; i = 0
+    while i < len(lines):
+        if i in cut: out.append(f'\tjp\t__tail_{cut[i][1]}'); i = cut[i][0] + 1
+        else: out.append(lines[i]); i += 1
+    for n, (w, at) in enumerate(body):
+        out += [f'\t.section\t.text.__tail_{n},"ax",@progbits', f'__tail_{n}:'] + ['\t' + text[k] for k in w] + ([f'\tjp\t__tail_{at}'] if at is not None else [])
+    print(f'share.py: {len(body)} ends of functions shared at {len(place)} places, {saved} bytes less')
+    return out
+
+if TAIL: out = tails(out)
 open(OUT, 'w', errors='surrogateescape').write('\n'.join(out) + '\n')
 print(f'share.py: {len(shared)} runs shared at {len(at)} places, {saved} bytes less')
