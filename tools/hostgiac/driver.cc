@@ -179,6 +179,8 @@ static void print_steps(const char * s){
 double hg_now_ms(){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec*1e3+t.tv_nsec/1e6; }
 // -A: the analysis of each input (src/analyze.cc, DeltaCE): its report, line by line
 #include "../../src/analyze.h"
+#define PROB_CALLS
+#include "../../src/prob_math.h"
 // intervals as text: their own characters (src/mathinput.h) as [ ] U
 static std::string plain_iv(std::string m){
   for (unsigned k=0;k<m.size();++k) if (m[k]>=0x11 && m[k]<=0x13) m[k]="[]U"[m[k]-0x11];
@@ -205,7 +207,7 @@ static void print_analysis(const char * s){
   for (unsigned i=0;i<v.size();++i){
     std::string m=v[i].math;
     for (unsigned k=0;k<m.size();++k){ if (m[k]=='\n') m[k]='|'; else if (m[k]=='\1') m[k]='~'; }
-    if (v[i].kind==AN_SECTION) printf("  %s\n",v[i].text);
+    if (v[i].kind==AN_SECTION) printf("  %s\n",v[i].text?v[i].text:m.c_str());
     else printf("    %s%s%s\n",v[i].text?v[i].text:"",v[i].text && *v[i].text && !m.empty()?":  ":"",plain_iv(m).c_str());
   }
   fflush(stdout);

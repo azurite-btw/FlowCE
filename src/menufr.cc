@@ -124,6 +124,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"average(f,a,b)", nullptr, D("Average value of f on [a,b]: its integral divided by b-a."), "x^2,0,3", "sin(x),0,pi", CAT_CATEGORY_CALCULUS},
   {"axes", "axes", D("Axes visible or not axes=1 or 0"), "#axes=0", nullptr, CAT_CATEGORY_PROGCMD << 8},
   {"binomial(n,k,[p])", nullptr, D("Ways to choose k among n; with p, the odds of k successes."), "5,2", "10,3,0.5", CAT_CATEGORY_REAL},
+  {"binompdf(n,p,k)", nullptr, D("Odds of exactly k successes in n tries. binomcdf(n,p,k): of k or fewer."), "10,0.5,3", nullptr, CAT_CATEGORY_REAL},
   {"black", "black", D("Display option"), "#display=black", nullptr, CAT_CATEGORY_OPTIONS},
   {"blue", "blue", D("Display option"), "#display=blue", nullptr, CAT_CATEGORY_OPTIONS},
   {"cases(f1,c1,f2,c2)", "cases(", D("Piecewise function: each piece, then its condition. Algebra, Applications has a form, with its value at x."), "x^2,x<0,x+1,x>=0", nullptr, CAT_CATEGORY_ALGEBRA},
@@ -245,8 +246,10 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"median(l)", nullptr, D("Median of the list l."), "[3,1,4,1,5]", nullptr, CAT_CATEGORY_LIST},
 #endif
   {"min(a,b,...)", nullptr, D("Smallest of the numbers."), "3,7,5", nullptr, CAT_CATEGORY_REAL},
+  {"mode(l)", nullptr, D("The most frequent values of the list l."), "[1,1,2]", nullptr, CAT_CATEGORY_LIST},
   {"mult_c_conjugate", nullptr, D("Multiplies by the complex conjugate."), "1+2*i", nullptr,  (CAT_CATEGORY_COMPLEXNUM << 8)},
   {"mult_conjugate", nullptr, D("Multiplies by the conjugate (rationalizes square roots)."), "sqrt(2)-sqrt(3)", nullptr, CAT_CATEGORY_ALGEBRA},
+  {"normalcdf(a,b,m,s)", nullptr, D("Normal probability between a and b, mean m, deviation s (0 and 1 when left out)."), "-1,1", "60,80,70,5", CAT_CATEGORY_REAL},
   {"not(x)", nullptr, D("Logical not."), nullptr, nullptr, CAT_CATEGORY_PROGCMD},
   {"numer(x)", nullptr, D("Numerator of x."), "3/4", nullptr, CAT_CATEGORY_POLYNOMIAL},
 #ifdef WITH_DESOLVE

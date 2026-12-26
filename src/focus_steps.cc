@@ -154,10 +154,9 @@ static int more_able(const char * s) {
   static const char * const trig[] = {"sin(", "cos(", "tan("};
   static const char * const logs[] = {"log", "ln(", "exp(", "e^"};
   const unsigned nb = sizeof(bad) / sizeof(bad[0]);
-  if (starts(s, "solve([")) { // a linear system: no powers, no calls, no x in a denominator, whole numbers and fractions
-    if (strchr(s, '^') || strchr(s, '.') || has(s, bad, nb)) return 0;
+  if (starts(s, "solve([")) { // a system: no calls, no x in a denominator, whole numbers and fractions
+    if (strchr(s, '.') || has(s, bad, nb)) return 0;
     for (const char * p = s + 6; (p = strchr(p, '(')); ++p) if (isalpha((unsigned char)p[-1])) return 0; // (2(x+1): yes; a call: no)
-    for (const char * p = s; (p = strchr(p, '/')); ++p) if (isalpha((unsigned char)p[1])) return 0;
     return 1;
   }
   // (sqrt(3) tan(x) = 1: a number; x in sqrt( or abs(: outside the calls, no)
@@ -392,6 +391,8 @@ static __attribute__((noinline)) bool two_meanings(const char * s) {
 }
 std::string cases_text(const giac::gen & g); // answer.cc: g printed, a piecewise function as cases(...)
 int focus_steps_able(const char * s, const char * ans) {
+  if (const char * r = strpbrk(s, "<>")) // 0<sin(x)<1/2, sin(x)>0 or ...: answered (answer.cc), no steps for two at once
+    if ((strstr(s, "sin(") || strstr(s, "cos(") || strstr(s, "tan(")) && (strpbrk(r + 1, "<>") || strstr(s, " or ") || strstr(s, " and "))) return 0;
   if (const char * c = strstr(s, "cases(")) { // a piecewise function: worked out, in one operation (steps_pw.inc)
     if (ans && starts(ans, "undefined") && !starts(s, "limit(")) return 0; // (no piece holds there)
     if (c > s && c[-1] == '=') { // f(2)=cases(...): its value (answer.cc)
@@ -452,7 +453,17 @@ static int steps_able(const char * s, const char * ans) {
   static const char * const lists[] = {"mean(", "median(", "stddev(", "variance(", "covariance(", "correlation(", "linear_regression(", "quartile", "sum([", "max(", "min(", "len(", "sort(", "append(", "apply(", "charpoly(", "pcoeff("}; // (lists, no vectors: no steps)
   bool list = false;
   for (unsigned k = 0; k < sizeof(lists) / sizeof(*lists); ++k) list = list || starts(s, lists[k]);
-  if (strstr(s, "[[") || starts(s, "range(") || starts(s, "makelist(") || starts(s, "seq(") || (starts(s, "solve(") && ans && strstr(ans, "],"))) { if (!list) return 0; } // (matrices, lists made, a system with several solutions: worked out, no steps)
+  if (strstr(s, "[[") || starts(s, "range(") || starts(s, "makelist(") || starts(s, "seq(") || (starts(s, "solve(") && !starts(s, "solve([") && ans && strstr(ans, "],"))) { if (!list) return 0; } // (matrices, lists made: worked out, no steps)
+  if (starts(s, "solve([")) {
+    if (ans && (strstr(ans, "could not") || strstr(ans, "rootof(") || strlen(ans) > 400)) return 0;
+    if (!strpbrk(s, "<>")) {
+      int m = 0; // (fewer equations than letters: endless many)
+      for (const char * p = s; *p; ++p) m += *p == '=';
+      const char * p = strrchr(s, '[');
+      for (--m; *p; ++p) m -= *p == ',';
+      if (m < 0) return 0;
+    }
+  }
   if (!list) { // (M3: vectors, typed or the answer one; their computations and the lines' and curves' forms)
     static const char * const vops[] = {"\xc3\x97", "\xc2\xb7", "proj_", "scal_", "angle(", "pn(", "cross(", "lines(", "tanline(",
                                         "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "abs(("};
@@ -1369,7 +1380,10 @@ static __attribute__((noinline)) const char * build(const char * in, const char 
     if (!giac::interrupted) {
       const steps_free fr(g, contextptr);
       head = cases_text(steps_problem(g, contextptr));
-      if (char * h = dup(head.c_str(), head.size())) { unwrap(h); pi_top(h); head = h; free(h); } // (2(x+3)=4x-5, not =(4x-5))
+      if (char * h = dup(head.c_str(), head.size())) {
+        unwrap(*h == '[' ? h + 1 : h); pi_top(h);
+        for (char * p = h; *p; ++p) if (*p == '(' && isalpha((unsigned char)p[1]) && p[2] == '\'' && p[3] == ')') { p[0] = p[1]; p[1] = '\''; memmove(p + 2, p + 4, strlen(p + 3)); } // ((y')': y'')
+        head = h; free(h); } // (2(x+3)=4x-5, not =(4x-5))
       waiting(head.c_str());
       giac::control_c_hook = focus_busy_tick;
       quiet(1);
@@ -1536,6 +1550,17 @@ static __attribute__((noinline)) void lay_report(const std::vector<an_line> & v)
   for (unsigned i = 0; i < v.size() && !oom_hit; ++i) {
     const an_line & l = v[i];
     if (l.kind == AN_CELLS) i = cells(v, i, y) - 1;
+    else if (l.kind == AN_EQ) {
+      char * const s = dup(l.math.c_str(), l.math.size());
+      if (!s) break;
+      unwrap(s); pi_top(s);
+      an_line t = l;
+      t.math = s; free(s);
+      const int c = col_; // (the labels' column is for the rows after it)
+      col_ = X;
+      y = row(t, y) + 8;
+      col_ = c;
+    }
     else if (l.kind == AN_HEAD) {
       HEAD = dup(l.math.c_str(), l.math.size());
       y += add_math(l.math.c_str(), l.math.size(), X, y, W, 2, K_HEAD) + 14;
@@ -1543,7 +1568,7 @@ static __attribute__((noinline)) void lay_report(const std::vector<an_line> & v)
     else if (l.kind == AN_SECTION) { // (its name on its first row, unless that has a label of its own)
       const an_line * q = i + 1 < v.size() ? &v[i + 1] : 0;
       const int own = q && q->text && *q->text && !q->math.empty(), as = work_of_ || (own && starts(l.text, "Asym")); // (Vertical, Horizontal: of what is said over them)
-      section(l.text, as ? 3 : own ? 2 : 0, y);
+      section(l.text ? l.text : l.math.c_str(), as ? 3 : own ? 2 : 0, y);
       if (as) y += 22;
       if (work_of_) {
         col_ = X;
@@ -1593,7 +1618,7 @@ static __attribute__((noinline)) const char * build_report(const char * in) {
   for (unsigned i = 0; i < v.size(); ++i) {
     std::string m = v[i].math;
     for (unsigned k = 0; k < m.size(); ++k) { if (m[k] == '\n') m[k] = '|'; else if (m[k] == '\1') m[k] = '~'; }
-    if (v[i].kind == AN_SECTION) ADBG("  %s\n", v[i].text);
+    if (v[i].kind == AN_SECTION) ADBG("  %s\n", v[i].text ? v[i].text : m.c_str());
     else ADBG("    %s%s%s\n", v[i].text ? v[i].text : "", v[i].text && *v[i].text && !m.empty() ? ":  " : "", m.c_str());
   }
 #endif
@@ -1642,21 +1667,40 @@ void focus_analyze(const char * in) {
 // left/right a whole part, 2nd up/down the first part and the answer; the status bar says where.
 // F4 with methods (more than one) leaves for the next. A part at a time first, F5 changes between that
 // and the page. Returns the key that left
-// that part's work as the page (HEAD: the function); 0, else why not (P: as it was)
+// the work's first step, drawn before the rest is worked out (up to 8 s); keys pressed meanwhile are kept
+static bool work_tick() { key_latch(); return false; }
+static void first_work(const std::vector<an_line> & v) {
+  char * const h = HEAD;
+  lay_report(v);
+  HEAD = h;
+  if (oom_hit) return;
+  focus_status_label(work_of_); // (how many steps: not known yet)
+  early_ = cards = true;
+  card(1, 0, 0);
+  drop_layouts();
+  giac::control_c_hook = work_tick;
+}
+// that part's work as the page (HEAD: the function's text); 0, else why not
 static __attribute__((noinline)) const char * lay_work(const char * part) {
   std::vector<an_line> v;
   giac::ctrl_c = giac::kbd_interrupted = giac::interrupted = false;
+  char * const h = dup(HEAD, strlen(HEAD));
+  P = 0; HEAD = h; NP = CAPN = 0;
+  drop_layouts();
+  early_ = false;
+  work_of_ = part;
   quiet(1);
+  analyze_first = first_work;
   analyze_work(part, &v, contextptr);
+  analyze_first = 0;
+  giac::control_c_hook = 0;
   quiet(0);
   const char * const why = oom_hit ? "Out of memory" : giac::interrupted || giac::ctrl_c ? "Stopped" : 0;
   giac::ctrl_c = giac::kbd_interrupted = giac::interrupted = giac::stack_hit = false;
   if (oom_hit) { v.clear(); oom_rearm(); }
   if (why) return why;
-  char * const h = dup(HEAD, strlen(HEAD));
-  P = 0; HEAD = 0; NP = CAPN = 0;
-  drop_layouts();
-  work_of_ = part;
+  HEAD = 0;
+  clear_page(); // (the first step alone)
   lay_report(v);
   HEAD = h;
   if (oom_hit) { giac::ctrl_c = giac::interrupted = false; v.clear(); oom_rearm(); }
@@ -1670,17 +1714,19 @@ static __attribute__((noinline)) void open_work(int cur) {
   char * const h = HEAD;
   const int n = NP, c = CAPN, ph = PH, g = GRP, s = SEC;
   const bool k = cards;
-  if (const char * why = lay_work(part)) {
+  const char * const why = lay_work(part);
+  if (why) {
 #ifndef HOSTGIAC
     while (key_waiting()) key_discard(); // (the clear that stopped it)
 #endif
-    focus_status_msg(why);
-    return;
+    clear_page();
+    early_ = false; // (the report is drawn again)
   }
-  show(0, 0);
+  else show(0, 0);
   work_of_ = 0;
   P = p; HEAD = h; NP = n; CAPN = c; PH = ph; GRP = g; SEC = s;
   cards = k; report_ = true;
+  if (why) focus_status_msg(why);
 }
 static int show(const char * why, int methods) {
   focus_status_msg(0);

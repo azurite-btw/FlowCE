@@ -60,6 +60,8 @@ enum {
   R_FGPUT, R_FGNUM, R_FGIN, R_FGDOM, R_FGVAL, R_FGDEF,
   R_PWON, R_PWPICK, R_PWSPL, R_PWRES, R_PWJOIN, R_PWJUMP, R_PWCORN, R_PWMEET, R_PWIN, R_PWOUT, R_PWALL, R_PWNEV, R_PWBOTH,
   R_DEFORM, R_DESEP, R_DEINT, R_DECON, R_DEIC, R_DEPUT, R_DEEXP, R_DESOL, R_DESOLC, R_DELOST, R_DESTD, R_DEMU, R_DEMUL, R_DEDIV, R_DEZERO,
+  R_D2TRY, R_D2CHAR, R_D2REAL, R_D2ONE, R_D2CPX, R_D2DER, R_D2SYS,
+  R_NLALONE, R_NLSQ, R_NLPUT, R_NLONE, R_NLVAL, R_NLFOR, R_NLPROD, R_NLNO, R_NLNONE, R_NLNONE2, R_NLPT, R_NLSOLS,
   R_IQONE, R_IQFOR, R_IQTURN, R_IQSOLID, R_IQDASH, R_IQPT, R_IQT, R_IQF, R_IQX, R_IQNEVER, R_IQNEQ, R_IQC, R_IQNC, R_IQRED, R_IQNONE, R_IQRES, R_RNEG,
   R_NRULES
 };
@@ -606,6 +608,25 @@ static const rule_t RULES[]={
   {ST("Multiply by it: the left side is one derivative"),0,T_A_is_B},
   {ST("Divide by the integrating factor"),0,T_A},
   {ST("No change from the given value on: a constant"),0,T_A_is_B},
+  {ST("Try a power of e"),0,T_A},
+  {ST("Put in and divided by it: the characteristic equation"),0,T_A},
+  {ST("Two real roots: a power of e for each"),ST("C1*exp(r_1*x)+C2*exp(r_2*x)"),T_A},
+  {ST("One double root: the second one times x"),ST("C1*exp(r*x)+C2*x*exp(r*x)"),T_A},
+  {ST("Complex roots: a cosine and a sine"),ST("exp(a*x)*(C1*cos(b*x)+C2*sin(b*x))"),T_A},
+  {ST("Its derivative"),0,T_A},
+  {ST("Solve for C1 and C2"),0,T_A},
+  {ST("One letter alone"),0,T_A},
+  {ST("One square alone"),0,T_A},
+  {ST("Put it into the others"),0,T_A_is_B},
+  {ST("One letter left: solve for it"),0,T_A},
+  {ST("One letter left"),0,T_A},
+  {ST("One case"),0,T_A},
+  {ST("A product is 0: a case for each factor"),0,T_A_is_0},
+  {ST("Never true: no solution in this case"),0,T_A},
+  {ST("No real solution in this case"),0,T_A},
+  {ST("No case has a solution"),0,T_A},
+  {ST("Put the values back: a solution"),0,T_A},
+  {ST("All solutions"),0,T_A},
   {ST("An inequality of the system"),0,T_A},
   {ST("Solved for its letter"),0,T_A},
   {ST("Divided by a negative: the sign turns"),0,T_A},
@@ -5328,6 +5349,7 @@ static NOINL gen fg_(const gen & call,bool show){
   var_=old;
   return r;
 }
+static NOINL bool nl_steps(const vecteur & eqs,const vecteur & vars); // (steps_nl.inc)
 static NOINL gen iq_app(const gen & g,const char ** msg); // (steps_iq.inc)
 gen steps_app(const gen & g,const char ** msg,GIAC_CONTEXT){
   *msg=0;
@@ -7133,7 +7155,7 @@ static NOINL bool abs_steps(const gen & eq,int rl){
 static NOINL bool eq_steps(const gen & input){
   const gen & g=arg(input);
   if (g.type==_VECT && g._VECTptr->size()==2 && g[0].type==_VECT && g[1].type==_VECT) // (DeltaCE) a system
-    return sys_steps(*g[0]._VECTptr,*g[1]._VECTptr);
+    { const size_t m=mark(); if (sys_steps(*g[0]._VECTptr,*g[1]._VECTptr)) return true; cut(m); return nl_steps(*g[0]._VECTptr,*g[1]._VECTptr); }
   const gen eq=g.type==_VECT?g[0]:g;
   if (g.type==_VECT && g._VECTptr->size()>1){ if (g[1].type!=_IDNT) return false; X=g[1]; }
   { // (DeltaCE) absolute values, inequalities
@@ -8244,6 +8266,7 @@ int steps_user_series(const char * s,GIAC_CONTEXT){
 #endif
 #include "steps_pw.inc"
 #include "steps_iq.inc"
+#include "steps_nl.inc"
 #ifdef WITH_DESOLVE
 #include "steps_de.inc"
 #endif

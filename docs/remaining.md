@@ -1,4 +1,4 @@
-# Left to fix after build 46
+# Left to fix after build 47
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,10 +6,8 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **What is left of piecewise and combined functions:** Requests on build 30.
-2. **Steps for y''+by'+cy=0:** Math packs.
-
-45 KB of flash is free.
+1. **Room:** 1.9 KB of flash is free after build 47 (45 KB before it), so the next feature needs a trim first. In reserve: `BARRETT=1` (7.6 KB), Possible trims below, `tools/dev/hot.txt` made again and shorter.
+2. **Work for a piecewise function's analysis:** Requests on build 30.
 
 The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
 
@@ -30,30 +28,29 @@ The app is the one with all four packs (`p1111`). After large changes make `tool
 The proposals of the scan of build 35 are all built (A and B: build 36, D: 37, C and E: 39).
 
 1. **The ends of an interval of convergence stay untested in the steps** when a test is not known for the series there, 1/ln(n) in `sum(x^n/ln(n),n,2,inf)`: the steps end at -1 < x < 1, the answer says -1 <= x < 1 (`ser_end` in `src/steps.cc`, `converges_at` in `src/answer.cc`).
-2. **`integrate(e^(2x)cos(e^x),x)` says "no formula found" but has one:** u = e^x gives u cos(u), so e^x sin(e^x) + cos(e^x). The substitution is not tried with a power of e^x left over.
+2. **`integrate(e^(4x)sin(e^(2x)),x)` says "no formula found" but has one:** `by_exp` in `src/answer.cc` puts t = e^x only, not e^(2x).
 3. **Analyze of an antiderivative with a square root in it** takes about two minutes and shows an f'' that is not simplified: `analyze(integrate((2x-3)/((2x^2+3)*(x-2)),x))` (up to build 45 the app quit; `decompose` in giac's `ksubst.cc` gives up now, so its logarithms stay as they are).
 
 ## Left from the check of build 34 (2026-12-25)
 
 Four agents went over it. All else they found is fixed ([speed.md](speed.md), build 34).
 
-1. **A Lagrange system** (`y=2*l*x, x=2*l*y, x^2+y^2=8`), and other systems of three curves, say "could not be solved" (`steps_iq_points` in `src/steps_iq.inc` crosses two curves in two letters).
-2. **A system with several solutions has no steps** (`steps_able` in `src/focus_steps.cc` does not offer them now).
-3. **Not tried for speed:** a shaded region's strips shifted on a pan instead of worked out again (`region` in `src/focus_graph.cc`; a trace step keeps them since build 45); 16-bit divisions in `src/mathinput.cc`, 1 to 2% of every answer, an estimate.
+1. **Systems with several solutions, what is left:** no steps when their values are roots within roots (x²−3y²=−5, xy=2) or there are more than 16 solutions or 120 lines (`src/steps_nl.inc`).
+2. **Not tried for speed:** a shaded region's strips shifted on a pan instead of worked out again (`region` in `src/focus_graph.cc`; a trace step keeps them since build 45); 16-bit divisions in `src/mathinput.cc`, 1 to 2% of every answer, an estimate.
 
 ## Requests on build 30
 
-1. **Piecewise functions, what is left:** Analyze refuses them (`analyze_of` gave wrong results for one). Only one operation on one piecewise function has steps and the border rules (`src/steps_pw.inc`): 2 times one, or the sum of two, goes to giac as before.
+1. **Piecewise functions, what is left:** Analyze gives the report but no work for its parts, and not for one with sines in Degrees or for a sum with one (x + a piecewise function). Only one operation on one piecewise function has steps and the border rules (`src/steps_pw.inc`): 2 times one, or the sum of two, goes to giac as before.
 2. **Combining functions, what is left** (`fg_` in `src/steps.cc`): no domain is given when it needs tan, or a sine or cosine in a condition (x/sin(x)), or for a piecewise function; the answer stands without one.
 3. **Systems of inequalities, what is left** (`src/steps_iq.inc`): borders with sin, e^x, roots or |x| ("could not be solved"; Graph shades them), letters besides x and y.
 
 ## Fixes
 
 1. **Five test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They are rare and have no method in common: x⁴+5 below the bar, sign(x) without bounds, two integrals that are not real or diverge on their interval, a sum with (−x)ⁿ.
-2. **`a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` stay as typed.** `letter_inequality` in `src/answer.cc` gives the cases for x alone and for one function of x (`a*sin(x)>1`), not for powers.
-3. **sin(xy)=1/2 and its kind still take 5 to 13 s to draw** (tan(xy)=1: 8 s). What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
-4. **A pan of an implicit curve (x^3+y^3=6xy) takes 2.1 s**, all of it worked out again. To try: the grid of cells fixed to the plane, not the screen, and the values at its corners kept (8 KB): 0.8 s, an estimate (`lattice`, `implicit`, `corner` in `src/focus_graph.cc`).
-5. **`or` with sin, cos or tan** (`sin(x)>0 or x>1`) or a letter besides x stays as typed (`any_of` in `src/answer.cc`); `0<sin(x)<1/2` says "could not be solved". None of them, nor `and`, has steps.
+2. **sin(xy)=1/2 and its kind still take 5 to 13 s to draw** (tan(xy)=1: 8 s). What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
+3. **A pan of an implicit curve (x^3+y^3=6xy) takes 2.1 s**, all of it worked out again. To try: the grid of cells fixed to the plane, not the screen, and the values at its corners kept (8 KB): 0.8 s, an estimate (`lattice`, `implicit`, `corner` in `src/focus_graph.cc`).
+4. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`, `0<sin(x)<x`), of sines with different periods, or with a letter besides x: as typed or "could not be solved" (`any_of` in `src/answer.cc`). None of them has steps.
+5. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`); not with a second term in x (`a*x^2+x>1`) or another power.
 
 ## Interface
 
@@ -68,9 +65,8 @@ All four (series, vectors, statistics, differential equations) are in the defaul
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
-1. **`desolve` of second order, exact and Bernoulli equations, and `laplace` have no steps** (first order separable and linear do, `src/steps_de.inc`). y''+by'+cy=0 by its characteristic equation is the next one a class needs. y'+xy=1 with a given point says "could not be solved": its integral has no closed form.
+1. **`desolve`, what has no steps:** y''+by'+cy=g(x) with g not 0, exact and Bernoulli equations, and `laplace` (first order separable and linear, and y''+by'+cy=0 do: `src/steps_de.inc`). y'+xy=1 with a given point says "could not be solved": its integral has no closed form.
 2. **Some sums take long to judge:** `sum(n/(n^3+1),n,1,inf)` 19 s, `sum(1/(n*sqrt(n+1)),n,1,inf)` 17 s. Most of it (16 s of 19) is finding the test, not the value.
-3. **Typed probability commands come back as typed:** `normalcdf`, `binomial_cdf`, `poisson_cdf`, `invnorm`, `mode`. The Probability page has the distributions (`src/prob_math.h`).
 
 ## Possible trims
 
@@ -106,6 +102,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, the release, on a real calculator: speed, and how the sharper small text looks on its screen.
+- Build 47 on a real calculator.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

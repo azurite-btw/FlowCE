@@ -7,6 +7,7 @@
 #ifndef PROB_MATH_H
 #define PROB_MATH_H
 #include <math.h>
+#include <string.h>
 #ifndef PNOINL
 #define PNOINL __attribute__((noinline))
 #endif
@@ -123,4 +124,70 @@ static PNOINL float p_inv(int d, const float * q, float a, float lo, float hi) {
   }
   return (lo + hi) / 2;
 }
+// The calls typed in the console (answer.cc): normalcdf(lo,hi,m,s) as the TI's, normal_cdf(m,s,x) as giac's. h: the name; its n
+// numbers a. 0: not one of them, -1: numbers it cannot take, 1: its value in r
+float prob_between(int d, const float * q, float a, float b); // P(a <= X <= b), d continuous
+int prob_call(const char * h, const float * a, int n, float & r);
+#ifdef PROB_CALLS // (focus_stats.cc; the PC build: driver.cc)
+float prob_between(int d, const float * q, float a, float b) {
+  const float m = d == PD_NORM ? q[0] : 0;
+  if (d != PD_CHI && a > m) { const float t = a; a = 2 * m - b; b = 2 * m - t; } // (both in the right tail: the left one, exact)
+  const float hi = b > 1e15f ? 1 : b < -1e15f ? 0 : p_cdf(d, q, b), lo = a < -1e15f ? 0 : a > 1e15f ? 1 : p_cdf(d, q, a);
+  return hi - lo;
+}
+int prob_call(const char * h, const float * a, int n, float & r) {
+  static const struct { const char * h; unsigned char d, k, n; } T[] = { // k: 0 P(X = x) or the density, 1 between or up to, 2 the inverse; n: its numbers
+    {"normalpdf", PD_NORM, 0, 1}, {"normalcdf", PD_NORM, 1, 2}, {"invnorm", PD_NORM, 2, 1}, {"normal_cdf", PD_NORM, 3, 1}, {"normal_icdf", PD_NORM, 4, 1},
+    {"tpdf", PD_T, 0, 2}, {"tcdf", PD_T, 1, 3}, {"invt", PD_T, 2, 2}, {"chi2pdf", PD_CHI, 0, 2}, {"chi2cdf", PD_CHI, 1, 3},
+    {"binompdf", PD_BIN, 0, 3}, {"binomcdf", PD_BIN, 1, 3}, {"binomial_cdf", PD_BIN, 1, 3}, {"poissonpdf", PD_POIS, 0, 2}, {"poissoncdf", PD_POIS, 1, 2}, {"poisson_cdf", PD_POIS, 1, 2},
+    {"geometpdf", PD_N, 0, 2}, {"geometcdf", PD_N, 1, 2}};
+  unsigned i = 0;
+  char b[14]; // (invNorm: small letters)
+  if (strlen(h) >= sizeof(b)) return 0;
+  for (int j = 0; ; ++j) { b[j] = h[j] >= 'A' && h[j] <= 'Z' ? h[j] + 32 : h[j]; if (!h[j]) break; }
+  while (i < sizeof(T) / sizeof(*T) && strcmp(b, T[i].h)) ++i;
+  if (i == sizeof(T) / sizeof(*T)) return 0;
+  const int d = T[i].d, k = T[i].k;
+  if (d == PD_NORM) {
+    float q[2] = {0, 1};
+    const int nx = T[i].n;
+    if (k > 2) { // (m and s first)
+      if (n != nx && n != nx + 2) return -1;
+      if (n > nx) { q[0] = a[0]; q[1] = a[1]; a += 2; }
+    }
+    else {
+      if (n < nx || n > nx + 2) return -1;
+      if (n > nx) q[0] = a[nx];
+      if (n > nx + 1) q[1] = a[nx + 1];
+    }
+    if (!(q[1] > 0)) return -1;
+    if (k == 2 || k == 4) {
+      if (!(a[0] > 0 && a[0] < 1)) return -1;
+      const float z[2] = {0, 1}; // (the lower half: its small numbers are exact)
+      r = p_inv(PD_NORM, z, a[0] > 0.5f ? 1 - a[0] : a[0], -15, 0);
+      if (a[0] == 0.5f) r = 0;
+      r = q[0] + q[1] * (a[0] > 0.5f ? -r : r);
+    }
+    else r = !k ? p_pdf(d, q, a[0]) : k == 1 ? prob_between(d, q, a[0], a[1]) : prob_between(d, q, -1e30f, a[0]);
+    return 1;
+  }
+  if (n != T[i].n) return -1;
+  if (d == PD_T || d == PD_CHI) {
+    const float q = a[n - 1];
+    if (!(q > 0)) return -1;
+    if (k == 2) {
+      if (!(a[0] > 0 && a[0] < 1)) return -1;
+      r = a[0] == 0.5f ? 0 : p_inv(d, &q, a[0], -1e4f, 1e4f);
+    }
+    else r = k ? prob_between(d, &q, a[0], a[1]) : p_pdf(d, &q, a[0]);
+    return 1;
+  }
+  const float x = a[n - 1], p = d == PD_BIN ? a[1] : a[0];
+  if (d == PD_POIS ? !(p > 0) : !(p >= 0 && p <= 1)) return -1;
+  if (x != floorf(x) || (d == PD_BIN && (a[0] < 1 || a[0] != floorf(a[0])))) return -1;
+  if (d == PD_N) r = x < 1 ? 0 : k ? 1 - powf(1 - p, x) : p * powf(1 - p, x - 1);
+  else r = k ? p_cdf(d, a, x) : p_pdf(d, a, x);
+  return 1;
+}
+#endif
 #endif

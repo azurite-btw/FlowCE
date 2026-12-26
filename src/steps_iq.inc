@@ -78,6 +78,16 @@ static NOINL void iq_add(vecteur & p,const gen & x,const gen & y){
   if (!equalposcomp(p,g)) p.push_back(g);
 }
 static NOINL gen iq_at(const iqe & e,const gen & y){ return (e.a*y+e.b)*y+e.c; }
+static NOINL void iq_over(vecteur & p,const iqs & s,const iqe & o,const gen & x){ // o's points at that x
+  const vecteur t=iq_roots(ev(sub(iq_at(o,s.y),s.x,x)),s.y);
+  EACH(j,t) iq_add(p,x,*j);
+}
+// b y+c=0 where b and c are both 0: every y (x*y=0 is the line x=0 too), so o's points there
+static NOINL void iq_upright(vecteur & p,const iqs & s,const gen & b,const gen & c,const iqe & o){
+  if (!dep(b,s.x)) return;
+  const vecteur r=iq_roots(b,s.x);
+  EACH(it,r) if (is_zero(rn(ev(sub(c,s.x,*it))))) iq_over(p,s,o,*it);
+}
 // where the borders of e and h cross: points; eq: the equation in x it comes from
 static NOINL vecteur iq_cross(const iqs & s,const iqe & e,const iqe & h,gen & eq){
   vecteur p;
@@ -90,6 +100,7 @@ static NOINL vecteur iq_cross(const iqs & s,const iqe & e,const iqe & h,gen & eq
     eq=iq_lin(o)?symb_equal(iq_f(e),iq_f(h)):symb_equal(ev(subst(o.L,s.y,f,false,CTX)),ev(subst(o.R,s.y,f,false,CTX)));
     const vecteur r=iq_roots(iq_at(o,f),s.x);
     EACH(it,r) iq_add(p,*it,rn(ev(sub(f,s.x,*it))));
+    iq_upright(p,s,l.b,l.c,o);
     return p;
   }
   const bool k=iq_xonly(e);
@@ -101,12 +112,13 @@ static NOINL vecteur iq_cross(const iqs & s,const iqe & e,const iqe & h,gen & eq
       const gen f=ratnormal(-c/b,CTX);
       r=iq_roots(iq_at(e,f),s.x);
       EACH(it,r) iq_add(p,*it,rn(ev(sub(f,s.x,*it))));
+      iq_upright(p,s,b,c,e);
       return p;
     }
     r=iq_roots(c,s.x);
   }
   const iqe & o=k?h:e;
-  EACH(it,r){ const vecteur t=iq_roots(ev(sub(iq_at(o,s.y),s.x,*it)),s.y); EACH(j,t) iq_add(p,*it,*j); }
+  EACH(it,r) iq_over(p,s,o,*it);
   return p;
 }
 static NOINL double iq_num(const gen & g){ const gen e=evalf_double(g,1,CTX); return e.type==_DOUBLE_?e._DOUBLE_val:1e40; } // (past 1e30: not defined there)

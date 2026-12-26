@@ -273,7 +273,7 @@ solve(1<=2x+3<9,x)	-1<=x<3
 solve(x>=2 and x<5,x)	2<=x<5
 -2<x<5	-2<x<5
 1<=2x+3<9	-1<=x<3
-solve(0<sin(x)<1/2,x)	could not be solved
+solve(0<sin(x)<1/2,x)	0<x<pi/6, 5*pi/6<x<pi
 solve(z^2-1=0)	z=-1, z=1
 solve(t^2>4)	t<-2, t>2
 solve(k*t=2)	Write the letter to solve for: solve(k*t=2,t)
@@ -316,7 +316,7 @@ desolve([y''+y=0,y(0)=1,y'(0)=0],x,y)	cos(x)
 desolve(y'+y=exp(x),x,y)	exp(x)/2+C1*exp(-x)
 desolve(y'=y^2,x,y)	1/(C1-x)
 desolve(x*y'+y=x^2,x,y)	x^2/3+C1/x
-desolve(y''+2y'+y=x,x,y)	x+exp(-x)*(C1*x+C2)-2
+desolve(y''+2y'+y=x,x,y)	x+exp(-x)*(C2*x+C1)-2
 desolve(diff(y,x)=y*(1-y),x,y)	1/(1-C1*exp(-x))
 desolve(y'=x/y,x,y)	y=sqrt(x^2-2*C1), y=-sqrt(x^2-2*C1)
 desolve([y'=x/y,y(0)=2],x,y)	sqrt(x^2+4)
@@ -412,7 +412,7 @@ series(sin(x),x,3)	sin(3)+cos(3)*(x-3)-sin(3)/2*(x-3)^2-cos(3)/6*(x-3)^3+sin(3)/
 desolve(y'=y*(1-y),x,y)	1/(1-C1*exp(-x))
 desolve(y'=2y,x,y)	C1*exp(2*x)
 desolve([y'=2y,y(0)=3],x,y)	3*exp(2*x)
-desolve(y''=0)	C1*x+C2
+desolve(y''=0)	C1+C2*x
 cases(8+2x,-3<x<-1,5-x,-1<x<2)	cases(8+2*x,-3<x<-1,5-x,-1<x<2)
 cases(x^2,x<0,x+1,x>=0)	cases(x^2,x<0,x+1,x>=0)
 cases(x^2,x<0,x+1,)	cases(x^2,x<0,x+1)
@@ -648,3 +648,15 @@ csolve(x^2/(x^3+1)=0,x)	x=0
 csolve(x^6-1=0,x)	x=1, x=-1, x=(i*sqrt(3)-1)/2, x=((-i)*sqrt(3)-1)/2, x=(i*sqrt(3)+1)/2, x=((-i)*sqrt(3)+1)/2
 x^4+4=0	x=1+i, x=1-i, x=-1+i, x=-1-i
 csolve(x^2=k,x)	x=sqrt(k), x=-sqrt(k)
+-1<=sin(x)<=1	all x in the domain
+sin(x)<0 or sin(x)=1	x=pi/2, pi<x<2*pi
+sin(x)>0 or x=2	could not be solved
+sin(x)>0 and cos(x)>=0	0<x<=pi/2
+integrate(e^(2x)cos(e^x),x)	cos(exp(x))+exp(x)*sin(exp(x))
+integrate(e^(2x)*sin(e^x),x,0,1)	cos(1)-e*cos(e)-sin(1)+sin(e)
+normalcdf(-1,1)	0.682689
+binompdf(10,1/2,3)	0.117187
+mode([1,1,2])	1
+a*x^2>1	a>0: x<-sqrt(1/a) or x>sqrt(1/a); a<=0: no solution
+a/x>1	a>0: 0<x<a; a<0: a<x<0; a=0: no solution
+solve([x^2+x*y=0,y^2+x*y=3],[x,y])	[x=0, y=(-sqrt(3))],

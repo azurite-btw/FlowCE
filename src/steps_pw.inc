@@ -188,6 +188,17 @@ gen steps_pw_value(const gen & g,GIAC_CONTEXT){
   var_=old;
   return r;
 }
+// analyze.cc: g cut into its pieces: e[i] on (lo[i],hi[i]), undef where none holds; false: a condition not understood
+bool steps_pw_pieces(const gen & g,const gen & x_,vecteur & lo,vecteur & hi,vecteur & e,GIAC_CONTEXT){
+  if (!is(g,at_piecewise) || arg(g).type!=_VECT) return false;
+  gen x=x_,* const old=var_;
+  ctx_=contextptr; var_=&x;
+  pwl P;
+  const bool ok=pw_split(*arg(g)._VECTptr,P);
+  var_=old;
+  lo=P.lo; hi=P.hi; e=P.f;
+  return ok;
+}
 // f(1) of a function defined as one: that function, x=1; 0: not one
 static NOINL gen pw_user(const gen & g){
   if (!is(g,at_of) || arg(g).type!=_VECT || arg(g)._VECTptr->size()!=2 || arg(g,0).type!=_IDNT || evf(arg(g,1)).type!=_DOUBLE_) return 0;

@@ -9,8 +9,9 @@
 // A line of the report: a section (text: its title), or a row: its label (text) and its math, the
 // items (giac syntax; text after \1) separated by '\n', drawn joined by sep (", ", the union sign, " ");
 // no math: the label alone, as a sentence.
+// A section without a text has it in math. AN_EQ (the work): a line of the steps' (steps.cc), as they show it.
 // AN_CELLS (the work): a row of a table, its cells (items as a row's) separated by tabs; sep 1: the row of its names.
-enum { AN_SECTION, AN_ROW, AN_HEAD, AN_CELLS };
+enum { AN_SECTION, AN_ROW, AN_HEAD, AN_CELLS, AN_EQ };
 enum { AN_COMMA, AN_CUP, AN_SPACE };
 struct an_line { unsigned char kind, sep; const char * text; std::string math; };
 
@@ -20,6 +21,7 @@ const char * analyze_of(const giac::gen & f, std::vector<an_line> & out, const g
 // How the report's part named so is found (the analysis kept last), its steps as sections: written into out (0: only
 // asked whether it has any). false: none.
 bool analyze_work(const char * part, std::vector<an_line> * out, const giac::context * contextptr);
+extern void (*analyze_first)(const std::vector<an_line> &); // called once with the work's first step, whole, before the rest is worked out
 void analyze_forget();
 
 // The graph's key points (focus_graph.cc): the analysis' points, exact; kind 0 zero, 1 y-intercept,

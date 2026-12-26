@@ -17,6 +17,7 @@
 #include "ui_fontdata.h"
 #include "ui_math.h"
 #define PNOINL __attribute__((noinline))
+#define PROB_CALLS
 #include "prob_math.h"
 namespace giac { gen _logarithmic_regression(const gen & g, GIAC_CONTEXT); } // (kmisc.cc: not in misc.h)
 using namespace giac;
