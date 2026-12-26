@@ -1,4 +1,4 @@
-# Left to fix after build 60
+# Left to fix after build 61
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,8 +6,8 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-26)
 
-1. **More speed or room** (looked at after build 59, 145 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
-2. One "Divide" for whole numbers, then the rest of the table below, as the user chooses.
+1. **More speed or room** (looked at after build 59, 144 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
+2. The rest of the table below, as the user chooses.
 3. The other items, none of them urgent.
 
 **The settings of `share.py`, measured on build 59** (room, answers slower than build 58): `SHARE=5` with the list of 556 functions (`git show c5dabaf:tools/dev/hot.txt`) 85 KB, 0.6%; `SHARE=3` with it 126 KB, 1.5%; as it is now 146 KB, 2.3%; without a list 289 KB, 37%. The user takes up to 10%.
@@ -16,11 +16,10 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 
 ## Requests of 2026-12-26
 
-1. **Functions that relate to each other as one:** Bezout is one command and seven repeated names are out since build 57. Offered and not chosen yet:
+1. **Functions that relate to each other as one:** Bezout is one command and seven repeated names are out since build 57, "Divide" is one since build 61. Offered and not chosen yet:
 
 | Together | How | Gives | Lost |
 |---|---|---|---|
-| `iquo`, `irem` | one "Divide" for whole numbers, 17 = 5·3 + 2, as polynomials have it; or in F4 of 17/5, beside the mixed number | 0.1 KB | a quotient alone to calculate on with |
 | `abcuv`, `iabcuv` | into `egcd`, with a third number: au+bv=c | 1.5 KB if they go | a typed form few use |
 | `trigsin`, `trigcos`, `trigtan`, `tlin`, `tcollect`, `texpand` | F4 of the expression offers them already, but not √2·cos(x−π/4) for sin x+cos x (`tcollect`): add it there first | 0 | the names |
 | Disks / washers, Shells (Calculus, Applications) | one "Volume" form that picks the method | small | choosing the method |

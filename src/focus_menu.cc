@@ -927,7 +927,7 @@ int focus_prompt(const char * t, const char * sub, std::string & s, bool numeric
 // KhiCAS's own F-key menus (their config is in console.cc: the 2nd and alpha layers, plot,
 // matrices, lists...) as a grid of cards: the command drawn in 2D over a short label.
 static const char * const fm_lab[] = { // command, label, picture (0: the call with its boxes)
-  "mod", "Modulo", "17 % 5", "irem", "Remainder", "17=3*5+2", "ifactor", "Prime factors", "2^2*3",
+  "mod", "Modulo", "17 % 5", "iquorem", "Divide", "17=5*3+2", "ifactor", "Prime factors", "2^2*3",
   "gcd", "GCD", "gcd(a,b)", "isprime", "Is prime?", "7 prime?", "nextprime", "Next prime", "7->11",
   "powmod", "Power mod", "a^n % m", "exact", "Exact", "0.5->1/2",
   "approx", "Decimal", "pi \xe2\x89\x88" "3.14", "floor", "Floor", "floor(x)", "ceil", "Ceiling", "ceil(x)",

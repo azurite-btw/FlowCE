@@ -409,7 +409,7 @@ int focus_steps_able(const char * s, const char * ans) {
     return ans && starts(ans, "cases(") && (c > s || strcmp(s, ans)) && !strchr(s, '='); // (2 times one, the sum of two: put together)
   }
   char * const w = strlen(s) < 300 && (strpbrk(s, "=<>") ? strchr(s, '\'') || strstr(s, "dy/dx") || (!starts(s, "solve(") && (strchr(s, ',') || strstr(s, " and "))) || (starts(s, "solve([") && !strstr(s, "],["))
-                                    : strstr(s, "lim(") || strstr(s, "derivative(") || strstr(s, "integral(")) ? (char *)malloc(2 * strlen(s) + 64) : 0; // (a system, a differential equation typed alone)
+                                    : strstr(s, "lim(") || strstr(s, "derivative(") || strstr(s, "integral(") || starts(s, "iquorem(")) ? (char *)malloc(2 * strlen(s) + 64) : 0; // (a system, a differential equation typed alone)
   if (w) { strcpy(w, s); typed_call(w, 2 * strlen(s) + 64); s = w; }
   char * d = strstr(s, ")(") || strstr(s, "+)") || strstr(s, "-)") ? (char *)malloc(2 * strlen(s) + 64) : 0; // (f^(n)(a): its derivative, before plain_pows reads n as a power; limit(f,x,0+))
   if (d) { strcpy(d, s); deriv_notation(d, 2 * strlen(s) + 64); s = d; }

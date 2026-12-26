@@ -2277,7 +2277,7 @@ static const char menus[] =
   "F2 calculus\0"
   "F3  plot  \0plot(\0plotparam(\0plotpolar(\0plotfield(\0plotode(\0"
   "F5 menu\0"
-  "F6  integers \0 mod \0irem(\0ifactor(\0gcd(\0isprime(\0nextprime(\0powmod(\0egcd(\0"
+  "F6  integers \0 mod \0iquorem(\0ifactor(\0gcd(\0isprime(\0nextprime(\0powmod(\0egcd(\0"
   "F7  numbers\0exact(\0approx(\0floor(\0ceil(\0round(\0sign(\0max(\0min(\0"
   "F8 complexes\0abs(\0arg(\0re(\0im(\0conj(\0csolve(\0cfactor(\0cpartfrac(\0"
   "F9   polynomials\0csolve(\0pcoeff(\0gcd(\0egcd(\0resultant(\0"

@@ -28,7 +28,7 @@
 FlowCE Speed is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) 3.0, itself built on
 KhiCAS and the Giac engine. It keeps what makes FlowCE good, and reworks the engine, the steps and
 the screens underneath. [**Download the latest release**](https://github.com/azurite-btw/FlowCE/releases/latest)
-or read [how to install it](#install). The source here is build 60; the numbers below are build 49's.
+or read [how to install it](#install). The source here is build 61; the numbers below are build 49's.
 
 ## Against the original
 

@@ -11,10 +11,11 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 
 ## Cut features, and how to bring them back
 
-Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 3.8 KB is free now (16.6 KB in build 55). None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
+Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 144 KB is free now. None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
 
 | Cut | With | What is gone | Room | The way back |
 |---|---|---|---|---|
+| Remainder and Quotient (menu, catalog) | 61 | the user, 2026-12-26: "Divide" (`iquorem`) gives both, 17=5·3+2. `irem` and `iquo` still work when typed | none | their lines in `src/menufr.cc`, `FNS` in `src/focus.cc`, `menus` in `src/console.cc` and `fm_lab` in `src/focus_menu.cc` |
 | Eight names that repeat another command (menus, catalog, typed) | 57 | the user, 2026-12-26: `iegcd` (`egcd`), `float` (`approx`), `sorted` (`sort`), `map` (`apply`, the function first), `proot` (`csolve`, not a list of coefficients), `matpow` (`^`, not a letter as the power), `eval` and `quote` (type the expression). Scripts of older sessions that use them no longer run them | 1.6 KB | as the ten below, and their lines in `src/menufr.cc`, `src/console.cc`, `src/focus.cc`, `src/focus_menu.cc`, `src/answer.cc` (proot) |
 | Ten commands that repeat another one | 55 | `ifactors` (`ifactor`), `inverse` (`inv`), `combine` (`lncollect`, `tlin`, `simplify`), `trigexpand`, `expexpand`, `lnexpand` (`texpand`), `expm1` (e^x-1), `simp2` (type the fraction), `preval` (f(b)-f(a)), `fmod` (`irem`): in no menu | 3 KB | take a command's line out of `#ifdef RELEASE` in both `static_lexer.h` and `static_lexer_.h` (giac) |
 | `canonical_form` (catalog, typed) | 55 | Analyze gives the vertex form with its work, F4 the completed square with its steps (also inside a root or a fraction). Not of a quadratic with letters, a·x²+b·x+c | none: both use it | its line in `src/menufr.cc`, and out of `#ifdef RELEASE` in both lexer tables (giac) |

@@ -3342,6 +3342,7 @@ static bool long_one_term(const std::string & t){
 bool steps_is_division(const giac::gen & g,giac::gen * rem,const giac::context * contextptr); // steps.cc: (x^3+1)/(x-2) typed
 // ---- F4's forms (answer.h) ----
 const char * const answer_form_names[]={"simplified","one fraction","factored","expanded","trig combined","trig expanded","in terms of sin","in terms of cos","in terms of tan","decimal","long division","completed square","mixed number","d/dx: matches the integrand","d/dx of the answer","remainder"};
+static void typed_divide(char * buf); // (below: iquorem(x^3+1,x-2) as a fraction)
 const char * answer_forms_input;
 static const unsigned char o_plain[]={FORM_CHECK,FORM_CHECKD,FORM_REM,FORM_SIMP,FORM_RAT,FORM_FACT,FORM_SQR,FORM_DIV,FORM_EXPA,FORM_DEC},
   o_number[]={FORM_DEC,FORM_MIX,FORM_SIMP,FORM_RAT,FORM_FACT,FORM_EXPA},
@@ -3961,9 +3962,10 @@ void answer_forms_start(answer_forms & F,const std::string & orig,bool number){
     const char * p=answer_forms_input;
     while (*p==' ') ++p;
     const bool in_int=!strncmp(p,"integrate(",10) || !strncmp(p,"int(",4);
-    if (in_int || (F.order==o_plain && strchr(p,'/'))){
+    if (in_int || (F.order==o_plain && (strchr(p,'/') || !strncmp(p,"iquorem(",8)))){
       char buf[900];
       strcpy(buf,p);
+      typed_divide(buf);
       khicas_implicit_mult(buf,sizeof(buf));
       const gen in=hold_vars(gen(buf,contextptr));
       if (!in_int && !steps_is_division(in.is_symb_of_sommet(at_propfrac)?in._SYMBptr->feuille:in,&F.rem,contextptr)) F.rem=undef;
@@ -4979,8 +4981,29 @@ static __attribute__((noinline)) void typed_system(char * buf,int cap){
   t="solve("+t+","+gen(u).print(contextptr)+")";
   if (int(t.size())<cap) strcpy(buf,t.c_str());
 }
+// "Divide" of polynomials, iquorem(x^3+1,x-2), is the fraction (x^3+1)/(x-2), with its steps and forms: when a letter
+// without a value is in it. Whole numbers stay (divide_call)
+static __attribute__((noinline)) void typed_divide(char * buf){
+  if (strncmp(buf,"iquorem(",8)) return;
+  int d=0,comma=0,n=8;
+  bool letter=false;
+  for (;buf[n] && d>=0;++n){
+    const char c=buf[n];
+    d+=(c=='(' || c=='[')-(c==')' || c==']');
+    if (c==',' && !d){ if (comma) return; comma=n; }
+    if (isalpha((unsigned char)c) && !isalnum((unsigned char)buf[n-1]) && !isalnum((unsigned char)buf[n+1]) && buf[n+1]!='('){
+      const char b[2]={c,0};
+      letter=letter || !(c=='i' || c=='e' || holds(giac::gen(giac::identificateur(b))));
+    }
+  }
+  const int e=d<0?n-1:n; // (its last parenthesis may be missing)
+  if (!letter || comma<9 || d>0 || buf[n] || comma+1>=e) return;
+  const std::string t="("+std::string(buf+8,comma-8)+")/("+std::string(buf+comma+1,e-comma-1)+")"; // (shorter than the call)
+  strcpy(buf,t.c_str());
+}
 // for the steps' offer (focus_steps.cc): the call a typed equation, system or book name stands for
 void typed_call(char * buf,int cap){
+  typed_divide(buf);
   book_names(buf,cap);
   typed_piece(buf,cap);
   typed_de(buf,cap);
@@ -4990,7 +5013,7 @@ void typed_call(char * buf,int cap){
   }
 }
 void answer_prepass(char * buf,int cap,bool focus){
-  if (focus){ book_names(buf,cap); typed_piece(buf,cap); typed_de(buf,cap); }
+  if (focus){ typed_divide(buf); book_names(buf,cap); typed_piece(buf,cap); typed_de(buf,cap); }
   cases_in(buf,cap);
   // paper notation and TI implicit multiplication (2sinx -> 2*sin(x), f(x)=... -> f(x):=...)
   // here and not in the console, so that the history keeps what the user typed
@@ -5787,6 +5810,16 @@ static __attribute__((noinline)) giac::gen csolve_all(const giac::gen & eq,const
 }
 static bool not_square(const giac::gen & g); // (below)
 static bool sizes_clash(const giac::gen & g);
+// iquorem(a,b), "Divide" in the menus: whole numbers go to giac (proper writes 17=5*3+2), anything else with letters is a fraction
+static __attribute__((noinline)) giac::gen divide_call(const giac::gen & g,const char * & msg){
+  using namespace giac;
+  const vecteur & v=*g._SYMBptr->feuille._VECTptr;
+  const gen a=eval(v[0],1,contextptr),b=eval(v[1],1,contextptr);
+  const bool whole=is_integer(a) && is_integer(b);
+  if (whole && !is_zero(b)) return g;
+  if (!whole && lidnt(makevecteur(a,b)).empty()) msg="Type whole numbers or polynomials";
+  return symbolic(at_prod,makesequence(v[0],symbolic(at_inv,v[1])));
+}
 void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   using namespace giac;
   steps_why=0;
@@ -5814,6 +5847,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
     else if (!is_undef(h)) g=sym1(at_quote,h);
   }
   if (focus && !a.appmsg) g=prob_calls(g,a.appmsg);
+  if (!a.appmsg && isv(g,at_iquorem,2)) g=divide_call(g,a.appmsg);
   if (!a.appmsg && not_square(g)) a.appmsg="The matrix must be square";
   if (!a.appmsg && sizes_clash(g)) a.appmsg="The sizes do not match";
   if (cases_gap) a.appmsg="Fill in every piece and its condition";
@@ -6382,6 +6416,17 @@ static __attribute__((noinline)) void proper(giac::gen & g,const giac::gen & in,
       t+="*("+v[i].print(contextptr)+")";
     }
     g=gen(identificateur(t+"="+(n>2?v[2]:w[2]).print(contextptr)));
+  }
+  else if (!strcmp(h,"iquorem") && n==2){ // 17=5*3+2
+    const vecteur w=*eval(f,1,contextptr)._VECTptr;
+    std::string t=w[0].print(contextptr)+"=";
+    for (int i=0;i<2;++i){
+      const gen & u=i?v[0]:w[1];
+      const std::string p=u.print(contextptr);
+      t+=i?"*":"";
+      t+=isneg(u)?"("+p+")":p;
+    }
+    g=gen(identificateur(is_zero(v[1])?t:t+"+"+v[1].print(contextptr)));
   }
   else if (strstr(in.type==_SYMB?in._SYMBptr->sommet.ptr()->s:"","_regression") && n>1){
     vecteur c(v);
