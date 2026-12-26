@@ -27,8 +27,8 @@
 
 FlowCE Speed is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) 3.0, itself built on
 KhiCAS and the Giac engine. It keeps what makes FlowCE good, and reworks the engine, the steps and
-the screens underneath. [**Download build 44**](https://github.com/azurite-btw/FlowCE/releases/latest)
-or read [how to install it](#install). The source here is at build 53, nine builds newer; the numbers are build 50's.
+the screens underneath. [**Download the latest release**](https://github.com/azurite-btw/FlowCE/releases/latest)
+or read [how to install it](#install). The source here is build 54; the numbers below are build 49's.
 
 ## Against the original
 
@@ -83,7 +83,8 @@ side gets its own steps, and **F5** shows everything on one page.
 | ![A definite integral evaluated from π/6 to π/2](docs/screenshots/steps_eval.png) | ![A separable differential equation](docs/screenshots/steps_desolve.png) | ![A system by elimination](docs/screenshots/steps_system.png) |
 | a definite integral | a differential equation | a system, by elimination |
 
-**New here:** steps for piecewise functions, differential equations and systems of inequalities,
+**New here:** steps for piecewise functions, differential equations (separable, linear, exact, Bernoulli,
+second order), Laplace transforms, the inverse of a function, systems of inequalities,
 Euler's substitutions, reduction formulas for secⁿ and cscⁿ, telescoping sums, trig inequalities.
 
 ### Answers you can trust
@@ -172,7 +173,7 @@ The checks and times are from the emulator, not from a real calculator. Found a 
 ## Install
 
 You need a **TI-84 Plus CE** (or TI-83 Premium CE), [arTIfiCE](https://yvantt.github.io/arTIfiCE/) and
-[`FlowCE-speed-44.b84`](https://github.com/azurite-btw/FlowCE/releases/latest).
+[the latest release's `.b84` file](https://github.com/azurite-btw/FlowCE/releases/latest).
 
 **Back up first.** FlowCE fills most of the memory (about 2.8 MB): installing it erases the
 calculator's apps and archived files. It is a computer algebra system, so follow your class and
@@ -186,7 +187,7 @@ On OS 5.8.5, follow [these instructions](docs/install/os-5.8.5.md) instead.
 1. **Clear the memory:** `2nd` `+` (MEM) → `7:Reset...` → right arrow twice to **ALL** →
    `1:All Memory...` → `2:Reset`.
 2. **Send the files:** arTIfiCE first ([its page](https://yvantt.github.io/arTIfiCE/)), then
-   `FlowCE-speed-44.b84`: drag them onto the calculator in TI Connect CE and send them.
+   the `.b84` file: drag them onto the calculator in TI Connect CE and send them.
 3. **Run the installer:** `prgm` → `enter` → `enter` opens the arTIfiCE shell; `enter` starts
    INST and `enter` again installs. It counts down to 0; don't touch the calculator.
 4. At *"Success! Will now reset"*, press `enter` (a few times if the screen looks odd).

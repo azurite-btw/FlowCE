@@ -242,6 +242,7 @@ static const char WORDS[] =
   "surfacearea:surface area\n"
   "average:mean value\n"
   "diffquot:average rate of change,limit definition\n"
+  "invf:inverse function,one-to-one\n"
   "factor:gcf,difference of squares,grouping,trinomial,perfect square\n"
   "canonical_form:completing the square,vertex form\n"
   "expand:foil,distribute,multiply out,binomial theorem\n"

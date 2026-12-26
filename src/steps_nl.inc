@@ -6,13 +6,13 @@ static NOINL void nest_eq(const gen & q,const gen & x){ // the steps of q solved
   const size_t m=mark();
   const int h=steps_method;
   var_=&v; ++depth_; steps_method=0;
-  if (!eq_steps(symbolic(at_solve,makesequence(q,x)))) cut(m);
+  if (!eq_steps(SYM2(at_solve,q,x))) cut(m);
   --depth_; var_=old; steps_method=h; steps_methods=0; steps_method_name="";
 }
 struct nls { vecteur v; std::vector<vecteur> sol; int calls; bool bad; }; // the letters; the points; work done (bounded)
 static NOINL gen nl_poly(const gen & e){ // e=0 without its denominator, unless a letter is in it
   const gen r=rn(e);
-  return _numer(r,CTX);
+  return nmr(r);
 }
 static NOINL int nl_letters(const gen & e,const vecteur & v,int & k){ // how many of v are in e; the last one: k
   int n=0;
@@ -81,7 +81,7 @@ static NOINL bool nl_run(nls & s,const vecteur & E,const vecteur & P,int lev){
   // an equation in one letter: solved, each value a case
   for (int i=0;i<(int)E.size();++i) if (nl_letters(E[i],s.v,k)==1){
     const gen x=s.v[k];
-    gen r=_solve(makesequence(E[i],x),CTX);
+    gen r=solv(E[i],x);
     if (r.type!=_VECT) return false;
     vecteur w;
     EACH(it,*r._VECTptr){
@@ -110,7 +110,7 @@ static NOINL bool nl_run(nls & s,const vecteur & E,const vecteur & P,int lev){
   // a product that is 0: a case for each factor
   for (int i=0;i<(int)E.size();++i){
     vecteur f,w;
-    flat(at_prod,_factor(E[i],CTX),f);
+    flat(at_prod,fac(E[i]),f);
     EACH(it,f){
       gen g=*it;
       if (is(g,at_neg)) g=arg(g);
@@ -140,7 +140,7 @@ static NOINL bool nl_run(nls & s,const vecteur & E,const vecteur & P,int lev){
     int c=0;
     const bool cst=!nl_letters(m,s.v,c);
     if (!cst && (nl_letters(b,s.v,c) || is_zero(b))) continue;
-    const gen x=_factor(-b/m,CTX);
+    const gen x=fac(-b/m);
     const int t=2*taille(x,100)+(cst?0:20)-(int)j%2; // (y before x)
     if (t<best){ best=t; bi=i; bk=j; bx=x; }
   }
@@ -153,7 +153,7 @@ static NOINL bool nl_run(nls & s,const vecteur & E,const vecteur & P,int lev){
   for (int i=0;i<(int)E.size();++i) for (int j=s.v.size()-1;j>=0;--j){
     const gen & y=s.v[j];
     if (!dep(E[i],y)) continue;
-    const gen t(identificateur("t__"));
+    const gen t(idn("t__"));
     bool ok=E.size()>1,used=false;
     vecteur F; gen m,b;
     for (int l=0;l<(int)E.size() && ok;++l){ // y in squares only
@@ -218,7 +218,7 @@ static NOINL bool nl_solve(nls & s,const vecteur & eqs,const vecteur & vars){
   }
   if (!nl_run(s,E,vecteur(0),0)) return false;
   for (unsigned j=0;j<s.sol.size();++j) EACH(it,O){ // (each point in each equation as typed: a denominator 0 there, none of this)
-    const gen d=evalf_double(ev(subst(*it,vars,s.sol[j],false,CTX)),1,CTX);
+    const gen d=evd(ev(subst(*it,vars,s.sol[j],false,CTX)));
     if (d.type!=_DOUBLE_ || !(std::fabs(d._DOUBLE_val)<1e-3)) return false;
   }
   return true;
@@ -241,7 +241,7 @@ static NOINL bool nl_steps(const vecteur & eqs,const vecteur & vars){
 // answer.cc: the solutions of a system giac leaves, a list of points; 0: not worked out here
 gen steps_nl_value(const gen & g,GIAC_CONTEXT){
   if (!is(g,at_solve) || arg(g).type!=_VECT || arg(g)._VECTptr->size()!=2 || arg(g,0).type!=_VECT || arg(g,1).type!=_VECT) return 0;
-  std::vector<step_t> t; gen x(identificateur("x"));
+  std::vector<step_t> t; gen x(idn("x"));
   ctx_=contextptr; out_=&t; depth_=0; var_=&x;
   nls s;
   if (!nl_solve(s,*arg(g,0)._VECTptr,*arg(g,1)._VECTptr)) return 0;

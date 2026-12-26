@@ -36,7 +36,7 @@ int focus_prompt(const char * title, const char * label, std::string & s, bool n
 // ---------------------------------------------------------------- the functions, compiled
 enum { O_X, O_C, O_ADD, O_MUL, O_NEG, O_INV, O_IPOW, O_POW, O_ROOT, O_F1, O_Y, O_T, O_IF, O_GOTO, O_WAVE }; // (O_IF: skips fn operations unless the value it takes is > 0, or = 0 with c = 1; O_WAVE: stepped(), below)
 enum { F_SIN, F_COS, F_TAN, F_EXP, F_LN, F_SQRT, F_ABS, F_ASIN, F_ACOS, F_ATAN, F_SINH, F_COSH, F_TANH, F_LOG10, F_FLOOR, F_CEIL };
-enum { NMAX = 6, NGRP = 4, PMAX = 80, SMAX = 20, NT = 4, NC = 56 };
+enum { NMAX = 6, NGRP = 4, PMAX = 80, SMAX = 20, NT = 4, NC = 60, CR = 40 };
 struct prog { unsigned char op[PMAX], fn[PMAX]; float c[PMAX]; unsigned char n, depth, ok, pole, jump; }; // (pole: 1/x, tan, a sign change through infinity; jump: floor, ceil, a piecewise function)
 // Drawing the equations not solved for y (implicit(), below)
 struct wav { int p, d, n; short i0, i1; unsigned char k; }; // sin, cos or tan (k) of what is linear along a row: its phase at column 0, its step; the operations it stands for; not for i0..i1
@@ -45,11 +45,17 @@ struct imp {
   float x[NC], T[NT][NC], V[2][NC]; // the columns' x, those parts there, the two rows' values
   signed char S[2][NC];            // their signs (-1, 1; 0: none; 2: not evaluated)
   unsigned char Z[2][NC];          // where F is 0 between a corner and the next (zero_at; 255: not worked out)
-  int L[12][17]; unsigned char E[12][17]; // F at the corners of the 24 px blocks, one more around: 16 bits, its exponent (255: none)
+  int L[13][18]; unsigned char E[13][18]; // F at the corners of the 24 px blocks, one more around: 16 bits, its exponent (255: none)
   unsigned short skip[NGRP][10];   // the blocks no curve enters (a bit per column of blocks)
-  int nt, g, i; bool lat;          // tables used; the cells' size they are for (0: none); the column evaluated; skip is this view's
+  int nt, g, i, nx; bool lat;          // tables used; the cells' size they are for (0: none); the column evaluated; skip is this view's
   wav R[4];                        // the two rows' (two each)
   int rn[2];                       // which rows of corners V, S and q are for (-1: none)
+  float y[2]; bool put[2];         // those rows' y; it is put into q
+  // The cells of 6 px stay where they are on the plane while the view pans: F at their corners is kept (C, CR
+  // rows of NC, the plane's columns and rows modulo that), and only what comes into view worked out
+  float * C;                       // (0: no room, or several equations)
+  int px, py, ox, oy, gc, gr;      // the view's shift since C was empty; what the first cell sticks out by, left and above (up to a block of 24 px); its place
+  int lc, lr; bool lk;             // the place L is for; it can be used
 };
 static imp * IW_;
 static prog * P_;          // the functions' programs
@@ -1255,37 +1261,61 @@ static NOINL void stepped(prog & q, int s, int n) {
 // than what it bends by between them (4 times over), by the second differences with the corners
 // around; in integers, the block's values to one exponent. Not for the periodic functions (a wave
 // as narrow as a block is not seen) and floor, ceil: no block skipped.
-static NOINL void lattice() {
-  static const unsigned char AT[12] = {17, 18, 19, 20, 34, 35, 36, 37, 1, 52, 2, 53}; // the block's two rows, the ends of its two columns
+static inline int modp(int a, int m) { a %= m; return a < 0 ? a + m : a; }
+static bool unknown_at(const float & v) { fbits p; p.f = v; return p.u == 0x7FA5A5A5UL; }
+static NOINL void settle_cells() { // the 6 px cells for a view that moved (shx, shy; or is another one)
   imp & W = *IW_;
-  const float bx = 24 * (vx1 - vx0) / (UI_W - 1), by = 24 * (vy1 - vy0) / (GH - 1);
+  const bool all = shx == -1000 || W.px > 1000000 || W.px < -1000000 || W.py > 1000000 || W.py < -1000000;
+  if (all) W.px = W.py = 0; else { W.px += shx; W.py -= shy; }
+  if (all) W.lk = false;
+  if (!W.C) return;
+  W.ox = modp(W.px, 24); W.oy = modp(W.py, 24);
+  const int c = (W.px - W.ox) / 6, r = (W.py - W.oy) / 6;
+  fbits no;
+  no.u = 0x7FA5A5A5UL;
+  for (int j = 0; j < CR; ++j) {
+    float * v = W.C + modp(r + j, CR) * NC;
+    const bool row = all || r + j < W.gr || r + j >= W.gr + CR;
+    for (int i = 0; i < NC; ++i)
+      if (row || c + i < W.gc || c + i >= W.gc + NC) v[modp(c + i, NC)] = no.f;
+  }
+  W.gc = c; W.gr = r;
+}
+static NOINL void lattice() {
+  static const unsigned char AT[12] = {18, 19, 20, 21, 36, 37, 38, 39, 1, 55, 2, 56}; // the block's two rows, the ends of its two columns
+  imp & W = *IW_;
+  const float bx = 24 * (vx1 - vx0) / (UI_W - 1), by = 24 * (vy1 - vy0) / (GH - 1), x0 = vx0 - W.ox * bx / 24, y0 = vy1 + W.oy * by / 24;
   memset(W.skip, 0, sizeof(W.skip));
   for (int m = 0; m < NI; ++m) {
     const prog & p = IP_[m];
     bool ok = p.ok && !LV_[m].n;
     for (int j = 0; j < p.n; ++j) if (p.op[j] == O_F1 && (p.fn[j] <= F_TAN || p.fn[j] >= F_FLOOR)) ok = false;
     if (!ok) continue;
-    int * l = W.L[0];
-    unsigned char * x = W.E[0];
-    for (int j = 0; j < 12; ++j) {
+    const int di = W.lk ? (W.gc - W.lc) / 4 : 99, dj = (W.gr - W.lr) / 4; // (blocks the view moved by since)
+    for (int a = 0; a < 13; ++a) { // (kept values moved to their new place: in the order that writes over none still needed)
+      const int j = dj < 0 && di != 99 ? 12 - a : a;
+      bool put = false;
       key_latch();
-      fold(p, W.q[0], vy1 - (j - 1) * by, 0);
-      for (int i = 0; i < 17; ++i) {
+      for (int b = 0; b < 18; ++b) {
+        const int i = di < 0 ? 17 - b : b;
+        if (di != 99 && j + dj >= 0 && j + dj < 13 && i + di >= 0 && i + di < 18) { W.L[j][i] = W.L[j + dj][i + di]; W.E[j][i] = W.E[j + dj][i + di]; continue; }
+        if (!put) { fold(p, W.q[0], y0 - (j - 1) * by, 0); put = true; }
         fbits u;
-        u.f = W.q[0].ok ? exec(W.q[0], 0, W.q[0].n, vx0 + (i - 1) * bx, 0) : NAN;
+        u.f = W.q[0].ok ? exec(W.q[0], 0, W.q[0].n, x0 + (i - 1) * bx, 0) : NAN;
         const int v = u.s.m | 0x8000;
-        *l++ = u.s.e & 128 ? -v : v;
-        *x++ = fin(u.f) ? (unsigned char)expo2(u) : 255;
+        W.L[j][i] = u.s.e & 128 ? -v : v;
+        W.E[j][i] = fin(u.f) ? (unsigned char)expo2(u) : 255;
       }
     }
-    for (int j = 0; j < 9; ++j)
-      for (int i = 0; i < 14; ++i) {
+    W.lk = W.C != 0; W.lc = W.gc; W.lr = W.gr;
+    for (int j = 0; j < 10; ++j)
+      for (int i = 0; i < 15; ++i) {
         const int * l = W.L[j] + i;
         const unsigned char * x = W.E[j] + i;
         int v[12], em = 0, none = 0;
         for (int k = 0; k < 12; ++k) { const int t = x[AT[k]]; if (t > em) em = t; none += t == 255; }
         if (none && none < 12) continue;
-        for (int k = 0; k < 12; ++k) { const int d = em - x[AT[k]], t = l[AT[k]]; v[k] = d > 15 ? 0 : (l[18] < 0 ? -t : t) >> d; }
+        for (int k = 0; k < 12; ++k) { const int d = em - x[AT[k]], t = l[AT[k]]; v[k] = d > 15 ? 0 : (l[19] < 0 ? -t : t) >> d; }
         const int a = abs(v[0] - v[1] - v[2] + v[3]), b = abs(v[4] - v[5] - v[6] + v[7]), c = abs(v[8] - v[1] - v[5] + v[9]), d = abs(v[10] - v[2] - v[6] + v[11]);
         const int q = (a > b ? a : b) + (c > d ? c : d);
         if (none || (4 * v[1] > q && 4 * v[2] > q && 4 * v[5] > q && 4 * v[6] > q)) W.skip[m][j] |= 1u << i;
@@ -1306,10 +1336,17 @@ static NOINL unsigned long turns(float f) {
 // F at corner i of row k (its program, its values)
 static NOINL void corner(int m, int k, int i, float y) {
   imp & W = *IW_;
-  const prog & q = W.q[k];
+  prog & q = W.q[k];
   W.i = i;
   fbits v;
-  v.f = W.V[k][i] = !IP_[m].ok ? run_prog(IP_[m], IM_[m], W.x[i], y) : q.ok ? exec(q, 0, q.n, W.x[i], y) : NAN;
+  float * const c = W.C && W.g == 6 ? W.C + modp(W.gr + W.rn[k], CR) * NC + modp(W.gc + i, NC) : 0;
+  if (c && !unknown_at(*c)) v.f = *c;
+  else {
+    if (IP_[m].ok && !W.put[k]) { fold(W.t, q, W.y[k], 0); if (quick_ && q.ok) stepped(q, k, W.nx); W.put[k] = true; }
+    v.f = !IP_[m].ok ? run_prog(IP_[m], IM_[m], W.x[i], y) : q.ok ? exec(q, 0, q.n, W.x[i], y) : NAN;
+    if (c) *c = v.f;
+  }
+  W.V[k][i] = v.f;
   W.S[k][i] = !fin(v.f) ? 0 : v.u > 0x80000000UL ? -1 : 1;
   if (LV_[m].n) { v.u = turns(v.f); W.V[k][i] = v.f; } // (levels)
 }
@@ -1372,12 +1409,13 @@ static NOINL void levels(int m, const float * v, int X, int Y, int L, int lo, in
 // true: stopped for a key
 static NOINL bool implicit(int b, int e, int G) { // (G >= 6)
   imp & W = *IW_;
-  const int nx = (UI_W - 1) / G + 1, lo = (b - 2) * 16, hi = (e + 2) * 16, L = G * 16;
+  const int ox = G == 6 ? W.ox : 0, oy = G == 6 ? W.oy : 0, nx = (UI_W - 3 + ox) / G + 2, lo = (b - 2) * 16, hi = (e + 2) * 16, L = G * 16;
   const float pw = (vx1 - vx0) / (UI_W - 1), ph = (vy1 - vy0) / (GH - 1), pw16 = pw * 0.0625f, ph16 = ph * 0.0625f;
-  { float x = vx0; for (int i = 0; i < nx; ++i, x += G * pw) W.x[i] = x; } // (the columns' x once)
+  W.nx = nx;
+  { float x = vx0 - ox * pw; for (int i = 0; i < nx; ++i, x += G * pw) W.x[i] = x; } // (the columns' x once)
   for (int m = 0; m < NI; ++m) {
     const unsigned char * rp = ui_ramp(0, COLS[IG_[m] & 3], UC_BG);
-    int n = (b - GT) / G, r = GT + n * G; // (n: the row of cells, its corners' in W's row n & 1, those below in the other)
+    int n = (b - GT + oy) / G, r = GT - oy + n * G; // (n: the row of cells, its corners' in W's row n & 1, those below in the other)
     if (NI > 1 || W.g != G) {
       W.rn[0] = W.rn[1] = -1; W.g = G;
       if (IP_[m].ok) { W.nt = 0; fold(IP_[m], W.t, 0, nx); }
@@ -1395,7 +1433,7 @@ static NOINL bool implicit(int b, int e, int G) { // (G >= 6)
         const int s = kr ^ j;
         if (W.rn[s] == n + j) continue;
         W.rn[s] = n + j;
-        if (IP_[m].ok) { fold(W.t, W.q[s], j ? y : ya, 0); if (quick_ && W.q[s].ok) stepped(W.q[s], s, nx); }
+        W.y[s] = j ? y : ya; W.put[s] = false;
         memset(W.S[s], 2, NC); memset(W.Z[s], 255, NC);
       }
       int zr = 255, ir = 0; // the last cell's right edge: its crossing, the cell after it
@@ -1409,13 +1447,14 @@ static NOINL bool implicit(int b, int e, int G) { // (G >= 6)
         if (!sg4[0] || !sg4[1] || !sg4[2] || !sg4[3]) continue;
         if (LV_[m].n) {
           const float v[4] = {A[i], A[i + 1], B[i + 1], B[i]};
-          levels(m, v, i * L + 8, r * 16, L, lo, hi, rp);
+          levels(m, v, (i * G - ox) * 16 + 8, r * 16, L, lo, hi, rp);
           continue;
         }
         if (sg4[0] == sg4[1] && sg4[1] == sg4[2] && sg4[2] == sg4[3]) continue;
         const float v[4] = {A[i], A[i + 1], B[i + 1], B[i]};
+        const int n0 = n;
         int px[4], py[4], n = 0, bad = 0;
-        const int X = i * L + 8, Y = r * 16;
+        const int X = (i * G - ox) * 16 + 8, Y = r * 16;
         for (int k = 0; k < 4; ++k) { // the edges (top, right, bottom, left) where the sign changes, the crossing by interpolation
           if (sg4[k] == sg4[(k + 1) & 3]) continue;
           static const unsigned char c0[4] = {0, 1, 3, 0}, c1[4] = {1, 2, 2, 3}; // (its corners: the left one, the upper one first)
@@ -1426,7 +1465,7 @@ static NOINL bool implicit(int b, int e, int G) { // (G >= 6)
           if (k == 1) { zr = t; ir = i + 1; }
           px[n] = X + (k & 1 ? 0 : t) + (k == 1 ? L : 0);
           py[n] = Y + (k & 1 ? t : 0) + (k == 2 ? L : 0);
-          if (dash_ >> IG_[m] & 1 && (i + r / G) & 1) bad = 3;
+          if (dash_ >> IG_[m] & 1 && (i + n0 + W.gc + W.gr) & 1) bad = 3;
           if (IP_[m].pole && !(n & 1) && (k & 1 ? pole_at(m, W.x[i + (k == 1)], ya - t * ph16, a, c) : pole_at(m, W.x[i] + t * pw16, k ? y : ya, a, c))) bad |= 1 << n;
           ++n;
         }
@@ -1634,7 +1673,7 @@ static NOINL void paint(bool fast) {
   F.ngx = lines_of(F.gx, F.ngx, F.gkx, vx0, vx1, sx, true);
   F.ngy = lines_of(F.gy, F.ngy, F.gky, vy0, vy1, sy, false);
   if (NI) {
-    if (!still_) IW_->g = IW_->lat = 0;
+    if (!still_) { IW_->g = IW_->lat = 0; settle_cells(); }
     if (!fast && !IW_->lat) { quick_ = vy1 - vy0 > 0.05f; lattice(); quick_ = false; IW_->lat = true; }
   }
   F.nd = 0; // zoomed in: the curves' points at the grid's x, their coordinates
@@ -1919,7 +1958,7 @@ static NOINL void hold(int key) {
       follow();
     }
     if (tap) break;
-    paint(true);
+    paint(!(IW_ && IW_->C && !NF && !z && fr < 4)); // (an equation alone: the cells it has make the full frame as quick)
     for (int i = 0; fr == 0 && i < 20; ++i) { // (a tap moves once)
       os_wait_1ms(10);
       kb_scan();
@@ -2891,6 +2930,7 @@ int focus_graph_input(const char * in) {
     if (eqs) working(false);
     if (!NF && !NI && !DATN_) ok = false; // (x^2 = -1: nothing to draw)
     if (ok && NI && !(IW_ = (imp *)calloc(1, sizeof(imp)))) ok = false;
+    if (ok && NI == 1) { oom_soft = 1; IW_->C = (float *)malloc(CR * NC * sizeof(float)); oom_soft = 0; }
   }
   if (ok) {
     NK = -1; lev = 0;
@@ -2900,7 +2940,8 @@ int focus_graph_input(const char * in) {
   free(K_); K_ = 0;
   delete[] F_; F_ = 0; delete[] EQ_; EQ_ = 0; delete[] IM_; IM_ = 0;
   free(RG_); RG_ = 0; free(RR_); RR_ = 0; NR_ = 0;
-  free(P_); P_ = 0; free(IP_); IP_ = 0; free(IW_); IW_ = 0;
+  free(P_); P_ = 0; free(IP_); IP_ = 0; if (IW_) free(IW_->C);
+  free(IW_); IW_ = 0;
   free(FR); FR = 0;
   free(DP_); DP_ = 0;
   delete[] DF_; DF_ = 0;

@@ -114,7 +114,7 @@ static NOINL bool vcompound(const std::string & s){
 }
 static NOINL std::string vpd(const gen & d){ return vatom(d); }
 static NOINL std::string vdec4(const gen & x){ // a decimal to 4 significant digits
-  const gen d=evalf_double(x,1,CTX);
+  const gen d=evd(x);
   if (d.type!=_DOUBLE_) return vprint(x);
   char b[24]; sprintf(b,"%.4g",d._DOUBLE_val);
   return b;
@@ -122,7 +122,7 @@ static NOINL std::string vdec4(const gen & x){ // a decimal to 4 significant dig
 static NOINL gen vsimp(const gen & g){ // exp and ln of one another simplified (rn keeps e^t*e^(-t))
   if (g.type==_VECT){ vecteur w; EACH(it,*g._VECTptr) w.push_back(vsimp(*it)); return gen(w,g.subtype); }
   if (!has_op(g,*at_exp) && !has_op(g,*at_ln)) return g;
-  const gen h=rn(_simplify(g,CTX));
+  const gen h=rn(smp(g));
   return taille(h,200)<taille(g,200)?h:g;
 }
 static NOINL gen vpq(const gen & v){ return isvec(v)?v:txt(vpp(v)); } // a value put in a line
@@ -191,17 +191,17 @@ static NOINL gen vcross(const gen & a,const gen & b,const std::string & D){
 }
 // sqrt(w) as the key writes it: a square root of a perfect square worked out, k^2 m as k sqrt(m)
 static NOINL gen vsqrt(const gen & w){
-  { const gen n=_numer(w,CTX),dd=_denom(w,CTX);
-    if (w.type==_FRAC){ const gen q=ev(symbolic(at_sqrt,dd)); if (q.type==_INT_) return rn(vsqrt(n)/q); } // (sqrt(13/9) = sqrt(13)/3, as the key; giac: 3 sqrt(13)/9)
+  { const gen n=nmr(w),dd=dnm(w);
+    if (w.type==_FRAC){ const gen q=ev(SYM(at_sqrt,dd)); if (q.type==_INT_) return rn(vsqrt(n)/q); } // (sqrt(13/9) = sqrt(13)/3, as the key; giac: 3 sqrt(13)/9)
     if (!is_one(dd) && !isnum(dd)){ const gen sd=vsqrt(dd); if (!has_op(sd,*at_sqrt) && !(is(sd,at_pow) && arg(sd,1).type==_FRAC)) return rn(vsqrt(n)/sd); } }
-  gen r=ev(symbolic(at_sqrt,w));
+  gen r=ev(SYM(at_sqrt,w));
   if (!isnum(w)){ // 36t+4 = 4(9t+1): 2 sqrt(9t+1)
-    const gen f=_factor(w,CTX);
+    const gen f=fac(w);
     vecteur fs; flat(at_prod,f,fs);
     gen k=1,rest=1;
     EACH(it,fs){ if (isnum(*it)) k=k*(*it); else rest=rest*(*it); }
-    const gen sk=ev(symbolic(at_sqrt,k));
-    if (!is_one(k) && isnum(sk) && is_strictly_positive(sk,CTX)) r=sk*symbolic(at_sqrt,ev(rest));
+    const gen sk=ev(SYM(at_sqrt,k));
+    if (!is_one(k) && isnum(sk) && spos(sk)) r=sk*SYM(at_sqrt,ev(rest));
   }
   return r;
 }
@@ -225,10 +225,10 @@ static NOINL gen vmag(const gen & a,const std::string & D){
   if ((has_op(s,*at_sin) || has_op(s,*at_cos)) && evalf(s,1,CTX).type!=_DOUBLE_){ // 25sin(t)^2+25cos(t)^2: 25(sin(t)^2+cos(t)^2) = 25
     const vecteur ls=lop(s,at_sin);
     EACH(it,ls){
-      const gen u=arg(*it),S2=symb_pow(*it,2),C2=symb_pow(symbolic(at_cos,u),2);
+      const gen u=arg(*it),S2=symb_pow(*it,2),C2=symb_pow(SYM(at_cos,u),2);
       const gen s2=rn(subst(s,S2,1-C2,false,CTX));
       bool left=false; // (a square of sin(u) or cos(u) still there: 4sin^2+9cos^2 kept; 3-2sin(t)-2cos(t) taken)
-      { const vecteur pw=lop(s2,at_pow); EACH(jt,pw) if ((arg(*jt,0)==symbolic(at_cos,u) || arg(*jt,0)==*it) && arg(*jt,1).type==_INT_) left=true; }
+      { const vecteur pw=lop(s2,at_pow); EACH(jt,pw) if ((arg(*jt,0)==SYM(at_cos,u) || arg(*jt,0)==*it) && arg(*jt,1).type==_INT_) left=true; }
       if (left) continue; // (4sin^2+9cos^2: kept as it is, as the key keeps it)
       const std::string su=vprint(u),p2=vprint(s2);
       const bool f=!dep(s2,u) && is_zero(rn(s-s2*(S2+C2)));
@@ -313,7 +313,7 @@ static NOINL gen vproj(bool scal,const gen & v,const gen & u,const gen & dv,cons
   DL(names?R_VL:R_VSCAL,D,F,pu.c_str(),pv.c_str());
   DL(R_VL,D,"(%0)/sqrt(%1)",a1.c_str(),a2.c_str());
   const gen sq=vsqrt(vv),R=rn(uv/sq);
-  const std::string q=vprint(symbolic(at_prod,gen(makevecteur(uv,symbolic(at_inv,sq)),_SEQ__VECT))),pR=vprint(R);
+  const std::string q=vprint(SYM(at_prod,gen(makevecteur(uv,SYM(at_inv,sq)),_SEQ__VECT))),pR=vprint(R);
   if (q!=SF("%0/sqrt(%1)",a1.c_str(),a2.c_str())) DL(R_VL,D,"%0",q.c_str());
   if (pR!=q) DL(R_VL,D,"%0",pR.c_str());
   return R;
@@ -329,14 +329,14 @@ static NOINL gen vangle(const gen & u,const gen & v,const gen & du,const gen & d
   const gen c=rn(uv/(vsqrt(nu)*vsqrt(nv)));
   const std::string pc=vprint(c);
   DL(R_VL,C,"%0",pc.c_str());
-  gen t=symbolic(at_acos,c);
+  gen t=SYM(at_acos,c);
   { const gen te=rn(ev(t)); if (!has_op(te,*at_acos) && !has_op(te,*at_asin) && !has_op(te,*at_atan)) t=te; } // (acos(-1) = pi)
   const std::string pt=vprint(t),d1=vdec4(t),d2=vdec4(t*180/cst_pi);
   if (is(t,at_acos)) VL(R_VANGD,SF("\xce\xb8=%0,\xce\xb8\xe2\x89\x88%1,\xce\xb8\xe2\x89\x88%2",pt.c_str(),d1.c_str(),d2.c_str()));
   else VL(R_VANGD,SF("\xce\xb8=acos(%0)=%1,\xce\xb8\xe2\x89\x88%2,\xce\xb8\xe2\x89\x88%3",pc.c_str(),pt.c_str(),d1.c_str(),d2.c_str()));
   ++vops_;
   if (vdepth_==1) vtop_=3;
-  return is(t,at_acos)?symbolic(at_quote,t):t;
+  return is(t,at_acos)?SYM(at_quote,t):t;
 }
 
 // ---- the problem read bottom up
@@ -378,10 +378,10 @@ static NOINL gen vstep1(const gen & g,gen & d,gen & q){
       int nvv=0;
       if (is(*it,at_prod) && arg(*it).type==_VECT){ EACH(jt,*arg(*it)._VECTptr) if (vecish(*jt)) ++nvv; }
       if (is(*it,at_prod) && arg(*it).type==_VECT && nvv<2){ EACH(jt,*arg(*it)._VECTptr) f.push_back(*jt); flat=true; }
-      else if (it->type==_SYMB && arg(*it).type==_VECT && arg(*it)._VECTptr->size()==2 && nm[0]=='/' && !nm[1]){ f.push_back(arg(*it,0)); f.push_back(symbolic(at_inv,arg(*it,1))); flat=true; }
+      else if (it->type==_SYMB && arg(*it).type==_VECT && arg(*it)._VECTptr->size()==2 && nm[0]=='/' && !nm[1]){ f.push_back(arg(*it,0)); f.push_back(SYM(at_inv,arg(*it,1))); flat=true; }
       else f.push_back(*it);
     }
-    if (flat) return vstep1(symbolic(at_prod,gen(f,_SEQ__VECT)),d,q);
+    if (flat) return vstep1(SYM(at_prod,gen(f,_SEQ__VECT)),d,q);
   }
   const bool many=A.type==_VECT && (A.subtype==_SEQ__VECT || is(g,at_plus) || is(g,at_prod));
   vecteur ca;
@@ -453,7 +453,7 @@ static NOINL gen vstep1(const gen & g,gen & d,gen & q){
       if (is_undef(vals.back())) return undef;
       if (isvec(vals.back())){ ++nv; if (i1<0) i1=i; else i2=i; }
     }
-    if (!nv || nv>2){ d=symbolic(at_prod,gen(ds,_SEQ__VECT)); q=symbolic(at_prod,gen(qs,_SEQ__VECT)); return nv?ev(symbolic(at_prod,gen(vals,_SEQ__VECT))):rn(symbolic(at_prod,gen(vals,_SEQ__VECT))); }
+    if (!nv || nv>2){ d=SYM(at_prod,gen(ds,_SEQ__VECT)); q=SYM(at_prod,gen(qs,_SEQ__VECT)); return nv?ev(SYM(at_prod,gen(vals,_SEQ__VECT))):rn(SYM(at_prod,gen(vals,_SEQ__VECT))); }
     gen c=1;
     for (unsigned i=0;i<f.size();++i) if ((int)i!=i1 && (int)i!=i2) c=c*vals[i];
     c=rn(c);
@@ -463,10 +463,10 @@ static NOINL gen vstep1(const gen & g,gen & d,gen & q){
       const gen r=vdot(vals[i1],vals[i2],D);
       vecteur dd,qq;
       for (unsigned i=0;i<f.size();++i){ if ((int)i==i2) continue; dd.push_back((int)i==i1?txt(D):ds[i]); qq.push_back((int)i==i1?vpq(r):qs[i]); }
-      d=dd.size()==1?dd[0]:symbolic(at_prod,gen(dd,_SEQ__VECT)); q=qq.size()==1?qq[0]:symbolic(at_prod,gen(qq,_SEQ__VECT));
+      d=dd.size()==1?dd[0]:SYM(at_prod,gen(dd,_SEQ__VECT)); q=qq.size()==1?qq[0]:SYM(at_prod,gen(qq,_SEQ__VECT));
       return rn(c*r);
     }
-    d=symbolic(at_prod,gen(ds,_SEQ__VECT));
+    d=SYM(at_prod,gen(ds,_SEQ__VECT));
     if (is_one(c)){ q=vals[i1]; return vals[i1]; }
     const gen r=vscale(c,vals[i1],vprint(d));
     q=r; return r;
@@ -485,7 +485,7 @@ static NOINL gen vstep1(const gen & g,gen & d,gen & q){
       if (isvec(v)) anyv=true;
       if (di.type!=_VECT) lit=false;
     }
-    d=symbolic(at_plus,gen(ds,_SEQ__VECT)); q=symbolic(at_plus,gen(qs,_SEQ__VECT));
+    d=SYM(at_plus,gen(ds,_SEQ__VECT)); q=SYM(at_plus,gen(qs,_SEQ__VECT));
     if (!anyv){ vecteur w; for (unsigned i=0;i<vals.size();++i) w.push_back(neg[i]?-vals[i]:vals[i]); return rn(symb_plus(w)); }
     EACH(it,vals) if (!isvec(*it) || it->_VECTptr->size()!=vals.front()._VECTptr->size()) return undef;
     const gen r=vadd(vals,neg,vprint(d),!lit);
@@ -588,7 +588,7 @@ bool steps_m3_answer(gen & g,const char ** msg,GIAC_CONTEXT){
   if (cfindable(g)){ // (|(1,2)+(a,b)| = |(a,b)| typed: an example of v, a and b found)
     std::vector<step_t> tmp;
     std::vector<step_t> * o=out_;
-    gen x(identificateur("x")),* ov=var_;
+    gen x(idn("x")),* ov=var_;
     out_=&tmp; var_=&x; depth_=0; vops_=0; vdepth_=0; vtop_=0; vmsg_=0;
     vecteur memo; vmemo_=&memo;
     const gen r=cfind(g,false);
@@ -601,7 +601,7 @@ bool steps_m3_answer(gen & g,const char ** msg,GIAC_CONTEXT){
     gen v=arg(g,st?0:1);
     const gen n=arg(g,st?1:0);
     if (n.type!=_IDNT || !steps_m3_answer(v,msg,contextptr)) return false;
-    if (!*msg) g=st?symbolic(at_sto,makesequence(v,n)):symbolic(at_equal,makesequence(n,v));
+    if (!*msg) g=st?SYM2(at_sto,v,n):SYM2(at_equal,n,v);
     return true;
   }
   { vecteur a; bool any=false;
@@ -611,7 +611,7 @@ bool steps_m3_answer(gen & g,const char ** msg,GIAC_CONTEXT){
     if (!any && !vcall(g,a)) return false; }
   std::vector<step_t> tmp;
   std::vector<step_t> * o=out_;
-  gen x(identificateur("x")),* ov=var_;
+  gen x(idn("x")),* ov=var_;
   ctx_=contextptr; out_=&tmp; var_=&x; depth_=0;
   vops_=0; vdepth_=0; vtop_=0; vmsg_=0;
   gen d,q;

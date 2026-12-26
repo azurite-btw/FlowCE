@@ -26,7 +26,7 @@ static NOINL gen pser(const gen & op,const gen & G,const gen & e){
 // a(n+1)/a(n) as a(n+1) times a(n) upside down: one fraction, 2^(n+1) n!/((n+1)! 2^n), not a
 // fraction over a fraction
 static NOINL gen ratio_of(const gen & f,const gen & t,const gen & x){
-  gen n=_numer(t,CTX),d=_denom(t,CTX);
+  gen n=nmr(t),d=dnm(t);
   return symb_prod(subst(f,x,x+1,true,CTX),is_one(n)?d:symb_prod(d,symb_inv(n)));
 }
 // g at n as a decimal (0 if not real): compared as decimals (giac's is_strictly_positive is
@@ -77,7 +77,7 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   // the shape first: giac's limit of (n/(2n+1))^n or (-1)^n/sqrt(n) took 10 to 20 s on the calculator
   gen r=0;
   if (geo(w)){ // geometric
-    r=_simplify(ev(sub(t,x,x+1)/t),CTX); // (2^n/2^(n+1): ratnormal left it)
+    r=smp(ev(sub(t,x,x+1)/t)); // (2^n/2^(n+1): ratnormal left it)
     const gen ar=evalf(abs(r,CTX),1,CTX);
     const bool in_x=ar.type!=_DOUBLE_; // r = x/3 (a power series): it converges for |x/3| < 1
     if (!dep(r) && (in_x || is_strictly_greater(1,ar,CTX))){
@@ -123,7 +123,7 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   // f(n)-f(n+k), k up to 3, as typed or in partial fractions: telescoping, S_N the first terms
   // less the last (1/(n(n+2)): 1+1/2-1/(N+1)-1/(N+2))
   gen pf=shape(t,SH_FRAC)?pfrac(t):t,s=t.is_plus()?t:pf; // (X: the index here)
-  if (is(t,at_ln)) s=symb_plus(symb_ln(_numer(arg(t),CTX)),symb_neg(symb_ln(_denom(arg(t),CTX)))); // ln(n/(n+1))
+  if (is(t,at_ln)) s=symb_plus(symb_ln(nmr(arg(t))),symb_neg(symb_ln(dnm(arg(t))))); // ln(n/(n+1))
   if (s.is_plus() && arg(s).type==_VECT && arg(s)._VECTptr->size()==2){
     gen u=arg(s,0),w=arg(s,1);
     for (int i=0;i<6;++i,std::swap(u,w)) if (same(sub(u,x,x+1+i/2),-w)){
@@ -144,10 +144,10 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   bool ps=!w.empty();
   EACH(it,w){ gen b=*it,ei=bexp(b); ps=ps && b==x; e=e+ei; } // c/n^p (1/n^(3/2) is 1/(n*sqrt(n)))
   e=ev(-e);
-  if (ps && is_strictly_positive(e,CTX)) return pser(op,G,e);
+  if (ps && spos(e)) return pser(op,G,e);
   // n! or the index in an exponent: the ratio test, lim |a(n+1)/a(n)| below 1 (2^n/n!, n!/n^n)
-  if (!is_inf(G) && (has_op(t,*at_factorial) || !is_zero(nexp(t))) && dep(is_zero(r)?r=_simplify(ev(sub(t,x,x+1)/t),CTX):r)){
-    gen q=_factor(r,CTX),qa=is_strictly_positive(evalf(sub(q,x,a+3),1,CTX),CTX)?q:SYM(at_abs,q);
+  if (!is_inf(G) && (has_op(t,*at_factorial) || !is_zero(nexp(t))) && dep(is_zero(r)?r=smp(ev(sub(t,x,x+1)/t)):r)){
+    gen q=fac(r),qa=spos(evalf(sub(q,x,a+3),1,CTX))?q:SYM(at_abs,q);
     L=ev(Linf(qa,x));
     if (finv(L) && is_strictly_greater(1,L,CTX)){
       S(R_SRAT,ratio_of(v[0],t,x),q);
@@ -171,9 +171,9 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   }
   // like 1/n^p: lim t n^p finite and not 0 (a limit comparison: converges or not)
   e=ev(-Linf(rn(ev(symb_ln(abs(t,CTX))/symb_ln(x))),x));
-  L=finv(e) && is_strictly_positive(e,CTX)?ev(Linf(t*pow(x,e,CTX),x)):gen(0);
+  L=finv(e) && spos(e)?ev(Linf(t*pow(x,e,CTX),x)):gen(0);
   size_t m=mark();
-  if (finv(L) && is_strictly_positive(L,CTX)){
+  if (finv(L) && spos(L)){
     S(R_LCMP,Linf(SYM2(at_division,v[0],symb_inv(pow(x,e,CTX))),x),L); // a_n over b_n = 1/n^p, as written (a quotient mergek leaves)
     val=pser(op,G,e);
     if (!is_undef(val)) return val;
@@ -209,7 +209,7 @@ static NOINL gen tsteps(const gen & op,const vecteur & v,const gen & x){
     // the polynomial as textbooks write it: each coefficient a number, (x-a)^k kept whole (giac's
     // sum distributed it: 1-x+1+(x-1)^2 for 1-(x-1)+(x-1)^2)
     gen e=ev(c/factorial(k)),hk=k>1?symb_pow(h,k):h;
-    ts.push_back(!k?e:is_one(e)?hk:is_strictly_positive(-e,CTX)?symb_neg(is_minus_one(e)?hk:symb_prod(-e,hk)):symb_prod(e,hk));
+    ts.push_back(!k?e:is_one(e)?hk:spos(-e)?symb_neg(is_minus_one(e)?hk:symb_prod(-e,hk)):symb_prod(e,hk));
   }
   P=ev(P);
   flat(at_plus,ev(op),gt);

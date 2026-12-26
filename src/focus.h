@@ -90,7 +90,7 @@ void focus_text_wrapped(const char * s, int top, int bot, int w); // a text cent
 // focus_menu.cc: F1-F5 and the math key open a page over the stage. Returns FA_NONE
 // (closed), FA_INSERT with the template to insert (*text, then the caret back *back chars), or
 // an action for the console.
-enum { FA_NONE, FA_INSERT, FA_CATALOG, FA_PLOT, FA_FILE, FA_CLEAR, FA_GRAPH, FA_THEME, FA_STATS, FA_PROB, FA_APPS, FA_VEC, FA_VAPPS, FA_QUIT, FA_RUN, FA_VALUE, FA_DQ, FA_AAPPS, FA_CB, FA_PW, FA_MATRIX };
+enum { FA_NONE, FA_INSERT, FA_CATALOG, FA_PLOT, FA_FILE, FA_CLEAR, FA_GRAPH, FA_THEME, FA_STATS, FA_PROB, FA_APPS, FA_VEC, FA_VAPPS, FA_QUIT, FA_RUN, FA_VALUE, FA_DQ, FA_AAPPS, FA_CB, FA_PW, FA_IV, FA_MATRIX };
 // FA_RUN: *text is a calculation to run (an application's form, the calculus card's Applications),
 // which took the line typed when the menu opened (focus_form_line, set by the console)
 extern const char * focus_form_line;

@@ -1,4 +1,4 @@
-# Left to fix after build 53
+# Left to fix after build 54
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,20 +6,14 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-26)
 
-36 KB of flash is free after build 53 (ends of functions shared). Next:
+1.3 KB of flash is free after build 54: **a new feature needs room first.** What is known to give some:
 
-1. **Inequalities with a letter** as math (Interface, 2).
-2. **The inverse of a function** in the Algebra applications (Interface, 3).
-3. **Steps offered and missing, and an integral not found** (Fixes, 1; Seen while building the proposals, 2).
-4. **Differential equations without steps** (Math packs, 1).
-5. **Slow spots:** the pan of an implicit curve (Fixes, 3), then the table under Slow.
+1. The hot list of build 52 (`git show 302cf39:tools/dev/hot.txt`): 16 KB for 1 to 2% of the time.
+2. `steps_inv.inc`, `steps_iq.inc` and `steps_nl.inc` written with the short helpers (`EF`, `PL`, `smp`, `evd`), as `steps_dn.inc` is: a few KB, an estimate (the same work took 5.4 KB out of `src/steps.cc`).
 
-The app is the one with all four packs (`p1111`). After large changes add to `tools/dev/hot.txt` what `flowce-bench/hotlist.py` finds, and drop nothing without timing it. 16 KB more is there for 1 to 2% of the time: the list of build 52 (`git show 302cf39:tools/dev/hot.txt`).
+Next: a look at a build for the TI-84 Evo with rEVOluTIon, its first step the size of the math engine on ARM.
 
-## Found with the release (build 44)
-
-1. **The Algebra menu opens in 145 ms, 90 in build 27** (135 since build 28, 150 in build 33). Calculus is unchanged. The added Applications row is a guess.
-2. **Other menu pages:** Vectors, Matrices and Other plots take 0.20 to 0.28 s to open, no single cause seen.
+The app is the one with all four packs (`p1111`). After large changes add to `tools/dev/hot.txt` what `flowce-bench/hotlist.py` finds, and drop nothing without timing it.
 
 ## Giac, measured (2026-12-25)
 
@@ -32,9 +26,7 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 
 The proposals of the scan of build 35 are all built (A and B: build 36, D: 37, C and E: 39).
 
-1. **The ends of an interval of convergence stay untested in the steps** when a test is not known for the series there, 1/ln(n) in `sum(x^n/ln(n),n,2,inf)`: the steps end at -1 < x < 1, the answer says -1 <= x < 1 (`ser_end` in `src/steps.cc`, `converges_at` in `src/answer.cc`).
-2. **`integrate(e^(4x)sin(e^(2x)),x)` says "no formula found" but has one:** `by_exp` in `src/answer.cc` puts t = e^x only, not e^(2x).
-3. **Analyze of an antiderivative with a square root in it** takes about two minutes and shows an f'' that is not simplified: `analyze(integrate((2x-3)/((2x^2+3)*(x-2)),x))` (up to build 45 the app quit; `decompose` in giac's `ksubst.cc` gives up now, so its logarithms stay as they are).
+1. **Analyze of an antiderivative with a square root in it** takes about two minutes and shows an f'' that is not simplified: `analyze(integrate((2x-3)/((2x^2+3)*(x-2)),x))` (up to build 45 the app quit; `decompose` in giac's `ksubst.cc` gives up now, so its logarithms stay as they are).
 
 ## Left from the check of build 34 (2026-12-25)
 
@@ -52,27 +44,27 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 ## Fixes
 
 1. **Five test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They are rare and have no method in common: x⁴+5 below the bar, sign(x) without bounds, two integrals that are not real or diverge on their interval, a sum with (−x)ⁿ.
-2. **sin(xy)=1/2 and its kind still take 5 to 13 s to draw** (tan(xy)=1: 8 s). What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
-3. **A pan of an implicit curve (x^3+y^3=6xy) takes 2.1 s**, all of it worked out again. To try: the grid of cells fixed to the plane, not the screen, and the values at its corners kept (8 KB): 0.8 s, an estimate (`lattice`, `implicit`, `corner` in `src/focus_graph.cc`).
-4. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`, `0<sin(x)<x`), of sines with different periods, or with a letter besides x: as typed or "could not be solved" (`any_of` in `src/answer.cc`). None of them has steps.
-5. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`); not with a second term in x (`a*x^2+x>1`) or another power.
+2. **sin(xy)=1/2 and its kind still take 5 to 13 s to open or zoom,** 6 to 7 to move. What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
+3. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`, `0<sin(x)<x`), of sines with different periods, or with a letter besides x: as typed or "could not be solved" (`any_of` in `src/answer.cc`). None of them has steps.
+4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`); not with a second term in x (`a*x^2+x>1`) or another power.
+5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught) and for a cube inside another cube (`iv_solve` in `src/steps_inv.inc`).
+6. **y'+2y=−2/y** is right but awkward: √(−C1²+C1e^(−4x))/C1, not √(C1e^(−4x)−1) (`dn_bernoulli` in `src/steps_dn.inc`).
 
 ## Interface
 
 The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: the words and formula themselves in every menu and in the tab of an open one, a line at the screen's left edge in the history, the search and the steps, a line under the text in a form, a tint behind the selected cell of the data table (the one fill, chosen by the user). Black is for names and values, gray for labels, hints and general rules, red for errors and a low battery. The main key (enter) is at the left of the bottom line in the accent color, the others gray after it, the way out at the right; the command search has it at the right, its example takes the left. Text, grids and lines start at 14 and end at 306. A heading strip is 24 rows high (`PT`, `HH`), a list's right-hand words are in the 10 px font.
 
 1. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
-2. **Cases of an inequality with a letter** (a·x²>1) are gray typed text, a line each: `x<-sqrt(1/a) or x>sqrt(1/a)`. As math they need "no solution" as a word inside `cases()` (`cases_geo` in `src/mathinput.cc`).
-3. **More applications for the Algebra menu,** chosen: the inverse of a function. Offered and not chosen: completing the square, the line through two points.
+2. **More applications for the Algebra menu:** offered and not chosen: completing the square, the line through two points.
 
 ## Math packs
 
-All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. What is below has to fit in the room left. Reserves if it runs out: a shorter `tools/dev/hot.txt`.
+All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30.
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
-1. **`desolve`, what has no steps:** y''+by'+cy=g(x) with g not 0, exact and Bernoulli equations, and `laplace` (first order separable and linear, and y''+by'+cy=0 do: `src/steps_de.inc`). y'+xy=1 with a given point says "could not be solved": its integral has no closed form.
-2. **Some sums take long to judge:** `sum(n/(n^3+1),n,1,inf)` 19 s, `sum(1/(n*sqrt(n+1)),n,1,inf)` 17 s. Most of it (16 s of 19) is finding the test, not the value.
+1. **`desolve`, what has no steps:** equations without a closed form (y'+xy=1 with a given point says "could not be solved"), of a higher order, systems.
+2. **Sums by a test** take 5 to 12 s, about half of it the first 200 terms for the decimal value (an estimate): `sum200` in `src/answer.cc`.
 
 ## Possible trims
 
@@ -107,11 +99,12 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, the release, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 53 on a real calculator.
+- Builds 47 to 54 on a real calculator.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose
 
+- Vectors, Matrices and Other plots take 0.20 to 0.28 s to open: their formulas are laid out first, 0.11 to 0.13 s (the main menus keep theirs). The Algebra menu's 145 ms is all drawing.
 - Tommath's Montgomery reduction is wrong on the calculator for numbers of 29 to 56 bits; the cause was not found, and it is not used any more (`src/tommath/bn_mp_exptmod.c`). `flowce-bench/modpow.py` checks the powers.
 - `partfrac`, `factor` and `expand` without a variable use the value x holds, as any expression does.
 - Two zeros of a function very close together can be missed by analyze when no sample lands near them.

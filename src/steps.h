@@ -56,6 +56,7 @@ giac::gen steps_pw_value(const giac::gen & g, const giac::context * contextptr);
 giac::gen steps_de_value(const giac::gen & input, const giac::gen & s, const giac::context * contextptr); // desolve's solutions s: those through the given point, some giac leaves undone
 giac::gen steps_iq_points(const giac::gen & g, const giac::context * contextptr); // two curves' common points; 0: not worked out
 int steps_iq_able(const char * s, const giac::context * contextptr); // a system of inequalities in two letters (steps_iq.inc)
+int steps_lp_able(const char * s, const giac::context * contextptr); // laplace(...), ilaplace(...): from the table (steps_lp.inc)
 int steps_de_able(const char * s, const giac::context * contextptr); // desolve(...): first order, separable or linear (steps_de.inc)
 void steps_forget(); // the limits remembered for this input
 // (DeltaCE) a step drawn as a table (synthetic division): its cells, a tab between cells, a newline

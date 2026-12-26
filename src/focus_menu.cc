@@ -34,12 +34,13 @@ static const fm_item m_alg[] = { // (each example of what it takes or gives over
   {"partfrac()", 1, "1/x-1/(x+1)", "Partial fractions", 0, 0},
   {"subst(,x=)", 4, "f(3)=6", "Value at x", 0, FA_VALUE}, // (DeltaCE; a fraction is the / key)
   {"csolve()", 1, "x^2=-4", "Complex solutions", 0, 0},
-  {0, 0, "cases(x^2,x<0,x,x>0)", "Applications", "piecewise, f(g(x)), difference quotient", FA_AAPPS},
+  {0, 0, "cases(x^2,x<0,x,x>0)", "Applications", "piecewise, f(g(x)), inverse, more", FA_AAPPS},
 };
 static const fm_item m_aapps[] = { // the algebra menu's applications
   {"cases(,,,)", 4, "cases(x^2,x<0,x+1,x>0)", "Piecewise function", 0, FA_PW}, // (value, condition, ...: answer.cc)
   {0, 0, "(f∘g)(x)", "Combine functions", 0, FA_CB},
   {0, 0, "(f(x+h)-f(x))/h", "Difference quotient", 0, FA_DQ},
+  {0, 0, "f^(-1)(x)", "Inverse function", 0, FA_IV},
 };
 static const fm_item m_calc[] = {
   {"integrate(,x)", 3, 0, "Antiderivative", 0, 0},
@@ -1147,18 +1148,18 @@ static const af_field & af_field_of(char c) {
 #ifdef FLOWCE_VECTORS
 enum { AF_VEC = 7 };
 static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn",
-  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "{}", "FGoX", "f", "fn"};
+  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "f", "{}", "FGoX", "f", "fn"};
 static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "tangent(",
-  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "cases(", "combfg(", "diffquot(", "subst("};
-#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : (k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
+  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "invf(", "cases(", "combfg(", "diffquot(", "subst("};
+#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : (k) == AF_IV ? "Inverse function" : (k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
 #else
 enum { AF_VEC = 99 };
-static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn", "{}", "FGoX", "f", "fn"};
-static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "tangent(", "cases(", "combfg(", "diffquot(", "subst("};
-#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : m_apps[k].label)
+static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn", "f", "{}", "FGoX", "f", "fn"};
+static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "tangent(", "invf(", "cases(", "combfg(", "diffquot(", "subst("};
+#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : (k) == AF_IV ? "Inverse function" : m_apps[k].label)
 #endif
 
-enum { AF_VALUE = sizeof(AF_SPEC) / sizeof(*AF_SPEC) - 1, AF_DQ = AF_VALUE - 1, AF_CB = AF_DQ - 1, AF_PC = AF_CB - 1 }; // (the last four: the algebra menu's value at x, difference quotient, functions to combine, piecewise function)
+enum { AF_VALUE = sizeof(AF_SPEC) / sizeof(*AF_SPEC) - 1, AF_DQ = AF_VALUE - 1, AF_CB = AF_DQ - 1, AF_PC = AF_CB - 1, AF_IV = AF_PC - 1 }; // (the last five: the algebra menu's value at x, difference quotient, functions to combine, piecewise function, inverse)
 
 // application k's call from its fields; 0 (*bad: the field to fill first, af_err why) if one is missing
 static const char * af_call(int k, int * bad) {
@@ -1183,7 +1184,7 @@ static const char * af_call(int k, int * bad) {
   strcpy(c, AF_NAME[k]);
   if (k == AF_VALUE) { strcat(c, af_val[AF_F]); strcat(c, ",x="); strcat(c, af_val[AF_V]); strcat(c, ")"); return c; }
   if (af_field_of(sp[1] ? sp[1] : *sp).role == AF_V) { strcat(c, af_val[AF_F]); strcat(c, ","); strcat(c, af_val[AF_V]); strcat(c, ")"); return c; } // tangent(f,a)
-  if (k == AF_DQ) { strcat(c, af_val[AF_F]); strcat(c, ")"); return c; }
+  if (k == AF_DQ || k == AF_IV) { strcat(c, af_val[AF_F]); strcat(c, ")"); return c; }
   if (k == AF_CB) { // combfg(f(g(-1)),f=x^2,g=x+1)
     char * e = c + strlen(c);
     for (const char * p = AF_OPS[af_op]; *p; ++p)
@@ -1445,9 +1446,9 @@ static const char * form_run(int k) {
   }
 }
 
-// the algebra menu's two open empty, and leave the calculus forms their curve
+// the algebra menu's forms of one function open empty, and leave the calculus forms their curve
 static const char * app_form(int k) {
-  if (k != AF_VALUE && k != AF_DQ) return form_run(k); // (f and g stay, to combine them another way)
+  if (k != AF_VALUE && k != AF_DQ && k != AF_IV) return form_run(k); // (f and g stay, to combine them another way)
   char f[AF_W];
   strcpy(f, af_val[AF_F]);
   af_val[AF_F][0] = af_val[AF_V][0] = 0;
@@ -1573,8 +1574,8 @@ int focus_popover(int key, const char ** text, int * back) {
       }
     }
     if (res == FA_PW && (af_nest || focus_view || (focus_form_line && *focus_form_line && strncmp(focus_form_line, "cases(", 6)))) res = FA_INSERT; // (in a longer line: its template)
-    if (res == FA_DQ || res == FA_CB || res == FA_PW) { // the algebra menu's application (not over a form: nothing)
-      const int f = res == FA_CB ? AF_CB : res == FA_PW ? AF_PC : AF_DQ;
+    if (res == FA_DQ || res == FA_CB || res == FA_PW || res == FA_IV) { // the algebra menu's application (not over a form: nothing)
+      const int f = res == FA_CB ? AF_CB : res == FA_PW ? AF_PC : res == FA_IV ? AF_IV : AF_DQ;
       res = FA_NONE;
       if (!af_nest && !focus_view) {
         drop_pl();

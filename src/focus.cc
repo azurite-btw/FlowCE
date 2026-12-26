@@ -138,6 +138,7 @@ static const fndef FNS[] = {
   {"analyze(", "Analyze", 0, 0, "Type a function of x", 1},
   {"tangent(", "Tangent line", " at x = ", 1, "Type a function, then the value of x", 1},
   {"diffquot(", "Difference quotient", 0, 0, "Type a function of x", 1},
+  {"invf(", "Inverse", 0, 0, "Type a function of x", 1},
   {"combfg(", "Combine", 0, 0, "Type f(g(x)), then f=... and g=...", 1},
   {"implicitdiff(", "Implicit dy/dx", " in ", 2, "Type an equation in x and y", 1},
   {"irem(", "Remainder", 0, 1, "Type a number, then its divisor"},

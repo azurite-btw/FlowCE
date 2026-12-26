@@ -2305,6 +2305,8 @@ static __attribute__((noinline)) giac::gen numpows(const giac::gen & f,const gia
 }
 
 giac::gen steps_telescope(const giac::gen & f,const giac::gen & n,const giac::gen & a,const giac::context * contextptr); // steps.cc
+giac::gen steps_int_value(const giac::gen & g,const giac::context * contextptr);
+bool steps_no_sum(const giac::gen & f,const giac::gen & n,const giac::context * contextptr);
 // sum(c*n^q,n,a,inf) for a non-integer q (1/sqrt(n), (-1)^n/n^(3/2)) before giac sees it:
 // giac gave 2.47131 for sum(1/n^(3/2),n,1,inf) (2.61238). +-infinity for p=-q<=1, else a
 // decimal (200 terms, then the tail's integral; alternating: the mean of two partial sums).
@@ -2337,7 +2339,7 @@ static __attribute__((noinline)) giac::gen power_sum(const giac::gen & g){
   const bool isalt=alternating(f,n);
   const vecteur lv=lvar(R);
   if (lv.size()==1 && lv.front()==n) // rational: giac, then known_sum
-    return 0;
+    return !isalt && steps_no_sum(f,n,contextptr)?sym1(at_sum,makesequence(f,n,a,plus_inf)):zero;
   // c*n^q (1/sqrt(n): q=-1/2): n*R'/R is q (compared at n=10 and 37: ratnormal leaves
   // (-n-2*n)/(2*n) for 1/(sqrt(n)*n)). A p-series: diverges for p=-q<=1, else a decimal
   const gen q=n*dv(R,n)/R;
@@ -2359,7 +2361,7 @@ static __attribute__((noinline)) giac::gen power_sum(const giac::gen & g){
   }
   // factorials, ln(n), trig of n: known_sum without giac's sum, which simplifies the term at
   // length (a minute on the calculator) and leaves these as they are (n^2/2^n: giac's 6)
-  return contains(f,at_factorial) || contains(f,at_ln) || contains(f,at_sin) || contains(f,at_cos) || contains(f,at_tan)?
+  return contains(f,at_factorial) || contains(f,at_ln) || contains(f,at_sin) || contains(f,at_cos) || contains(f,at_tan) || (!isalt && steps_no_sum(f,n,contextptr))?
     sym1(at_sum,makesequence(f,n,a,plus_inf)):zero;
 }
 
@@ -2577,6 +2579,24 @@ static __attribute__((noinline)) bool power_cases(const giac::gen & g,const giac
   }
   return false;
 }
+// "a>0: x>1/a; a=0, b<0: no solution" as math, one row a case: cases(x>1/a,a>0,nosolution,a=0 and b<0) (the math
+// display has the words: dname in mathinput.cc)
+static __attribute__((noinline)) std::string cases_math(const std::string & t){
+  std::string r="cases(",c; // (c: the condition)
+  for (const char * p=t.c_str();;){
+    const char * e=strchr(p,';'),* m=strstr(p,": ");
+    if (!e) e=p+strlen(p);
+    if (!m || m>e) return t;
+    c.assign(p,m-p); m+=2;
+    const size_t k=c.find(", ");
+    if (k!=std::string::npos) c=std::string(c,0,k)+" and "+(c.c_str()+k+2);
+    const std::string v(m,e-m);
+    r+=v=="no solution"?"nosolution":v=="every x"?"everyx":v=="every x in the domain"?"everyxindomain":v.c_str();
+    r+=','; r+=c;
+    if (!*e) return r+')';
+    r+=','; p=e+2;
+  }
+}
 // The inequality g with letters besides x: x+a<3 is x<3-a, when x is in it as c x, c a number; with c linear in the
 // letters (a*x>1) by its sign, in cases: a>0: x>1/a; a<0: x<1/a, and a=0 where that can hold; else 0, and as (its sides
 // evaluated) as typed
@@ -2722,7 +2742,7 @@ static giac::gen hold_vars(const giac::gen & g){
   }
   if (g.type!=_SYMB || g.is_symb_of_sommet(at_program)) return g;
   gen f=g._SYMBptr->feuille;
-  if (isv(g,at_of,2) && f[0].type==_IDNT && (!strcmp(f[0]._IDNTptr->id_name,"diffquot") || !strcmp(f[0]._IDNTptr->id_name,"combfg") || !strcmp(f[0]._IDNTptr->id_name,"tangent"))){ // (functions of x)
+  if (isv(g,at_of,2) && f[0].type==_IDNT && (!strcmp(f[0]._IDNTptr->id_name,"diffquot") || !strcmp(f[0]._IDNTptr->id_name,"invf") || !strcmp(f[0]._IDNTptr->id_name,"combfg") || !strcmp(f[0]._IDNTptr->id_name,"tangent"))){ // (functions of x)
     const gen x(identificateur("x"));
     return holds(x)?sym2(at_of,f[0],renamed(f[1],x)):g;
   }
@@ -4146,11 +4166,23 @@ static __attribute__((noinline)) giac::gen parts_table(const giac::gen & g){
 // e^(2x)cos(e^x): with t = e^x it is t cos(t), by parts; undef: not one of these
 static __attribute__((noinline)) giac::gen by_exp(const giac::gen & f,const giac::gen & x){
   using namespace giac;
-  if (lop(f,at_exp).empty()) return undef;
-  const gen t(identificateur("t_")),h=_simplify(evl(sbs(f,x,symbolic(at_ln,t)))/t,contextptr);
-  if (!free_of(h,x) || lop(h,at_ln).size() || lop(h,at_exp).size()) return undef;
-  const gen F=by_parts(h,t,0);
-  return is_undef(F) || contains(F,at_integrate)?undef:evl(sbs(F,t,symbolic(at_exp,x)));
+  vecteur es=lop(f,at_exp),ks(1,1);
+  if (es.empty()) return undef;
+  for (unsigned i=0;i<es.size();++i){ // e^x, then each e^(kx) there, e^(-kx) too (e^(4x) sin(e^(2x)): t=e^(2x))
+    const gen a=es[i]._SYMBptr->feuille,k=evl(dv(a,x));
+    if (!free_of(k,x)){ const vecteur in=lop(a,at_exp); for (const_iterateur it=in.begin();es.size()<12 && it!=in.end();++it) es.push_back(*it); }
+    else if (!is_zero(k) && is_zero(sbs(a,x,0))){ ks.push_back(k); ks.push_back(evl(-k)); }
+  }
+  const gen t(identificateur("t_"));
+  for (unsigned i=0;i<ks.size();++i){
+    const gen & k=ks[i];
+    if (std::find(ks.begin(),ks.begin()+i,k)!=ks.begin()+i) continue;
+    const gen h=_simplify(evl(sbs(expexpand(f,contextptr),x,symbolic(at_ln,t)/k))/t,contextptr);
+    if (!free_of(h,x) || lop(h,at_ln).size() || lop(h,at_exp).size()) continue;
+    const gen F=by_parts(h,t,0);
+    if (!is_undef(F) && !contains(F,at_integrate)) return evl(sbs(F,t,symbolic(at_exp,k*x))/k);
+  }
+  return undef;
 }
 // giac's integrate(...) left as is, done by parts: an antiderivative, or a definite integral
 // (the antiderivative at the bounds, when it agrees with the integral computed numerically: a
@@ -4746,7 +4778,16 @@ static __attribute__((noinline)) std::string exact_sci(const giac::gen & f,int s
 // a piecewise function as typed, cases(f1,c1,f2,c2), to giac's piecewise(c1,f1,c2,f2); a last piece without
 // a condition is the others' (inner ones first)
 static __attribute__((noinline)) std::string cond_in(const std::string & c){ // (x!=1: giac says true at once, x=1: false)
-  if (c.find(" or ")!=std::string::npos || c.find(" and ")!=std::string::npos) return c;
+  for (int k=0;k<2;++k){ // (x>0 or x=-3: each part by itself, or before and)
+    const char * const w=k?" and ":" or ";
+    int d=0;
+    for (size_t i=0;i<c.size();++i){
+      if (c[i]=='(') ++d; else if (c[i]==')') --d;
+      if (d || strncmp(c.c_str()+i,w,strlen(w))) continue;
+      return "("+cond_in(std::string(c,0,i))+w+cond_in(c.c_str()+i+strlen(w))+")";
+    }
+  }
+  if (c.size()>2 && c[0]=='(' && c[c.size()-1]==')' && c.find('(',1)==std::string::npos && c.find(')')==c.size()-1) return "("+cond_in(std::string(c,1,c.size()-2))+")";
   const size_t p=c.find("!=");
   if (p!=std::string::npos && p){ const std::string l(c,0,p),r(c.c_str()+p+2); return "(("+l+"<"+r+") or ("+l+">"+r+"))"; }
   const size_t q=c.find('=');
@@ -5123,6 +5164,8 @@ __attribute__((noinline)) giac::gen limit_simp(const giac::gen & g){ // (one cop
   return seq(v,at_limit);
 }
 giac::gen steps_pw_value(const giac::gen & g,const giac::context * contextptr); // steps_pw.inc
+giac::gen steps_lp_value(const giac::gen & g,const giac::context * contextptr); // steps_lp.inc
+giac::gen steps_de_first(const giac::gen & input,const giac::context * contextptr);
 giac::gen steps_de_value(const giac::gen & input,const giac::gen & s,const giac::context * contextptr); // steps_de.inc
 giac::gen steps_nl_value(const giac::gen & g,const giac::context * contextptr); // steps_nl.inc: a system by substitution, its points; 0: not worked out
 giac::gen steps_iq_points(const giac::gen & g,const giac::context * contextptr); // steps_iq.inc: two curves' common points; 0: not worked out
@@ -5543,7 +5586,10 @@ static __attribute__((noinline)) bool converges_at(const giac::gen & f,const gia
   if ((!is_one(r) && !is_minus_one(r)) || free_of(q,n)) return false;
   double p=0;
   if (contains(q,at_ln)){
-    if (!algebraic(sbs(q,ln(n,contextptr),n))) return false;
+    gen h=q;
+    const vecteur lq=lop(q,at_ln);
+    for (const_iterateur it=lq.begin();it!=lq.end();++it) h=sbs(h,*it,n); // (ln(n+1) too)
+    if (!algebraic(h)) return false;
     const gen l=_limit(makesequence(is_one(r)?-n*dv(q,n)/q:q,n,plus_inf),contextptr);
     return real_of(l,p) && (is_one(r)?p>1.0001:p==0);
   }
@@ -5922,6 +5968,16 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   if ((g.is_symb_of_sommet(at_integrate) || g.is_symb_of_sommet(at_int)) && g._SYMBptr->feuille.type==_VECT && g._SYMBptr->feuille._VECTptr->size()==2 && g._SYMBptr->feuille._VECTptr->back().type==_IDNT)
     a.ivar=g._SYMBptr->feuille._VECTptr->back();
   a.gin=g;
+#ifdef WITH_DESOLVE
+  if (g.type==_SYMB && !strcmp(g._SYMBptr->sommet.ptr()->s,"desolve")){ // (the kinds giac has not, or slower)
+    const gen d=steps_de_first(g,contextptr);
+    if (d.type==_VECT){ g=d; a.tabled=true; return; }
+  }
+  if (g.is_symb_of_sommet(at_laplace) || g.is_symb_of_sommet(at_ilaplace)){
+    const gen d=steps_lp_value(g,contextptr);
+    if (!is_undef(d)){ g=d; a.tabled=true; return; }
+  }
+#endif
   if (!is_zero(app)){ // pi*integrate(...): undef or infinity, it diverges (not an area in pieces)
     const gen in=app.is_symb_of_sommet(at_prod)?app._SYMBptr->feuille[1]:app;
     if (isv(in,at_integrate,4)){
@@ -6379,19 +6435,25 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     msg=a.appmsg;
     return;
   }
+  bool de_done=a.tabled;
   if (const char * e=error_text(g)){ // (giac's own words are for its programmers)
     if (strstr(e,"Not invertible")){ msg="no inverse (the determinant is 0)"; return; }
     if (strstr(e,"Index outside")){ msg="No such entry (the first one is number 0)"; return; }
     if (strstr(e,"dotvecteur")){ msg="The sizes do not match"; return; }
     const bool de=a.gin.type==_SYMB && !strcmp(a.gin._SYMBptr->sommet.ptr()->s,"desolve");
     if (a.vars.type==_VECT || de){
-      g=de?gen(0):steps_iq_points(a.gin,contextptr); // (two circles: where they cross)
+#ifdef WITH_DESOLVE
+      if (de) g=steps_de_value(a.gin,0,contextptr); // (exact, Bernoulli: giac gave up)
+      else
+#endif
+      g=steps_iq_points(a.gin,contextptr); // (two circles: where they cross)
       if (g.type!=_VECT && !de) g=steps_nl_value(a.gin,contextptr); // (Lagrange: y=2kx, x=2ky, x^2+y^2=8)
       if (g.type!=_VECT){ msg="could not be solved"; return; }
+      de_done=de;
     }
   }
   if (!a.cases.empty()){
-    msg=a.cases;
+    msg=cases_math(a.cases);
     return;
   }
 #if defined FLOWCE_SERIES || defined HOSTGIAC
@@ -6422,7 +6484,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
   }
   sci_in=false;
 #ifdef WITH_DESOLVE
-  if (a.gin.type==_SYMB && !strcmp(a.gin._SYMBptr->sommet.ptr()->s,"desolve")) g=steps_de_value(a.gin,g,contextptr);
+  if (a.gin.type==_SYMB && !strcmp(a.gin._SYMBptr->sommet.ptr()->s,"desolve") && !de_done) g=steps_de_value(a.gin,g,contextptr);
 #endif
   if (g.type==_VECT && a.gin.type==_SYMB && !strcmp(a.gin._SYMBptr->sommet.ptr()->s,"desolve")){ // [1/(C1-x)]: the solution; two: y=..., y=...
     const gen & f=a.gin._SYMBptr->feuille;
@@ -6431,7 +6493,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     if (v.empty()){ msg="could not be solved"; return; }
     if (v.size()==1) g=v[0];
     else if (y.type==_IDNT && !v.empty()){
-      for (iterateur it=v.begin();it!=v.end();++it) *it=symb_equal(y,*it);
+      for (iterateur it=v.begin();it!=v.end();++it) if (!is_equal(*it)) *it=symb_equal(y,*it);
       g=gen(v,_SEQ__VECT);
     }
   }
@@ -6653,6 +6715,10 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
       msg="no solution";
     else
       g=system_as_equations(g,a.vars);
+  }
+  if (g.is_symb_of_sommet(at_integrate)){
+    const gen r=steps_int_value(g,contextptr);
+    if (!is_undef(r)) g=graw=r;
   }
   if (!steps_why && a.ivar.type==_IDNT && contains(g,at_integrate)) steps_why=g.is_symb_of_sommet(at_integrate)?"no formula found":"no formula found for the integral left";
   if (msg.empty()) proper(g,a.gin,msg);

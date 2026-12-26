@@ -286,12 +286,18 @@ static int namei(int n, const char * w) { // name core == w
     if (i >= T[n].b || S[i] != *w) return 0;
   return i == T[n].b;
 }
+// words in an answer by cases (answer.cc, cases_math), one name each: drawn upright
+static const char * words(int n) {
+  return !(T[n].f & F_NAME) ? 0 : namei(n, "nosolution") ? "no solution" : namei(n, "everyx") ? "every x"
+    : namei(n, "everyxindomain") ? "every x in the domain" : 0;
+}
 // the name a function is drawn with, as textbooks and TI write it (asin: arcsin, log10: log), 0:
 // its own. The caret steps over it as a whole.
 static const char * dname(int n) {
   static const char * const al[] = {"asin", "arcsin", "acos", "arccos", "atan", "arctan", "log10", "log", "ans", "Ans",
     "_", " ", 0}; // (DeltaCE: _(m*s^-1), a compound unit, after a space)
   if (ch(T[n].c) == '%' && T[n].b == T[n].c + 1) return "mod"; // (7 mod 3 is 1 % 3: the math faces have no %)
+  if (const char * w = words(n)) return w;
   if (!(T[n].f & F_FN)) return 0;
   for (int i = 0; al[i]; i += 2)
     if (namei(n, al[i])) return al[i + 1];
@@ -302,6 +308,7 @@ static int kfn(int n) {
   static const char * const fn[] = {"sin", "cos", "tan", "sec", "csc", "cot", "asin", "acos", "atan", "sinh",
     "cosh", "tanh", "ln", "log", "log10", "exp", "abs", "sqrt", "floor", "ceil", "round", "factor", "expand",
     "simplify", "solve", "partfrac", "ans", 0};
+  if (words(n)) return 1;
   if (!(T[n].f & F_FN)) return 0;
   for (int i = 0; fn[i]; ++i)
     if (namei(n, fn[i])) return 1;
@@ -595,6 +602,7 @@ static int style(int n, int k) { // style of the text of leaf n of kind k: names
     if (S[c] == '_' && b - c > 1) return b - c > 2 && S[b - 1] == '_' ? (int)MI_IT : (int)MI_UP;
     if (inunit(c)) return b - c > 1 && S[b - 1] == '_' ? (int)MI_IT : (int)MI_UP; // (c_ in _(c_*s): a constant)
   }
+  if (k == K_TEXT && (words(n) || namei(n, "or") || namei(n, "and"))) return MI_UP;
   return k == K_TEXT && (T[n].f & F_NAME) && (!(T[n].f & F_FN) || T[n].b - T[n].c == 1) ? (int)MI_IT : (int)MI_UP;
 }
 // a prime (leaf n, at c) after a letter: a gap for the italic letter's lean, an eighth of the font,

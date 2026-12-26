@@ -26,8 +26,8 @@ static NOINL int iq_read(const gen & input,iqs & s,bool eqs=false){ // (eqs: equ
     const gen g=ratnormal(e.L-e.R,CTX);
     const vecteur w=lvar(g);
     EACH(k,w) if (!(*k==s.x) && !(*k==s.y)) return -1; // (rational in x and y alone)
-    const gen d=ratnormal(ev(symbolic(at_derive,makesequence(g,s.y))),CTX);
-    e.a=ratnormal(ev(symbolic(at_derive,makesequence(d,s.y)))/2,CTX);
+    const gen d=ratnormal(ev(SYM2(at_derive,g,s.y)),CTX);
+    e.a=ratnormal(ev(SYM2(at_derive,d,s.y))/2,CTX);
     if (dep(e.a,s.y)) return -1;
     e.b=ratnormal(d-2*e.a*s.y,CTX); e.c=ratnormal(g-e.a*s.y*s.y-e.b*s.y,CTX);
     if (dep(e.b,s.y) || dep(e.c,s.y)) return -1;
@@ -35,7 +35,7 @@ static NOINL int iq_read(const gen & input,iqs & s,bool eqs=false){ // (eqs: equ
   }
   return 1;
 }
-static NOINL gen iq_f(const iqe & e){ const gen f=ratnormal(-e.c/e.b,CTX); return positive_first(dep(_denom(f,CTX),X)?f:expand(f,CTX)); } // the border y=f(x)
+static NOINL gen iq_f(const iqe & e){ const gen f=ratnormal(-e.c/e.b,CTX); return positive_first(dep(dnm(f),X)?f:expand(f,CTX)); } // the border y=f(x)
 static NOINL std::string iq_rel(int r){ return r==1?"<":r==2?"<=":r==3?">":r==4?">=":"="; }
 // the inequality for y, or for x: y<=x^2; as typed when that takes cases. turned: divided by a negative number
 static NOINL std::string iq_text(const iqs & s,const iqe & e,bool * turned=0){
@@ -46,13 +46,13 @@ static NOINL std::string iq_text(const iqs & s,const iqe & e,bool * turned=0){
     if (is_linear_wrt(e.c,s.x,al,be,CTX) && !is_zero(al) && !dep(al,s.x)){ k=al; f=ratnormal(-be/al,CTX); v=s.x; }
   }
   if (is_zero(k)) return pr(e.L)+iq_rel(e.rel)+pr(e.R);
-  const bool n=is_strictly_positive(-k,CTX);
+  const bool n=spos(-k);
   if (turned) *turned=n && e.rel;
   return pr(v)+iq_rel(n && e.rel?(e.rel>2?e.rel-2:e.rel+2):e.rel)+pr(f);
 }
 // the real zeros of h in x
 static NOINL vecteur iq_roots(const gen & h,const gen & x){
-  const gen n=_numer(ratnormal(h,CTX),CTX);
+  const gen n=nmr(ratnormal(h,CTX));
   vecteur r;
   if (!dep(n,x)) return r;
   gen X1=x,* const old=var_;
@@ -121,7 +121,7 @@ static NOINL vecteur iq_cross(const iqs & s,const iqe & e,const iqe & h,gen & eq
   EACH(it,r) iq_over(p,s,o,*it);
   return p;
 }
-static NOINL double iq_num(const gen & g){ const gen e=evalf_double(g,1,CTX); return e.type==_DOUBLE_?e._DOUBLE_val:1e40; } // (past 1e30: not defined there)
+static NOINL double iq_num(const gen & g){ const gen e=evd(g); return e.type==_DOUBLE_?e._DOUBLE_val:1e40; } // (past 1e30: not defined there)
 static NOINL void iq_cut(std::vector<double> & c,const vecteur & r){ EACH(it,r) c.push_back(num(*it)); }
 static NOINL void iq_sort(std::vector<double> & c){ // in order, each once
   for (unsigned i=1;i<c.size();++i) for (unsigned j=i;j && c[j-1]>c[j];--j){ const double t=c[j]; c[j]=c[j-1]; c[j-1]=t; }
@@ -193,7 +193,7 @@ static NOINL void iq_solve(iqs & s){
     const iqe & e=s.q[i];
     iq_cut(c,iq_roots(!is_zero(e.a)?e.a:!is_zero(e.b)?e.b:e.c,s.x));
     if (!is_zero(e.a)) iq_cut(c,iq_roots(e.b*e.b-4*e.a*e.c,s.x));
-    iq_cut(c,iq_roots(_denom(e.a,CTX)*_denom(e.b,CTX)*_denom(e.c,CTX),s.x));
+    iq_cut(c,iq_roots(dnm(e.a)*dnm(e.b)*dnm(e.c),s.x));
     for (unsigned j=0;j<i;++j){ pt[i*IQN+j]=iq_cross(s,s.q[j],e,eq); EACH(it,pt[i*IQN+j]) c.push_back(num((*it)[0])); }
   }
   iq_sort(c);
@@ -324,7 +324,7 @@ static NOINL bool iq_steps(const gen & input){
     if (is(eq,at_equal) && dep(eq,s.x)){
       const size_t m=mark();
       ++depth_;
-      if (!eq_steps(symbolic(at_solve,makesequence(eq,s.x)))) cut(m);
+      if (!eq_steps(SYM2(at_solve,eq,s.x))) cut(m);
       --depth_; var_=&s.x; rel_=0;
     }
     EACH(it,p) S(iq_corner(s,*it,i,j)?R_IQC:R_IQNC,txt(iq_point(*it)));

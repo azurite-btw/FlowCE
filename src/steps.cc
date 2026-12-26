@@ -63,6 +63,9 @@ enum {
   R_D2TRY, R_D2CHAR, R_D2REAL, R_D2ONE, R_D2CPX, R_D2DER, R_D2SYS,
   R_NLALONE, R_NLSQ, R_NLPUT, R_NLONE, R_NLVAL, R_NLFOR, R_NLPROD, R_NLNO, R_NLNONE, R_NLNONE2, R_NLPT, R_NLSOLS,
   R_IQONE, R_IQFOR, R_IQTURN, R_IQSOLID, R_IQDASH, R_IQPT, R_IQT, R_IQF, R_IQX, R_IQNEVER, R_IQNEQ, R_IQC, R_IQNC, R_IQRED, R_IQNONE, R_IQRES, R_RNEG,
+  R_IVSWAP, R_IVSQ, R_IVMOVE, R_IVDIV, R_IVMUL, R_IVCOL, R_IVROOT, R_IVPOW, R_IVFN, R_IVDOM, R_IVANS,
+  R_DNBER, R_DNBDIV, R_DNLET, R_DNLIN, R_DNBACK, R_DNFORM, R_DNMU, R_DNMUL, R_DNTEST, R_DNPHI, R_DNK, R_DNHOM, R_DNZERO, R_DNTRY, R_DNTRYX, R_DNPUT, R_DNVARY, R_DNWRON, R_DNUV, R_DNPART, R_DNSUM,
+  R_LPSUM, R_LPPOW, R_LPEXP, R_LPSIN, R_LPCOS, R_LPSINH, R_LPCOSH, R_LPSHIFT, R_LPT, R_ILPE, R_ILSQ, R_ILDEL, R_LPALL,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -312,7 +315,7 @@ static const rule_t RULES[]={
   {ST("A fraction for each factor"),0,T_A},
   {ST("Multiply both sides by the denominator"),0,T_A},
   {ST("Put in a root of the denominator"),0,T_A},
-  {ST("Match the coefficients of each power of x"),0,T_A},
+  {ST("Match the coefficients of each power"),0,T_A},
   {ST("Solve for the unknowns"),0,T_A},
   {ST("Put the values in"),0,T_A},
   // systems of linear equations (DeltaCE): elimination
@@ -647,6 +650,51 @@ static const rule_t RULES[]={
   {ST("No point is in all of them"),0,T_A},
   {ST("The region"),0,T_A},
   {ST("A root of a negative number: not a solution"),0,T_A},
+  {ST("Swap x and y"),0,T_A},
+  {ST("Write it as a square or a power"),0,T_A},
+  {ST("Move the number to the other side"),0,T_A},
+  {ST("Divide both sides"),0,T_A},
+  {ST("Multiply both sides by the denominator"),0,T_A},
+  {ST("Collect the terms with y"),0,T_A},
+  {ST("Take the root of both sides"),0,T_A},
+  {ST("Raise both sides to that power"),0,T_A},
+  {ST("Undo the inverse trig function"),0,T_A},
+  {ST("Only for these x: the values f can have"),0,T_A},
+  {ST("That y is the inverse"),0,T_A},
+  {ST("Bernoulli's equation"),ST("y'+P*y=Q*y^n"),T_A},
+  {ST("Divide by that power of y"),0,T_A},
+  {ST("A new letter"),0,T_A},
+  {ST("The equation for it"),0,T_A},
+  {ST("Put it back"),0,T_A},
+  {ST("Write it with dx and dy"),0,T_A},
+  {ST("Not exact: the factor that makes it so"),0,T_A},
+  {ST("Multiply by it"),0,T_A},
+  {ST("Exact: both parts have the same mixed derivative"),0,T_A},
+  {ST("F: the first part integrated for x, y a constant"),0,T_A},
+  {ST("Its derivative for y is the second part"),0,T_A},
+  {ST("Only y/x on the right side"),0,T_A},
+  {ST("First with 0 on the right side"),0,T_A},
+  {ST("Try the right side's kind, with unknown numbers"),0,T_A},
+  {ST("That kind solves it with 0: try it times x"),0,T_A},
+  {ST("Put it into the equation"),0,T_A_is_B},
+  {ST("Make the constants functions u and v"),0,T_A},
+  {ST("The Wronskian"),ST("W=y_1*y_2'-y_2*y_1'"),T_A},
+  {ST("The derivatives of u and v"),ST("u'=-y_2*g/(a*W),v'=y_1*g/(a*W)"),T_A},
+  {ST("One solution of the whole equation"),0,T_A},
+  {ST("All solutions: the two together"),0,T_A},
+  {ST("Term by term"),0,T_A},
+  {ST("The table: a power"),ST("laplace(t^n)=n!/s^(n+1)"),T_A},
+  {ST("The table: a power of e"),ST("laplace(exp(a*t))=1/(s-a)"),T_A},
+  {ST("The table: a sine"),ST("laplace(sin(b*t))=b/(s^2+b^2)"),T_A},
+  {ST("The table: a cosine"),ST("laplace(cos(b*t))=s/(s^2+b^2)"),T_A},
+  {ST("The table: sinh"),ST("laplace(sinh(b*t))=b/(s^2-b^2)"),T_A},
+  {ST("The table: cosh"),ST("laplace(cosh(b*t))=s/(s^2-b^2)"),T_A},
+  {ST("Times e^(at): s becomes s-a"),ST("laplace(exp(a*t)*f(t))=F(s-a)"),T_A},
+  {ST("Times t: minus the derivative"),ST("laplace(t*f(t))=-F'(s)"),T_A},
+  {ST("The table: a power with e"),ST("laplace(t^n*exp(a*t))=n!/(s-a)^(n+1)"),T_A},
+  {ST("Complete the square below"),0,T_A},
+  {ST("Times e^(-as): starts later, at t=a"),ST("ilaplace(exp(-a*s)*F(s))=f(t-a)*Heaviside(t-a)"),T_A},
+  {ST("Add them up"),0,T_A},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -855,6 +903,17 @@ static bool dep(const gen & g){ return dep(g,X); }
 static NOINL gen SYM(const unary_function_ptr * u,const gen & a){ return symbolic(*u,a); }
 static NOINL gen SYM2(const unary_function_ptr * u,const gen & a,const gen & b){ return symbolic(*u,makesequence(a,b)); }
 static NOINL gen SYMV(const unary_function_ptr * u,const vecteur & v){ return symbolic(*u,gen(v,_SEQ__VECT)); } // (a sum or a product of the list: x+y+z)
+// one short call for each of these (their context and their argument list cost more than the call, some hundred times over)
+static NOINL gen idn(const char * s){ return gen(identificateur(s)); }
+static NOINL gen smp(const gen & g){
+  const vecteur v=lvar(g);
+  bool r=true;
+  for (unsigned i=0;i<v.size();++i) r=r && v[i].type==_IDNT;
+  return r?ratnormal(g,CTX):_simplify(g,CTX); // (a fraction in letters: the same, in a quarter of the time)
+}
+static NOINL gen fac(const gen & g){ return _factor(g,CTX); }
+static NOINL gen solv(const gen & g,const gen & x){ return _solve(makesequence(g,x),CTX); }
+static NOINL gen evd(const gen & g){ return evalf_double(g,1,CTX); }
 static gen Dx(const gen & f){ return SYM2(at_derive,f,X); } // d/dx f, not computed
 static gen Ix(const gen & f){ return SYM2(at_integrate,f,X); }
 static bool is(const gen & g,const unary_function_ptr * u){ return g.is_symb_of_sommet(u); }
@@ -1118,7 +1177,7 @@ static NOINL bool same_num(const gen & a0,const gen & f0,const gen & x,const gen
     if (z.type==_DOUBLE_ && !(z._DOUBLE_val-z._DOUBLE_val==0)) continue; // or too big ((2x+1)^2026 at 0.37)
     y=evf(sub(d,x,p));
     if (y.type!=_DOUBLE_ && y.type!=_CPLX) continue;
-    double ay=evalf_double(ab(y),1,CTX)._DOUBLE_val,az=evalf_double(ab(z),1,CTX)._DOUBLE_val;
+    double ay=evd(ab(y))._DOUBLE_val,az=evd(ab(z))._DOUBLE_val;
     bool ok=ay<=TOL*(1+az);
 #ifdef HOSTGIAC
     if (getenv("STEPDBG")) fprintf(stderr,"  same_num at %s: f=%s diff=%s %s\n",p.print(CTX).c_str(),z.print(CTX).c_str(),y.print(CTX).c_str(),ok?"ok":"DIFFERENT");
@@ -1247,7 +1306,7 @@ static gen dsteps(const gen & f){
     return r;
   }
   if (a.type!=_VECT){ // f(g): a known derivative, or the chain rule
-    gen t(identificateur(" t")),o=trig_der(u,t);
+    gen t(idn(" t")),o=trig_der(u,t);
     if (is_zero(o)) o=D(SYM(&u,t),t);
     return chain(f,subst(o,t,a,true,CTX),a);
   }
@@ -1379,7 +1438,7 @@ static NOINL gen fill(const char * s,const vecteur & v){
     for (unsigned i=0;i<sizeof(N)/sizeof(*N);++i) ph_->push_back(identificateur(N[i]));
   }
   vecteur from(ph_->begin(),ph_->begin()+v.size()),to(v);
-  from.push_back(gen(identificateur("X"))); to.push_back(X);
+  from.push_back(gen(idn("X"))); to.push_back(X);
   return subst(gen(s,CTX),from,to,false,CTX); // (lists: giac's own overload, as before)
 }
 // k (a x+b)^n, a linear inside: (a x+b)^(n+1)/(a(n+1)), or ln|a x+b|/a
@@ -1420,7 +1479,7 @@ static NOINL bool table(const gen & f,gen & F){
   for (unsigned i=0;i<sizeof(TABLE)/sizeof(*TABLE);++i){
     int k=0;
     while (k<3 && fabs(y[k]-TABV[i][k])<TOL*(1+fabs(TABV[i][k]))) ++k;
-    if (k==3){ F=sub(gen(TABLE[i],CTX),gen(identificateur("x")),X); return true; } // (only this one is read: all 20 took 0.35 s, and the heap)
+    if (k==3){ F=sub(gen(TABLE[i],CTX),gen(idn("x")),X); return true; } // (only this one is read: all 20 took 0.35 s, and the heap)
   }
   return false;
 }
@@ -1467,7 +1526,7 @@ static gen firstarg(const gen & g){
 static bool basic(const gen & f,gen & F,int & r);
 // h(a x+b) with h(x) a basic integral: H(a x+b)/a, in one step (no written u = 4x)
 static NOINL bool linin(const gen & f,gen & F,int & r){
-  gen w=firstarg(f),a,b,t(identificateur(" l"));
+  gen w=firstarg(f),a,b,t(idn(" l"));
   if (is_zero(w) || w==X || !is_linear_wrt(w,X,a,b,CTX)) return false;
   gen h=sub(f,w,t),H;
   if (dep(h)) return false; // x outside a x+b
@@ -1830,7 +1889,7 @@ static NOINL gen pfrac(const gen & g){
   gen p=_partfrac(makesequence(g,X),CTX);
   if (!p.is_plus() || arg(p).type!=_VECT) return p;
   vecteur t=*arg(p)._VECTptr;
-  EACHW(it,t) if (!is_zero(fracin(*it))) *it=_factor(*it,CTX);
+  EACHW(it,t) if (!is_zero(fracin(*it))) *it=fac(*it);
   return symb_plus(t);
 }
 static NOINL bool pfshow(const gen & t,const gen & x); // (below)
@@ -1887,13 +1946,13 @@ static NOINL gen trigid(const gen & f,int lev){
 static NOINL gen trigfrac(const gen & f,int lev){
   gen fe=sc(ev(f)),d=dnm(fe);
   if (!shape(fe,SH_TRIG|SH_FRAC) || !dep(d) || nsub_>3) return undef; // (sin and cos of x: else t stays)
-  gen w(identificateur(" w"));
+  gen w(idn(" w"));
   for (int k=0;k<2;++k){ // d = p + q s, p^2 = q^2: times (p - q s), 1 - s^2 is the other one squared
     gen s=k?symb_cos(X):symb_sin(X),p,q;
     if (!is_linear_wrt(sub(d,s,w),w,q,p,CTX) || dep(p) || dep(q) || is_zero(q) || !is_zero(ev(p*p-q*q))) continue;
     return via(R_CONJ,fe,fill("expand(A*(B-C*Q))/(B^2*W^2)",makevecteur(nmr(fe),p,q,0,s,k?symb_sin(X):symb_cos(X))),lev);
   }
-  gen t(identificateur("t"));
+  gen t(idn("t"));
   gen g=fill("ratnormal(subst(subst(A,sin(X),2*T/(1+T^2)),cos(X),(1-T^2)/(1+T^2))*2/(1+T^2))",makevecteur(fe,0,0,0,0,0,t));
   if (dep(g)) return undef;
   size_t m=mark();
@@ -2081,7 +2140,7 @@ static gen * simf_; // one_'s integrand and what simplify made of it
 static NOINL gen simp(const gen & f,const gen & fe,int lev){
   if (taille(fe,64)>48) return undef;
   if (!has_op(fe,*at_sin) && !has_op(fe,*at_cos) && !has_op(fe,*at_tan) && !has_op(fe,*at_exp) && !has_op(fe,*at_ln)) return undef; // (powers and roots of x: nothing shorter found in 900 problems)
-  gen t=simf_ && simf_[0]==fe?simf_[1]:_simplify(fe,CTX);
+  gen t=simf_ && simf_[0]==fe?simf_[1]:smp(fe);
   if (t==fe || is_undef(t) || taille(t,64)>=taille(fe,64)) return undef;
   return via(R_SIMP,f,t,lev);
 }
@@ -2137,7 +2196,7 @@ static NOINL gen trigsub(const gen & f,int lev){
   bool pa=npos(A),pc=npos(C);
   int k=pc?(pa?1:0):(pa?2:-1);
   if (k<0 || (!r && k!=1)) return undef; // (a^2-x^2)^-n: partial fractions
-  gen t(identificateur(X==gen(identificateur("t"))?"r":"t")); // (integrate(sqrt(4t^2+9),t,0,2): no steps)
+  gen t(identificateur(X==gen(idn("t"))?"r":"t")); // (integrate(sqrt(4t^2+9),t,0,2): no steps)
   gen W=fill(TSUB[k],makevecteur(sqrt(ev(k==1?C/A:-C/A),CTX),A,C,0,q,0,t));
   if (W.type!=_VECT || W._VECTptr->size()<5) return undef;
   const vecteur & w=*W._VECTptr;
@@ -2399,7 +2458,7 @@ static NOINL gen sqout(const gen & f,bool & all){
       continue;
     }
     if (nosquare(q2)) continue; // (_factor took 9 s on sin(x)^4*cos(x)^6+1)
-    q2=_factor(q2,CTX);
+    q2=fac(q2);
     vecteur c,v; factors(q2,c,v);
     EACH(it,v){
       gen b=*it; int e=1;
@@ -2426,7 +2485,7 @@ static NOINL gen absplit(const gen & op,const gen & g0,const gen & a,const gen &
   gen f=arg(op,0),g=rn(g0);
   if (taille(g,200)>=taille(g0,200)) g=g0;
   bool alone=f==symb_abs(g0);
-  gen z=_solve(makesequence(symb_equal(g,zero),X),CTX);
+  gen z=solv(symb_equal(g,zero),X);
   vecteur pts(1,a);
   // giac's zeros, and for a periodic g the same ones a multiple of pi away where g vanishes too
   // (giac's solve gives cos(t)=0 at pi/2 only; on [0,3pi] the integral took one piece for five)
@@ -2435,11 +2494,11 @@ static NOINL gen absplit(const gen & op,const gen & g0,const gen & a,const gen &
     EACH(it,*z._VECTptr){
       const gen zi=ev(*it);
       if (evf(zi).type!=_DOUBLE_) continue;
-      const int k0=per?(int)floor(evalf_double((a-zi)/cst_pi,1,CTX)._DOUBLE_val):0;
+      const int k0=per?(int)floor(evd((a-zi)/cst_pi)._DOUBLE_val):0;
       for (int k=k0;k<=k0+(per?60:0);++k){
         const gen c=per?rn(zi+k*cst_pi):zi; // (3pi/2, not pi/2+pi; -pi/2+pi is pi/2 again)
         if (!is_strictly_greater(b,c,CTX)) break;
-        if (is_strictly_greater(c,a,CTX) && !equalposcomp(pts,c) && (!per || is_zero(c-zi) || fabs(evalf_double(sub(g,X,c),1,CTX)._DOUBLE_val)<1e-6)) pts.push_back(c);
+        if (is_strictly_greater(c,a,CTX) && !equalposcomp(pts,c) && (!per || is_zero(c-zi) || fabs(evd(sub(g,X,c))._DOUBLE_val)<1e-6)) pts.push_back(c);
       }
     }
   pts.push_back(b);
@@ -2467,7 +2526,7 @@ static NOINL gen absplit(const gen & op,const gen & g0,const gen & a,const gen &
       tot=tot+sg[i]*(Gb-Ga);
     }
     S(R_FTC,op,symb_plus(t));
-    tot=_simplify(ev(tot),CTX);
+    tot=smp(ev(tot));
     S(R_EQV,op,tot);
     return absame(tot,op)?tot:gen(undef);
   }
@@ -2583,7 +2642,7 @@ static NOINL gen sides(const gen & f){
   gen L=SYM(at_limit,makesequence(f,X,*la_,-1)),R=SYM(at_limit,makesequence(f,X,*la_,1)),l=ev(L),r=ev(R);
   if (l==r || !(finv(l) || is_inf(l)) || !(finv(r) || is_inf(r))) return undef;
   S(R_LDNE,symb_equal(L,l),symb_equal(R,r));
-  return gen(identificateur("DNE"));
+  return gen(idn("DNE"));
 }
 // at +infinity, sqrt(q)/x^k in the terms of g as sqrt(q/x^(2k)): sqrt(1+1/x^2), not sqrt(x^2+1)/x
 static NOINL gen rootin(const gen & g){
@@ -2610,7 +2669,7 @@ static NOINL bool lpoly(const gen & u){ // a polynomial in the index of degree 1
   const vecteur lv=lvar(u);
   if (lv.size()!=1 || lv[0]!=X) return false;
   const gen d=_degree(makesequence(u,X),CTX);
-  return d.type==_INT_ && d.val>=1 && !dep(_denom(u,CTX));
+  return d.type==_INT_ && d.val>=1 && !dep(dnm(u));
 }
 static NOINL bool gcls(const gen & t,double * c){
   for (int i=0;i<5;++i) c[i]=0;
@@ -2621,7 +2680,7 @@ static NOINL bool gcls(const gen & t,double * c){
     gen b=*it,e=bexp(b);
     if (dep(e)){ // b^n, n^n
       gen al,be;
-      if (!is_linear_wrt(e,X,al,be,CTX) || !is_strictly_positive(al,CTX)) return false;
+      if (!is_linear_wrt(e,X,al,be,CTX) || !spos(al)) return false;
       const gen eb=evalf(b,1,CTX),ea=evalf(al,1,CTX);
       if (b==X){ c[0]+=ea._DOUBLE_val; continue; }
       if (dep(b) || eb.type!=_DOUBLE_ || eb._DOUBLE_val<=0) return false;
@@ -2693,9 +2752,9 @@ static NOINL gen dom(const gen & g){
     vecteur w; flat(at_prod,d,w);
     gen q=0;
     EACH(it,w){ gen b=*it,e=bexp(b); if (b==X && !dep(e)) q=q+e; else if (dep(*it)) return g; }
-    return is_strictly_positive(q,CTX)?(is_one(q)?symb_ln(X):symb_prod(ev(q),symb_ln(X))):g;
+    return spos(q)?(is_one(q)?symb_ln(X):symb_prod(ev(q),symb_ln(X))):g;
   }
-  if (g.is_prod() && arg(g).type==_VECT){ vecteur w=*arg(g)._VECTptr; EACHW(it,w) *it=dom(*it); return symbolic(at_prod,gen(w,_SEQ__VECT)); }
+  if (g.is_prod() && arg(g).type==_VECT){ vecteur w=*arg(g)._VECTptr; EACHW(it,w) *it=dom(*it); return SYM(at_prod,gen(w,_SEQ__VECT)); }
   if (g.is_inv()) return symb_inv(dom(arg(g)));
   if (g.is_pow() && !dep(arg(g,1))){ // (the power of each factor: sqrt(4n^2) is 2n, n > 0 at infinity)
     const gen e=arg(g,1),d=dom(arg(g,0));
@@ -2740,7 +2799,7 @@ static NOINL gen pcomb(const gen & f){
     const gen aa=ev(abs(al,CTX));
     if (is_zero(a0)) a0=aa;
     if (aa!=a0) return f;
-    us.push_back(is_strictly_positive(al,CTX)?b:symb_inv(b));
+    us.push_back(spos(al)?b:symb_inv(b));
     if (!is_zero(be)) cs.push_back(symb_pow(b,be));
   }
   if (us.size()<2) return f;
@@ -2808,8 +2867,8 @@ static NOINL gen lgrow(const gen & f,const gen & n,const gen & d){
   if (geo && !is_one(r=ev(r))){ // c r^n
     const gen ar=evalf(abs(r,CTX),1,CTX);
     if (ar.type!=_DOUBLE_ || !vs1(ar)) return undef;
-    const gen v=ar._DOUBLE_val<1?gen(0):is_one(r)?ev(k):is_strictly_positive(k,CTX)?plus_inf:minus_inf;
-    if (ar._DOUBLE_val>=1 && is_strictly_positive(-r,CTX)) return undef; // ((-2)^n: no limit, giac's)
+    const gen v=ar._DOUBLE_val<1?gen(0):is_one(r)?ev(k):spos(k)?plus_inf:minus_inf;
+    if (ar._DOUBLE_val>=1 && spos(-r)) return undef; // ((-2)^n: no limit, giac's)
     const gen kr=is_one(k)?symb_pow(r,X):symb_prod(k,symb_pow(r,X)); // (no 1*(3/2)^k)
     if (pr(ev(f))==pr(ev(kr))) S(ar._DOUBLE_val>1?R_LGEOI:R_LGEO,Lx(kr),v); // ((3/2)^n as typed: one line)
     else { S(ar._DOUBLE_val>1?R_LGEOI:R_LGEO,Lx(f),Lx(kr)); S(R_EQV,Lx(kr),v); }
@@ -2830,7 +2889,7 @@ static NOINL gen lgrow(const gen & f,const gen & n,const gen & d){
         const gen qe=ev(q); vecteur w2; flat(at_prod,qe,w2);
         bool g2=true;
         EACH(it,w2) if (dep(*it) && is_zero(gbase(*it))) g2=false;
-        if (g2){ const size_t m=mark(); ldom(f,n,d,q); const gen v=lgrow(q,_numer(qe,CTX),_denom(qe,CTX)); if (!is_undef(v)) return v; cut(m); }
+        if (g2){ const size_t m=mark(); ldom(f,n,d,q); const gen v=lgrow(q,nmr(qe),dnm(qe)); if (!is_undef(v)) return v; cut(m); }
       }
       const gen ys=evalf(sub(r1,X,50),1,CTX); // (the sign of an infinite one)
       const gen L=c1[j]<c2[j]?gen(0):ys.type==_DOUBLE_ && ys._DOUBLE_val<0?minus_inf:plus_inf;
@@ -2846,11 +2905,11 @@ static NOINL gen lgrow(const gen & f,const gen & n,const gen & d){
   // n!: the ratio of consecutive terms (no limit giac finds quickly: Stirling)
   lgratio_=true; // (not the growth rates: growlim says none, the series' own ratio test is the course's)
   if (nogiac_) return undef;
-  const gen fe=ev(f),qr=_simplify(ev(sub(fe,X,X+1)/fe),CTX),Lq=glim(qr);
-  const int cq=Lq==plus_inf?1:finv(Lq) && !is_strictly_positive(-Lq,CTX)?vs1(Lq):0;
+  const gen fe=ev(f),qr=smp(ev(sub(fe,X,X+1)/fe)),Lq=glim(qr);
+  const int cq=Lq==plus_inf?1:finv(Lq) && !spos(-Lq)?vs1(Lq):0;
   if (!cq) return undef;
   const bool up=cq>0;
-  if (up && is_strictly_positive(-evalf(sub(fe,X,5),1,CTX),CTX)) return undef; // (positive terms only)
+  if (up && spos(-evalf(sub(fe,X,5),1,CTX))) return undef; // (positive terms only)
   S(R_SRAT,ratio_of(f,fe,X),qr);
   S(up?R_LRATU:R_LRAT,Lx(qr),Lq);
   return up?plus_inf:gen(0);
@@ -2937,20 +2996,20 @@ static gen lsteps(const gen & f0,int lev){
     }
   }
   if (a==plus_inf && !ldir_){ // a sequence's n^2/3^n, 3*5^n/6^n: growth rates (a product: no quotient for lq)
-    const gen fe=ev(f),nn=_numer(fe,CTX),dd=_denom(fe,CTX);
+    const gen fe=ev(f),nn=nmr(fe),dd=dnm(fe);
     if (!is_undef(v=lgrow(f,nn,dd))){ if (!lev) trust_=true; return v; }
     const gen fc=pcomb(f); // ((n+1) n^n/(n+1)^(n+1): (n/(n+1))^n, then 1 to the infinity)
     if (fc!=f){ const size_t m=mark(); S(R_PCOMB,Lx(f),Lx(fc)); if (!is_undef(v=lsteps(fc,lev+1))){ if (!lev && finv(v)) trust_=true; return Ls(R_EQV,f,v); } cut(m); }
     { vecteur w0; flat(at_prod,fe,w0); gen b=1; bool m1=false; // ((-1)^n b_n, (-3)^n/2^n: the size of the terms first)
       EACH(it,w0){ gen u=*it; const gen q=bexp(u);
-        if (dep(q) && !dep(u) && evalf(u,1,CTX).type==_DOUBLE_ && is_strictly_positive(-evalf(u,1,CTX),CTX)){ m1=true; const gen au=ev(-u); if (!is_one(au)) b=b*symb_pow(au,q); }
+        if (dep(q) && !dep(u) && evalf(u,1,CTX).type==_DOUBLE_ && spos(-evalf(u,1,CTX))){ m1=true; const gen au=ev(-u); if (!is_one(au)) b=b*symb_pow(au,q); }
         else b=b*(*it); }
       if (m1 && dep(b)){
         const size_t m=mark();
         S(R_LALT,Lx(SYM(at_abs,f)),Lx(b));
         const gen Lb=lsteps(b,lev+1);
         if (is_zero(Lb)){ S(R_LALT0,Lx(f),gen(0)); if (!lev) trust_=true; return 0; }
-        if (!is_undef(Lb) && (finv(Lb) || is_inf(Lb))){ const gen dne=identificateur("DNE"); S(R_LALTN,Lx(f),dne); if (!lev) trust_=true; return dne; }
+        if (!is_undef(Lb) && (finv(Lb) || is_inf(Lb))){ const gen dne=idn("DNE"); S(R_LALTN,Lx(f),dne); if (!lev) trust_=true; return dne; }
         cut(m);
       } }
   }
@@ -2972,7 +3031,7 @@ static gen lsteps(const gen & f0,int lev){
     const gen & g=w[0],& u=g.is_pow()?arg(g,0):arg(g);
     if (g.is_pow() && dep(arg(g,1)) && a==plus_inf){ // (a base going to L < 1 or > 1, the power to infinity: no 1^inf)
       const gen Lu=growlim(u),Lv=growlim(arg(g,1));
-      if (Lv==plus_inf && finv(Lu) && !is_strictly_positive(-Lu,CTX) && vs1(Lu)){
+      if (Lv==plus_inf && finv(Lu) && !spos(-Lu) && vs1(Lu)){
         const gen r=vs1(Lu)<0?gen(0):plus_inf;
         S(R_LPOWB,Lx(u),Lu);
         if (!lev) trust_=true; // (the growth classes' limits: ((5n^2+3n+4)/n^3)^n took 11 s more on the calculator with giac's)
@@ -3071,7 +3130,11 @@ static NOINL bool nojump(const gen & F,const gen & f,const gen & x,const gen & a
   }
   for (int i=1;i<48;++i){
     const double p=w[i-1],q=w[i],y=fabs(p)+fabs(q); // (y small: a zero of f)
-    if (y>0.02*m && (fabs(v[i]-v[i-1]-h*(p+q)/2)>0.15*fabs(h)*y || (p*q<0 && y>0.2*m))) pole_=true;
+    if (y>0.02*m && fabs(v[i]-v[i-1]-h*(p+q)/2)>0.15*fabs(h)*y) pole_=true;
+    else if (p*q<0 && y>0.2*m) for (int j=1;j<8 && !pole_;++j){ // steep, or a pole: f in between grows past both ends
+      const gen g=evf(sub(f,x,gen(A._DOUBLE_val+(i-1+0.37+j/8.)*h)));
+      pole_=g.type!=_DOUBLE_ || fabs(g._DOUBLE_val)>1.2*(fabs(p)>fabs(q)?fabs(p):fabs(q));
+    }
   }
   for (int i=1;i<48;++i) if (fabs(v[i]-v[i-1])>3*fabs(h)*m+1e-3) return false;
   return true;
@@ -3128,14 +3191,14 @@ static NOINL gen ratio_of(const gen & f,const gen &,const gen & x){
 }
 // g at n as a decimal (0 if not real): compared as decimals (giac's is_strictly_positive is
 // false for 4.5e-7, the term n e^(-n^2) at 4)
-static NOINL double at_(const gen & g,const gen & n){ gen y=evalf_double(sub(g,X,n),1,CTX); return y.type==_DOUBLE_?y._DOUBLE_val:0; } // (evalf_double: the calculator's evalf of 1/(2n)! at 20 was no double, the terms' limit went to giac)
+static NOINL double at_(const gen & g,const gen & n){ gen y=evd(sub(g,X,n)); return y.type==_DOUBLE_?y._DOUBLE_val:0; } // (evalf_double: the calculator's evalf of 1/(2n)! at 20 was no double, the terms' limit went to giac)
 // L against 1 for a test's verdict: -1 below, 1 above, 0 equal or too close to tell (the calculator's
 // floats: e^2/e^2 was 0.9999999, a wrong "ratio below 1: the terms go to 0" for lim |(n+1)!/(n+1)^(n+1)| n^n/n!)
 static NOINL int vs1(const gen & L){
   if (L==plus_inf) return 1;
   const gen d=ev(L-1);
-  if (d.type==_INT_ || d.type==_ZINT || d.type==_FRAC) return is_zero(d)?0:is_strictly_positive(d,CTX)?1:-1;
-  const gen e=evalf_double(d,1,CTX);
+  if (d.type==_INT_ || d.type==_ZINT || d.type==_FRAC) return is_zero(d)?0:spos(d)?1:-1;
+  const gen e=evd(d);
   return e.type!=_DOUBLE_ || fabs(e._DOUBLE_val)<TOL?0:e._DOUBLE_val>0?1:-1;
 }
 // 0 when g falls fast toward 0 at a+5, a+10, a+20 (giac's limit of n!/n^n took seconds on the
@@ -3203,7 +3266,7 @@ static NOINL gen growlim(const gen & g){
   const int od=ldir_,ob=budget_;
   la_=&inf; ldir_=0; budget_=40; lgratio_=false; nogiac_=true;
   const size_t m=mark();
-  const gen fe=ev(g),L=lgrow(g,_numer(fe,CTX),_denom(fe,CTX));
+  const gen fe=ev(g),L=lgrow(g,nmr(fe),dnm(fe));
   cut(m);
   la_=ola; ldir_=od; budget_=ob; nogiac_=false;
   return lgratio_?gen(undef):L;
@@ -3247,7 +3310,7 @@ static NOINL bool pint(const gen & y,const gen & L,const gen & u,const gen & p,g
     S(R_NLINE,SYM2(at_inferieur_strict,xc,ev(R/aa)),0);
   }
   lo=ev((-R-be)/al); hi=ev((R-be)/al);
-  if (is_strictly_positive(-al,CTX)) std::swap(lo,hi);
+  if (spos(-al)) std::swap(lo,hi);
   if (ser) S(R_PSRAD,line3("c=%0,R=%1",ev(-be/al),normal(ev(R/abs(al,CTX)),CTX)),0); // (the course asks them too)
   if (fa){ S(op,line3("-%1<%0<%1",symb_plus(y,ev(be/al)),normal(ev(R/abs(al,CTX)),CTX)),0); S(R_NLINE,line3("%1<%0<%2",y,lo,hi),0); } // (|x-1/2| < 1/2 unpacked, then 1/2 added: one operation a line)
   else if (u!=y){ S(op,line3("-%1<%0<%1",u,R),0); S(R_NLINE,line3("%1<%0<%2",y,lo,hi),0); }
@@ -3287,7 +3350,7 @@ static NOINL gen rtest(const gen & v0,const gen & x,const gen & y,gen & xp,bool 
       const gen e=bexp(b);
       if (!is_zero(y) && dep(b,y)){ // the x part: |u|^d
         const gen d=ratnormal(ev(sub(e,x,x+1)-e),CTX);
-        if (dep(b,x) || dep(d,x) || !is_strictly_positive(d,CTX)) return undef;
+        if (dep(b,x) || dep(d,x) || !spos(d)) return undef;
         xs.push_back(is_one(d)?SYM(at_abs,b):symb_pow(SYM(at_abs,b),d));
         if (!quiet){ if (!cp.empty()) cp+=","; cp+=frs(top,bot)+"="+pr(is_one(d)?b:symb_pow(b,d)); }
         continue;
@@ -3300,9 +3363,9 @@ static NOINL gen rtest(const gen & v0,const gen & x,const gen & y,gen & xp,bool 
       else if (!dep(b,x)){ // b^e(k): b^(e(k+1)-e(k)), a constant or not
         const gen d=ratnormal(ev(sub(e,x,x+1)-e),CTX),q=symb_pow(b,s?gen(ev(-d)):d);
         if (dep(d,x)) rest=rest*q; else { c=c*ev(q); if (!quiet){ if (!cp.empty()) cp+=","; const gen dd=s?gen(ev(-d)):d,bd=is_one(abs(dd,CTX))?b:symb_pow(b,ev(abs(dd,CTX))),e0=s?top:bot; // (3^k/3^(k+1) = 3^k/(3*3^k) = 1/3: the power split, then cancelled)
-          cp+=frs(top,bot)+"="+(is_minus_one(b)?std::string():(is_strictly_positive(dd,CTX)?frs(symb_prod(bd,e0),e0):frs(e0,symb_prod(bd,e0)))+"=")+pr(ev(q)); } } // ((-1)^(k+1)/(-1)^k = -1 at once)
+          cp+=frs(top,bot)+"="+(is_minus_one(b)?std::string():(spos(dd)?frs(symb_prod(bd,e0),e0):frs(e0,symb_prod(bd,e0)))+"=")+pr(ev(q)); } } // ((-1)^(k+1)/(-1)^k = -1 at once)
       }
-      else if (is(b,at_factorial)){ const gen q=_factor(_simplify(ev(top/bot),CTX),CTX); rest=rest*q; if (!quiet){ if (!cp.empty()) cp+=","; cp+=frs(top,bot)+"="+pq(q); } } // ((k+1)!/k!: k+1; (k+1)^2 and 1/(2(k+1)(2k+1)) factored, as the course leaves them)
+      else if (is(b,at_factorial)){ const gen q=fac(smp(ev(top/bot))); rest=rest*q; if (!quiet){ if (!cp.empty()) cp+=","; cp+=frs(top,bot)+"="+pq(q); } } // ((k+1)!/k!: k+1; (k+1)^2 and 1/(2(k+1)(2k+1)) factored, as the course leaves them)
       else rest=rest*SYM2(at_division,top,bot); // (a polynomial's pair as it is: (k+4)^3/(k+3)^3)
     }
   }
@@ -3362,7 +3425,7 @@ static NOINL gen gmid(const gen & v0,const gen & x){
     if (b.is_pow() && !dep(arg(b,0),x) && is_linear_wrt(arg(b,1),x,al,be,CTX) && !is_zero(al) && (!is_one(al) || !is_zero(be))){
       const gen B=arg(b,0);
       (in?de:nu).push_back(symb_pow(is_one(al)?B:symb_pow(B,al),x));
-      if (!is_zero(be)){ const bool ng=is_strictly_positive(-be,CTX),o=ng?!in:in; const gen c=ng?ev(-be):be; (o?de:nu).push_back(is_one(c)?B:symb_pow(B,c)); }
+      if (!is_zero(be)){ const bool ng=spos(-be),o=ng?!in:in; const gen c=ng?ev(-be):be; (o?de:nu).push_back(is_one(c)?B:symb_pow(B,c)); }
       ch=true;
     }
     else (in?de:nu).push_back(b);
@@ -3374,7 +3437,7 @@ static NOINL gen gmid(const gen & v0,const gen & x){
 // a geometric series' term as the course writes it, a r^k (rules of exponents: 3^(2k-1)/4^k is
 // (1/3)(9/4)^k), then a and r and (numbers) |r| < 1; its a
 static NOINL gen gform(const gen & v0,const gen & t,const gen & x,const gen & r,bool in_x){
-  gen a=_simplify(ev(t/pow(r,x,CTX)),CTX);
+  gen a=smp(ev(t/pow(r,x,CTX)));
   if (!isnum(a)) a=normal(a,CTX);
   bool ar=true; // (typed a r^k already: no step, its a as typed, 2-2/e^2)
   { vecteur w,c; flat(at_prod,v0,w); int np=0; EACH(it,w) if (dep(*it,x)){ if (it->is_pow() && arg(*it,1)==x && !dep(arg(*it,0),x)) ++np; else ar=false; } else c.push_back(*it);
@@ -3441,9 +3504,9 @@ static NOINL gen psteps(const gen & op,const vecteur & v,const gen & x,const gen
   gen c=1,Lc=undef;
   if (quickG_){ gen xp; Lc=rtest(v[0],x,y,xp,true); } // (the console: its pairs, no simplify)
   if (is_undef(Lc)){
-    c=_simplify(ev(sub(c0,x,x+1)/c0),CTX);
-    { const gen f=_factor(c,CTX); if (!nrad(f)) c=f; } // ((k+4)^3/(9(k+3)^3), not over sqrt(10))
-    if (is_strictly_positive(-evalf(sub(c,x,ev(v[2])+3),1,CTX),CTX)) c=ev(-c);
+    c=smp(ev(sub(c0,x,x+1)/c0));
+    { const gen f=fac(c); if (!nrad(f)) c=f; } // ((k+4)^3/(9(k+3)^3), not over sqrt(10))
+    if (spos(-evalf(sub(c,x,ev(v[2])+3),1,CTX))) c=ev(-c);
     Lc=growlim(c); // (the growth rates first: giac's limit of (k+4)^3/(9(k+3)^3) took seconds on the calculator)
     if (is_undef(Lc)) Lc=ev(Linf(c,x));
   }
@@ -3531,7 +3594,7 @@ static NOINL gen tlim(const vecteur & c,const gen & SN,const gen & n,const gen &
   { vecteur q; bool ok=c.size()>1; gen D=1; // (3/6+3/7 = 1/2+3/7 = 7/14+6/14 = 13/14: where 13/14 comes from)
     EACH(it,c){ const gen v=ev(*it); if (v.type!=_INT_ && v.type!=_FRAC) ok=false; else if (v.type==_FRAC) D=ev(lcm(D,v._FRACptr->den)); q.push_back(v); }
     if (ok && !is_one(D) && D.type==_INT_){
-      vecteur b; EACH(it,q){ const gen u=ev(*it*D); b.push_back(is_strictly_positive(-u,CTX)?symb_neg(SYM2(at_division,ev(-u),D)):SYM2(at_division,u,D)); }
+      vecteur b; EACH(it,q){ const gen u=ev(*it*D); b.push_back(spos(-u)?symb_neg(SYM2(at_division,ev(-u),D)):SYM2(at_division,u,D)); }
       const std::string s0=tplus(c),s1=tplus(q),s2=tplus(b);
       std::string L=s0; if (s1!=s0) L+="="+s1; if (s2!=s1) L+="="+s2; L+="="+pr(val);
       S(R_TADD,txt(L),0);
@@ -3561,7 +3624,7 @@ static NOINL gen gratio(const gen & q,const gen & k){
   vecteur w,o; flat(at_prod,q,w);
   EACH(it,w){ gen b=*it; const gen e=bexp(b); if (!dep(*it,k)) continue; gen al,be;
     if (is(b,at_exp) && is_one(e) && is_linear_wrt(arg(b),k,al,be,CTX)){ o.push_back(SYM(at_exp,al)); continue; } // (e^(-k): e^(-1))
-    if (dep(b,k) || !is_linear_wrt(e,k,al,be,CTX)) return _simplify(ev(sub(q,k,k+1)/q),CTX);
+    if (dep(b,k) || !is_linear_wrt(e,k,al,be,CTX)) return smp(ev(sub(q,k,k+1)/q));
     o.push_back(symb_pow(b,al)); }
   return ev(prodof(o));
 }
@@ -3583,17 +3646,17 @@ static NOINL gen kval(const gen & op){
     if (j>=0){ Dn=b; break; }
   }
   gen val,u;
-  const gen xx=identificateur("x");
+  const gen xx=idn("x");
   if (j>=0){
     const int k0=j==3?1:0;
     const gen q=rn(ev(t*Dn)),rho=is_zero(q)?gen(0):gratio(q,k); // (c s^k)
     if (is_zero(rho) || dep(rho,k) || a.val<k0) return undef;
     if (!j) u=rho;
     else if (j==3 || j==5) u=ev(-rho);
-    else { if (!is_strictly_positive(-evalf(rho,1,CTX),CTX)) return undef; u=_simplify(ev(sqrt(ev(-rho),CTX)),CTX); } // (rho = -u^2: sin, cos, atan)
+    else { if (!spos(-evalf(rho,1,CTX))) return undef; u=smp(ev(sqrt(ev(-rho),CTX))); } // (rho = -u^2: sin, cos, atan)
     const gen ue=evalf(u,1,CTX);
     if (ue.type!=_DOUBLE_ || (j>=3 && (ue._DOUBLE_val>1 || ue._DOUBLE_val<(j==4?-1:-0.999999)))) return undef; // (where they converge)
-    const gen c=_simplify(ev(sub(t,k,a)/ev(kvt(j,u,a))),CTX);
+    const gen c=smp(ev(sub(t,k,a)/ev(kvt(j,u,a))));
     { const gen e1=evalf(sub(t,k,a+1)-c*ev(kvt(j,u,a+1)),1,CTX),e0=evalf(sub(t,k,a+1),1,CTX); // (the shape checked one term on)
       if (dep(c,k) || is_zero(c) || e1.type!=_DOUBLE_ || e0.type!=_DOUBLE_ || fabs(e1._DOUBLE_val)>1e-9*(1+fabs(e0._DOUBLE_val))) return undef; }
     const gen Fu=subst(gen(KVF[j],CTX),xx,u,true,CTX),cF=is_one(c)?Fu:symb_prod(c,Fu),su=SYM(at_sum,makesequence(kvt(j,u,k),k,k0,plus_inf));
@@ -3613,14 +3676,14 @@ static NOINL gen kval(const gen & op){
   // P(k) u^k, P a polynomial of degree 1 to 3 (k/2^k): the geometric series differentiated, times x
   vecteur gw,pw; EACH(it,w) if (dep(*it,k) && geof(*it)) gw.push_back(*it); else pw.push_back(*it);
   const gen P=ev(prodof(pw)),dg=_degree(makesequence(P,k),CTX);
-  if (gw.empty() || !dep(P,k) || dg.type!=_INT_ || dg.val<1 || dg.val>3 || dep(_denom(P,CTX),k)) return undef;
+  if (gw.empty() || !dep(P,k) || dg.type!=_INT_ || dg.val<1 || dg.val>3 || dep(dnm(P),k)) return undef;
   const gen Gm=ev(prodof(gw));
-  u=_simplify(ev(sub(Gm,k,k+1)/Gm),CTX);
+  u=smp(ev(sub(Gm,k,k+1)/Gm));
   const gen ue=evalf(abs(u,CTX),1,CTX);
   if (dep(u,k) || ue.type!=_DOUBLE_ || ue._DOUBLE_val>=1) return undef;
   static const char * const KM[]={"1/(1-x)","x/(1-x)^2","x*(1+x)/(1-x)^3","x*(1+4*x+x^2)/(1-x)^4"}; // (sum k^m x^k from k = 0: (x d/dx)^m 1/(1-x))
   vecteur at; for (int m=0;m<=dg.val;++m){ const gen pm=_coeff(makesequence(P,k,m),CTX); if (!is_zero(pm)) at.push_back(is_one(pm)?gen(KM[m],CTX):symb_prod(pm,gen(KM[m],CTX))); }
-  const gen acc=at.size()==1?at[0]:symb_plus(at),c0=_simplify(ev(sub(Gm,k,0)),CTX);
+  const gen acc=at.size()==1?at[0]:symb_plus(at),c0=smp(ev(sub(Gm,k,0)));
   if (is_zero(ev(P-k))){ // (k u^k: the course's derivation)
     S(R_KKNOWN,gen(KM[0],CTX),SYM(at_sum,makesequence(symb_pow(xx,k),k,0,plus_inf)));
     S(R_KDIFF,gen("1/(1-x)^2",CTX),SYM(at_sum,makesequence(symb_prod(k,symb_pow(xx,symb_plus(k,-1))),k,1,plus_inf)));
@@ -3629,7 +3692,7 @@ static NOINL gen kval(const gen & op){
   S(R_SUBV,line3("x=%0",u),0);
   val=rn(ev(c0*subst(acc,xx,u,false,CTX)));
   { gen less=0; for (int i=0;i<a.val;++i) less=less+ev(sub(t,k,i)); val=rn(ev(val-less)); }
-  { const gen f=_factor(val,CTX); if (pr(f).size()<pr(val).size()) val=f; }
+  { const gen f=fac(val); if (pr(f).size()<pr(val).size()) val=f; }
   const gen au=subst(acc,xx,u,true,CTX);
   S(R_KVALX,line3("%0=%1=%2",op,is_one(c0)?au:symb_prod(c0,au),val),0);
   return val;
@@ -3667,12 +3730,12 @@ static NOINL gen gsplit(const gen & op,const vecteur & v,const gen & x){
 // (-1)^a (-1)^b and like bases c^k/c^k put together, a negative base as (-1)^k |c|^k (an endpoint's term
 // (-1)^k (-2)^k/(k 2^k) is 1/k, (-1)^k (-1)^(k+1) is -1); t if nothing goes together
 static NOINL gen m1merge(const gen & t,const gen & x){
-  vecteur parts[2]; flat(at_prod,_numer(t,CTX),parts[0]); flat(at_prod,_denom(t,CTX),parts[1]);
+  vecteur parts[2]; flat(at_prod,nmr(t),parts[0]); flat(at_prod,dnm(t),parts[1]);
   vecteur bs,es,o; gen s=0; bool ch=false,ng=false; int nb=0;
   for (int i=0;i<2;++i) EACH(it,parts[i]){
     gen u=*it; gen q=bexp(u); if (i) q=ev(-q);
     if (!dep(q,x) || dep(u,x) || !(u.type==_INT_ || u.type==_FRAC)){ o.push_back(i?symb_inv(*it):*it); continue; }
-    if (is_strictly_positive(-u,CTX)){ s=s+q; ++nb; u=ev(-u); if (is_one(u)) continue; }
+    if (spos(-u)){ s=s+q; ++nb; u=ev(-u); if (is_one(u)) continue; }
     size_t j=0; while (j<bs.size() && bs[j]!=u) ++j;
     if (j<bs.size()){ es[j]=es[j]+q; ch=true; } else { bs.push_back(u); es.push_back(q); }
   }
@@ -3702,7 +3765,7 @@ static NOINL bool tpair(const gen & t,const gen & x){
 static NOINL bool telesc(const gen & t,const gen & x,const gen & a,const gen & N,gen & s,gen & SN,gen * u0=0,gen * w0=0,int * m0=0){
   const gen pf=shape(t,SH_FRAC)?pfrac(t):t;
   s=t.is_plus()?t:pf;
-  if (is(t,at_ln)) s=symb_plus(symb_ln(_numer(arg(t),CTX)),symb_neg(symb_ln(_denom(arg(t),CTX)))); // ln(n/(n+1))
+  if (is(t,at_ln)) s=symb_plus(symb_ln(nmr(arg(t))),symb_neg(symb_ln(dnm(arg(t))))); // ln(n/(n+1))
   if (!s.is_plus() || arg(s).type!=_VECT || arg(s)._VECTptr->size()!=2) return false;
   gen u=arg(s,0),w=arg(s,1);
   nn_=&x;
@@ -3760,7 +3823,7 @@ static NOINL std::string wsum(const vecteur & w,bool dots);
 // the divergence test's line: lim a_k = lim (its dominant terms) = L != 0, as the course writes it;
 // k!/(k^2+4^k): the growth rates' steps first (lim k!/4^k = inf, 4^k << k!), then the test
 static NOINL void divt(const gen & v0,const gen & x,const gen & L){
-  const gen fe=ev(v0),nu=_numer(fe,CTX),de=_denom(fe,CTX);
+  const gen fe=ev(v0),nu=nmr(fe),de=dnm(fe);
   gen q=0;
   gen a=plus_inf; gen * la=la_; const int ld=ldir_; la_=&a; ldir_=0; // (dom's limits at +infinity: la_ pointed at a point gone with its limit, a crash for n^2(1-cos(1/n)))
   if (de.is_plus() || nu.is_plus()){
@@ -3810,6 +3873,20 @@ static NOINL gen factc(const gen & t,const gen & x){
   for (unsigned i=0;i<w.size();++i) if (!u[i]) o.push_back(w[i]);
   return prodof(o);
 }
+// no closed form, seen from the term: a root in it, or a lone factor of degree 2 or more below its bar (n^3+1 has one):
+// what telescopes has each such factor again, moved by a whole number. giac tried for 14 of the 19 s of n/(n^3+1)
+static NOINL bool nosum(const gen & t,const gen & x){
+  if (!is(t,at_plus) && !polyf(nmr(t))) return true;
+  vecteur w; flat(at_prod,fac(dnm(t)),w);
+  int big=0;
+  EACH(it,w) if (dep(*it,x)){
+    const gen b=it->is_pow() && arg(*it,1).type==_INT_?arg(*it,0):*it;
+    if (!polyf(b)) return !is(t,at_plus);
+    gen p,q;
+    big+=!is_linear_wrt(b,x,p,q,CTX);
+  }
+  return big==1;
+}
 static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   tt("ssteps");
   if (v.size()!=4 || ev(v[3])!=plus_inf) return undef;
@@ -3822,7 +3899,8 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   // answer skips it too, answer.cc power_sum)
   vecteur gw0,gw; flat(at_prod,t,gw0); EACH(it,gw0) if (dep(*it,x)) gw.push_back(*it);
   const bool rt=!is_zero(nexp(t)) && !geo(gw); // (the ratio test's: its value not asked, 15 s of giac's sum on the calculator)
-  const gen G=!is_zero(npow(t)) || has_op(t,*at_factorial) || has_op(t,*at_ln) || has_op(t,*at_sin) || has_op(t,*at_cos) || has_op(t,*at_tan) || !is_zero(pvar(t,x)) || quickG_ || rt?op:ev(op); // (a power series: giac's sum took minutes on the calculator for (k^2+1)/8^k (x-1)^(3k), to no value)
+  const bool ns=nosum(t,x);
+  const gen G=!is_zero(npow(t)) || has_op(t,*at_factorial) || has_op(t,*at_ln) || has_op(t,*at_sin) || has_op(t,*at_cos) || has_op(t,*at_tan) || !is_zero(pvar(t,x)) || quickG_ || rt || ns?op:ev(op); // (a power series: giac's sum took minutes on the calculator for (k^2+1)/8^k (x-1)^(3k), to no value)
   for (int i=0;i<2;++i,cp=SYM(at_cos,symb_prod(cst_pi,x))) if (contains(t,cp)){ S(R_COSPI,cp,m1); t=ev(subst(t,cp,m1,false,CTX)); } // (giac leaves cos(n pi), cos(pi n))
   if (lidnt(t).size()==1){ const gen tm=m1merge(t,x); // (an endpoint's term: (-1)^k (-2)^k/(k 2^k) is 1/k, then its own tests)
     if (tm!=t && pr(tm).size()<pr(v[0]).size()){ S(R_SIMPT,line3("%0=%1",v[0],tm),0); vecteur v2(v); v2[0]=tm; return ssteps(SYM(at_sum,gen(v2,_SEQ__VECT)),v2,x); } }
@@ -3842,7 +3920,7 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
       val=ev(t0/(1-r));
       if (!in_x && !isnum(val)){ // ((2-2/e^2)/e/(1-1/e): 2(e+1)/e^2, the shortest form)
         gen b=normal(val,CTX);
-        const gen c[2]={_simplify(b,CTX),_factor(b,CTX)};
+        const gen c[2]={smp(b),fac(b)};
         for (int i=0;i<2;++i) if (pr(c[i]).size()<pr(b).size()) b=c[i];
         val=b;
       }
@@ -3850,7 +3928,7 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
       gen I0=undef;
       if (in_x){ // |r| < 1, r = c u^p: the interval (the course's 1/(1+9x^2): -1/3 < x < 1/3)
         S(R_SCONV,SYM2(at_inferieur_strict,SYM(at_abs,r),1),0);
-        const gen y=pvar(r,x),q=_factor(r,CTX);
+        const gen y=pvar(r,x),q=fac(r);
         vecteur rw; flat(at_prod,q,rw);
         gen rc=1,ru=1,rp=1,lo,hi;
         EACH(it,rw) if (dep(*it,y)) ru=ru*(*it); else rc=rc*(*it);
@@ -3858,7 +3936,7 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
         if (!is_zero(y) && rp.type==_INT_ && rp.val>0 && pint(y,ev(abs(rc,CTX)),ru,rp,lo,hi)) I0=out_->back().a;
       }
       if (quickG_ && in_x && !is_undef(I0)) return I0; // (the console: its interval, as the course asks; the function it adds up to: the steps' last lines)
-      if (!quickG_){ const gen d=is_strictly_positive(-evalf(r,1,CTX),CTX)?symb_plus(1,ev(-r)):symb_plus(1,symb_neg(r)); // (1+3/4, not 1-(-3/4))
+      if (!quickG_){ const gen d=spos(-evalf(r,1,CTX))?symb_plus(1,ev(-r)):symb_plus(1,symb_neg(r)); // (1+3/4, not 1-(-3/4))
         S(R_GSUM,line(is_one(ga)?(is_zero(a)?"%0=1/(%3)":"%0=#2^%4/(%3)"):is_zero(a)?"%0=#1/(%3)":"%0=#1*#2^%4/(%3)",op,ga,r,d,a,zero),0); } // ((1/4)^1/(1-1/4), not 1*(1/4)^1)
       S(R_EQV,op,in_x?rn1(val):val); // (-3/(x-3), as the console writes it)
       return sameG(val,G) || (!is(G,at_sum) && !in_x && close(val,G)) || ((in_x || quickG_ || is(G,at_sum)) && undone(G))?(in_x?rn1(val):val):gen(undef); // (1/(x-1), not 1/(x*(1-1/x))) // (exp(1) and exp(2): ratnormal sees two names) // (giac sums x^n/3^n only with |x| < 3 assumed: the console's is answer.cc's)
@@ -3909,8 +3987,8 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
     if (lo) return cvg(op,G);
     return undone(G)?word("diverges"):gen(undef);
   }
-  if (!tp && !is_inf(G) && (has_op(t,*at_factorial) || !is_zero(nexp(t))) && dep(is_zero(r)?r=_simplify(ev(sub(t,x,x+1)/t),CTX):r)){
-    const gen q=_factor(r,CTX),qa=is_strictly_positive(evalf(sub(q,x,a+3),1,CTX),CTX)?q:SYM(at_abs,q),Lq=fastlim(qa);
+  if (!tp && !is_inf(G) && (has_op(t,*at_factorial) || !is_zero(nexp(t))) && dep(is_zero(r)?r=smp(ev(sub(t,x,x+1)/t)):r)){
+    const gen q=fac(r),qa=spos(evalf(sub(q,x,a+3),1,CTX))?q:SYM(at_abs,q),Lq=fastlim(qa);
     if ((finv(Lq) || Lq==plus_inf) && vs1(Lq)){
       const bool lo=vs1(Lq)<0;
       if (quickG_) S(lo?R_RATIO:R_RATIOD,0,Lq); else if (!rshow(v[0],x,Lq)){
@@ -3939,11 +4017,11 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   bool hi=false; // (a rational term with a denominator of degree 4 or more, 2/(k^9+2k^7+8): no telescoping, no giac sum to N: 20 s on the calculator)
   { const vecteur lv=lvar(t);
     if (lv.size()==1 && lv[0]==x){
-      const gen dg=_degree(makesequence(_denom(t,CTX),x),CTX);
+      const gen dg=_degree(makesequence(dnm(t),x),CTX);
       if (dg.type==_INT_ && dg.val>=4){ // (typed as linear factors, 1/(k(k+1)(k+2)(k+3)): it may telescope)
         vecteur w0; flat(at_prod,norm(v[0]),w0);
         hi=false;
-        EACH(it,w0){ gen b=*it,al,be; const gen q=bexp(b); if (is_strictly_positive(-q,CTX) && dep(b,x) && !is_linear_wrt(b,x,al,be,CTX)) hi=true; }
+        EACH(it,w0){ gen b=*it,al,be; const gen q=bexp(b); if (spos(-q) && dep(b,x) && !is_linear_wrt(b,x,al,be,CTX)) hi=true; }
       }
     }
   }
@@ -3967,8 +4045,8 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   e=evn(e);
   if (ps && spos(e)) return pser(op,G,e);
   // n! or the index in an exponent: the ratio test, lim |a(n+1)/a(n)| below 1 (2^n/n!, n!/n^n)
-  if (!tp && !is_inf(G) && (has_op(t,*at_factorial) || !is_zero(nexp(t))) && dep(is_zero(r)?r=_simplify(ev(sub(t,x,x+1)/t),CTX):r)){
-    gen q=_factor(r,CTX),qa=is_strictly_positive(evalf(sub(q,x,a+3),1,CTX),CTX)?q:SYM(at_abs,q);
+  if (!tp && !is_inf(G) && (has_op(t,*at_factorial) || !is_zero(nexp(t))) && dep(is_zero(r)?r=smp(ev(sub(t,x,x+1)/t)):r)){
+    gen q=fac(r),qa=spos(evalf(sub(q,x,a+3),1,CTX))?q:SYM(at_abs,q);
     L=ev(Linf(qa,x));
     if (finv(L) && vs1(L)<0){
       if (quickG_) S(R_RATIO,0,L); else if (!rshow(v[0],x,L)){
@@ -3982,11 +4060,11 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   const gen pf=hi?t:shape(t,SH_FRAC)?pfrac(t):t;
   const bool trg=!is_zero(otrig(t)); // (sin(n pi/2)/n: giac's sum to N and limits of it ran out the 90 s on the calculator)
   if (has_op(t,*at_ln) || trg) hi=true; // (ln(k^2+3)/k^3: giac's sum to N is no closed form, and slow)
-  SN=hi?gen(0):ev(SYM(at_sum,makesequence(t,x,a,N)));
+  SN=hi || ns?gen(0):ev(SYM(at_sum,makesequence(t,x,a,N)));
   if (!hi && elementary(SN) && SN.type!=_STRNG){
     SN=rn(SN);
     { gen s5=0; for (int j=0;j<5;++j) s5=s5+sub(t,x,a+j); // (giac's S_N against the first terms added: its sum(sqrt(n^2+1)-n) to N was -N(N+1)/2, the sqrt's part dropped, a wrong -infinity)
-      const gen d=evalf_double(sub(SN,N,a+4)-s5,1,CTX),m=evalf_double(s5,1,CTX);
+      const gen d=evd(sub(SN,N,a+4)-s5),m=evd(s5);
       if (d.type!=_DOUBLE_ || m.type!=_DOUBLE_ || fabs(d._DOUBLE_val)>TOL*(1+fabs(m._DOUBLE_val))) SN=undef; }
   }
   if (!hi && !is_undef(SN) && elementary(SN) && SN.type!=_STRNG){
@@ -4009,19 +4087,19 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   // (sqrt(n+1)-sqrt(n))/n: h^(3/2)/2): giac's limit of ln|t|/ln(n) took 5 s and gave undef, or ran out
   gen es=undef,lc=undef;
   if (!gk){
-    const gen h(identificateur("h__")),sr=_series(makesequence(subst(t,x,symb_inv(h),false,CTX),h,0,6),CTX);
+    const gen h(idn("h__")),sr=_series(makesequence(subst(t,x,symb_inv(h),false,CTX),h,0,6),CTX);
     vecteur w; flat(at_plus,sr,w);
     EACH(it,w){ // (each term c h^q: c and q at h = 1, no ratnormal over sqrt(h); checked at h = 1/4: ln(h) in it is no power)
       if (has_op(*it,*at_order_size) || is_zero(*it)) continue;
-      const gen d=D(*it,h),c=ev(subst(*it,h,1,false,CTX)),q=ev(subst(d,h,1,false,CTX)/c),q4=evalf_double(subst(h*d/(*it),h,gen(0.25),false,CTX),1,CTX);
-      if (!isnum(q) || q4.type!=_DOUBLE_ || fabs(q4._DOUBLE_val-evalf_double(q,1,CTX)._DOUBLE_val)>TOL){ es=undef; break; }
+      const gen d=D(*it,h),c=ev(subst(*it,h,1,false,CTX)),q=ev(subst(d,h,1,false,CTX)/c),q4=evd(subst(h*d/(*it),h,gen(0.25),false,CTX));
+      if (!isnum(q) || q4.type!=_DOUBLE_ || fabs(q4._DOUBLE_val-evd(q)._DOUBLE_val)>TOL){ es=undef; break; }
       if (is_undef(es) || is_strictly_greater(es,q,CTX)){ es=q; lc=c; }
     }
-    if (!is_undef(lc) && !is_strictly_positive(lc,CTX)) es=undef;
+    if (!is_undef(lc) && !spos(lc)) es=undef;
   }
   e=gk?exact(gen(-gc[3]),CTX):!is_undef(es)?es:ev(-Linf(rn(ev(symb_ln(abs(t,CTX))/symb_ln(x))),x));
   tt("e");
-  L=!finv(e) || !is_strictly_positive(e,CTX)?gen(0):gk && gc[4]>0?plus_inf:gk && gc[4]<0?gen(0):!is_undef(es)?lc:ev(Linf(t*pow(x,e,CTX),x));
+  L=!finv(e) || !spos(e)?gen(0):gk && gc[4]>0?plus_inf:gk && gc[4]<0?gen(0):!is_undef(es)?lc:ev(Linf(t*pow(x,e,CTX),x));
   tt("L");
   size_t m=mark();
   if (finv(L) && spos(L)){
@@ -4030,7 +4108,11 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
     if (!is_undef(val)) return val;
     cut(m);
   }
-  else if (finv(e) && is_strictly_positive(e,CTX) && (is_zero(L) || L==plus_inf)){ // (ln(k^2+3)/k^3: a power of ln between)
+  else if (gk && is_zero(e) && gc[4]<0){ // (1/ln(n): over 1/n)
+    S(R_LCMPI,Linf(SYM2(at_division,v[0],symb_inv(x)),x),plus_inf);
+    return pser(op,G,1);
+  }
+  else if (finv(e) && spos(e) && (is_zero(L) || L==plus_inf)){ // (ln(k^2+3)/k^3: a power of ln between)
     // 1 < p < e with the limit 0: converges (1/k^2 for ln(k^2+3)/k^3); p = e <= 1 with the limit infinity: diverges
     const bool cv=is_strictly_greater(e,1,CTX);
     if (cv || L==plus_inf){
@@ -4104,7 +4186,7 @@ static NOINL gen tsteps(const gen & op,const vecteur & v,const gen & x);
 // known series' shapes (the book's "use the identity")
 static NOINL gen kpre(const gen & g){
   if (g.is_pow() && arg(g,1)==2 && (is(arg(g,0),at_sin) || is(arg(g,0),at_cos))){ const gen c=SYM(at_cos,ev(2*arg(arg(g,0)))); return is(arg(g,0),at_sin)?symb_plus(fraction(1,2),symb_neg(symb_prod(fraction(1,2),c))):symb_plus(fraction(1,2),symb_prod(fraction(1,2),c)); }
-  if (g.is_pow() && !dep(arg(g,0)) && dep(arg(g,1)) && arg(g,0)!=symb_exp(1) && is_strictly_positive(arg(g,0),CTX)) return symb_exp(symb_prod(arg(g,1),SYM(at_ln,arg(g,0))));
+  if (g.is_pow() && !dep(arg(g,0)) && dep(arg(g,1)) && arg(g,0)!=symb_exp(1) && spos(arg(g,0))) return symb_exp(symb_prod(arg(g,1),SYM(at_ln,arg(g,0))));
   return g.type==_SYMB?map_of(g,kpre):g;
 }
 static NOINL gen tsteps(const gen & op,const vecteur & v,const gen & x){
@@ -4147,7 +4229,7 @@ static NOINL gen tsteps(const gen & op,const vecteur & v,const gen & x){
   }
   P=ev(P);
   if (cv.size()>1){ std::string cs; // (a_k = f^(k)(c)/k!, each: the course's coefficients, then p_n)
-    for (int k=0;k<(int)cv.size();++k){ const std::string K=pr(gen(k)); if (!cs.empty()) cs+=","; cs+="a_"+K+"="; if (k>1 && !is_zero(cv[k])) cs+=(cv[k].type==_FRAC || is_strictly_positive(-cv[k],CTX)?"("+pr(cv[k])+")":pq(cv[k]))+"/("+K+"!)="; cs+=pr(rn(ev(cv[k]/factorial(k)))); } // ((2!), not 2!=: the parser read "2 !=")
+    for (int k=0;k<(int)cv.size();++k){ const std::string K=pr(gen(k)); if (!cs.empty()) cs+=","; cs+="a_"+K+"="; if (k>1 && !is_zero(cv[k])) cs+=(cv[k].type==_FRAC || spos(-cv[k])?"("+pr(cv[k])+")":pq(cv[k]))+"/("+K+"!)="; cs+=pr(rn(ev(cv[k]/factorial(k)))); } // ((2!), not 2!=: the parser read "2 !=")
     S(R_TCOEF,txt(cs),0); }
   const gen Pn=m?ev(expand(mono*P,CTX)):P;
   flat(at_plus,G,gt);
@@ -4179,7 +4261,7 @@ struct kser_t { int F; gen c,m,b,p,k0,K,U,g0,ca; }; // (g0: the factor that is F
 static NOINL bool kmono(const gen & u,const gen & h,gen & b,gen & p){
   if (!dep(u,h)) return false;
   p=rn(ev(h*D(u,h)/u)); // (b h^p: h u'/u is p)
-  if (dep(p,h) || !is_strictly_positive(p,CTX)) return false;
+  if (dep(p,h) || !spos(p)) return false;
   b=rn(ev(u/pow(h,p,CTX)));
   return !dep(b,h) && !is_zero(b);
 }
@@ -4238,10 +4320,10 @@ static NOINL gen kterm(const kser_t & s,const gen & h,gen & ex,const context * c
   EACH(it,w) if (it->is_pow() && is_minus_one(arg(*it,0))) sg=sg+arg(*it,1); else o.push_back(*it);
   gen ab=s.b,cc=s.c;
   { vecteur o2; EACH(it,o) if (isnum(*it)) cc=ev(cc*(*it)); else o2.push_back(*it); o=o2; } // (k(k+1)/2's 1/2)
-  if (is_strictly_positive(-s.b,CTX)){ sg=sg+e; ab=ev(-s.b); }
+  if (spos(-s.b)){ sg=sg+e; ab=ev(-s.b); }
   gen m=msign(rn(ev(sg)),s.K);
   if (is_minus_one(m)) cc=ev(-cc); // (c (-1)^1)
-  if (m.is_pow() && is_strictly_positive(-cc,CTX)){ m=msign(rn(ev(sg+1)),s.K); cc=ev(-cc); } // (-1*(-1)^k: (-1)^(k+1))
+  if (m.is_pow() && spos(-cc)){ m=msign(rn(ev(sg+1)),s.K); cc=ev(-cc); } // (-1*(-1)^k: (-1)^(k+1))
   vecteur t; // (the course's order: 5k(-1)^(k-1)4^(k-1)x^(2k-1), (-1)^k/(2k+1)! t^(4k+2))
   if (!is_one(cc)) t.push_back(cc);
   EACH(it,o) if (!is_one(*it) && !it->is_inv()) t.push_back(*it);
@@ -4364,7 +4446,7 @@ static NOINL gen kint(const gen & T,const gen & t,const gen & U,const gen & ex,g
 // f0 (in x) about a: h for x-a (x itself at 0; a name no one can type: theirs may be h), hx it as
 // shown, f f0 in h, its terms' known-series data
 static NOINL bool kprep(const gen & f0,const gen & x,const gen & a,gen & h,gen & hx,gen & f,std::vector<kser_t> & ks,vecteur & in){
-  h=is_zero(a)?x:gen(identificateur(" h")); hx=is_zero(a)?x:symb_plus(x,symb_neg(a));
+  h=is_zero(a)?x:gen(idn(" h")); hx=is_zero(a)?x:symb_plus(x,symb_neg(a));
   f=is_zero(a)?f0:sub(f0,x,h+a);
   return ksplit(f,h,ks,in);
 }
@@ -4404,10 +4486,10 @@ static NOINL gen ksigma(const vecteur & v,const gen & x){
   }
   const gen F=kpre(ufun(v[0]));
   if (!has_op(F,*at_integrate) && !has_op(F,*at_sum) && !has_op(F,*at_derive) && lvar(F)==vecteur(1,x)){ // (a polynomial: its own Taylor polynomial, in powers of x-a: 2-x at 1 is 1-(x-1); no expand of an integral: 8 s more on the calculator)
-    const gen Fe=ev(F),d=_denom(Fe,CTX);
+    const gen Fe=ev(F),d=dnm(Fe);
     if (!dep(d,x)){
       int k=0; for (gen q=Fe;k<30 && !is_zero(q=ev(D(q,x)));) ++k;
-      vecteur v2(v); v2[3]=k; tsteps(symbolic(at_series,gen(v2,_SEQ__VECT)),v2,x);
+      vecteur v2(v); v2[3]=k; tsteps(SYM(at_series,gen(v2,_SEQ__VECT)),v2,x);
       const gen a=ev(v[2]),hx=is_zero(a)?x:symb_plus(x,symb_neg(a));
       vecteur t; gen q=Fe,fc=1;
       for (int j=0;j<=k;++j){ const gen cj=rn(ev(sub(q,x,a)/fc)); if (!is_zero(cj)){ const gen pw=!j?gen(1):j==1?hx:symb_pow(hx,j); t.push_back(!j?cj:is_one(cj)?pw:is_minus_one(cj)?symb_neg(pw):symb_prod(cj,pw)); } q=ev(D(q,x)); fc=fc*(j+1); }
@@ -4415,7 +4497,7 @@ static NOINL gen ksigma(const vecteur & v,const gen & x){
     } }
   if (is(F,at_ln) && dep(arg(F),x)){ // (ln(3+4x), ln(x) at 2: ln(a0) + ln(1 + ...), the known series of the second)
     const gen a=ev(v[2]),a0=ev(sub(arg(F),x,a));
-    if (!is_one(a0) && is_strictly_positive(a0,CTX) && lidnt(a0).empty()){
+    if (!is_one(a0) && spos(a0) && lidnt(a0).empty()){
       const gen L1=SYM(at_ln,symb_plus(1,symb_prod(symb_inv(a0),symb_plus(arg(F),symb_neg(a0)))));
       const gen L1n=SYM(at_ln,ev(1+ev(rn((arg(F)-a0)/a0)))); // (1+4x/3)
       vecteur v2(v); v2[0]=L1n;
@@ -4676,7 +4758,7 @@ static NOINL gen kpoly(const gen & f0,const gen & x,const gen & a,int n,const ge
 #endif
 // a and b are numbers, and not the same one
 static NOINL bool differ(const gen & a,const gen & b){
-  const gen d=evalf_double(ab(evf(a-b)),1,CTX),e=evalf_double(ab(evf(b)),1,CTX);
+  const gen d=evd(ab(evf(a-b))),e=evd(ab(evf(b)));
   return d.type==_DOUBLE_ && e.type==_DOUBLE_ && fabs(d._DOUBLE_val)>10*TOL*(1+fabs(e._DOUBLE_val));
 }
 // sum(p(k),k,1,N), p a polynomial of degree 3 at most ((k/n)^3/n, a Riemann sum; N: n or a number):
@@ -4702,7 +4784,7 @@ static NOINL gen spowers(const gen & op,const vecteur & v,const gen & x){
   }
   if (!zr(back-t)) return undef;
   val=rn(ev(val));
-  { const gen y=_factor(val,CTX); if (!nrad(y)) val=y; } // (no sqrt(93) in it)
+  { const gen y=fac(val); if (!nrad(y)) val=y; } // (no sqrt(93) in it)
   const gen e=symb_plus(w);
   if (pr(ev(e))!=pr(t)) S(R_EXPAND,v[0],w.size()==1?w[0]:e);
   if (w.size()>1 || sp[0].is_prod()) S(R_SPOW,op,w.size()==1?sp[0]:symb_plus(sp));
@@ -4722,7 +4804,7 @@ static NOINL void bound_lim(const gen & F,gen a,int dir,const gen & L,const gen 
   if (F.is_plus()){ // (x ln(x)-x: x (ln(x)-1), when a term is 0 times infinity)
     vecteur t,c,w; flat(at_plus,F,t);
     EACH(it,t) if (finv(glim(*it))){ c.clear(); w.clear(); factors(*it,c,w); EACH(jt,w) if (w.size()>1 && is_inf(glim(*jt))) z=1; }
-    if (!is_zero(z) && !(z=_factor(F,CTX)).is_plus()){
+    if (!is_zero(z) && !(z=fac(F)).is_plus()){
       S(R_LINE,symb_equal(L,Lx(z)));
       r=lsteps(z,0);
       if (is_undef(r)){ cut(m); budget_=40; }
@@ -4835,7 +4917,7 @@ static NOINL gen one_(const gen & op){
     all=all && nrad(fe)==1;
     const gen rd=radicand(fe);
     if (f2==fe && !all && !is_zero(rd) && !(nrad(fe)==1 && tr_fn(rd)) && !froot(fe,2) && !(polyf(rd) && nrad(fe)==1)){ // (sqrt(tan(x)): no square; x^(1/3): rootof; one root of a polynomial: sqout saw it all)
-      f2=_simplify(fe,CTX);
+      f2=smp(fe);
       simf[0]=fe; simf[1]=f2; simf_=simf;
       if (!has_op(f2,*at_abs) || has_op(f2,*at_rootof) || taille(f2,200)>taille(fe,200)) f2=fe;
     }
@@ -4910,7 +4992,7 @@ static NOINL gen one_(const gen & op){
   if (has_op(val,*at_bounded_function)) val=word("diverges"); // (sin(x) to infinity)
   else if (dec_ || (eul_ && many_roots(val))) val=evf(val); // (simplify never ended with sqrt(5), sqrt(6) and sqrt(3) in four logarithms)
   else { // (giac's simplify changed the value of sqrt(3x-1)/sqrt(2x+3)'s from 2 to 3, put 0*i in others)
-    const gen s=_simplify(val,CTX);
+    const gen s=smp(val);
     if (!(has_i(s) && !has_i(val)) && !has_op(s,*at_rootof) && !differ(s,val)) val=s;
   }
   if (cplx_ && differ(G,val)){ cut(m0); return undef; } // (ln|x| for ln(x) below 0: another imaginary part)
@@ -5028,14 +5110,14 @@ static NOINL void powers(const gen & g,int e,gen & k,vecteur & b,std::vector<int
 // 8cos(t)^2
 static NOINL gen root(const gen & w,const gen & a,const gen & b){
   gen k=1; vecteur bs; std::vector<int> n;
-  powers(_factor(w,CTX),1,k,bs,n);
+  powers(fac(w),1,k,bs,n);
   gen r=sqrt(k,CTX);
   for (unsigned i=0;i<bs.size();++i){ if (n[i]%2) return 0; r=r*pow(bs[i],n[i]/2,CTX); }
   return pos(nrm(ev(r)),a,b);
 }
 // the real points where f and g meet, in order
 static NOINL vecteur meet(const gen & f,const gen & g){
-  const gen z=_solve(makesequence(symb_equal(f,g),X),CTX);
+  const gen z=solv(symb_equal(f,g),X);
   vecteur r;
   if (z.type==_VECT) EACH(it,*z._VECTptr){ const gen d=evf(*it); if (d.type==_DOUBLE_) r.push_back(*it); }
   for (unsigned i=1;i<r.size();++i)
@@ -5071,7 +5153,7 @@ static NOINL gen app_(const gen & call,bool show,gen & lhs){
   if (k<0 || ev(fn)!=fn) return 0;
   const gen & as=arg(call,1);
   vecteur w=as.type==_VECT && as.subtype==_SEQ__VECT?*as._VECTptr:vecteur(1,as),m;
-  const gen x(identificateur("x")),y(identificateur("y"));
+  const gen x(idn("x")),y(idn("y"));
   gen v=x,c=0,f,g=0,a,b,p=0,q=0,dv=0,w2=0,sq=0;
   var_=&v;
   bool horiz=true;
@@ -5090,7 +5172,7 @@ static NOINL gen app_(const gen & call,bool show,gen & lhs){
   }
   const bool param=k==2 && f.type==_VECT && f._VECTptr->size()==2;
   if (param){ // [x(t),y(t)]: in t, or in its one variable
-    const gen t(identificateur("t"));
+    const gen t(idn("t"));
     const vecteur ids=lidnt(f);
     v=dep(f,t) || ids.empty()?t:ids.front();
   }
@@ -5166,10 +5248,10 @@ static gen dq0_; // the quotient as it is set up: the steps' problem
 static NOINL gen dq_(const gen & call,bool show){
   appmsg_=0;
   if (!is(call,at_of) || arg(call).type!=_VECT || arg(call)._VECTptr->size()!=2 || !named(arg(call,0),APPS[5]) || ev(arg(call,0))!=arg(call,0)) return undef;
-  const gen h(identificateur("h")),f=ev(arg(call,1));
+  const gen h(idn("h")),f=ev(arg(call,1));
   if (f.type==_VECT || is(f,at_equal)){ appmsg_="Use diffquot(f), f a function of x"; return undef; }
   if (dep(f,h)){ appmsg_="Write f without the letter h"; return undef; }
-  gen v(identificateur("x")),* old=var_;
+  gen v(idn("x")),* old=var_;
   if (!dep(f,v)){ const vecteur ids=lidnt(f); if (ids.size()==1 && evf(ids.front()).type!=_DOUBLE_) v=ids.front(); }
   var_=&v;
   const gen f1=subst(f,v,symb_plus(v,h),true,CTX),n=subt(f1,f),ih=symb_inv(h);
@@ -5186,8 +5268,8 @@ static NOINL gen dq_(const gen & call,bool show){
       if (show) q1=symb_prod(symb_plus(t),ih);
       r=R_EXPAND;
     }
-    else { r=R_LFRAC; q1=symb_prod(dqsort(_factor(n1,CTX),h),ih); }
-    q=r==R_EXPAND?dqsort(nrm(rn(n1/h)),h):dqsort(_factor(rn(n1/h),CTX),h);
+    else { r=R_LFRAC; q1=symb_prod(dqsort(fac(n1),h),ih); }
+    q=r==R_EXPAND?dqsort(nrm(rn(n1/h)),h):dqsort(fac(rn(n1/h)),h);
   }
   else {
     const gen c=conjof(n);
@@ -5226,7 +5308,7 @@ static NOINL gen tg_(const gen & call,bool show){
   if (!is(call,at_of) || arg(call).type!=_VECT || arg(call)._VECTptr->size()!=2 || !named(arg(call,0),"tangent") || ev(arg(call,0))!=arg(call,0)) return undef;
   const gen & w=arg(call,1);
   if (w.type!=_VECT || w._VECTptr->size()!=2){ appmsg_="Use tangent(f,a): a function, then the value of x"; return undef; }
-  gen f=ev(is(w[0],at_equal)?arg(w[0],1):w[0]),a=ev(is(w[1],at_equal)?arg(w[1],1):w[1]),v(identificateur("x")),y(identificateur("y")),* old=var_;
+  gen f=ev(is(w[0],at_equal)?arg(w[0],1):w[0]),a=ev(is(w[1],at_equal)?arg(w[1],1):w[1]),v(idn("x")),y(idn("y")),* old=var_;
   if (f.type==_VECT || a.type==_VECT){ appmsg_="Use tangent(f,a): a function, then the value of x"; return undef; }
   if (!dep(f,v)){ const vecteur ids=lidnt(f); if (ids.size()==1 && evf(ids.front()).type!=_DOUBLE_) v=ids.front(); }
   if (dep(a,v)){ appmsg_="Type a number for x"; return undef; }
@@ -5250,7 +5332,7 @@ static NOINL gen tg_(const gen & call,bool show){
     if (dep(f,v)){
       S(R_PART,SYM2(at_derive,f,v));
       ++depth_; const gen d1=dsteps(norm(f)); --depth_;
-      S(R_TGS,plugged(identificateur("m"),is_undef(d1)?d:nrm(d1),v,a,m));
+      S(R_TGS,plugged(idn("m"),is_undef(d1)?d:nrm(d1),v,a,m));
     }
     const gen l=symb_equal(subt(y,fa),symb_prod(m,subt(v,a)));
     S(R_TGL,l);
@@ -5287,7 +5369,7 @@ static NOINL gen fg_put(const gen & e,gen & q,gen & raw,bool show){
     if (num){
       const gen d=evf(r);
       if (d.type!=_DOUBLE_ || is_undef(d) || is_inf(d)){ if (show) S(R_FGNUM,SYM2(at_of,arg(e,0),u),q); return undef; }
-      r=_simplify(r,CTX);
+      r=smp(r);
       if (show) S(R_FGNUM,SYM2(at_of,arg(e,0),u),q==r?r:q);
       if (show && !(q==r)) S(R_SIMP,q,r);
       q=r;
@@ -5313,11 +5395,11 @@ static NOINL gen fg_(const gen & call,bool show){
   if (!is(call,at_of) || arg(call).type!=_VECT || arg(call)._VECTptr->size()!=2 || !named(arg(call,0),"combfg")) return undef;
   const gen & as=arg(call,1);
   if (as.type!=_VECT || as._VECTptr->size()!=3){ appmsg_="Use combfg(f(g(x)),f=x^2,g=x+1)"; return undef; }
-  gen v(identificateur("x")),* old=var_,q,raw;
+  gen v(idn("x")),* old=var_,q,raw;
   var_=&v; fgw_=&as; fgbad_=fgnum_=false;
   gen e=norm(as[0]);
   { vecteur w(1,e); for (int i=1;i<3;++i) w.push_back(is(as[i],at_equal)?SYM2(at_equal,arg(as[i],0),norm(arg(as[i],1))):as[i]); fg0_=gen(w,_SEQ__VECT); }
-  if (!dep(e)){ const gen h(identificateur("x__h")); if (dep(e,h)) v=h; } // (x holds a number: answer.cc hold_vars)
+  if (!dep(e)){ const gen h(idn("x__h")); if (dep(e,h)) v=h; } // (x holds a number: answer.cc hold_vars)
   if (is(e,at_of) && is(arg(e,1),at_of)){ // f(g(x)), as (f∘g)(x)
     const gen c=line("(%0\xe2\x88\x98%1)(%2)",arg(e,0),arg(arg(e,1),0),arg(arg(e,1),1),zero,zero,zero);
     (*fg0_._VECTptr)[0]=c;
@@ -5328,7 +5410,7 @@ static NOINL gen fg_(const gen & call,bool show){
   else if (!is_undef(r)){
     if (fgnum_ && !dep(q)){
       const gen d=evf(r);
-      if (d.type!=_DOUBLE_ || is_inf(d) || is_undef(d)) r=undef; else r=_simplify(r,CTX);
+      if (d.type!=_DOUBLE_ || is_inf(d) || is_undef(d)) r=undef; else r=smp(r);
     }
     else {
       const vecteur vs=lvar(r);
@@ -5336,7 +5418,7 @@ static NOINL gen fg_(const gen & call,bool show){
       EACH(it,vs) rat=rat && it->type==_IDNT;
       if (rat){ // (a polynomial: expanded, up to the 6th degree)
         const gen n=rn(r),d=_degree(makesequence(n,X),CTX);
-        if (dep(dnm(n))) r=n; else if (d.type!=_INT_ || d.val<7) r=dqsort(nrm(n),identificateur("h"));
+        if (dep(dnm(n))) r=n; else if (d.type!=_INT_ || d.val<7) r=dqsort(nrm(n),idn("h"));
       }
       else if (lop(r,at_sqrt).empty() && lop(r,at_inv).empty() && lop(r,at_pow).empty()) r=nrm(r);
     }
@@ -5354,15 +5436,19 @@ static NOINL gen fg_(const gen & call,bool show){
 }
 static NOINL bool nl_steps(const vecteur & eqs,const vecteur & vars); // (steps_nl.inc)
 static NOINL gen iq_app(const gen & g,const char ** msg); // (steps_iq.inc)
+static NOINL gen iv_(const gen & call,bool show); // (steps_inv.inc)
+static gen iv0_;        // y=f(x), the inverse's problem
+static char ivdom_[80]; // where the inverse holds, when its formula alone does not say ("domain: x>=0"), or empty
 gen steps_app(const gen & g,const char ** msg,GIAC_CONTEXT){
   *msg=0;
   if (is(g,at_solve)){ ctx_=contextptr; gen * const ov=var_; const gen d=iq_app(g,msg); var_=ov; return *msg || is_zero(d)?gen(0):SYM(at_quote,d); }
   if (!is(g,at_of)) return 0;
-  gen x(identificateur("x")),lhs,* old=var_;
+  gen x(idn("x")),lhs,* old=var_;
   ctx_=contextptr; var_=&x;
   { const gen d=dq_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; return SYM(at_quote,d); } } // (quoted: 0 is an answer too)
   { const gen d=tg_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; return SYM(at_quote,d); } }
   { const gen d=fg_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; if (*fgdom_ && !appmsg_) steps_why=fgdom_; return SYM(at_quote,d); } }
+  { const gen d=iv_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; if (*ivdom_ && !appmsg_) steps_why=ivdom_; return SYM(at_quote,d); } }
   gen r=app_(g,false,lhs);
   var_=old;
   *msg=appmsg_;
@@ -5383,6 +5469,7 @@ gen steps_problem(const gen & input0,GIAC_CONTEXT){
   if (!is_undef(dq_(input,false))) return dq0_;
   if (!is_undef(tg_(input,false))) return tg0_;
   if (!is_undef(fg_(input,false))) return fg0_;
+  if (!is_undef(iv_(input,false))) return iv0_;
   { const gen h=iq_problem(input); if (!is_zero(h)) return h; }
 #ifdef WITH_DESOLVE
   if (is(input,at_desolve)){ // the equation, and its given point
@@ -5394,17 +5481,17 @@ gen steps_problem(const gen & input0,GIAC_CONTEXT){
   }
 #endif
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
-  { ctx_=contextptr; gen x(identificateur("x")); gen * ov=var_; var_=&x; const gen h=m3_problem(input); var_=ov; if (!is_zero(h)) return h; } // (u x v, proj_v u as the course writes them)
+  { ctx_=contextptr; gen x(idn("x")); gen * ov=var_; var_=&x; const gen h=m3_problem(input); var_=ov; if (!is_zero(h)) return h; } // (u x v, proj_v u as the course writes them)
 #endif
   { gen F,x,n,a; ctx_=contextptr; // f^(n)(a) as typed (deriv_notation made it subst(diff(f(x),x,n),x=a))
-    if (dsubst(input,F,x,n,a)) return line3("%2^((%0))(%1)",n,a,is(F,at_of) && arg(F).type==_VECT && arg(F,0).type==_IDNT?arg(F,0):gen(identificateur("f"))); }
+    if (dsubst(input,F,x,n,a)) return line3("%2^((%0))(%1)",n,a,is(F,at_of) && arg(F).type==_VECT && arg(F,0).type==_IDNT?arg(F,0):gen(idn("f"))); }
   if (input.is_symb_of_sommet(at_implicitdiff) && arg(input).type==_VECT){ // (DeltaCE) the equation
     ctx_=contextptr;
     const gen e=arg(input,0);
     return e.is_symb_of_sommet(at_equal)?SYM2(at_equal,ev(arg(e,0)),ev(arg(e,1))):ev(e);
   }
   { // (DeltaCE) a division as typed (propfrac's or alone), its divisor not cancelled
-    gen x(identificateur("x")),n,d;
+    gen x(idn("x")),n,d;
     ctx_=contextptr; var_=&x;
     const gen & e=input.is_symb_of_sommet(at_propfrac)?(arg(input).type==_VECT?arg(input,0):arg(input)):input;
     if (poly_quo(e,n,d)) return SYM2(at_prod,n,SYM(at_inv,d));
@@ -5508,10 +5595,10 @@ static NOINL std::string base(const gen & g){ // a power's base: (x^2)^2, (2*x)^
   return s;
 }
 // A line written from a pattern: %k value k as giac prints it, #k in parentheses unless one term,
-// $k as a power's base, ~ the plus-minus sign, @k the relation numbered k (DeltaCE: 1 < ... 4 >=). One function for every line: each built with
+// $k as a power's base, &k with its sign in front, ~ the plus-minus sign, @k the relation numbered k (DeltaCE: 1 < ... 4 >=). One function for every line: each built with
 // strings at its place made the factoring 25 KB.
-static NOINL gen line(const char * f,const gen & a,const gen & b,const gen & c,const gen & d,const gen & e,const gen & g){
-  const gen * v[6]={&a,&b,&c,&d,&e,&g};
+static NOINL std::string sg(const gen & c); // (below)
+static NOINL std::string lstr(const char * f,const gen * const * v){
   std::string s;
   for (;*f;++f){
     const char k=*f;
@@ -5519,11 +5606,21 @@ static NOINL gen line(const char * f,const gen & a,const gen & b,const gen & c,c
       const gen & x=*v[*++f-'0'];
       s+=k=='%'?pr(x):k=='#'?par(x):base(x);
     }
+    else if (k=='&') s+=sg(*v[*++f-'0']); // (with its sign: +2*y, -y)
     else if (k=='~') s+="\xc2\xb1";
     else if (k=='@' && f[1]>='0' && f[1]<='5'){ const gen & x=*v[*++f-'0']; s+=RELT[x.type==_INT_ && x.val>=0 && x.val<=4?x.val:0]; } // (DeltaCE: @k relation k)
     else s+=k;
   }
-  return txt(s);
+  return s;
+}
+static NOINL gen line(const char * f,const gen & a,const gen & b,const gen & c,const gen & d,const gen & e,const gen & g){
+  const gen * v[6]={&a,&b,&c,&d,&e,&g};
+  return txt(lstr(f,v));
+}
+// the value of a line, simplified: EF("(#0)*(#1)-#2",a,b,c); a call is a third of the size of the same operators written out
+static NOINL gen EF(const char * f,const gen & a,const gen & b=zero,const gen & c=zero,const gen & d=zero){
+  const gen * v[6]={&a,&b,&c,&d,&zero,&zero};
+  return smp(ev(gen(lstr(f,v),CTX)));
 }
 static NOINL void PL(int r,const char * f,const gen & a,const gen & b,const gen & c,const gen & d,const gen & e,const gen & g){
   S(r,line(f,a,b,c,d,e,g));
@@ -5562,15 +5659,15 @@ static NOINL bool q_factor(const gen & a,const gen & b,const gen & c){
 }
 static NOINL bool eq_quadratic(const gen & L,const gen & R){
   gen p=ev(expand(ev(L-R),CTX));
-  if (is_strictly_positive(-co(p,2),CTX)) p=ev(expand(ev(R-L),CTX)); // (to the side where x^2 is positive: x^2-3x-2 = 0)
+  if (spos(-co(p,2))) p=ev(expand(ev(R-L),CTX)); // (to the side where x^2 is positive: x^2-3x-2 = 0)
   if (is_zero(co(p,1))){ // x^2 = q: the square root of both sides (1+x^2 = 1.25: x^2 = 0.25, x = +-0.5), not the formula
     const gen q=ev(-co(p,0)/co(p,2));
     if (!(R==q && L==SYM2(at_pow,X,2))) PL(R_QISO,"%0^2=%1",X,q); // (not as typed: sin(x)^2 = 1/4)
-    if (is_strictly_positive(-q,CTX)){ PL(R_QSQN,"%0^2=%1<0",X,q); q_complex(0,1,q); return true; }
+    if (spos(-q)){ PL(R_QSQN,"%0^2=%1<0",X,q); q_complex(0,1,q); return true; }
     if (is_zero(q)){ S(R_QONE,0,0); return true; }
-    const gen r=ev(symbolic(at_sqrt,q));
+    const gen r=ev(SYM(at_sqrt,q));
     PL(R_QROOT,"%0=~sqrt(%1)",X,q);
-    if (pr(r)!=pr(symbolic(at_sqrt,q))) PL(R_ALINE,"%0=~%1",X,r);
+    if (pr(r)!=pr(SYM(at_sqrt,q))) PL(R_ALINE,"%0=~%1",X,r);
     S(R_QTWO,ev(-r),r);
     return true;
   }
@@ -5745,7 +5842,7 @@ static NOINL bool homog(const gen & B,const gen & C,gen & w,gen & b,gen & c){
 }
 // x^4-18x^2-40 is a quadratic in u = x^2 (a name the problem does not use): its line with u
 static NOINL void qform(const gen & q,const gen & A,const gen & B,const gen & C,int k){
-  const gen U=identificateur("u");
+  const gen U=idn("u");
   if (!alg2_ || k<2 || equalposcomp(lidnt(q),U) || ev(U)!=U) return; // (u assigned: not shown)
   PL(R_FQFORM,"%0=%1,%2=%3",q,SYMV(at_plus,makevecteur(evm(A,SYM2(at_pow,U,2)),evm(B,U),C)),U,up(k));
 }
@@ -5839,7 +5936,7 @@ static NOINL bool grouping(const gen & q,const vecteur & tm,vecteur & rep){
 // a rational root (giac's factor finds it): its factor, then the quotient
 static NOINL bool rational_root(const gen & q,vecteur & rep){
   vecteur fs;
-  flat(at_prod,_factor(q,CTX),fs);
+  flat(at_prod,fac(q),fs);
   EACH(it,fs){
     const gen g=it->is_symb_of_sommet(at_pow)?it->_SYMBptr->feuille[0]:*it;
     const vecteur cg=coeffs(g);
@@ -5968,7 +6065,7 @@ static NOINL bool fac_steps(const gen & p,bool typed=false,bool sure=false){ // 
   const size_t m=out_->size();
   ffac(f->size()-1,0);
   if (sure) return !ctrl_c && !interrupted && nfactors(prodof(*f))==2;
-  const gen gf=_factor(p,CTX);
+  const gen gf=fac(p);
   if (out_->size()==m && f->size()==1) // prime: x^2+9 (no real roots), x^3+x+1 (the count below says if giac's factor is not p)
     S(!multi && c.size()==3 && spos(ev(4*c[0]*c[2]-c[1]*c[1]))?R_FPRIME:R_FPRIME2,p);
   return !ctrl_c && !interrupted && nfactors(prodof(*f))==nfactors(gf) && zn(prodof(*f)-p); // (normal: sqrt(2)^2 is 2)
@@ -6017,7 +6114,7 @@ static NOINL bool has_root(const gen & p){ // a real one, by its numeric roots
   const gen r=_proot(p,CTX);
   if (r.type!=_VECT) return true;
   EACH(it,*r._VECTptr){
-    const gen y=it->type==_CPLX?evalf_double(im(*it,CTX),1,CTX):gen(0.0);
+    const gen y=it->type==_CPLX?evd(im(*it,CTX)):gen(0.0);
     if (y.type!=_DOUBLE_ || fabs(y._DOUBLE_val)<1e-5) return true;
   }
   return false;
@@ -6075,7 +6172,7 @@ static NOINL bool eq_poly(const gen & L,const gen & R){
 // the real solutions of the polynomial equation L = R, exact
 static NOINL vecteur roots_of(const gen & L,const gen & R){
   vecteur r;
-  const gen s=_solve(makesequence(SYM2(at_equal,evs(L,R),zero),X),CTX);
+  const gen s=solv(SYM2(at_equal,evs(L,R),zero),X);
   double d;
   if (s.type==_VECT) EACH(it,*s._VECTptr){ gen z=evf(*it); if (z.type==_DOUBLE_ || z.type==_INT_) r.push_back(nrm(*it)); } // ((3-sqrt(17))/2, not -(-3+sqrt(17))/2)
   (void)d;
@@ -6091,7 +6188,7 @@ static NOINL gen termwise(const gen & side,const gen & lcd){
   vecteur t,w;
   flat(at_plus,side,t);
   EACH(it,t){
-    const gen r=ratn(lcd*(*it)),f=_factor(r,CTX);
+    const gen r=ratn(lcd*(*it)),f=fac(r);
     w.push_back(taille(f,100)<=taille(r,100)?f:r);
   }
   return w.size()==1?w.front():SYMV(at_plus,w);
@@ -6103,7 +6200,7 @@ static NOINL bool eq_rational(const gen & L,const gen & R){
   if (!dep(lcd)) return false;
   const vecteur ex=roots_of(lcd,0);
   if (!ex.empty()) S(R_REXCL,eqseq(ex,at_different));
-  const gen lf=_factor(lcd,CTX);
+  const gen lf=fac(lcd);
   S(R_RLCD,SYM2(at_equal,SYM2(at_prod,lf,L),SYM2(at_prod,lf,R)));
   const gen Ls=termwise(L,lcd),Rs=termwise(R,lcd);
   S(R_ALINE,SYM2(at_equal,Ls,Rs));
@@ -6567,7 +6664,7 @@ static NOINL bool el_two(const gen & F1,const gen & F2){
 }
 // every term on the left, k*b^(m x) with m 1 or 2, one base: u = b^x, a quadratic in u
 static NOINL bool el_quad(const vecteur & K,const vecteur & Fs,const gen & c){
-  const gen t(identificateur(X==gen(identificateur("u"))?"t":"u"));
+  const gen t(identificateur(X==gen(idn("u"))?"t":"u"));
   gen b0,Q=c;
   bool one=false,two=false;
   for (unsigned i=0;i<K.size();++i){
@@ -6724,7 +6821,7 @@ static NOINL gen tr_eqs(const gen & v,const vecteur & w){ // v=w0, v=w1, ...
   EACH(it,w) e.push_back(SYM2(at_equal,v,*it));
   return e.size()==1?e.front():gen(e,_SEQ__VECT);
 }
-static NOINL gen tr_n(){ return gen(identificateur(X==gen(identificateur("n"))?"k":"n")); }
+static NOINL gen tr_n(){ return gen(identificateur(X==gen(idn("n"))?"k":"n")); }
 static NOINL gen tr_plus(const gen & b,const gen & s){ const gen t=evm(s,tr_n()); return is_zero(b)?t:SYM2(at_plus,b,t); } // b + s n
 // the interval's end: 2pi, or the period of L - R (T its one trig function) when it is longer (cos(x/2): 4pi;
 // sin(x/3)^2: 3pi), as answer.cc's long_period
@@ -6732,7 +6829,7 @@ static gen * turn_;
 struct turn_of {
   gen g,*o;
   turn_of(const gen & T,const gen & L,const gen & R):g(evm(2,cst_pi)),o(turn_){
-    const gen m=exact(ev(ratn(D(arg(T),X))),CTX),Y(identificateur("t_"));
+    const gen m=exact(ev(ratn(D(arg(T),X))),CTX),Y(idn("t_"));
     if ((m.type==_INT_ || m.type==_FRAC) && !is_zero(m)){
       const gen h=evs(sub(L,T,Y),sub(R,T,Y));
       const bool half=is(T,at_tan) || is(T,at_cot) || zr(evs(h,sub(h,Y,evn(Y)))); // (even in sin or cos: the same after pi)
@@ -6862,7 +6959,7 @@ static NOINL gen tr_same(gen & L,gen & R,const vecteur & fs,int rl){
   }
   if (is_zero(A)){
     if (!(arg(fs[0])==arg(fs[1])) || is(fs[0],at_tan) || is(fs[1],at_tan)) return undef;
-    const gen Ya(identificateur("s_")),Q=evs(L,R);
+    const gen Ya(idn("s_")),Q=evs(L,R);
     for (int i=0;i<2 && is_zero(A);++i){
       const gen q=evx(sub(Q,fs[i],Ya)),q2=evq(D(D(q,Ya),Ya),plus_two);
       if (dep(q2,Ya) || dep(q2) || is_zero(q2)) continue; // (sin(x) left too: seen below)
@@ -6892,7 +6989,7 @@ static NOINL bool eq_trig(const gen & L0,const gen & R0){
   if (fs.size()!=2 || !(arg(fs[0])==arg(fs[1]))) return false;
   const gen u=arg(fs[0]),s=SYM(at_sin,u),c=SYM(at_cos,u);
   if (!equalposcomp(fs,s) || !equalposcomp(fs,c)) return false;
-  const gen Ys(identificateur("s_")),Yc(identificateur("c_"));
+  const gen Ys(idn("s_")),Yc(idn("c_"));
   const gen Q=evx(sub(subst(evs(L,R),s,Ys,false,CTX),c,Yc));
   if (dep(Q)) return false;
   const gen a=D(Q,Ys),b=D(Q,Yc);
@@ -6909,7 +7006,7 @@ static NOINL bool eq_trig(const gen & L0,const gen & R0){
 // ---------------------------------------------------------------- inequalities (DeltaCE)
 static NOINL gen fac_part(const gen & p); // (below: p factored, its factoring a part)
 static NOINL std::string frac_txt(const gen & a,const gen & b);
-static NOINL double num(const gen & g){ const gen e=evalf_double(g,1,CTX); return e.type==_DOUBLE_?e._DOUBLE_val:0; }
+static NOINL double num(const gen & g){ const gen e=evd(g); return e.type==_DOUBLE_?e._DOUBLE_val:0; }
 // one variable, numbers otherwise (pi is one)
 static NOINL bool only_x(const gen & g){
   const vecteur ids=lidnt(g);
@@ -7077,7 +7174,7 @@ static NOINL bool abs_steps(const gen & eq,int rl){
   const gen L=ev(arg(eq,0)),R=ev(arg(eq,1));
   const vecteur ab=lop(makevecteur(L,R),at_abs);
   if (ab.size()!=1) return false;
-  const gen B=ab[0],A=arg(B),u(identificateur("u__")),Lu=sub(L,B,u),Ru=sub(R,B,u),fu=evxs(Lu,Ru);
+  const gen B=ab[0],A=arg(B),u(idn("u__")),Lu=sub(L,B,u),Ru=sub(R,B,u),fu=evxs(Lu,Ru);
   if (!polyf(A) || !only_x(A) || !is_one(degx(A))) return false;
   const bool xout=dep(fu);
   gen k;
@@ -7283,7 +7380,7 @@ static NOINL void div_answer(const gen & Q,const gen & N,const gen & d){
   vecteur w;
   flat(at_plus,Q,w);
   const gen rf=ratq(N,d),rd=dnm(rf);
-  gen fd=_factor(rd,CTX);
+  gen fd=fac(rd);
   if (is_undef(fd) || fd.type==_STRNG) fd=rd;
   w.push_back(symb_prod(nmr(rf),symb_inv(fd)));
   S(R_DANS,positive_first(SYM(at_plus,gen(w,_SEQ__VECT))));
@@ -7397,14 +7494,14 @@ static NOINL bool synth_steps(const gen & n,const gen & d,bool plain){
 }
 // p factored, its factoring steps a part below (none when it does not factor: x-3)
 static NOINL gen fac_part(const gen & p){
-  if (nfactors(_factor(p,CTX))<2 && coeffs(p).size()<=2) return p;
+  if (nfactors(fac(p))<2 && coeffs(p).size()<=2) return p;
   const size_t m=mark();
   ++depth_;
   const bool ok=fac_steps(p);
   --depth_;
   if (ok && mark()>m) return prodq(*F_);
   cut(m);
-  return _factor(p,CTX);
+  return fac(p);
 }
 // factor and cancel: the top and the bottom factored (their steps), the values the bottom excludes,
 // the common factors cancelled
@@ -7418,7 +7515,7 @@ static NOINL bool cancel_steps(const gen & n,const gen & d){
   else { t+="="; t+=frac_txt(fn,fd); (*out_)[m].a=txt(t); }
   const vecteur ex=roots_of(d,0);
   if (!ex.empty()) S(R_REXCL,eqseq(ex,at_different));
-  const gen r=ratq(n,d),rn=_factor(nmr(r),CTX),rd=_factor(dnm(r),CTX);
+  const gen r=ratq(n,d),rn=fac(nmr(r)),rd=fac(dnm(r));
   t=frac_txt(fn,fd); t+="="; t+=frac_txt(rn,rd);
   S(R_KCAN,txt(t));
   vecteur lost; // the excluded values the answer no longer shows (x+3 for (x^2-9)/(x-3): x != 3)
@@ -7435,7 +7532,7 @@ static NOINL bool cancel_steps(const gen & n,const gen & d){
 static vecteur * PU_, * PD_; // the unknowns worked out (pf_0, pf_1...: A, B could be the user's variables), shown (A, B)
 static NOINL gen sh(const gen & g){ return subst(g,*PU_,*PD_,true,CTX); }
 static NOINL int deg(const gen & g){ const gen d=degx(g); return d.type==_INT_?d.val:0; }
-static NOINL gen cof(const gen & g,int p){ long c[MAXK+1]; const int n=small_poly(g,c); return n>0 && p<=n?gen((int)c[p]): _coeff(makesequence(g,X,p),CTX); }
+static NOINL gen cof(const gen & g,int p){ if (!dep(g)) return p?gen(0):g; long c[MAXK+1]; const int n=small_poly(g,c); return n>0 && p<=n?gen((int)c[p]): _coeff(makesequence(g,X,p),CTX); } // (giac's of 1/2 is 1)
 static NOINL gen sumof(const vecteur & v){ return v.empty()?zero:v.size()==1?v.front():SYMV(at_plus,v); }
 static NOINL gen prodof2(const vecteur & v){ return v.size()==1?v.front():SYMV(at_prod,v); }
 static NOINL gen unknown(){ // a new unknown: pf_k worked out, shown as the next capital
@@ -7499,6 +7596,7 @@ static NOINL bool pf_coeffs(const gen & n2,const gen & rhs,vecteur & val){
   vecteur sys;
   for (int p=deg(ex);p>=0;--p){
     const gen a=cof(ex,p),b=cof(n2,p);
+    if (is_zero(a) && is_zero(b)) continue;
     if (!eqs.empty()) eqs+=",";
     eqs+=lin(a); eqs+="="; eqs+=pr(b);
     sys.push_back(SYM2(at_equal,a,b));
@@ -7528,7 +7626,7 @@ static NOINL bool pf_steps(const gen & input){
     if (is_zero(n)) return false;
     S(R_PFDIV,SYM2(at_plus,Q,symb_prod(n,symb_inv(d))));
   }
-  const gen fd=_factor(d,CTX);
+  const gen fd=fac(d);
   vecteur fs,base,fp;
   std::vector<int> pw;
   gen k=1;
@@ -7586,7 +7684,7 @@ static NOINL bool pf_steps(const gen & input){
 static NOINL bool impl_steps(const gen & input){
   const gen & a=arg(input);
   if (a.type!=_VECT || a._VECTptr->size()<2) return false;
-  const gen x=a[1],y=a._VECTptr->size()>2?a[2]:gen(identificateur("y"));
+  const gen x=a[1],y=a._VECTptr->size()>2?a[2]:gen(idn("y"));
   if (x.type!=_IDNT || y.type!=_IDNT || x==y) return false;
   std::string nm="d"; nm+=pr(y); nm+="/d"; nm+=pr(x);
   const gen Yp=gen(identificateur(nm)),e=a[0];
@@ -7616,7 +7714,7 @@ static NOINL bool impl_steps(const gen & input){
 gen steps_series_value(const gen & s,GIAC_CONTEXT){
   if (!s.is_symb_of_sommet(at_sum) || arg(s).type!=_VECT || arg(s)._VECTptr->size()!=4 || arg(s)[1].type!=_IDNT) return 0;
   std::vector<step_t> out;
-  gen x(identificateur("x"));
+  gen x(idn("x"));
   ctx_=contextptr; out_=&out; depth_=0; nsub_=0; var_=&x; in_=&s; rel_=0; gen la_home=plus_inf; la_=&la_home; ldir_=0; // (no limit point left from a call before: la_ pointed at a gone local)
   quickG_=true; // (the console's: no lines built, no giac sum; the interval's steps took 4 s on the calculator)
   const gen r=one(norm(s)); // (as steps_of reads it: a/b as a*inv(b))
@@ -7624,12 +7722,14 @@ gen steps_series_value(const gen & s,GIAC_CONTEXT){
   out_=0;
   return is_undef(r) || interrupted?gen(0):r;
 }
+// answer.cc: nosum
+bool steps_no_sum(const gen & f,const gen & n,GIAC_CONTEXT){ ctx_=contextptr; return nosum(f,n); }
 // answer.cc: sum(f,n,a,inf), f = u(n)-u(n+k), k up to 3: the partial sums' limit (+-infinity too); undef if f is not
 gen steps_telescope(const gen & f,const gen & n,const gen & a,GIAC_CONTEXT){
   std::vector<step_t> out;
   gen x=n,la_home=plus_inf,s,SN;
   ctx_=contextptr; out_=&out; depth_=0; nsub_=0; var_=&x; in_=&f; rel_=0; la_=&la_home; ldir_=0; // (no limit point left from a call before)
-  const gen N(identificateur("N"));
+  const gen N(idn("N"));
   gen r=undef;
   if (telesc(norm(f),x,a,N,s,SN)){
     r=ev(Linf(SN,N));
@@ -7677,7 +7777,7 @@ static NOINL gen dsteps_n(const gen & g,bool & big){
   if (!dsubst(g,F,x,n,a)) return undef;
   big=n.val>30; // (no series: no steps, differentiating 2025 times never ends)
   var_=&x;
-  const gen name=is(F,at_of) && arg(F).type==_VECT && arg(F,0).type==_IDNT?arg(F,0):gen(identificateur("f"));
+  const gen name=is(F,at_of) && arg(F).type==_VECT && arg(F,0).type==_IDNT?arg(F,0):gen(idn("f"));
   const size_t m=mark();
   gen u=useries(F); // (f(x) of f defined as sum(...): the sum itself, not giac's value of it)
   if (is_zero(u) && is(F,at_sum)) u=F; // (the sum typed in diff itself)
@@ -7701,7 +7801,7 @@ static NOINL gen scenter(const gen & s){
     o.push_back(*it);
   }
   if (is_undef(ks)) return undef;
-  if (ks.type!=_INT_ || is_strictly_greater(k0,ks,CTX)) return is_strictly_positive(al1,CTX) && !is_strictly_greater(ks,k0,CTX)?gen(0):gen(undef); // (no term with 0^0: every term 0, f(0) of sum(k*x^(2k),k,1,inf))
+  if (ks.type!=_INT_ || is_strictly_greater(k0,ks,CTX)) return spos(al1) && !is_strictly_greater(ks,k0,CTX)?gen(0):gen(undef); // (no term with 0^0: every term 0, f(0) of sum(k*x^(2k),k,1,inf))
   return ev(sub(prodof(o),k,ks));
 }
 // lim |a(n+1)/a(n)| typed as the ratio test's limit, A over B with A = B at n+1 (the course's HW): B and its
@@ -7882,13 +7982,13 @@ static NOINL bool zterm(const gen & f,const gen & n,int k,bool root,const gen & 
   if (root) t=isqrt(t);
   return true;
 }
-static double zdbl(const gen & g){ const gen y=evalf_double(ev(g),1,CTX); return y.type==_DOUBLE_?y._DOUBLE_val:0; }
+static double zdbl(const gen & g){ const gen y=evd(ev(g)); return y.type==_DOUBLE_?y._DOUBLE_val:0; }
 // r/10^ZD, rounded to the 6 digits shown while still whole (a calculator's float has 7: 0.00567775 for ...76)
 static NOINL gen zdec(gen r){
   gen d=zp10(ZD);
   while (is_greater(abs(r,CTX),gen(10000000),CTX)){ r=iquo(r,10); d=iquo(d,10); }
   if (is_greater(abs(r,CTX),gen(1000000),CTX)){ r=iquo(r+gen(is_positive(r,CTX)?5:-5),10); d=iquo(d,10); }
-  return evalf_double(rdiv(r,d,CTX),1,CTX);
+  return evd(rdiv(r,d,CTX));
 }
 // Levin's u transform of the first K+1 partial sums: p-series, ratio and alternating tests alike, where
 // adding terms would take thousands (alt: the terms times (-1)^(n-a))
@@ -7950,7 +8050,7 @@ static NOINL gen zvalue(const gen & s){
 // 95!); undef if none
 gen steps_series_answer(const gen & g,GIAC_CONTEXT){
   std::vector<step_t> out;
-  gen x(identificateur("x")),r=undef;
+  gen x(idn("x")),r=undef;
   ctx_=contextptr; out_=&out; depth_=0; nsub_=0; var_=&x; in_=&g; rel_=0; gen la_home=plus_inf; la_=&la_home; ldir_=0; // (no limit point left from a call before: la_ pointed at a gone local)
   const gen s=norm(serfix(g));
   if (is(s,at_series) && arg(s).type==_VECT && arg(s)._VECTptr->size()==4 && arg(s,1).type==_IDNT && is_inf(ev(arg(s,3)))){
@@ -8049,10 +8149,10 @@ static NOINL gen sqiso(const gen & g,const gen & Xs){
   gen top=undef,hi=minus_inf;
   EACH(it,ts){ const gen & a=arg(*it); if (a.type!=_VECT || a._VECTptr->size()!=2 || a[0]!=Xs) continue; const vecteur ids=lidnt(a[1]); if (ids.size()!=1) continue; const gen c=rn(a[1]-ids[0]); if (c.type==_INT_ && (is_undef(top) || is_strictly_greater(c,hi,CTX))){ top=*it; hi=c; } } // (rn: n+1-n left as is by ev)
   if (is_undef(top)) return undef;
-  const gen T(identificateur("t__"));
+  const gen T(idn("t__"));
   const gen E=ev(subst(arg(g,0)-arg(g,1),top,T,false,CTX)),k=ev(D(E,T));
   if (dep(k,T) || is_zero(k)) return undef;
-  return symbolic(at_equal,makesequence(top,rn(ev(T-E/k))));
+  return SYM2(at_equal,top,rn(ev(T-E/k)));
 }
 // a sequence's line typed, X(k) = v (a first term) or a recurrence in X(n+c), X(n)... (a(n+1)=a(n)+2n,
 // a(n+1)-a(n)=4): kept; false if g is no such line (f(x) = x^2 is giac's own)
@@ -8113,7 +8213,7 @@ static NOINL gen sqlim(int i,bool stp){
   const gen A=arg(arg(eq,0),1);
   const vecteur ids=lidnt(A);
   if (ids.size()!=1) return undef;
-  const gen v=ids[0],c=ev(A-v),rhs=ev(subst(arg(eq,1),v,v-c,false,CTX)),L(identificateur("L"));
+  const gen v=ids[0],c=ev(A-v),rhs=ev(subst(arg(eq,1),v,v-c,false,CTX)),L(idn("L"));
   vecteur ps=lop(rhs,at_of);
   gen F=rhs;
   EACH(it,ps) F=subst(F,*it,L,false,CTX);
@@ -8121,19 +8221,19 @@ static NOINL gen sqlim(int i,bool stp){
   int k0=1<<20,j0=-1;
   for (int j=0;j<3;++j) if (sqd_[i][j][0] && atoi(sqd_[i][j])<k0){ k0=atoi(sqd_[i][j]); j0=j; }
   if (j0<0) return undef;
-  gen e=evalf_double(gen(strchr(sqd_[i][j0],',')+1,CTX),1,CTX);
+  gen e=evd(gen(strchr(sqd_[i][j0],',')+1,CTX));
   if (e.type!=_DOUBLE_) return undef;
   double y=e._DOUBLE_val,y0;
   int m=0;
-  for (;m<60;++m){ y0=y; e=evalf_double(subst(F,L,gen(y),false,CTX),1,CTX); if (e.type!=_DOUBLE_ || interrupted) return undef; y=e._DOUBLE_val; if (fabs(y-y0)<TOL*(1+fabs(y))) break; if (fabs(y)>1e15) return y>0?plus_inf:minus_inf; } // (2a(n): to infinity)
+  for (;m<60;++m){ y0=y; e=evd(subst(F,L,gen(y),false,CTX)); if (e.type!=_DOUBLE_ || interrupted) return undef; y=e._DOUBLE_val; if (fabs(y-y0)<TOL*(1+fabs(y))) break; if (fabs(y)>1e15) return y>0?plus_inf:minus_inf; } // (2a(n): to infinity)
   if (m==60) return undef;
-  const gen sol=_solve(makesequence(symbolic(at_equal,makesequence(L,F)),L),CTX);
+  const gen sol=solv(SYM2(at_equal,L,F),L);
   if (sol.type!=_VECT) return undef;
   gen best=undef; double bd=1e30;
-  EACH(it,*sol._VECTptr){ const gen f=evalf_double(*it,1,CTX); if (f.type==_DOUBLE_ && fabs(f._DOUBLE_val-y)<bd){ bd=fabs(f._DOUBLE_val-y); best=*it; } }
+  EACH(it,*sol._VECTptr){ const gen f=evd(*it); if (f.type==_DOUBLE_ && fabs(f._DOUBLE_val-y)<bd){ bd=fabs(f._DOUBLE_val-y); best=*it; } }
   if (is_undef(best) || bd>1e-2*(1+fabs(y))) return undef;
   best=rn(best); // (2, not sqrt(2)^2)
-  if (stp){ S(R_SEQL,symbolic(at_equal,makesequence(L,F)),0); S(R_LINE,line3("L=%0",best),0); }
+  if (stp){ S(R_SEQL,SYM2(at_equal,L,F),0); S(R_LINE,line3("L=%0",best),0); }
   return best;
 }
 // g with the sequences' terms in (a(3): 9) and their finite sums written out first (sum(a(k),k,1,3))
@@ -8159,7 +8259,7 @@ gen steps_seqval(const gen & g,GIAC_CONTEXT){
 // sequences in n): f's own variable (n if it has one, else its only name); g itself if not that
 gen steps_fixvar(const gen & g,GIAC_CONTEXT){
   if (g.type!=_SYMB) return g;
-  if (is(g,at_series) && arg(g).type==_VECT && arg(g)._VECTptr->size()>=1){ vecteur v=*arg(g)._VECTptr; v[0]=steps_fixvar(v[0],contextptr); return symbolic(at_series,gen(v,_SEQ__VECT)); } // (the integral inside: its t)
+  if (is(g,at_series) && arg(g).type==_VECT && arg(g)._VECTptr->size()>=1){ vecteur v=*arg(g)._VECTptr; v[0]=steps_fixvar(v[0],contextptr); return SYM(at_series,gen(v,_SEQ__VECT)); } // (the integral inside: its t)
   if ((is(g,at_solve) || is(g,at_csolve) || is(g,at_fsolve)) && arg(g).type!=_VECT){ // solve(z^2=1): its only letter, when that is not x
     const vecteur ids=lidnt(arg(g));
     gen w=0;
@@ -8180,7 +8280,7 @@ gen steps_fixvar(const gen & g,GIAC_CONTEXT){
 // K|b u^p|^q < R typed (the ratio test's inequality on its own, |x-1|^2/9 < 1): u linear in x;
 // the steps as pint's (|u|^n < R/K, |u| < r, -r < u < r, the interval); false if not that
 static NOINL bool absineq(const gen & L,const gen & R,const gen & x){
-  if (dep(R,x) || !is_strictly_positive(R,CTX)) return false;
+  if (dep(R,x) || !spos(R)) return false;
   vecteur w; flat(at_prod,norm(L),w); // (|x-1|^2/9 typed: a division)
   gen K=1,u=0,q=1;
   EACH(it,w){
@@ -8189,7 +8289,7 @@ static NOINL bool absineq(const gen & L,const gen & R,const gen & x){
     if (b.is_pow()){ e=arg(b,1); b=arg(b,0); }
     if (!is(b,at_abs) && e.type==_INT_ && !(e.val&1) && e.val>0) b=SYM(at_abs,b); // (giac's (x-1)^2 for |x-1|^2)
     if (!is_zero(u)){ if (!is(b,at_abs) || ev(arg(b))!=u) return false; q=ev(q+e); continue; } // (|x-1|^3 as |x-1|(x-1)^2)
-    if (!is(b,at_abs) || dep(e,x) || !is_strictly_positive(e,CTX)) return false;
+    if (!is(b,at_abs) || dep(e,x) || !spos(e)) return false;
     gen g=arg(b),c=1,pp=1,al,be;
     vecteur v; flat(at_prod,g,v);
     g=1;
@@ -8199,7 +8299,7 @@ static NOINL bool absineq(const gen & L,const gen & R,const gen & x){
     K=K*pow(abs(ev(c),CTX),e,CTX); u=g; q=ev(pp*e);
   }
   K=ev(K);
-  if (is_zero(u) || !is_strictly_positive(K,CTX) || q.type!=_INT_ || is_one(q)) return false; // (|x-2| < 5: an absolute value's steps)
+  if (is_zero(u) || !spos(K) || q.type!=_INT_ || is_one(q)) return false; // (|x-2| < 5: an absolute value's steps)
   gen lo,hi;
   const gen au=is_one(q)?SYM(at_abs,u):symb_pow(SYM(at_abs,u),q);
   S(R_ABSU,SYM2(at_inferieur_strict,is_one(K)?au:symb_prod(K,au),R),0);
@@ -8269,9 +8369,31 @@ int steps_user_series(const char * s,GIAC_CONTEXT){
 #endif
 #include "steps_pw.inc"
 #include "steps_iq.inc"
+#include "steps_inv.inc"
 #include "steps_nl.inc"
+// the steps' state for a run whose steps are thrown away
+struct steps_quiet {
+  std::vector<step_t> t,* o; gen x,la,* v,* l;
+  NOINL steps_quiet():o(out_),x(idn("x")),la(plus_inf),v(var_),l(la_){ out_=&t; var_=&x; la_=&la; depth_=0; nsub_=0; rel_=0; ldir_=0; }
+  NOINL ~steps_quiet(){ out_=o; var_=v; la_=l; }
+  void in(const gen & g){ in_=&g; }
+};
+// answer.cc: the integral g by its steps, where giac found no formula (e^(6x) e^(e^(2x))); undef: they have none
+gen steps_int_value(const gen & g,GIAC_CONTEXT){
+  ctx_=contextptr;
+  const vecteur l=lop(g,at_exp);
+  bool in=false;
+  EACH(it,l) in=in || has_op(arg(*it),*at_exp);
+  if (!in) return undef;
+  steps_quiet q;
+  q.in(g);
+  const gen r=one(g);
+  return is_undef(r) || has_op(r,*at_integrate)?undef:fac(r);
+}
 #ifdef WITH_DESOLVE
 #include "steps_de.inc"
+#include "steps_dn.inc"
+#include "steps_lp.inc"
 #endif
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
 const int steps_m3_rule0=R_VGIVEN,steps_m3_noalign=R_VLN;
@@ -8302,7 +8424,7 @@ static NOINL void letters(const gen & g,const vecteur & in,vecteur & vs,vecteur 
     const vecteur w=e.type==_VECT?*e._VECTptr:vecteur(1,e);
     EACH(it,w) if (it->type==_IDNT){ i1.push_back(*it); vs.push_back(*it); }
   }
-  if (v.size()==1){ i1.push_back(gen(identificateur("x"))); vs.push_back(i1.back()); }
+  if (v.size()==1){ i1.push_back(gen(idn("x"))); vs.push_back(i1.back()); }
 #ifdef WITH_DESOLVE
   if (is(g,at_desolve) && v.size()<3) for (const char * p="xy";*p;++p){ i1.push_back(gen(identificateur(std::string(1,*p)))); vs.push_back(i1.back()); }
 #endif
@@ -8368,7 +8490,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
     if (!is_zero(r)){
       const radians rd(contextptr);
       if (!steps_of(r,out,contextptr)) return false;
-      std::vector<step_t> t; gen y(identificateur("x")),la=plus_inf; out_=&t; depth_=0; var_=&y; la_=&la; // (they pointed at the call's locals)
+      std::vector<step_t> t; gen y(idn("x")),la=plus_inf; out_=&t; depth_=0; var_=&y; la_=&la; // (they pointed at the call's locals)
       S(R_DEG,input_,r);
       out.insert(out.begin(),t.begin(),t.end()); out_=&out;
       return true;
@@ -8378,7 +8500,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   const gen input=steps_fixvar(input_,contextptr); // (lim of n^2/3^n typed in the x template)
   static gen * in0; // the input as the steps take it (in_ points to it; no static constructor in the app)
   if (!in0) in0=new gen;
-  gen x(identificateur("x"));
+  gen x(idn("x"));
   ctx_=contextptr; out_=&out; depth_=0; nsub_=0; var_=&x; in_=in0; gen la_home=plus_inf; la_=&la_home; ldir_=0; // (no limit point left from a call before: la_ pointed at a gone local)
   steps_methods=0; steps_method_name=""; rel_=0;
   if (pw_steps(input) || iq_steps(input)){ *in0=input; return !out.empty(); }
@@ -8387,7 +8509,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (m3_steps(input)){ *in0=input; return !out.empty(); } // (vectors: u x v, proj_v u, |u|, u+3v)
 #endif
 #ifdef WITH_DESOLVE
-  if (de_steps(input)){ *in0=input; return true; }
+  if (de_steps(input) || lp_steps(input)){ *in0=input; return true; }
   if (has_op(input,*at_desolve)) return false; // (diff(y,x) in it is the equation: "d/dx y = 0" was shown)
 #endif
 #ifdef FLOWCE_SERIES
@@ -8443,7 +8565,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
     return eq_steps(input) && !out.empty(); // (an equation; solve(diff(f,x)=0,x): its derivative's steps first, below)
   if (input.is_symb_of_sommet(at_csolve)){
     allz_=true;
-    const bool ok=eq_steps(symbolic(at_solve,arg(input))) && !out.empty();
+    const bool ok=eq_steps(SYM(at_solve,arg(input))) && !out.empty();
     allz_=false;
     return ok;
   }
@@ -8458,6 +8580,8 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (!is_undef(tg_(input,true))) return true;
   if (appmsg_) return false;
   if (!is_undef(fg_(input,true))) return !out.empty();
+  if (appmsg_) return false;
+  if (!is_undef(iv_(input,true))) return true;
   if (appmsg_) return false;
   gen lhs=0,ap=app_(input,true,lhs); // an application: its setup, then its integral's steps
   var_=&x;
@@ -8484,7 +8608,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
     if (ns==1 && nt==1) ls=*in0;
   }
   if (is(ls,at_limit) && arg(ls).type==_VECT && lop(arg(ls)[0],at_factorial).size()>1){ // (a ratio of n!'s: giac's limit took 3 minutes on the calculator)
-    vecteur w=*arg(ls)._VECTptr; w[0]=_simplify(ev(w[0]),contextptr); ls=symbolic(at_limit,gen(w,_SEQ__VECT));
+    vecteur w=*arg(ls)._VECTptr; w[0]=_simplify(ev(w[0]),contextptr); ls=SYM(at_limit,gen(w,_SEQ__VECT));
   }
   if (ls!=*in0){ if (pr(mergek(ls))!=pr(mergek(*in0))) S(R_SIMP,*in0,ls); *in0=ls; } // (no step that changes nothing on the screen)
   const gen & input0=*in0;

@@ -18,12 +18,12 @@ static NOINL void CL(int r,const char * f,const gen & a,const gen & b=zero,const
 static NOINL gen cpar(const gen & r){ // r's parameter: its one free name that is no number (t)
   const vecteur ids=lidnt(r);
   EACH(it,ids) if (evalf(*it,1,CTX).type!=_DOUBLE_) return *it;
-  return gen(identificateur("t"));
+  return gen(idn("t"));
 }
 static NOINL gen ctime0(const gen & g){ return is(g,at_equal)?ev(arg(g,1)):ev(g); } // t=pi or pi
 static NOINL gen cpr(const gen & g){ return txt(vatom(g,3)); } // put in: (-2)^2-(-2), 2*3, cos(0)
 static NOINL gen cput(const gen & r,const gen & t,const gen & t0){
-  const std::string s=vprint(subst(r,t,gen(identificateur("tZ_")),false,CTX)),v=vatom(t0,1),v0=vprint(t0);
+  const std::string s=vprint(subst(r,t,gen(idn("tZ_")),false,CTX)),v=vatom(t0,1),v0=vprint(t0);
   std::string o;
   for (size_t i=0;i<s.size();){
     if (!s.compare(i,3,"tZ_")){ const char l=i?s[i-1]:'[',r=i+3<s.size()?s[i+3]:']'; o+=(l=='(' || l=='[' || l==',') && (r==')' || r==']' || r==',')?v0:v; i+=3; } // (cos(s/5), not cos((s/5)))
@@ -45,7 +45,7 @@ static NOINL gen ctime(const gen & r,const gen & P,const gen & t,bool show,int r
   int b=-1;
   for (unsigned i=0;i<R.size();++i) if (dep(R[i],t) && (b<0 || taille(R[i],200)<taille(R[b],200))) b=i;
   if (b<0 || Q.size()!=R.size()) return undef;
-  const gen c=croots(_solve(makesequence(symb_equal(exact(R[b],CTX),exact(Q[b],CTX)),t),CTX),t);
+  const gen c=croots(solv(symb_equal(exact(R[b],CTX),exact(Q[b],CTX)),t),t);
   const vecteur & C=*c._VECTptr;
   if (show){
     CL(C.empty()?R_CNOT:r0,"%0=%1",R[b],Q[b]);
@@ -78,7 +78,7 @@ static NOINL gen cder(const gen & r,const gen & t){ vecteur w; EACH(it,*r._VECTp
 // two lines: their direction vectors (parallel?), then the components set equal with T for the second
 // line, t and T from two of them, the third checked
 static NOINL gen clines(const gen & l1,const gen & l20,bool show){
-  const gen t=cpar(l1),T(identificateur("T")),l2=subst(l20,cpar(l20),T,false,CTX);
+  const gen t=cpar(l1),T(idn("T")),l2=subst(l20,cpar(l20),T,false,CTX);
   const gen d1=cder(l1,t),d2=cder(l2,T),O=makevecteur(t,T),Z=makevecteur(0,0);
   const vecteur & a=*d1._VECTptr,& b=*d2._VECTptr,& L=*l1._VECTptr,& M=*l2._VECTptr;
   const unsigned n=a.size();
@@ -111,7 +111,7 @@ static NOINL gen clines(const gen & l1,const gen & l20,bool show){
     const gen c1=sub(e1,O,Z),c2=sub(e2,O,Z),v=rn((q*c2-s*c1)/det),w=rn((r*c1-p*c2)/det);
     if (show){ // the first solved for t (or T: the one alone in it, or with coefficient 1), put into the second
       const bool tq=is_zero(q) || (!is_zero(p) && is_one(abs(p,CTX)) && !is_one(abs(q,CTX)));
-      const gen x=tq?t:T,y=tq?T:t,sx=rn(_solve(makesequence(symb_equal(L[i],M[i]),x),CTX)[0]),vy=tq?w:v;
+      const gen x=tq?t:T,y=tq?T:t,sx=rn(solv(symb_equal(L[i],M[i]),x)[0]),vy=tq?w:v;
       CL(R_CSOLVE,"%0=%1",x,is(sx,at_equal)?arg(sx,1):sx);
       CL(R_VL,"%0=%1",subst(L[j],x,cpr(sx),false,CTX),subst(M[j],x,cpr(sx),false,CTX));
       CL(R_VLN,"%0=%1",y,vy);
@@ -179,7 +179,7 @@ static NOINL gen carc(const gen & r,const gen & A,const gen & B,bool show){
 }
 // an arclength parameterization: |r'(t)| = 1? else s(t), t(s), p(s) = r(t(s))
 static NOINL gen carcp(const gen & r,bool show){
-  const gen t=cpar(r),T(identificateur("T")),s(identificateur("s"));
+  const gen t=cpar(r),T(idn("T")),s(idn("s"));
   const gen sp=cspeed(r,t,show,R_CDER);
   if (is_one(sp)){ if (show) CL(R_CAPY,"abs(r'(%0))=1",t); return txt(SF("abs(r'(t))=1,p(s)=%0",vprint(cput(r,t,s)).c_str())); }
   if (show) CL(R_CAPN,"abs(r'(%0))=%1\xe2\x89\xa0""1",t,sp);
@@ -198,7 +198,7 @@ static NOINL gen carcp(const gen & r,bool show){
     else S0=rn(_integrate(makesequence(sT,T,0,t),CTX)); }
   if (show) CL(R_CAP1,"s(%0)=%1=%2",t,symbolic(at_integrate,makesequence(sT,T,0,t)),S0);
   if (is_undef(ts)){
-    const gen z=croots(_solve(makesequence(symb_equal(s,S0),t),CTX),t,false);
+    const gen z=croots(solv(symb_equal(s,S0),t),t,false);
     if (z._VECTptr->empty()){ cm_="no formula for t(s)"; return undef; }
     ts=rn(z[0]);
   }
@@ -227,7 +227,7 @@ static NOINL gen cpos(const gen & v,const gen & r0,const gen & t00,bool show){
     res.push_back(rn(f+ci));
   }
   if (show){
-    CL(R_CINTG,"r(%0)=%1=%2",t,symbolic(at_integrate,makesequence(v,t)),gen(FC));
+    CL(R_CINTG,"r(%0)=%1=%2",t,SYM2(at_integrate,v,t),gen(FC));
     CL(R_CIC,"r(%0)=%1=%2",t0,gen(at),r0);
     S(R_VL,gen(eq,_SEQ__VECT),0);
     CL(R_CSO,"r(%0)=%1",t,gen(res));
@@ -261,7 +261,7 @@ static int csgn(const gen & g){ // 1 never negative, -1 never positive, 0 either
 static bool cbound(const gen & g,const gen & t,gen & lo,gen & hi){ // a sin(u)+b, a cos(u)+b: b-|a| to b+|a|
   const vecteur s=lop(g,at_sin),c=lop(g,at_cos);
   if (s.size()+c.size()!=1) return false;
-  const gen S=s.empty()?c[0]:s[0],w(identificateur("wZ_"));
+  const gen S=s.empty()?c[0]:s[0],w(idn("wZ_"));
   const gen g2=subst(g,S,w,false,CTX),a=rn(ev(derive(g2,w,CTX))),b=rn(ev(subst(g2,w,0,false,CTX)));
   if (dep(a,t) || dep(b,t) || dep(a,w) || !dep(arg(S),t) || is_zero(a)) return false;
   lo=rn(b-abs(a,CTX)); hi=rn(b+abs(a,CTX));
@@ -279,7 +279,7 @@ static bool cpt(const vecteur & R,const gen & t,unsigned i,vecteur & P){ // a po
 }
 static bool chas(const gen & eq,const vecteur & from,unsigned i,const gen & v,const vecteur & P){ // a point of the surface with coordinate i = v?
   if (from.size()==2){ // (the other coordinate solved for)
-    const gen s=_solve(makesequence(subst(eq,from[i],v,false,CTX),from[1-i]),CTX);
+    const gen s=solv(subst(eq,from[i],v,false,CTX),from[1-i]);
     return s.type==_VECT && !s._VECTptr->empty();
   }
   vecteur Q(P); Q[i]=v; // (3D: the curve's point moved across)
@@ -307,7 +307,7 @@ static NOINL void cpart(const vecteur & R,const vecteur & from,const gen & eq,co
     vecteur P;
     if (!cpt(R,t,i,P)) continue;
     const bool c=s?chas(eq,from,i,rn(-P[i]),P):(from.size()==2 && (chas(eq,from,i,rn(hi+hi-lo),P) || chas(eq,from,i,rn(lo-hi+lo),P)));
-    const gen l=s?(s>0?symbolic(at_superieur_egal,makesequence(from[i],0)):symbolic(at_inferieur_egal,makesequence(from[i],0))):gen(txt(vprint(lo)+"\xe2\x89\xa4"+vprint(from[i])+"\xe2\x89\xa4"+vprint(hi)));
+    const gen l=s?(s>0?SYM2(at_superieur_egal,from[i],0):SYM2(at_inferieur_egal,from[i],0)):gen(txt(vprint(lo)+"\xe2\x89\xa4"+vprint(from[i])+"\xe2\x89\xa4"+vprint(hi)));
     if (!c){ N=nn++?gen(makevecteur(N,l),_SEQ__VECT):l; continue; }
     L=n?gen(makevecteur(L,l),_SEQ__VECT):l;
     ++n; li=i; ls=s; llo=lo; lhi=hi;
@@ -337,11 +337,11 @@ static NOINL gen cparm(const gen & L,const gen & R,const gen & t,const gen & a,b
   for (int i=0;i<3;++i){
     const gen di=rn(ev(sub(d,t,i)));
     if (!dep(di,a)) continue;
-    const gen c=croots(_solve(makesequence(symb_equal(di,0),a),CTX),a);
+    const gen c=croots(solv(symb_equal(di,0),a),a);
     if (c._VECTptr->empty()) break;
     const gen a0=(*c._VECTptr)[0];
     gen d0=rn(ev(sub(d,a,a0)));
-    if (!is_zero(d0)){ const gen d2=rn(_simplify(d0,CTX)); if (taille(d2,200)<taille(d0,200)) d0=d2; }
+    if (!is_zero(d0)){ const gen d2=rn(smp(d0)); if (taille(d2,200)<taille(d0,200)) d0=d2; }
     if (show){ CL(R_PEVERY,"%0=%1,%2=0,%3",t,i,di,symb_equal(a,a0)); CL(is_zero(d0)?R_CALL:R_PNOT,"%0=0",d0); }
     if (is_zero(d0)){ strcpy(m,("the whole curve lies on it when "+an+" = "+vprint(a0)).c_str()); cm_=m; return undef; }
     break;
@@ -366,7 +366,7 @@ static NOINL gen cparm(const gen & L,const gen & R,const gen & t,const gen & a,b
   cm_=m; return undef;
 }
 static NOINL gen cmeet(const gen & r,const gen & e,bool show){
-  const gen t=cpar(r),x(identificateur("x")),y(identificateur("y")),z(identificateur("z"));
+  const gen t=cpar(r),x(idn("x")),y(idn("y")),z(idn("z"));
   const vecteur & R=*r._VECTptr;
   const gen eq=is(e,at_equal)?e:symb_equal(e,0);
   vecteur from=makevecteur(x,y),to,tp;
@@ -374,24 +374,24 @@ static NOINL gen cmeet(const gen & r,const gen & e,bool show){
   for (unsigned i=0;i<from.size() && i<R.size();++i){ to.push_back(R[i]); tp.push_back(cpr(R[i])); }
   const gen q=subst(eq,from,tp,false,CTX),e2=subst(eq,from,to,false,CTX);
   gen d=rn(ev(arg(e2,0)-arg(e2,1)));
-  if (!is_zero(d)){ const gen d2=rn(_simplify(d,CTX)); if (taille(d2,200)<taille(d,200)) d=d2; }
+  if (!is_zero(d)){ const gen d2=rn(smp(d)); if (taille(d2,200)<taille(d,200)) d=d2; }
   if (show){
     CL(R_CSUBS,"%0",q);
     gen L=rn(ev(arg(e2,0))),R=rn(ev(arg(e2,1)));
-    if (is_zero(d)){ const gen L2=rn(_simplify(L,CTX)),R2=rn(_simplify(R,CTX)); if (taille(L2,200)<taille(L,200)) L=L2; if (taille(R2,200)<taille(R,200)) R=R2; }
+    if (is_zero(d)){ const gen L2=rn(smp(L)),R2=rn(smp(R)); if (taille(L2,200)<taille(L,200)) L=L2; if (taille(R2,200)<taille(R,200)) R=R2; }
     if (!is_zero(R)) CL(R_VLN,"%0=%1",L,R);
     CL(R_VLN,"%0=0",d);
-    const gen f=_factor(d,CTX);
+    const gen f=fac(d);
     if (vprint(f)!=vprint(d) && is(f,at_prod)){ vecteur fs; flat(at_prod,f,fs); int nt=0; EACH(it,fs) if (dep(*it,t)) ++nt; if (nt>1) CL(R_VLN,"%0=0",f); } // (t(t+4) = 0, not 4(t-1) = 0)
   }
   if (is_zero(d)){ cm_="the whole curve lies on the surface"; if (show) CL(R_CALL,"%0=0",d); cpart(R,from,eq,t,show); return undef; }
   { const vecteur ids=lidnt(d); // (a constant in the surface: x+ry-z^2 = 2, 2x+3y-az = 5)
     EACH(it,ids) if (*it!=t && evalf(*it,1,CTX).type!=_DOUBLE_) return cparm(rn(ev(arg(e2,0))),rn(ev(arg(e2,1))),t,*it,show); }
-  gen ts=croots(_solve(makesequence(symb_equal(exact(d,CTX),0),t),CTX),t);
+  gen ts=croots(solv(symb_equal(exact(d,CTX),0),t),t);
   if (vprint(d).find('.')!=std::string::npos) ts=evalf(ts,1,CTX); // (decimals typed: decimal roots)
   if (ts._VECTptr->empty()){ cm_="the curve does not meet the surface"; if (show) CL(R_CNONE,"%0=0",d); return undef; }
   vecteur ps,w;
-  EACH(it,*ts._VECTptr){ ps.push_back(rn(ev(subst(r,t,*it,false,CTX)))); w.push_back(symb_equal(symbolic(at_of,makesequence(identificateur("r"),*it)),ps.back())); }
+  EACH(it,*ts._VECTptr){ ps.push_back(rn(ev(subst(r,t,*it,false,CTX)))); w.push_back(symb_equal(SYM2(at_of,idn("r"),*it),ps.back())); }
   if (show){ vecteur te; EACH(it,*ts._VECTptr) te.push_back(symb_equal(t,*it)); S(R_VL,te.size()==1?te[0]:gen(te,_SEQ__VECT),0); S(R_CPTS,w.size()==1?w[0]:gen(w,_SEQ__VECT),0); }
   { static char m[150]; // (intersects at (1,0,0) when t = 0: the verdict the questions ask for)
     std::string a="intersects at ";
@@ -410,7 +410,7 @@ static NOINL gen cmeet(const gen & r,const gen & e,bool show){
 }
 // the line through P and Q: l(t) = P + t(Q-P)
 static NOINL gen cline2(const gen & P,const gen & Q,bool show){
-  const gen t(identificateur("t")),d=rn(ev(Q-P));
+  const gen t(idn("t")),d=rn(ev(Q-P));
   vecteur l;
   for (unsigned i=0;i<d._VECTptr->size();++i) l.push_back(rn((*P._VECTptr)[i]+(*d._VECTptr)[i]*t));
   if (show){ CL(R_CDIR,"v=%0-%1=%2",Q,P,d); CL(R_CLINE,"l(t)=%0+%1*t=%2",P,d,gen(l)); }
@@ -433,7 +433,7 @@ static NOINL gen clin(const gen & g,const gen & t){ // 5/3-2t/3 as the key write
   return cpos0(-c1)?symb_plus(c0,ct):symb_plus(ct,c0); // (3t-2, t/4-5/4)
 }
 static NOINL gen cparam(const gen & e0,bool show){
-  const gen x(identificateur("x")),y(identificateur("y")),t(identificateur("t"));
+  const gen x(idn("x")),y(idn("y")),t(idn("t"));
   const gen e=is(e0,at_equal)?e0:symb_equal(y,e0); // (x^2 alone: y = x^2)
   const gen F=rn(arg(e,0)-arg(e,1));
   if (!dep(F,x) && !dep(F,y)){ cm_="type its equation in x and y: 2x+3y=5"; return undef; }
@@ -442,7 +442,7 @@ static NOINL gen cparam(const gen & e0,bool show){
   if (!is_zero(a) && !is_zero(b) && is_zero(rn(derive(Fx,y,CTX))) && !dep(a,x) && !dep(a,y) && !dep(b,x) && !dep(b,y)){ // an ellipse
     const gen h=rn(-sub(sub(Fx,x,0),y,0)/(2*a)),k=rn(-sub(sub(Fy,x,0),y,0)/(2*b)),C=rn(-sub(sub(F,x,h),y,k)),A2=rn(C/a),B2=rn(C/b);
     if (!cpos0(A2) || !cpos0(B2)){ cm_="not a line, a graph or an ellipse"; return undef; }
-    r[0]=rn(h+rn(ev(symbolic(at_sqrt,A2)))*symbolic(at_cos,t)); r[1]=rn(k+rn(ev(symbolic(at_sqrt,B2)))*symbolic(at_sin,t));
+    r[0]=rn(h+rn(ev(SYM(at_sqrt,A2)))*SYM(at_cos,t)); r[1]=rn(k+rn(ev(SYM(at_sqrt,B2)))*SYM(at_sin,t));
     if (show){
       VL(R_PELL,csq(rn(x-h),A2)+"+"+csq(rn(y-k),B2)+"=1");
       CL(R_PCS,"x(t)=%0,y(t)=%1",r[0],r[1]);
@@ -472,17 +472,17 @@ static NOINL void cdomc(const gen & g,const gen & t,vecteur & in,vecteur & ne){
   const gen & a=g._SYMBptr->feuille;
   cdomc(a,t,in,ne);
   const char * nm=g._SYMBptr->sommet.ptr()->s;
-  if (is(g,at_ln) || is(g,at_log10)) in.push_back(symbolic(at_superieur_strict,makesequence(ev(a),0)));
-  else if (is(g,at_sqrt)) in.push_back(symbolic(at_superieur_egal,makesequence(ev(a),0)));
+  if (is(g,at_ln) || is(g,at_log10)) in.push_back(SYM2(at_superieur_strict,ev(a),0));
+  else if (is(g,at_sqrt)) in.push_back(SYM2(at_superieur_egal,ev(a),0));
   else if (is(g,at_inv)) ne.push_back(ev(a));
   else if (nm[0]=='/' && !nm[1] && a.type==_VECT && a._VECTptr->size()==2) ne.push_back(ev(a[1]));
   else if (is(g,at_pow) && a.type==_VECT && a._VECTptr->size()==2){
     const gen b=ev(a[0]),e=ev(a[1]);
-    const bool neg=is_strictly_positive(-e,CTX);
+    const bool neg=spos(-e);
     if (e.type==_FRAC && e._FRACptr->den.type==_INT_ && !(e._FRACptr->den.val&1)) in.push_back(symbolic(neg?at_superieur_strict:at_superieur_egal,makesequence(b,0)));
     else if (neg) ne.push_back(b);
   }
-  else if (is(g,at_asin) || is(g,at_acos)){ in.push_back(symbolic(at_inferieur_egal,makesequence(ev(a),1))); in.push_back(symbolic(at_superieur_egal,makesequence(ev(a),-1))); }
+  else if (is(g,at_asin) || is(g,at_acos)){ in.push_back(SYM2(at_inferieur_egal,ev(a),1)); in.push_back(SYM2(at_superieur_egal,ev(a),-1)); }
 }
 static NOINL bool crel(const gen & r,const gen & t,gen & lo,gen & hi,bool & lc,bool & hc){ // one bound of an interval
   if (r.type!=_SYMB || arg(r).type!=_VECT || arg(r)._VECTptr->size()!=2) return false;
@@ -501,14 +501,14 @@ static NOINL gen cdom(const gen & r,bool show){
   vecteur in,ne,ex;
   cdomc(r,t,in,ne);
   if (in.empty() && ne.empty()){ cm_="every t: all real numbers, (-inf,inf)"; if (show) VL(R_DCOND,"none"); return undef; }
-  if (show){ vecteur c(in); EACH(it,ne) c.push_back(symbolic(at_different,makesequence(*it,0))); S(R_DCOND,c.size()==1?c[0]:gen(c,_SEQ__VECT),0); }
+  if (show){ vecteur c(in); EACH(it,ne) c.push_back(SYM2(at_different,*it,0)); S(R_DCOND,c.size()==1?c[0]:gen(c,_SEQ__VECT),0); }
   vecteur sol(1,t); // (no inequality: every t)
   if (!in.empty()){
-    const gen s=_solve(makesequence(in.size()==1?in[0]:gen(in),t),CTX);
+    const gen s=solv(in.size()==1?in[0]:gen(in),t);
     sol=s.type==_VECT?*s._VECTptr:vecteur(1,s);
-    if (show) S(R_DSOLV,sol.empty()?gen(identificateur("none")):sol.size()==1?sol[0]:gen(sol,_SEQ__VECT),0);
+    if (show) S(R_DSOLV,sol.empty()?gen(idn("none")):sol.size()==1?sol[0]:gen(sol,_SEQ__VECT),0);
   }
-  EACH(it,ne){ const gen z=croots(_solve(makesequence(symb_equal(*it,0),t),CTX),t); EACH(jt,*z._VECTptr) if (!equalposcomp(ex,*jt)) ex.push_back(*jt); }
+  EACH(it,ne){ const gen z=croots(solv(symb_equal(*it,0),t),t); EACH(jt,*z._VECTptr) if (!equalposcomp(ex,*jt)) ex.push_back(*jt); }
   // the intervals, cut at the denominators' zeros inside them
   std::string o;
   int pieces=0;
@@ -537,7 +537,7 @@ static NOINL gen cdom(const gen & r,bool show){
     }
   }
   if (!pieces){ cm_="no real t: the domain is empty"; return undef; }
-  if (show && !ex.empty()){ vecteur c; EACH(it,ex) c.push_back(symbolic(at_different,makesequence(t,*it))); S(R_DOUT,c.size()==1?c[0]:gen(c,_SEQ__VECT),0); }
+  if (show && !ex.empty()){ vecteur c; EACH(it,ex) c.push_back(SYM2(at_different,t,*it)); S(R_DOUT,c.size()==1?c[0]:gen(c,_SEQ__VECT),0); }
   static char m[120];
   if (o.size()>=sizeof m) return txt(o);
   strcpy(m,("domain: "+o).c_str());
@@ -582,18 +582,18 @@ static NOINL bool cunk(const gen & e,const gen & id){
 // (3a+2)(sqrt(a^2+1)-sqrt(13)) = 0), each solution checked in the equations as typed (a 0 denominator: out)
 static NOINL vecteur csolve(const vecteur & eqs,const vecteur & sv){
   const gen E=eqs.size()==1?eqs[0]:gen(eqs),SV=sv.size()==1?sv[0]:gen(sv);
-  const gen s=_solve(makesequence(E,SV),CTX);
+  const gen s=solv(E,SV);
   bool ok=s.type==_VECT && !s._VECTptr->empty();
   if (ok) EACH(it,*s._VECTptr) if (it->type==_STRNG) ok=false;
   if (ok) return *s._VECTptr;
   vecteur ns,c,out;
-  EACH(it,eqs) ns.push_back(_numer(rn(ev(arg(*it,0)-arg(*it,1))),CTX));
+  EACH(it,eqs) ns.push_back(nmr(rn(ev(arg(*it,0)-arg(*it,1)))));
   if (ns.size()==1 && sv.size()==1){
     vecteur fs;
-    flat(at_prod,_factor(ns[0],CTX),fs);
-    EACH(it,fs) if (dep(*it,sv[0])){ const gen r=croots(_solve(makesequence(symb_equal(*it,0),sv[0]),CTX),sv[0]); EACH(jt,*r._VECTptr) c.push_back(*jt); }
+    flat(at_prod,fac(ns[0]),fs);
+    EACH(it,fs) if (dep(*it,sv[0])){ const gen r=croots(solv(symb_equal(*it,0),sv[0]),sv[0]); EACH(jt,*r._VECTptr) c.push_back(*jt); }
   }
-  else { const gen r=_solve(makesequence(gen(ns),SV),CTX); if (r.type==_VECT) EACH(it,*r._VECTptr) if (it->type!=_STRNG) c.push_back(*it); }
+  else { const gen r=solv(gen(ns),SV); if (r.type==_VECT) EACH(it,*r._VECTptr) if (it->type!=_STRNG) c.push_back(*it); }
   EACH(it,c){
     const vecteur vals=sv.size()==1?vecteur(1,*it):(it->type==_VECT?*it->_VECTptr:vecteur());
     if (vals.size()!=sv.size()) continue;

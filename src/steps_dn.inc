@@ -1,0 +1,302 @@
+// steps_dn.inc - included by steps.cc: the differential equations giac leaves, or answers in a form no book has: Bernoulli's,
+// exact ones (with a factor in x or y alone where that makes them exact), y'=f(y/x), and a y''+b y'+c y=g(x). One run writes
+// the steps and finds the solutions; the answer (steps_de_value) is that run's too, its steps thrown away.
+static const gen * dn_in_; // the problem: its desolve (at_desolve itself would not quote y')
+static NOINL gen dn_call(const gen & q,const gen & x,const gen & y){ return symbolic(dn_in_->_SYMBptr->sommet,makesequence(q,x,y)); }
+static NOINL gen dn_int(const gen & f,gen & x){ // an integral as part of the work; undef: none
+  if (!dep(f,x)) return symb_prod(f,x);
+  return de_int(norm(f),x);
+}
+static NOINL gen dn_tidy(const gen & g){ const gen r=expand(g,CTX); return is_undef(r) || taille(r,400)>taille(g,400)?g:r; } // (2*x^2/2: x^2)
+static NOINL gen dn_noabs(gen I){ const vecteur as=lop(I,at_abs); EACH(it,as) I=sub(I,*it,arg(*it)); return I; }
+// s(x) solves y'=F, with c_0 any number: at a few x (one real value at least)
+static NOINL bool dn_ok(const deq & e,const gen & s){
+  const bool im=is(s,at_equal); // (F(x,y)=C1: at y between 1 and 2)
+  const gen C(idn("c_0"));
+  gen r;
+  if (im){ const gen f=arg(s,0)-arg(s,1); r=sub(D(f,e.x)+D(f,e.y)*e.F,e.y,1.37*e.x+gen(0.8)); }
+  else r=D(s,e.x)-sub(e.F,e.y,s);
+  static const signed char cs[]={7,-13,60,-60,127,-127}; // (tenths: the root in y is real for some)
+  int n=0;
+  for (int i=0;i<18 && n<3;++i){
+    const gen v=evd(sub(sub(r,C,gen(cs[i%6]*(i<6?0.1:4.))),e.x,e.ic?e.x0+gen(0.03*(i+1)):gen(0.35+0.11*(i%7))));
+    if (v.type!=_DOUBLE_ || !(std::fabs(v._DOUBLE_val)<1e6)) continue;
+    if (std::fabs(v._DOUBLE_val)>1e-4) return false;
+    ++n;
+  }
+  return n>0;
+}
+// y'=g(x)h(y) whose solutions giac has not (all of): the integrals of dy/h(y) and g(x) dx, left as they are
+static NOINL bool dn_sep(deq & e,vecteur & out){
+  if (is_undef(e.h) || !dep(e.h,e.y)) return false;
+  const gen l=norm(rn(1/e.h)),r=norm(e.g);
+  S(R_DESEP,symb_prod(l,txt("d"+pr(e.y))),symb_prod(r,txt("d"+pr(e.x))));
+  const gen L=de_int(l,e.y),R=dn_int(r,e.x);
+  if (is_undef(L) || is_undef(R)) return false;
+  gen c=idn("c_0");
+  if (e.ic){ c=smp(sub(L,e.y,e.y0)-sub(R,e.x,e.x0)); if (!finv(c)) return false; }
+  S(R_DECON,L,de_plus(R,e.ic?c:txt("C1")));
+  out.push_back(symb_equal(L,de_plus(R,c)));
+  return dn_ok(e,out[0]);
+}
+// the first order equation e1 for the letter u (e1.F, its point), solved with its own steps: its solutions
+static NOINL vecteur dn_first(const gen & F,const gen & x,const gen & u,bool ic,const gen & x0,const gen & u0){
+  gen q=symb_equal(SYM2(at_derive,u,x),F);
+  if (ic) q=makevecteur(q,symb_equal(symb_of(u,x0),u0));
+  const gen in=dn_call(q,x,u);
+  deq e;
+  vecteur v;
+  if (!de_read(in,e)) return v;
+  gen * const old=var_;
+  var_=&e.x;
+  const size_t m=mark();
+  ++depth_;
+  bool ok=de_run(e,in);
+  if (ok) v=de_sols(e,ev(in));
+  else { cut(m); ok=dn_sep(e,v); }
+  --depth_;
+  var_=old;
+  if (!ok){ cut(m); v.clear(); }
+  return v;
+}
+static NOINL bool dn_done(const deq & e,vecteur & out){ EACH(it,out) if (!dn_ok(e,*it)) return false; return !out.empty(); }
+static NOINL bool dn_bernoulli(deq & e,vecteur & out){ // y'+P y=Q y^n
+  gen & y=e.y;
+  const gen T=EF("%1*diff(#0/%1,%1)",e.F,y);
+  if (is_zero(T) || (e.ic && is_zero(e.y0))) return false;
+  const gen m=EF("-%1*diff(#0,%1)/(#0)",T,y); // (1-n)
+  if ((m.type!=_INT_ && m.type!=_FRAC) || is_zero(m)) return false;
+  const gen Q=EF("-(#0)/#2*%1^#2",T,y,m),P=EF("#0*%1^(-#2)-(#3)/%1",Q,y,m,e.F),n=1-m;
+  if (dep(Q,y) || dep(P,y)) return false;
+  const gen un(idn("u")),u=e.x==un || y==un?gen(idn("w")):un;
+  PL(R_DNBER,"%0'&1=#2*%0^#3",y,ev(P*y),Q,n);
+  PL(R_DNBDIV,"%0'*%0^#3&1=%2",y,ev(P*symb_pow(y,m)),Q,-n);
+  PL(R_DNLET,"%0=%1^#2,%0'=#2*%1^#3*%1'",u,y,m,-n);
+  const gen p=EF("#0*#1",m,P),q=EF("#0*#1",m,Q);
+  PL(R_DNLIN,"%0'&1=%2",u,ev(p*u),q);
+  const vecteur us=dn_first(ev(q-p*u),e.x,u,e.ic,e.x0,e.ic?ev(symb_pow(e.y0,m)):gen(0));
+  if (us.size()!=1 || is(us[0],at_equal)) return false;
+  const gen & U=us[0];
+  PL(R_DNBACK,"%0^#1=%2",y,m,sub(U,gen(idn("c_0")),txt("C1")));
+  const bool neg=spos(-m),ev2=m.type==_INT_ && !(m.val&1);
+  const gen w=neg?rn(1/U):U,a=neg?gen(-m):m; // y^a=w
+  const gen r=is_one(a)?w:a==gen(2)?ev(SYM(at_sqrt,w)):ev(symb_pow(w,symb_inv(a)));
+  if (!ev2 || !e.ic || num(e.y0)>0) out.push_back(r);
+  if (ev2 && (!e.ic || num(e.y0)<0)) out.push_back(ev(-r));
+  return dn_done(e,out);
+}
+static NOINL bool dn_exact(deq & e,vecteur & out){ // M dx+N dy=0
+  gen & x=e.x,& y=e.y,M=e.M,N=e.N,a;
+  static const char FORM[]="#0*d%2+#1*d%3=0";
+  for (int i=0;;++i){
+    a=EF("diff(%0,%3)-diff(%1,%2)",M,N,x,y);
+    if (is_zero(a)) break;
+    if (i==1) return false;
+    if (e.std || !finv(M)){ M=nmr(-e.F); N=dnm(-e.F); }
+    // a factor in x alone, or y alone
+    const gen px=EF("(diff(%0,%3)-diff(%1,%2))/(#1)",M,N,x,y),py=EF("(diff(%1,%2)-diff(%0,%3))/(#0)",M,N,x,y);
+    const bool inx=!dep(px,y);
+    if (!inx && dep(py,x)) return false;
+    const gen & v=inx?x:y,& p=inx?px:py,mu=dn_noabs(EF("exp(integrate(%0,%1))",p,v));
+    if (has_op(mu,*at_integrate)) return false;
+    PL(R_DNFORM,FORM,M,N,x,y);
+    if (!is_one(mu)) PL(R_DNMU,"exp(integrate(%0,%1))=%2",p,v,mu);
+    M=EF("#0*#1",M,mu); N=EF("#0*#1",N,mu);
+  }
+  PL(R_DNMUL,FORM,M,N,x,y);
+  const gen My=ratn(D(M,y));
+  PL(R_DNTEST,"diff(%0,%1)=%2",M,y,My); PL(R_ALINE,"diff(%0,%1)=%2",N,x,My);
+  gen A=dn_int(M,x);
+  if (is_undef(A)) return false;
+  A=dn_tidy(A);
+  PL(R_DNPHI,"F=%0+k(%1)",A,y);
+  const gen k1=EF("#0-diff(%1,%2)",N,A,y);
+  if (dep(k1,x)) return false;
+  PL(R_DNK,"%0+k'(%1)=%2",EF("diff(%0,%1)",A,y),y,N); PL(R_ALINE,"k'(%0)=%1",y,k1);
+  const gen k=is_zero(k1)?gen(0):dn_int(k1,y);
+  if (is_undef(k)) return false;
+  const gen F=dn_tidy(ev(A+k));
+  gen c=idn("c_0");
+  if (e.ic){
+    c=sub(sub(F,x,e.x0),y,e.y0); c=EF("%0",c);
+    if (!finv(c)) return false;
+    PL(R_DEIC,"C=%0",c);
+  }
+  out.push_back(symb_equal(F,c));
+  return dn_done(e,out);
+}
+static NOINL bool dn_homog(deq & e,vecteur & out){ // y'=f(y/x): y=v x, x v'=f(v)-v
+  const gen v(idn("v"));
+  if (e.x==v || e.y==v) return false;
+  const gen g=EF("%0-%1",dn_noabs(EF("%0",sub(e.F,e.y,e.x*v))),v); // (sqrt(x^2+y^2)=|x| sqrt(1+v^2): x > 0)
+  if (dep(g,e.x) || (e.ic && is_zero(e.x0))) return false;
+  PL(R_DNHOM,"%0'=%1",e.y,e.F);
+  PL(R_DNLET,"%0=%1*%2,%0'=%1+%2*%1'",e.y,v,e.x);
+  PL(R_DNLIN,"%0*%1'=%2",e.x,v,g);
+  const vecteur vs=dn_first(ratn(g/e.x),e.x,v,e.ic,e.x0,e.ic?ev(e.y0/e.x0):gen(0));
+  if (vs.size()>2) return false;
+  EACH(it,vs) out.push_back(is(*it,at_equal)?sub(*it,v,e.y/e.x):ev(*it*e.x)); // (left as F(v,x)=C1: v=y/x put back)
+  return dn_done(e,out);
+}
+// a y''+b y'+c y=g: y_p with letters for the numbers, by the kinds of terms in g (a polynomial, e^(ax), sin(bx), cos(bx))
+static NOINL gen dn_left(const deq2 & e,const gen & y){ const gen d=D(y,e.x); return ev(e.a*D(d,e.x)+e.b*d+e.c*y); }
+static NOINL gen dn_one(const gen & t,const unary_function_ptr * o,gen & p){ // o's argument in the term t over x, taken out of p; undef: two of them
+  const vecteur w=lop(t,o);
+  if (w.empty()) return 0;
+  const gen k=ratn(arg(w[0])/X);
+  if (w.size()>1 || dep(k) || !(ratn(t/w[0])==ratn(sub(t,w[0],1)))) return undef; // (w[0] a factor once: not 1/cos(x))
+  p=sub(p,w[0],1);
+  return k;
+}
+static NOINL int dn_kind(const gen & t,gen & al,gen & be){ // the degree of the polynomial in it; -1: another kind
+  gen p=t;
+  al=dn_one(t,at_exp,p); be=dn_one(t,at_sin,p);
+  const gen c=dn_one(t,at_cos,p);
+  if (is_undef(al) || is_undef(be) || is_undef(c) || !(is_zero(be) || is_zero(c)) || !polyf(nmr(p)) || dep(dnm(p))) return -1;
+  if (is_zero(be)) be=c;
+  return !is_zero(be) && !angle_radian(CTX)?-1:deg(p);
+}
+static NOINL gen dn_coeffs(const deq2 & e){ // the particular solution; undef: g is of another kind
+  vecteur t; flat(at_plus,evx(has_op(e.g,*at_pow)?_tlin(e.g,CTX):e.g),t); // (cos(x)^2: 1/2+cos(2x)/2)
+  gen Y=0;
+  if (!PU_){ PU_=new vecteur; PD_=new vecteur; }
+  while (!t.empty()){
+    gen al,be,a2,b2,g=0,T=0;
+    int n=dn_kind(t[0],al,be);
+    for (unsigned j=0;j<t.size();){ // the terms of its kind together
+      const int k=dn_kind(t[j],a2,b2);
+      if (k<0) return undef;
+      if (!(a2==al && b2==be)){ ++j; continue; }
+      if (k>n) n=k;
+      g=g+t[j]; t.erase(t.begin()+j);
+    }
+    if (n>4) return undef;
+    const bool tr=!is_zero(be);
+    const gen bx=be*X,c=ev(SYM(at_cos,bx)),sn=ev(SYM(at_sin,bx)),ex=ev(SYM(at_exp,al*X));
+    const gen im=EF("2*#0*#1+#2",e.a,al,e.b);
+    const int s=!is_zero(EF("#0*($1^2-$2^2)",e.a,al,be)+e.b*al+e.c) || (tr && !is_zero(im))?0:!tr && is_zero(im)?2:1; // (a root of the characteristic equation: once, twice)
+    PU_->clear(); PD_->clear();
+    for (int q=0;q<=int(tr);++q){
+      gen P=0;
+      for (int i=n;i>=0;--i) P=P+unknown()*pow(X,i,CTX);
+      T=T+(tr?P*(q?sn:c):P);
+    }
+    T=symb_prod(symb_prod(s?symb_pow(X,s):gen(1),ex),T);
+    S(s?R_DNTRYX:R_DNTRY,symb_equal(e.y,sh(ev(T))));
+    const int N=n+3; // the sine as x^N: one polynomial to match
+    gen l=dn_left(e,ev(T)),r=g,shown=0;
+    for (int i=0;i<2;++i){
+      gen & p=i?r:l;
+      p=sub(p,ex,1);
+      if (tr) p=sub(sub(p,c,1),sn,symb_pow(X,N));
+      p=evx(p);
+    }
+    for (int i=deg(l);i>=0;--i) shown=shown+cof(l,i)*(i>=N?pow(X,i-N,CTX)*sn:tr?pow(X,i,CTX)*c:pow(X,i,CTX));
+    S(R_DNPUT,sh(is_zero(al)?ev(shown):symb_prod(ex,ev(shown))),g);
+    vecteur val(PU_->size());
+    if (!pf_coeffs(r,l,val)) return undef;
+    Y=Y+ev(subst(T,*PU_,val,false,CTX));
+  }
+  return Y;
+}
+static NOINL gen dn_vary(const deq2 & e,const gen & y1,const gen & y2){ // y_p=u y1+v y2: the constants as functions
+  const gen W=EF("#0*diff(%1,%2)-#1*diff(%0,%2)",y1,y2,X);
+  if (is_zero(W)) return undef;
+  PL(R_DNVARY,"%0=u*%1+v*%2",e.y,y1,y2);
+  PL(R_DNWRON,"W=%0",W);
+  const gen h=EF("#0/(#1*#2)",e.g,e.a,W),f1=EF("-#0*#1",y2,h),f2=EF("#0*#1",y1,h);
+  PL(R_DNUV,"u'=%0,v'=%1",f1,f2);
+  gen u=dn_int(f1,X),v=dn_int(f2,X);
+  if (is_undef(u) || is_undef(v)) return undef;
+  u=dn_tidy(u); v=dn_tidy(v);
+  PL(R_ALINE,"u=%0,v=%1",u,v);
+  const gen Y=expand(ev(u*y1+v*y2),CTX),Z=nrm(Y);
+  return taille(Z,400)<taille(Y,400) && !has_i(Z)?Z:Y;
+}
+static NOINL bool d2_run(deq2 & e,vecteur & out){
+  const gen C1(idn("c_0")),C2(idn("c_1")),r(idn("r"));
+  const vecteur C(makevecteur(C1,C2)),K(makevecteur(txt("C1"),txt("C2")));
+  const gen Dc=EF("$1^2-4*#0*#2",e.a,e.b,e.c),h=ratn(-e.b/(2*e.a)); // the roots: h, h+-w, h+-w*i
+  gen g;
+  if (is_zero(Dc)) g=EF("exp(#0*%1)",h,e.x)*(C1+C2*e.x);
+  else {
+    const bool cx=spos(-Dc);
+    const gen w=ev(SYM(at_sqrt,ratn((cx?-Dc:Dc)/(4*e.a*e.a))));
+    g=cx?ev(SYM(at_exp,h*e.x))*(C1*ev(SYM(at_cos,w*e.x))+C2*ev(SYM(at_sin,w*e.x))):C1*ev(SYM(at_exp,ratn(h+w)*e.x))+C2*ev(SYM(at_exp,ratn(h-w)*e.x));
+  }
+  const bool rhs=!is_zero(e.g);
+  if (rhs) S(R_DNZERO,symb_equal(ev(e.a*txt(pr(e.y)+"''")+e.b*txt(pr(e.y)+"'")+e.c*e.y),0));
+  PL(R_D2TRY,"%0=exp(r*%1)",e.y,e.x); PL(R_ALINE,"%0'=r*exp(r*%1)",e.y,e.x); PL(R_ALINE,"%0''=r^2*exp(r*%1)",e.y,e.x);
+  const gen p=norm(e.a*symb_pow(r,2)+e.b*r+e.c);
+  PL(R_D2CHAR,"%0=0",p);
+  nest_eq(symb_equal(p,0),r);
+  PL(is_zero(Dc)?R_D2ONE:spos(Dc)?R_D2REAL:R_D2CPX,"%0=%1",e.y,subst(g,C,K,false,CTX));
+  if (rhs){
+    const size_t m=mark();
+    gen Y=dn_coeffs(e);
+    if (is_undef(Y)){ cut(m); Y=dn_vary(e,sub(sub(g,C1,1),C2,0),sub(sub(g,C1,0),C2,1)); }
+    if (is_undef(Y)) return false;
+    PL(R_DNPART,"%0=%1",e.y,Y);
+    g=symb_plus(g,Y);
+    PL(R_DNSUM,"%0=%1",e.y,subst(g,C,K,false,CTX));
+  }
+  const gen z=dn_left(e,g)-e.g; // (it solves the equation: at a few numbers)
+  for (int i=0;i<4;++i){ const gen v=evd(sub(sub(sub(z,C1,0.7),C2,-1.3),e.x,gen(0.23+0.31*i))); if (v.type!=_DOUBLE_ || std::fabs(v._DOUBLE_val)>1e-5) return false; }
+  if (e.n){
+    vecteur q;
+    bool shown=false;
+    for (int i=0;i<2;++i){
+      gen f=g;
+      if (e.der[i]){
+        f=ev(D(g,e.x));
+        if (!shown){ shown=true; PL(R_D2DER,"%0'=%1",e.y,subst(f,C,K,false,CTX)); }
+      }
+      f=evx(EF("%0",sub(f,e.x,e.at[i])));
+      S(R_DEIC,subst(f,C,K,false,CTX),e.val[i]);
+      q.push_back(symb_equal(f,e.val[i]));
+    }
+    const gen c=_linsolve(makesequence(q,C),CTX);
+    if (c.type!=_VECT || c._VECTptr->size()!=2 || dep(c,C1) || dep(c,C2)) return false;
+    PL(R_D2SYS,"C1=%0,C2=%1",EF("%0",c[0]),EF("%0",c[1]));
+    g=ev(subst(g,C,*c._VECTptr,false,CTX));
+    PL(R_DESOL,"%0=%1",e.y,g);
+  }
+  out.push_back(g);
+  return true;
+}
+static bool dn_other_; // not what giac solves: separable, linear
+// input solved here: its solutions in out, its steps written; false: not one of these
+static NOINL bool dn_run(const gen & input,vecteur & out){
+  deq e;
+  deq2 e2;
+  gen * const old=var_;
+  const size_t m=mark();
+  bool ok=false;
+  dn_in_=&input;
+  if (de_base(input,e)){
+    if (dn_other_ && !(is_undef(e.h) && is_undef(e.P))) return false;
+    var_=&e.x;
+    static bool (* const kinds[])(deq &,vecteur &)={dn_bernoulli,dn_sep,dn_exact,dn_homog};
+    for (int i=0;i<4 && !ok;++i){ cut(m); out.clear(); ok=kinds[i](e,out); }
+    if (ok){
+      vecteur v;
+      EACH(it,out) v.push_back(sub(is(*it,at_equal)?*it:symb_equal(e.y,*it),gen(idn("c_0")),txt("C1")));
+      S(R_DESOL,v.size()==1?v[0]:gen(v,_SEQ__VECT));
+    }
+  }
+  else if (d2_read(input,e2)){ var_=&e2.x; ok=d2_run(e2,out); }
+  var_=old;
+  if (!ok) cut(m);
+  return ok;
+}
+static NOINL gen dn_value(const gen & input,bool other){ // the solutions alone, a list; 0: none
+  steps_quiet q;
+  q.in(input);
+  vecteur v;
+  dn_other_=other;
+  const bool ok=dn_run(input,v);
+  dn_other_=false;
+  if (!ok) return 0;
+  de_seen_=de_sum(input);
+  return gen(v,_LIST__VECT);
+}

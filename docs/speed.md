@@ -2,7 +2,7 @@
 
 What the `speed` branch changes, what it gained, and what is still slow. Everything against the original: [fork.md](fork.md). What is left to do: [remaining.md](remaining.md).
 
-All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 53; 44 was released as `speed-1.0`.
+All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 54; 44 was released as `speed-1.0`.
 
 ## Results
 
@@ -110,6 +110,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 | 51 | Dead code out, 5.7 KB and 0.4 KB of memory: the script editor's text store, the empty Python engine, the turtle, the menus' text cut up at each opening (a table now), 1,400 lines of source. No feature lost. The question "Keep variables?" shows its bottom bar |
 | 52 | Piecewise functions: every part of an analysis shows its work, each piece on its own, and the joins too; 2 times one, the sum of two or x times one becomes one piecewise function, with steps, also inside diff, integrate, limit and analyze. "Clear history" asks for history alone or with the variables (the old "Erase" erased nothing). A condition x=0 with its number put in is true or false. 14 KB |
 | 53 | 20 KB of room at the same speed: the ends of functions are shared too (`tools/dev/share.py`, 42 KB), and 95 functions of analyses, graphs and the packs joined the list of those built for speed (16 KB). No screen or answer changes |
+| 54 | **Answers:** an inequality with a letter shows its cases as math, one a row (`cases_math` in `src/answer.cc`), "or" and "and" upright; a piece whose condition has `or` with an equation in it is right (`cond_in`). The inverse of a function (`invf`, `src/steps_inv.inc`): with its steps, where it holds, and "Not one-to-one: f(1) = f(3)" where there is none, checked with numbers before it is shown. ∫e^(4x)sin(e^(2x)) and its kind (`by_exp`), ∫e^(6x)e^(e^(2x)) by its steps (`steps_int_value`); the pole check looks closer at a steep zero (`nojump`). The ends of an interval of convergence with ln(n) below the bar. **Differential equations with steps:** exact (a factor in x or y alone too), Bernoulli, homogeneous, y''+by'+cy=g(x) by unknown numbers or variation of parameters (`src/steps_dn.inc`), `laplace` and `ilaplace` by the table (`src/steps_lp.inc`). These answers are the steps' own, giac is not run: y''+4y=sin(2x)+x² 7.7 s, y''+y=0 1.2 s (5.1), ilaplace((2s+3)/(s²+2s+5)) 6.6 s (10.8), laplace(t·cos 2t) 9.2 s (19). **giac:** `laplace` takes a sum term by term (sinh(2t)−2e^t was "Bad Argument Value", in the original too). **Faster:** a curve of the kind x³+y³=6xy moves in 0.8 s (2.1), x²y−y³=x+1 in 1.1 (2.9), sin(xy)=1/2 in 6 to 7 (11): the cells stay fixed to the plane and the values at their corners are kept (9 KB of the heap; `settle_cells` in `src/focus_graph.cc`), but zooming them takes 0.3 to 0.4 s longer. A sum giac cannot have a closed form for is seen from its term (`nosum`): n/(n³+1) 10.5 s (18), its steps 7.4 (24); 1/(n√(n+1)) 12 (16), its steps 7.6 (16). 21 KB |
 
 ### Things that went wrong, and why
 
@@ -163,7 +164,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 36 KB of flash is free with the four packs. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 1.3 KB of flash is free with the four packs. The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

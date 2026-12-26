@@ -212,6 +212,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"integrate(f,x,[a,b])", nullptr, D("Antiderivative of f: integrate(x*sin(x),x). Definite integral, with the bounds: integrate(x*sin(x),x,0,pi). Line integral: integrate([P,Q],[x,y],curve,tmin,tmax)."), "x*sin(x),x", "cos(x)/(1+x^4),x,0,inf", CAT_CATEGORY_CALCULUS},
   {"interp(X,Y)", nullptr, D("Lagrange interpolation at points (xi,yi) where X is the list of xi and Y of yi. If interp is passed as 3rd argument, returns the divided differences list."), "[1,2,3,4,5],[0,1,3,4,4]", "[1,2,3,4,5],[0,1,3,4,4],interp", CAT_CATEGORY_POLYNOMIAL},
   {"inv(A)", nullptr, D("Inverse of A."), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
+  {"invf(f)", nullptr, D("The inverse of the function f of x. Steps: enter after the answer."), "2x+3", "ln(x-1)", CAT_CATEGORY_ALGEBRA},
   {"iquo(a,b)", nullptr, D("Integer quotient of a and b."), "23,13", nullptr, CAT_CATEGORY_ARIT},
   {"irem(a,b)", nullptr,D("Integer remainder of a and b."), "23,13", nullptr, CAT_CATEGORY_ARIT},
   {"isprime(n)", nullptr, D("Returns 1 if n is prime, 0 otherwise."), "11", "10", CAT_CATEGORY_ARIT},
