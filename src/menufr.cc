@@ -22,10 +22,14 @@ int doMenu(Menu* menu, MenuItemIcon*) {
     return MENU_RETURN_EXIT;
   const char ** lab=new const char *[2*n], ** hint=lab+n;
   for (int i=0;i<n;++i){
-    lab[i]=menu->items[i].text;
+    char * t=strdup(menu->items[i].text), * e=t+strlen(t)-1;
+    lab[i]=t;
     hint[i]=menu->items[i].type==MENUITEM_CHECKBOX?(menu->items[i].value?"on":"off"):0; // graph: Show axes
+    if (char * p=e<t?0:*e==')'?strrchr(t,'('):*e==']'?strrchr(t,'['):0) // Config [mode]: the key or the size at the right
+      if (p>t && p[-1]==' '){ p[-1]=*e=0; hint[i]=p+1; }
   }
   const int r=focus_list(menu->title,lab,n,menu->selection-1,hint);
+  for (int i=0;i<n;++i) free((void *)lab[i]);
   delete[] lab;
   if (r<0)
     return MENU_RETURN_EXIT;

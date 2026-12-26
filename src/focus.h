@@ -81,6 +81,7 @@ void focus_stats();                     // (DeltaCE) statistics: data, a column'
 void focus_prob();                      // (DeltaCE) probability: distributions, inverses, one-sample intervals and tests (focus_stats.cc)
 int focus_graph_input(const char * in); // (DeltaCE) plot, plotparam, plotpolar, plotfield, plotode: the graph screen (focus_graph.cc); 0: not a plot, -1: one it cannot draw
 void focus_tab(int i, int on, int bank); // the standard layer's tab of F-key i (on: its menu is open)
+int focus_bar_layer();
 void focus_bar_tabs(const char * const * labels, int on); // the F-key bar as 5 text tabs, tab on selected
 // a key (a word, or ^ v < > for a triangle) and what it does, in the scene's color c, from x, the text's
 // baseline at base; the x of the next one (draw 0: only that)

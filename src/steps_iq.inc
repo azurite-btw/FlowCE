@@ -273,7 +273,8 @@ static NOINL gen iq_app(const gen & g,const char ** msg){
   EACH(it,s.corners) wide=wide || iq_point(*it).size()>14;
   EACH(it,s.corners){
     std::string p=iq_point(*it);
-    if (wide)p="("+iq_dec((*it)[0])+","+iq_dec((*it)[1])+")";
+    p.insert(p.find(',')+1," ");
+    if (wide)p="("+iq_dec((*it)[0])+", "+iq_dec((*it)[1])+")";
     if (t.size()+p.size()>46){ t+=", ..."; break; } if (t.empty()){ t=s.corners.size()>1?"corners ":"corner "; if (wide) t+="\xe2\x89\x88 "; } else t+=", "; t+=p; }
   if (!t.empty()){ strcpy(why,t.c_str()); steps_why=why; }
   return iq_answer(s);

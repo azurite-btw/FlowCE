@@ -126,7 +126,7 @@ static NOINL void paint_data() {
     const int e = rows && b + rows < SBOT ? b + rows : SBOT;
     if (rows) ui_band_begin(b, e); else ui_clip(0, b, UI_W, e);
     ui_fill(0, Y0, UI_W, SBOT - Y0, col(UC_BG));
-    ui_fill(0, Y0 + HH - 1, UI_W, 1, col(UC_LINE));
+    ui_strip(Y0, HH, 0);
     for (int k = 0; k < 2; ++k) { // x  L1 | y  L2, over the middle of the values
       const char * const h = k ? "y" : "x";
       const int w = ui_text_width(&ui_mi17, h, -1) + 6, x = (CX[k] + CX[k + 1] - w - ui_text_width(&ui_tr10, LNAME[k], -1)) / 2;
@@ -158,14 +158,14 @@ static NOINL void paint_data() {
     }
     char f[24]; // the footer: how many points, the keys
     const int np = npts();
-    if (emsg) text(&ui_tb10, emsg, 14, FY + 21, UC_RED, UC_BG);
-    else if (editing) text(&ui_tr10, "enter: keep it    clear: cancel", 14, FY + 21, UC_SUB, UC_BG);
-    else if (!nr) text(&ui_tr10, "Type the first x, then enter. Right arrow: the y column.", 14, FY + 21, UC_SUB, UC_BG);
+    if (emsg) text(&ui_tb10, emsg, 14, SBOT - 6, UC_RED, UC_BG);
+    else if (editing) focus_key_hint(focus_key_hint(14, SBOT - 6, "enter", "keep", UC_ACC), SBOT - 6, "clear", "cancel");
+    else if (!nr) text(&ui_tr10, "Type the first x, then enter. Right arrow: the y column.", 14, SBOT - 6, UC_SUB, UC_BG);
     else {
       itos(np, f);
       strcat(f, np == 1 ? " point" : " points");
-      const int w = mixed(&ui_tb10, f, 14, FY + 21, UC_INK, UC_BG);
-      text(&ui_tr10, "type to change a value    del: delete", 28 + w, FY + 21, UC_SUB, UC_BG);
+      const int w = mixed(&ui_tr10, f, 14, SBOT - 6, UC_INK, UC_BG);
+      focus_key_hint(28 + w, SBOT - 6, "del", "delete the row");
     }
     if (rows) ui_band_end();
   }
@@ -219,14 +219,14 @@ static NOINL void paint_one(int k, const onevar & o) {
     const int e = rows && b + rows < SBOT ? b + rows : SBOT;
     if (rows) ui_band_begin(b, e); else ui_clip(0, b, UI_W, e);
     ui_fill(0, Y0, UI_W, SBOT - Y0, col(UC_BG));
-    // the title: x  L1  ·  8 values
-    int x = 12;
-    x += text(&ui_mi17, k ? "y" : "x", x, Y0 + 22, UC_ACC, UC_BG) + 6;
-    x += text(&ui_tr10, LNAME[k], x, Y0 + 21, UC_SUB, UC_BG) + 10;
+    ui_strip(Y0, HH, 0); // the title: x  L1  ·  8 values
+    int x = 14;
+    x += text(&ui_mi17, k ? "y" : "x", x, Y0 + 17, UC_ACC, UC_BG) + 6;
+    x += text(&ui_tr10, LNAME[k], x, Y0 + 16, UC_SUB, UC_BG) + 10;
     char t[24];
     itos(o.n, t);
     strcat(t, o.n == 1 ? " value" : " values");
-    mixed(&ui_tr10, t, x, Y0 + 21, UC_SUB, UC_BG);
+    mixed(&ui_tr10, t, x, Y0 + 16, UC_SUB, UC_BG);
     // the box plot: whiskers from the min to Q1 and Q3 to the max, the box Q1 to Q3 (a soft tile),
     // the median
     const int A = px(a), B = px(q1), M = px(md), C = px(q3), Z = px(z);
@@ -249,7 +249,7 @@ static NOINL void paint_one(int k, const onevar & o) {
       last = xx + w;
     }
     // the numbers: two columns (no rules: the space between them)
-    const int c1 = 14, c2 = 172, w = 132, y1 = 141, dy = 15;
+    const int c1 = 14, c2 = 174, w = 132, y1 = 141, dy = 15;
     cellv("n", gen(o.n), c1, y1, w);
     cellv("mean", o.mean, c1, y1 + dy, w);
     cellv("sum", o.sum, c1, y1 + 2 * dy, w);
@@ -373,7 +373,7 @@ static NOINL void paint_fit(const fitr & o) {
   if (y1 - y0 < 1e-6f) { y0 -= 1; y1 += 1; }
   const float mx = (x1 - x0) / 12, my = (y1 - y0) / 8;
   x0 -= mx; x1 += mx; y0 -= my; y1 += my;
-  const int PL = 168, PR = UI_W - 12, PT = 132, PB = SBOT - 10;
+  const int PL = 166, PR = UI_W - 20, PT = 132, PB = SBOT - 14;
   const gen x(identificateur("x"));
   int cy[34];
   for (int j = 0; j <= 32; ++j) { const float xv = x0 + (x1 - x0) * j / 32, yv = fv(subst(o.f, x, gen((double)xv), false, contextptr)); cy[j] = fin_(yv) ? PB - (int)((yv - y0) * (PB - PT) / (y1 - y0)) : -9999; }
@@ -381,10 +381,10 @@ static NOINL void paint_fit(const fitr & o) {
     const int e = rows && b + rows < SBOT ? b + rows : SBOT;
     if (rows) ui_band_begin(b, e); else ui_clip(0, b, UI_W, e);
     ui_fill(0, Y0, UI_W, SBOT - Y0, col(UC_BG));
-    // the model in words and as a formula
-    int x = 12;
-    x += text(&ui_tb10, FIT_NAME[o.m], x, Y0 + 20, UC_ACC, UC_BG) + 8;
-    math(("y=" + std::string(FIT_FORM[o.m])).c_str(), x, Y0 + 20, 12, 200, UC_SUB, UC_BG);
+    ui_strip(Y0, HH, 0); // the model in words and as a formula
+    int x = 14;
+    x += text(&ui_tb10, FIT_NAME[o.m], x, Y0 + 16, UC_ACC, UC_BG) + 8;
+    math(("y=" + std::string(FIT_FORM[o.m])).c_str(), x, Y0 + 16, 12, 200, UC_SUB, UC_BG);
     // the curve's equation, large; its decimals under it (no card, as FlowCE's answers)
     math(eq.c_str(), UI_W / 2, ap.empty() ? Y0 + 80 : Y0 + 72, 2, UI_W - 40, UC_INK, UC_BG, 1);
     if (!ap.empty()) { // its decimals, "≈" before them
@@ -394,21 +394,20 @@ static NOINL void paint_fit(const fitr & o) {
     // r and r² (r for a line only), the points
     char v[16];
     int y = PT + 16;
-    if (o.has_r) { fmt4(v, o.r); math((std::string("r=") + v).c_str(), 16, y, 6, 140, UC_INK, UC_BG); y += 26; }
-    fmt4(v, o.r2); math((std::string("r^2=") + v).c_str(), 16, y, 6, 140, UC_INK, UC_BG); y += 26;
+    if (o.has_r) { fmt4(v, o.r); math((std::string("r=") + v).c_str(), 14, y, 6, 140, UC_INK, UC_BG); y += 26; }
+    fmt4(v, o.r2); math((std::string("r^2=") + v).c_str(), 14, y, 6, 140, UC_INK, UC_BG); y += 26;
     char np[16];
     itos(n, np);
     strcat(np, " points");
-    mixed(&ui_tr10, np, 16, y - 6, UC_SUB, UC_BG);
-    // the mini plot, on a soft tile: the curve, the points as dots
-    ui_fill(PL - 6, PT - 6, PR - PL + 12, PB - PT + 12, col(UC_TILE));
+    mixed(&ui_tr10, np, 14, y - 6, UC_SUB, UC_BG);
+    // the mini plot: the curve, the points as dots
     ui_clip(PL - 2, b > PT - 2 ? b : PT - 2, PR + 2, e < PB + 2 ? e : PB + 2);
     for (int j = 0; j < 32; ++j)
       if (cy[j] > -9999 && cy[j + 1] > -9999)
-        ui_seg16((PL + (PR - PL) * j / 32) * 16, cy[j] * 16, (PL + (PR - PL) * (j + 1) / 32) * 16, cy[j + 1] * 16, 26, ramp(UC_ACC, UC_TILE));
+        ui_seg16((PL + (PR - PL) * j / 32) * 16, cy[j] * 16, (PL + (PR - PL) * (j + 1) / 32) * 16, cy[j + 1] * 16, 26, ramp(UC_ACC, UC_BG));
     for (int i = 0; i < n; ++i) {
       const int X = PL + (int)((fv(D_[0][i]) - x0) * (PR - PL) / (x1 - x0)), Y = PB - (int)((fv(D_[1][i]) - y0) * (PB - PT) / (y1 - y0));
-      ui_rrect(0, X - 2, Y - 2, 5, 5, 2, UC_INK, UC_TILE);
+      ui_rrect(0, X - 2, Y - 2, 5, 5, 2, UC_INK, UC_BG);
     }
     ui_clip(0, b, UI_W, e);
     if (rows) ui_band_end();
@@ -486,7 +485,7 @@ static NOINL void del_row(int i) {
 }
 static NOINL void edit_menu() {
   static const char * const lab[4] = {"Insert a row", "Delete the row", "Sort by x", "Clear all data"};
-  static const char * const hint[4] = {"0, 0 above", "del", "y follows", 0};
+  static const char * const hint[4] = {"adds 0, 0", "del", "keeps pairs", 0};
   const int c = focus_card_list(4, "edit", 0, lab, hint, 4, 0);
   if (c == 0) { for (int k = 0; k < 2; ++k) if (sr <= (int)D_[k].size()) { D_[k].insert(D_[k].begin() + sr, gen(0)); save(k); } }
   if (c == 1) del_row(sr);
@@ -579,7 +578,7 @@ void focus_stats() {
 // x for an area: left, right, centered); and the one-sample intervals and tests (a proportion's z,
 // a mean's t, the mean from L1 too) on their curve. The numbers are prob_math.h's floats (giac's
 // distributions are compiled out of the calculator, XLIGHT); 4 significant digits shown.
-enum { PT_ = Y0 + 30, PB_ = Y0 + 120, PL_ = 12, PR_ = UI_W - 12, PCOLS = (PR_ - PL_) / 2 };
+enum { PT_ = Y0 + 30, PB_ = Y0 + 120, PL_ = 16, PR_ = UI_W - 16, PCOLS = (PR_ - PL_) / 2 };
 struct pfield { const char * lab; float * v; char kind; }; // kind: 0 any, 1 > 0, 2 whole >= 1, 3 in [0, 1], 4 whole, 5 in (0, 1)
 static pfield PF[6];
 static int pn, psel;
@@ -737,7 +736,7 @@ static NOINL void paint_plot(int b, int e) {
     }
   }
   if (b > PB_ + 20 || e <= PT_ - 6) return; // (the marks and labels: from the curve's top to under the axis)
-  ui_fill(PL_ - 4, PB_, PR_ - PL_ + 8, 1, col(UC_INK));
+  ui_fill(PL_ - 2, PB_, PR_ - PL_ + 4, 1, col(UC_INK));
   int mx[2];
   const bool lab = e > PB_ && b < PB_ + 20; // (the numbers under the axis in this band)
   for (int i = 0; i < NM; ++i) { // the marks: a line from under the axis up to the curve (its middle), the value under it
@@ -777,11 +776,11 @@ static NOINL int pchip(int i, int x, int y) { // field i, its box's top at y: it
 }
 // the page's rows [y0, y1) (all of it, or the fields' rows only: a selection moved, a digit typed),
 // each part drawn in the bands it touches; the result laid out once
-enum { PTOP1 = Y0 + 24, PBOT0 = Y0 + 150, PBOT1 = Y0 + 176 }; // the fields' rows: [Y0, PTOP1), [PBOT0, PBOT1)
+enum { PTOP1 = Y0 + 24, PBOT0 = Y0 + 144, PBOT1 = Y0 + 170 }; // the fields' rows: [Y0, PTOP1), [PBOT0, PBOT1)
 static NOINL void paint_prob(int y0 = Y0, int y1 = SBOT) {
   pfields();
   mi_layout L;
-  const int rb = SBOT - 8, rlv = y1 > rb - 28 ? ui_math_fit(pres, strlen(pres), -1, 4, UI_W - 24, 60, MI_F_IMPLDOT, L) : 0;
+  const int rb = SBOT - 12, rlv = y1 > rb - 28 ? ui_math_fit(pres, strlen(pres), -1, 4, UI_W - 24, 60, MI_F_IMPLDOT, L) : 0;
   const int rows = ui_band_open(48);
   const int np = ptest >= 0 ? pn : pd == PD_NORM || pd == PD_BIN ? 2 : 1; // (the parameters on top, the region below)
   for (int b = y0; b < y1; b += rows ? rows : y1 - y0) {
@@ -789,20 +788,20 @@ static NOINL void paint_prob(int y0 = Y0, int y1 = SBOT) {
     if (rows) ui_band_begin(b, e); else ui_clip(0, b, UI_W, e);
     ui_fill(0, b, UI_W, e - b, col(UC_BG));
     if (b < PTOP1) {
-      int x = 12;
+      int x = 14;
       if (ptest < 0) x += text(&ui_tb12, PNAME[pd], x, Y0 + 18, UC_ACC, UC_BG) + 12;
       for (int i = 0; i < np; ++i) x += pchip(i, x, Y0 + 4);
     }
     paint_plot(b, e);
     if (b < PBOT1 && e > PBOT0) {
-      int x = 12;
-      for (int i = np; i < pn; ++i) x += pchip(i, x, Y0 + 154);
+      int x = 14;
+      for (int i = np; i < pn; ++i) x += pchip(i, x, Y0 + 148);
       if (*pnote) { // (\x01x, \x02p: x-bar, p-hat)
-        const int nx = ptest >= 0 ? 12 : x + 4, m = *pnote < 3;
-        mixed(&ui_tr10, pnote + m, nx, Y0 + 167, UC_SUB, UC_BG);
-        if (m) { const int lw = ui_text_width(&ui_tr10, pnote + 1, 1); ui_fill(nx + (*pnote == 2 ? lw / 2 - 1 : 0), Y0 + 156 - (*pnote == 2), *pnote == 2 ? 3 : lw, 1, col(UC_SUB)); if (*pnote == 2) { ui_fill(nx + lw / 2 - 2, Y0 + 156, 1, 1, col(UC_SUB)); ui_fill(nx + lw / 2 + 2, Y0 + 156, 1, 1, col(UC_SUB)); } }
+        const int nx = ptest >= 0 ? 14 : x + 4, m = *pnote < 3;
+        mixed(&ui_tr10, pnote + m, nx, Y0 + 161, UC_SUB, UC_BG);
+        if (m) { const int lw = ui_text_width(&ui_tr10, pnote + 1, 1); ui_fill(nx + (*pnote == 2 ? lw / 2 - 1 : 0), Y0 + 150 - (*pnote == 2), *pnote == 2 ? 3 : lw, 1, col(UC_SUB)); if (*pnote == 2) { ui_fill(nx + lw / 2 - 2, Y0 + 150, 1, 1, col(UC_SUB)); ui_fill(nx + lw / 2 + 2, Y0 + 150, 1, 1, col(UC_SUB)); } }
       }
-      if (emsg) text(&ui_tb10, emsg, UI_W - 12, Y0 + 167, UC_RED, UC_BG, 2);
+      if (emsg) text(&ui_tb10, emsg, UI_W - 14, Y0 + 161, UC_RED, UC_BG, 2);
     }
     if (y1 > rb - 28 && e > rb - L.asc && b < rb + L.desc)
       ui_math_draw(L, pres, rlv, UI_W / 2 - L.width / 2, rb, 0, UC_INK, UC_BG, UC_ACC);
@@ -907,10 +906,10 @@ static NOINL void pcompute() {
   else pbars();
 }
 static NOINL void ptabs() {
-  static const char * const REG[4] = {"a\xe2\x89\xa4X\xe2\x89\xa4" "b", "X\xe2\x89\xa4x", "X\xe2\x89\xa5x", "X=k"}, * const INV[3] = {"left", "right", "middle"};
+  static const char * const REG[4] = {"a\xe2\x89\xa4X\xe2\x89\xa4" "b", "X\xe2\x89\xa4x", "X\xe2\x89\xa5x", "X=k"}, * const INV[3] = {"Left", "Right", "Middle"};
   static const char * tabs[5];
-  if (ptest >= 0) { tabs[0] = ptest & 1 ? (talt == 0 ? "Ha: \xe2\x89\xa0" : talt == 1 ? "Ha: <" : "Ha: >") : ""; tabs[1] = ptest >= 2 ? "from L1" : ""; tabs[2] = tabs[3] = ""; tabs[4] = "Back"; }
-  else { tabs[0] = "Dist."; tabs[1] = pinv ? INV[ptail] : REG[ptail]; tabs[2] = p_discrete(pd) ? "" : pinv ? "area" : "Inverse"; tabs[3] = "Tests"; tabs[4] = "Back"; }
+  if (ptest >= 0) { tabs[0] = ptest & 1 ? (talt == 0 ? "Ha: \xe2\x89\xa0" : talt == 1 ? "Ha: <" : "Ha: >") : ""; tabs[1] = ptest >= 2 ? "From L1" : ""; tabs[2] = tabs[3] = ""; tabs[4] = "Back"; }
+  else { tabs[0] = "Dist."; tabs[1] = pinv ? INV[ptail] : REG[ptail]; tabs[2] = p_discrete(pd) ? "" : pinv ? "Area" : "Inverse"; tabs[3] = "Tests"; tabs[4] = "Back"; }
   focus_bar_tabs(tabs, -1);
 }
 static NOINL bool pcommit() { // the value typed into the field selected
@@ -989,7 +988,7 @@ static NOINL void ploop() { // the distribution screen or a test's: keys until b
     if (key == KEY_CTRL_F4) {
       static const char * const TN[4] = {"1-proportion z interval", "1-proportion z test", "1-sample t interval", "1-sample t test"};
       static const char * const TH[4] = {"x, n, C", "p0, x, n", "mean, s, n, C", ("\xce\xbc" "0, mean, s, n")};
-      focus_bar_tabs(0, -1); paint_prob(); // (the card over a repainted view)
+      ptabs(); paint_prob(); // (the card over a repainted view)
       const int c = focus_card_list(3, "Tests", 0, TN, TH, 4, 0);
       if (c >= 0) { ptest = c; talt = 0; psel = 0; ploop(); ptest = -1; psel = 0; }
     }

@@ -3037,7 +3037,7 @@ static __attribute__((noinline)) void strip_equation_parens(std::string & s){
       if (s[j]=='(' || s[j]=='[') ++d;
       else if ((s[j]==')' || s[j]==']') && --d==0) break;
     }
-    if (j<s.size() && (left?j+1<s.size() && strchr("<>",s[j+1]):j+1==s.size() || s[j+1]==',')){
+    if (j<s.size() && (left?j+1<s.size() && strchr("<>",s[j+1]):j+1==s.size() || s[j+1]==',' || s[j+1]==']')){
       s.erase(j,1);
       s.erase(i+!left,1);
     }

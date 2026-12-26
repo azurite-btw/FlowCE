@@ -80,7 +80,7 @@ static const fm_item m_vec[] = {
 #ifdef FLOWCE_VECTORS // (the vectors' word problems, each its form; the steps' calls, steps_m3.inc)
 static const fm_item m_vapps[] = {
   {0, 0, "u=P+N", "Split u = P + N along v", 0, 0},
-  {0, 0, "l_1,l_2", "Two lines: parallel, meet, skew", 0, 0},
+  {0, 0, "L_1,L_2", "Two lines: parallel, meet, skew", 0, 0},
   {0, 0, "l(t)", "Tangent line to r(t)", 0, 0},
   {0, 0, "s", "Arc length of r(t)", 0, 0},
   {0, 0, "p(s)", "Arclength parameterization", 0, 0},
@@ -93,7 +93,7 @@ static const fm_item m_vapps[] = {
 };
 #endif
 static const fm_item m_apps[] = { // (each opens its form: app_form)
-  {0, 0, "integrate(f-g,x,a,b)", "Area between curves", 0, 0},
+  {0, 0, "integrate(f-g,x,a,b)", "Area of a region", 0, 0},
   {0, 0, "pi*integrate(R^2-r^2,x,a,b)", "Disks / washers", 0, 0},
   {0, 0, "2*pi*integrate(r*h,x,a,b)", "Shells", 0, 0},
   {0, 0, "integrate(sqrt(1+(dy/dx)^2),x,a,b)", "Arc length", 0, 0},
@@ -119,7 +119,7 @@ static const fm_item m_more[] = {
   {0, 0, 0, "Graph", "line or answer", FA_GRAPH},
   {0, 0, 0, "All commands", "search", FA_CATALOG},
   {0, 0, 0, "Themes", "colors", FA_THEME},
-  {0, 0, 0, "Other plots", "kinds", FA_PLOT},
+  {0, 0, 0, "Other plots", "polar, parametric, fields", FA_PLOT},
 #ifdef FLOWCE_VECTORS
   {0, 0, 0, "Vectors", "dot, cross, lines, curves", FA_VEC},
 #endif
@@ -127,7 +127,7 @@ static const fm_item m_more[] = {
   {0, 0, 0, "Statistics", "data, fits", FA_STATS}, // (DeltaCE: focus_stats.cc)
   {0, 0, 0, "Probability", "curves, tests", FA_PROB}, // (DeltaCE: focus_stats.cc)
 #endif
-  {0, 0, 0, "File", "sessions", FA_FILE},
+  {0, 0, 0, "File", "save, load", FA_FILE},
   {0, 0, 0, "Matrices", "det, inverse, row reduce", FA_MATRIX},
   {0, 0, 0, "Quit", "or 2nd mode", FA_QUIT},
 };
@@ -139,7 +139,7 @@ static const fm_item m_math[] = {
   {"logb(,)", 1, 0, 0, 0, 0}, {"surd(,)", 2, 0, 0, 0, 0}, {"exp()", 1, 0, 0, 0, 0},
 };
 #define N(a) (char)(sizeof(a) / sizeof(a[0]))
-static const fm_menu M_APPS = {2, 2, N(m_apps), m_apps}, M_AAPPS = {2, 2, N(m_aapps), m_aapps};
+static const fm_menu M_APPS = {2, 3, N(m_apps), m_apps}, M_AAPPS = {2, 2, N(m_aapps), m_aapps};
 #ifdef FLOWCE_VECTORS
 static const fm_menu M_VEC = {2, 3, N(m_vec), m_vec, 1}; // (three by three, its forms across: the 0 key)
 static const fm_menu M_VAPPS = {0, 1, N(m_vapps), m_vapps}; // (a list, each its form)
@@ -151,9 +151,10 @@ static const fm_menu MENUS[6] = { // F1 F2 F3 F4 F5 math
 };
 #undef N
 
-enum { RH = 30, CH2 = 60, BH = 34, ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB, // BH: a wide item's bar
-       PT = ST + 20, X0 = 14, X1 = UI_W - 14 }; // the page under its strip; its lines' and texts' ends
+enum { RH = 29, CH2 = 60, BH = 34, ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB, // BH: a wide item's bar
+       PT = ST + 24, X0 = 14, X1 = UI_W - 14 }; // the page under its strip; its lines' and texts' ends
 static int cw, ch;             // a grid's cells
+static int part, pw;           // the items of its last row when that is not full, each so wide: they fill it (0: full)
 // a list with formulas (the algebra menu, the fits, the graph's points): its rows taller (a fraction, d/dx)
 static int formulas(const fm_menu & m) { for (int k = 0; k < m.n; ++k) if (m.items[k].text) return 1; return 0; }
 static const char * title;     // the page's name
@@ -165,9 +166,10 @@ static int rh_need; // (prepare) the rows a list's formulas need, at one size
 static void geometry(const fm_menu & m, int rmin = 0) {
   if (m.grid) {
     const int rows = (m.n - m.wide + m.cols - 1) / m.cols; // (without the bar)
-    cw = UI_W / m.cols;
+    cw = (X1 - X0) / m.cols;
+    part = (m.n - m.wide) % m.cols;
+    pw = part ? (X1 - X0) / part : cw;
     ch = (SBOT - PT - (m.wide ? BH : 0)) / rows;
-    if (ch > CH2) ch = CH2;
   } else { // (a long list: vis rows, scrolled; the rows lower when they do not fit)
     const int r0 = rmin > RH ? rmin : RH;
     int rows = m.n < vis ? m.n : vis;
@@ -182,7 +184,7 @@ static void geometry(const fm_menu & m, int rmin = 0) {
 static void item_box(const fm_menu & m, int k, int & x, int & y, int & w, int & h) {
   if (m.grid && m.wide && k == m.n - 1) { x = 0; y = SBOT - BH; w = UI_W; h = BH; }
   else if (m.grid) { // (additions: a division is a slow helper call, and every band asks for every item)
-    x = 0; y = PT; w = cw; h = ch;
+    x = X0; y = PT; w = k >= m.n - m.wide - part ? pw : cw; h = ch;
     for (; k >= m.cols; k -= m.cols) y += h;
     for (; k > 0; --k) x += w;
   }
@@ -192,7 +194,7 @@ static void item_box(const fm_menu & m, int k, int & x, int & y, int & w, int & 
 // a list row's width for its formula: from after the digit to its label, apart
 static int lroom(const fm_menu & m, int k) {
   const fm_item & it = m.items[k];
-  const int w = X1 - 54 - (it.label ? ui_text_width(&ui_tr12, it.label, -1) : 0);
+  const int w = X1 - 54 - (it.label ? ui_text_width(&ui_tr10, it.label, -1) : 0);
   return w > 40 ? w : 40;
 }
 // the previews of the open menu, laid out once (empty arguments drawn as boxes); PLV: their levels
@@ -247,8 +249,8 @@ static void prepare(const fm_menu & m) {
     const int fl = flags_of(it);
     key_latch(); // (the calculus card takes half a second: a key pressed meanwhile is kept)
     if (m.grid && m.wide && k == m.n - 1) PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 3, 64, BH - 10, fl, PL[k]);
-    else if (m.grid == 2) PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 3, cw - 16, ch - 26, fl, PL[k]);
-    else if (m.grid) PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 3, cw - 16, ch - 10, MI_F_CALLBOX, PL[k]);
+    else if (m.grid == 2) PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 3, (k < m.n - m.wide - part ? cw : pw) - 10, (ch > CH2 ? CH2 : ch) - 26, fl, PL[k]);
+    else if (m.grid) PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 3, cw - 10, ch - 10, MI_F_CALLBOX, PL[k]);
     else PLV[k] = (signed char)ui_math_fit(t, strlen(t), -1, 4, lroom(m, k), 200, fl, PL[k]); // (its width)
   }
   if (m.grid) return;
@@ -348,12 +350,12 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
   ui_clip(x, y, x + w, y + h);
   ui_fill(x, y, w, h, ui_col(1, UC_BG));
   // the thin lines: under a row (not under the last, on the key bar), over a grid's bar
-  if (!m.grid && y + h < SBOT - 3) ui_fill(X0, y + h - 1, X1 - X0, 1, line);
+  if (!m.grid && y + h < SBOT - 6) ui_fill(X0, y + h - 1, X1 - X0, 1, line);
   if (bar) ui_fill(X0, y, X1 - X0, 1, line);
   if (m.grid && !bar) { // a cell: the grid's lines at its right and under it, none along the page's edges
-    const int c = x / w, last = k - c + m.cols >= m.n - m.wide;
-    if (c < m.cols - 1) ui_fill(x + w - 1, y, 1, h - (last ? 4 : 0), line);
-    if (!last) ui_fill(c ? x : X0, y + h - 1, (c < m.cols - 1 ? x + w : X1) - (c ? x : X0), 1, line);
+    const int c = (x - X0) / w, last = k - c + m.cols >= m.n - m.wide, more = c < (last && part ? part : m.cols) - 1;
+    if (more) ui_fill(x + w - 1, y, 1, h - (last ? 4 : 0), line);
+    if (!last) ui_fill(x, y + h - 1, (more ? x + w : X1) - x, 1, line);
   }
   if (bar) { // the bar: its preview, the label over the hint, a chevron
     preview(k, t, X0, y + h / 2, 64, fg, bg, 0);
@@ -363,10 +365,11 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
   }
   else if (m.grid == 2) { // a cell: the preview, its label under it (a label alone: centered)
     const int alone = PLV[k] < 0;
+    if (h > CH2) { y += (h - CH2) / 2; h = CH2; } // (two rows on the page: the pair stays together)
     preview(k, t, x + 4, y + (h - 18) / 2, w - 8, fg, bg, 1);
     if (it.label) {
       const ui_face * f = alone ? &ui_tr12 : &ui_tr10;
-      ui_draw_text(f, it.label, -1, x + (w - ui_text_width(f, it.label, -1)) / 2, alone ? y + h / 2 + 4 : y + h - 9, ui_ramp(1, alone ? fg : sub, bg), 0);
+      ui_draw_text(f, it.label, -1, x + (w - ui_text_width(f, it.label, -1)) / 2, alone ? y + h / 2 + 4 : y + h - (h < 54 ? 7 : 9), ui_ramp(1, alone ? fg : sub, bg), 0);
     }
   }
   else if (m.grid) preview(k, t, x + 4, y + h / 2, w - 8, fg, bg, 1);
@@ -375,7 +378,7 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
     if (k < 10) { const char num[2] = {(char)(k < 9 ? '1' + k : '0'), 0}; ui_draw_text(&ui_tr10, num, -1, X0, b, ui_ramp(1, sub, bg), 0); }
     int lx = X0 + 20;
     if (it.text && !named(it)) {
-      if (it.label) ui_draw_text(&ui_tr12, it.label, -1, xr - ui_text_width(&ui_tr12, it.label, -1), b, ui_ramp(1, sub, bg), 0);
+      if (it.label) ui_draw_text(&ui_tr10, it.label, -1, xr - ui_text_width(&ui_tr10, it.label, -1), b, ui_ramp(1, sub, bg), 0);
       ui_clip(x, y, lx + lroom(m, k), y + h);
       preview(k, t, lx, y + h / 2, 0, fg, bg, 0);
       ui_noclip();
@@ -397,7 +400,7 @@ static void page_bg(const char * t) {
   while (*t == ' ') ++t;
   strncpy(b, t, 39); b[39] = 0;
   if (b[0] >= 'a' && b[0] <= 'z') b[0] -= 32;
-  ui_draw_text(&ui_tr12, b, -1, (UI_W - ui_text_width(&ui_tr12, b, -1)) / 2, ST + 15, ui_ramp(1, UC_INK, UC_BG), 0);
+  ui_draw_text(&ui_tr12, b, -1, (UI_W - ui_text_width(&ui_tr12, b, -1)) / 2, ST + 14, ui_ramp(1, UC_INK, UC_BG), 0);
 }
 // a band's end at an item's edge, the last one up to e (an item split between two bands was
 // painted twice), else e
@@ -432,10 +435,10 @@ static int paint_rows(const fm_menu & m, int y0, int y1, int sel, int all) {
       if (y < e && y + h > b) { paint_item(m, k, sel); stop = key_closes_card(m.n) && all && !over; }
     }
     if (!m.grid && m.n > vis) { // a long list's scroll bar
-      const int th = vis * rh, tx = UI_W - 5;
+      const int th = vis * rh - 8, tx = UI_W - 5;
       if (rows) ui_noclip(); else ui_clip(0, b, UI_W, e);
-      ui_fill(tx, PT, 2, th, ui_col(1, UC_LINE));
-      ui_fill(tx, PT + th * top / m.n, 2, th * vis / m.n, ui_col(1, UC_SUB));
+      ui_fill(tx, PT + 4, 2, th, ui_col(1, UC_LINE));
+      ui_fill(tx, PT + 4 + th * top / m.n, 2, th * vis / m.n, ui_col(1, UC_SUB));
     }
     if (rows) ui_band_end();
   }
@@ -531,7 +534,8 @@ static int run_keys(const fm_menu & m, int sel, int (*fk)(int)) {
       if (k == KEY_CTRL_LEFT) ns = sel > r0 ? sel - 1 : r1;
       if (k == KEY_CTRL_RIGHT) ns = sel < r1 ? sel + 1 : r0;
       if (k == KEY_CTRL_UP) ns = sel >= c ? sel - c : m.wide ? n - 1 : sel + (gn - 1 - sel) / c * c;
-      if (k == KEY_CTRL_DOWN) ns = sel + c < gn ? sel + c : m.wide ? n - 1 : sel % c;
+      if (k == KEY_CTRL_DOWN) ns = sel + c < gn ? sel + c : r1 < gn - 1 ? gn - 1 : // (a last row of fewer, wider cells)
+        m.wide ? n - 1 : sel % c;
       if (ns == n - 1 && m.wide) wcol = sel % c;
     } else {
       if (k == KEY_CTRL_UP) ns = sel > 0 ? sel - 1 : n - 1;
@@ -569,7 +573,7 @@ static int list_card(const char * t, const char * const * labels, int n, int sel
   for (int k = 0; k < n; ++k) { it[k].text = 0; it[k].back = 0; it[k].pv = syms ? syms[k] : 0; it[k].label = labels[k]; it[k].hint = hints ? hints[k] : 0; it[k].act = 0; }
   fm_menu m = {0, 1, (short)n, it};
   title = t ? t : "Menu";
-  rh = n > 6 ? 26 : RH;
+  rh = n > 6 ? 25 : RH;
   vis = (SBOT - PT) / rh;
   if (vis > n) vis = n;
   if (sel < 0 || sel >= n) sel = 0;
@@ -928,8 +932,8 @@ static const char * const fm_lab[] = { // command, label, picture (0: the call w
   "approx", "Decimal", "pi \xe2\x89\x88" "3.14", "floor", "Floor", "floor(x)", "ceil", "Ceiling", "ceil(x)",
   "round", "Round", "2.7->3", "sign", "Sign", "\xc2\xb1" "1", "max", "Maximum", "max(a,b)",
   "min", "Minimum", "min(a,b)", "abs", "Modulus", "abs(z)", "arg", "Argument", "arg(z)", "re", "Real part", "re(z)",
-  "im", "Imag. part", "im(z)", "conj", "Conjugate", "conj(z)", "csolve", "Solve", "x^2=-4",
-  "cfactor", "Factor", "(x-i)(x+i)", "cpartfrac", "Partial fr.", "1/(x-i)", "proot", "Roots", "p(x)=0",
+  "im", "Imaginary part", "im(z)", "conj", "Conjugate", "conj(z)", "csolve", "Solve", "x^2=-4",
+  "cfactor", "Factor", "(x-i)(x+i)", "cpartfrac", "Partial fractions", "1/(x-i)", "proot", "Roots", "p(x)=0",
   "pcoeff", "From roots", "(x-a)(x-b)", "quo", "Quotient", "p/q", "rem", "Remainder", "p % q",
   "egcd", "Bezout", "pu+qv=d", "resultant", "Resultant", "Res(p,q)", "matrix", "New matrix", "[[,],[,]]",
   "det", "Determinant", "det(A)", "matpow", "Power", "A^n", "ranm", "Random", "[[3,1],[4,8]]",
@@ -978,7 +982,7 @@ int focus_card_list(int col, const char * word, const char * const * maths, cons
   }
   const fm_menu m = {0, 1, (char)(n > 60 ? 60 : n), it};
   vis = 6; top = sel >= vis ? sel - vis + 1 : 0; rh = RH;
-  title = tab_word_ = word;
+  tab_word_ = word; title = !strcmp(word, "Dist.") ? "Distribution" : word;
   geometry(m);
   prepare(m);
   if (maths && rh_need > rh) { // (a tall formula, d/dx: taller rows, fewer of them shown)
@@ -1014,15 +1018,17 @@ int focus_fmenu(int idx, const char * const * e, int n) {
     it[k].label = lb ? lb[0] : 0;
     if (lb && lb[1]) { it[k].pv = lb[1]; continue; }
     if (!strcmp(s, "()/()")) it[k].label = "Fraction"; // misc (ALPHA Y=): drawn as the template
+    else if (*s == ':') it[k].label = "Next statement";
     else if (*s == '!') { it[k].pv = "n!"; it[k].label = "Factorial"; }
-    else if (s[0] == ' ' || sym) { // an operator ( mod ) or a symbol (: & #): the text alone, upright
+    else if (s[0] == ' ' || sym || (!it[k].label && w)) { // (red, filled: the word alone) // an operator ( mod ) or a symbol (: & #): the text alone, upright
       int a = 0, b = L;
       while (s[a] == ' ') ++a;
       while (b > a && s[b - 1] == ' ') --b;
       if (b - a > 22) b = a + 22;
       memcpy(pv[k], s + a, b - a); pv[k][b - a] = 0;
+      if (pv[k][0] >= 'a' && pv[k][0] <= 'z') pv[k][0] -= 32;
       it[k].label = pv[k]; it[k].text = 0;
-    } else if (!it[k].label && w) { it[k].label = s; it[k].text = 0; } // red, filled: the word alone
+    }
     else if (L > 1 && L < 23 && s[L - 1] == '(') { // irem( drawn as it goes in: irem(□,□)
       if (!focus_call_template(s, pv[k], sizeof(pv[k]), 0)) { memcpy(pv[k], s, L); pv[k][L] = ')'; pv[k][L + 1] = 0; }
       it[k].pv = pv[k];
@@ -1034,7 +1040,7 @@ int focus_fmenu(int idx, const char * const * e, int n) {
   prepare(m);
   title = idx >= 5 && idx < 15 ? console_fkey_label(idx / 5, col) : "Plots";
   while (*title == ' ') ++title;
-  open_page(m, col, idx / 5, 0);
+  open_page(m, col, focus_bar_layer() ? idx / 5 : 0, 0); // (More's Matrices: More stays the tab)
   cur = idx;
   int res = run_keys(m, 0, fk_kh);
   close_page(1, 1); // 2nd and alpha were used up by the key that opened the menu
@@ -1279,7 +1285,7 @@ static int af_name(const af_field & f, int x, int by) {
 }
 // where a form's fields go: the rows share the page's height, the names and boxes together are centered
 static void af_place(const char * sp) {
-  const int n = strlen(sp), room = SBOT - AF_BOT - PT;
+  const int n = strlen(sp), room = SBOT - AF_BOT - PT - 6; // (its last line apart from the hints')
   int nw = 0;
   for (int i = 0; i < n; ++i) { const int w = af_name(af_field_of(sp[i]), 0, 0); if (w > nw) nw = w; }
   af_rh = (short)(room / n < 44 ? room / n : 44);
@@ -1304,7 +1310,7 @@ static void af_band(int b, int e, int all) {
     ui_fill(0, y, UI_W, rh, ui_col(1, UC_BG));
     if (f.role == AF_CO) { // the ways to combine: the one chosen in the accent color, as a menu's cell (typed elsewhere: in ink)
       for (int j = 0, cx = X0, w; j < AF_NOP; ++j, cx += w) {
-        w = j < 2 ? 46 : j < 4 ? 32 : 68; // (fg is short, (f∘g)(x) wide)
+        w = j < 2 ? 50 : j < 4 ? 29 : 67; // (fg is short, (f∘g)(x) wide)
         mi_layout L;
         const char * const t = AF_OPN[j];
         const int lv = ui_math_fit(t, strlen(t), -1, 4, w - 4, rh - 8, MI_F_IMPLDOT, L), x = cx + (w - L.width) / 2, c = j == af_op;
@@ -1454,7 +1460,7 @@ static const char * app_form(int k) {
 // more > Themes: the themes as a grid in the more card's place, each tile in its own colors
 // (palette entries lent by KhiCAS's screens: ui_borrow): its name, four of its colors; the one
 // selected shows at once, on the whole screen. enter or its digit keeps it, clear the one before.
-enum { TW = 150, THH = 30, TY = PT };
+enum { TW = 150, THH = 29, TY = PT };
 static void theme_inks() { // the tiles' lent entries
   static const unsigned char dot[4] = {UC_ACC, UC_RED, UC_ORANGE, UC_GREEN};
   for (int k = 0; k < UI_NTHEMES; ++k) {

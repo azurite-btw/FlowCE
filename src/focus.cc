@@ -235,9 +235,11 @@ static bool fn_view(const char * s, fnview & v) {
   return false;
 }
 // the function's name as words ("Solve for x"): b of FNW
-static void fn_words(const fnview & v, char * b) {
+static void fn_words(const fnview & v, char * b, bool apart = true) { // (apart: x, y)
   strcpy(b, v.name);
   if (v.sep) { strcat(b, v.sep); strncat(b, v.s + v.vo, v.vn); }
+  if (apart)
+    for (char * p = b; (p = strchr(p, ',')) && strlen(b) < FNW - 1; p += 2) { memmove(p + 2, p + 1, strlen(p)); p[1] = ' '; }
 }
 // ... for the edit line, with the caret in it (or not on it): before the name or after the ) the call is shown
 static bool fn_edit(const char * s, int caret, fnview & v) {
@@ -400,16 +402,21 @@ static int ui_text(const ui_face * f, const char * s, int x, int base, int fg, i
 __attribute__((noinline)) void focus_text_wrapped(const char * s, int top, int bot, int w) {
   if (s[0] == '"') ++s;
   if (s[0] == '/' && s[1] == '/') for (s += 2; *s == ' '; ++s) ;
+  if (const char * e = strstr(s, "Error: ")) s = e; // (the problem before it is in the strip)
+  char b[200]; // (giac's line breaks are where 40 letters were full)
+  strncpy(b, s, 199); b[199] = 0;
+  for (char * p = b; *p; ++p) if (*p == '\n') *p = ' '; else if (*p == '"' && !p[1]) *p = 0;
+  s = b;
   const char * ln[4];
   int ll[4], n = 0;
-  while (*s && !(s[0] == '"' && !s[1]) && n < 4) {
+  while (*s && n < 4) {
     int j = 0, last = -1;
-    while (s[j] && !(s[j] == '"' && !s[j + 1]) && ui_text_width(&ui_tr12, s, j + 1) <= w) { if (s[j] == ' ') last = j; ++j; }
-    if (s[j] && last > 0) j = last;
+    while (s[j] && s[j] != ';' && ui_text_width(&ui_tr12, s, j + 1) <= w) { if (s[j] == ' ') last = j; ++j; }
+    if (s[j] && s[j] != ';' && last > 0) j = last;
     if (!j) j = 1;
     ln[n] = s; ll[n++] = j;
     s += j;
-    while (*s == ' ') ++s;
+    while (*s == ' ' || *s == ';') ++s; // (a case a line)
   }
   int y = (top + bot) / 2 - (n - 1) * 8 + 4;
   for (int k = 0; k < n; ++k, y += 16)
@@ -652,7 +659,7 @@ static void hero_prepare(int y0, int h) {
   help_e = -1;
   if (s && *s && console_edit2d()) {
     if ((fn_on = fn_edit(s, hcaret, FN))) {
-      fn_words(FN, fn_lab);
+      fn_words(FN, fn_lab, false); // (the caret counts its letters)
       const int p = hcaret - FN.vo; // (the caret in the second argument: drawn there)
       if (FN.sep && p >= 0) {
         const int l = strlen(fn_lab) - FN.vn + p;
@@ -713,6 +720,7 @@ static char * WB;                    // the lines, one after the other
 static const char * wl_src;          // the result wrapped (Line str), its hash
 static unsigned wl_hash;
 static int wl_n, wl_lv, wl_w, wl_h;  // lines, level, widest line, height of a line
+static int wl_in;                    // the lines after the first further in (a sum, a list), or under it (solutions)
 static int wl_a, wl_d;               // the lines' largest ascent and descent (a line's baseline: wl_a down)
 static short wl_at[WL];              // line k: WB + wl_at[k]
 static mi_layout * WLL;              // (one layout for all the measures: less code)
@@ -730,6 +738,8 @@ __attribute__((noinline)) static int wrap_at(const char * r, int maxw, int maxh,
   const bool num = n == (int)strspn(r, "0123456789"); // 50!: cut anywhere
   bool list = r[0] == '[' && r[1] != '['; // ([1,2,3], not [x=1,y=2],[x=2,y=1])
   for (int k = 0, e = 0; list && k < n - 1; ++k) { e += r[k] == '[' ? 1 : r[k] == ']' ? -1 : 0; if (!e) list = false; }
+  const bool sys = commas && r[0] == '[' && !list; // (a system's solutions: one a line)
+  wl_in = commas && !list ? 0 : 10;
   cut[nc++] = 0;
   int i = 0;
   for (; i < n && nc < 47; ++i) { // the terms: r[cut[k], cut[k+1]) (from 0: a ( there counts,
@@ -737,7 +747,7 @@ __attribute__((noinline)) static int wrap_at(const char * r, int maxw, int maxh,
     if (c == '(' || c == '[') ++d;
     else if (c == ')' || c == ']') --d;
     else if (i && !d && !commas && (c == '+' || c == '-') && !strchr("^*/(e=,", r[i - 1])) cut[nc++] = (short)i;
-    else if (d == list && c == ',' && i + 1 < n) cut[nc++] = (short)(i + 1); // (a list's too)
+    else if (d == list && c == ',' && i + 1 < n) { int j = i + 1; while (r[j] == ' ' || r[j] == '\n') ++j; cut[nc++] = (short)j; } // (a list's too)
     else if (num && i && i % 12 == 0) cut[nc++] = (short)i;
   }
   cut[nc] = (short)n;
@@ -753,11 +763,11 @@ __attribute__((noinline)) static int wrap_at(const char * r, int maxw, int maxh,
     if (j < nc) continue; // (more than the lines can hold)
     while (k < nc && lines < WL) {
       int j = k, lw = 0;
-      while (j < nc && (j == k || lw + tw[j] <= maxw)) lw += tw[j++];
+      while (j < nc && (j == k || (!(sys && nc <= WL) && lw + tw[j] <= maxw))) lw += tw[j++];
       wl_at[lines++] = (short)p;
       memcpy(WB + p, r + cut[k], cut[j] - cut[k]);
       p += cut[j] - cut[k];
-      if (WB[p - 1] == ',') --p; // (a trailing comma: an empty box after it)
+      while (strchr(", \n", WB[p - 1])) --p; // (a trailing comma: an empty box after it)
       WB[p++] = 0;
       k = j;
     }
@@ -857,7 +867,7 @@ static __attribute__((noinline)) int matrix_grid(const char * r, int top, int ma
     if (w <= maxw && h <= maxh) break;
   }
   if (lv >= UI_NSIZES - 2 || !draw) { free(b); return lv >= UI_NSIZES - 2 ? 0 : h + 6; }
-  const int x0 = right < 0 ? (UI_W - w) / 2 : right - w, y = right < 0 ? top + (maxh - h) / 2 : top + 3, ink = col(UC_INK);
+  const int x0 = right < 0 ? (UI_W - w) / 2 : right - w, y = top + 3 + (right < 0 ? (maxh - h) / 2 : 0), ink = col(UC_INK);
   for (int s = 0; s < 2; ++s) { // the brackets: a bar and its two ends
     const int bx = s ? x0 + w - 2 : x0;
     ui_fill(bx, y - 3, 2, h + 6, ink);
@@ -927,7 +937,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       tw = ui_text_width(&ui_tr12, tag, -1) + 10;
       const int sx = x0 + tw, sw = RW - tw, fl = MI_F_TIDY | (v.fl ? v.fl : MI_F_IMPLDOT); // (as over the steps)
       const fitc c = fitted(v.s + v.off, 5, sw, 34, fl, v.n);
-      const int sh = c.a + c.d + 6 > 20 ? c.a + c.d + 6 : 20, sb = top + (sh + c.a - c.d) / 2;
+      const int sh = c.a + c.d + 8 > 20 ? c.a + c.d + 8 : 20, sb = top + (sh + c.a - c.d) / 2;
       if (in_band(top, top + sh)) {
         ui_strip(top, sh, 0);
         ui_text(&ui_tr12, tag, x0, sb, UC_SUB, UC_BG, 0);
@@ -963,7 +973,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     const bool ivs = ic.p && ic.w <= RW;
     enum { VH = 22 }; // (that line's room)
     const int na = act_n, ab = y0 + h - 6; // the baseline of the line of keys
-    const int end = na || st ? ab - 14 : y0 + h, vh = *val ? VH : ivs ? ic.a + ic.d + 12 : 0;
+    const int end = na || st ? ab - 14 : y0 + h, vh = *val ? VH : ivs ? ic.a + ic.d + 8 : 0;
     int cy = end - 8; // that value's baseline
     const int bot = end - 5 - vh;
     top += 5;
@@ -979,13 +989,13 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       base = top + (bot - top - (ib - it)) / 2 - it; // (its ink in the middle)
       cy = base + ib + VH - 2;
       if ((c.w > RW - cw || c.lv >= 5) && wrapped(r, RW - cw, bot - top, c.w > RW - cw ? UI_NSIZES : c.lv)) { // on several lines
-        int bx = (UI_W - wl_w - cw - 10) / 2, // (the lines after the first 10 further in)
+        int bx = (UI_W - wl_w - cw - wl_in) / 2,
             b0 = top + (bot - top - wl_n * wl_h) / 2 + wl_a + 2; cy = b0 + (wl_n - 1) * wl_h + wl_d + VH - 4; // (deep fractions of the last line reached the chips)
         for (int k = 0; k < wl_n; ++k) {
           const char * t = WB + wl_at[k];
           fitc lc = fitted(t, wl_lv, 600, 200, MI_F_IMPLDOT);
-          draw_math(t, lc, bx + (k ? 10 : 0), b0 + k * wl_h, UC_INK, UC_BG, MI_F_IMPLDOT);
-          if (k == wl_n - 1) { c = lc; x = bx + (k ? 10 : 0); base = b0 + k * wl_h; }
+          draw_math(t, lc, bx + (k ? wl_in : 0), b0 + k * wl_h, UC_INK, UC_BG, MI_F_IMPLDOT);
+          if (k == wl_n - 1) { c = lc; x = bx + (k ? wl_in : 0); base = b0 + k * wl_h; }
         }
       } else if (c.w > RW - cw) { // still too long: its start, "..." after it
         const int dw = ui_text_width(&ui_tr12, "...", 3) + 4;
@@ -1002,7 +1012,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       }
     }
     if (ivs && in_band(top - 4, end)) { // (cy, set above: a baseline for small text, 9 px high)
-      cy += ic.a - 4;
+      cy += ic.a - 8;
       if (in_band(cy - ic.a, cy + ic.d)) {
         const int lw = dom ? ui_text_width(&ui_tr10, "domain", -1) + 8 : 0, x = (UI_W - ic.w - lw) / 2;
         if (dom) ui_text(&ui_tr10, "domain", x, cy, UC_SUB, UC_BG, 0);
@@ -1629,6 +1639,7 @@ int focus_hist_line(int dir) {
 void focus_repaint(int y0, int y1) { stage_rows(y0, y1); ui_band_close(); }
 void focus_bar_redraw() { bar_draw(bar_keyflag, 1); }
 void focus_bar_reset() { bar_draw(0, 1); }
+int focus_bar_layer() { return bar_sig[0] > '0'; } // (1: the 2nd or alpha words shown)
 int focus_screen() { return screen_is_ours(); }
 int focus_view;
 // a full-screen view (the command search) drew over everything with entries >= 128, so

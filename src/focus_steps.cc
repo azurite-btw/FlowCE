@@ -1079,7 +1079,7 @@ static void strip_fit(strip & t, const char * tag, const char * s, int n) {
   t.tag = tag; t.s = s ? s : ""; t.n = n;
   t.x = X + ui_text_width(&ui_tr12, tag, -1) + 10;
   t.lv = ui_math_fit(t.s, n, -1, 5, XR - t.x, 34, fl, t.H);
-  t.h = t.H.asc + t.H.desc + 6 > 20 ? t.H.asc + t.H.desc + 6 : 20;
+  t.h = t.H.asc + t.H.desc + 8 > 20 ? t.H.asc + t.H.desc + 8 : 20;
   t.base = Y0 + (t.h + t.H.asc - t.H.desc) / 2;
 }
 static void strip_draw(const strip & t, int ink) {
@@ -1138,7 +1138,7 @@ static void c_place(int cur, int y0) {
   c_y = y0 + 10; c_in = t;
   const int room = CB - 8 - c_y - (b - t);
   c_max = room < -6 ? -room : 0; // (a few rows over: into the space over the keys, nothing to scroll)
-  c_sh = m >= 0 && room > 0 ? (room - (m - h)) / 2 : 0;
+  c_sh = m >= 0 && room > 0 ? (room + 8 - (m - h)) / 2 : 0; // (to the line, not to its margin)
   if (c_sh < 0) c_sh = 0;
 }
 static int c_hint(int x, const char * k, const char * t, int ink = UC_SUB) { // a key and what it does; the x after them
@@ -1189,7 +1189,7 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
   strip H;
   strip_fit(H, tag, s, n);
   key_latch(); // (here and below: each formula takes 50 to 200 ms, a quick press was lost)
-  const int sh = H.h;
+  const int sh = H.h, ink = s && s == in ? UC_ACC : UC_INK; // (before inner, which moves in)
   c_place(cur, Y0 + sh);
   const int ya = Y0 + sh + (off > 0 ? SGN : 0), yb = CB - (off < c_max ? SGN : 0); // the step's rows, its signs left out
   const item * bl = 0; // the equation with the integral worked out next, from x0 to BL's caret
@@ -1223,7 +1223,7 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
     if (rows) ui_band_begin(b, e);
     ui_fill(0, b, UI_W, e - b, ui_col(0, UC_BG));
     ui_clip(0, b, UI_W, e);
-    if (b < Y0 + sh) strip_draw(H, s && s == in ? UC_ACC : UC_INK);
+    if (b < Y0 + sh) strip_draw(H, ink);
     const int t0 = b > ya ? b : ya, t1 = e < yb ? e : yb;
     for (const item * p = P; p < P + NP && t0 < t1; ++p) {
       if (c_skip(*p, cur)) continue;
@@ -1248,7 +1248,6 @@ static __attribute__((noinline)) bool card(int cur, int off, int methods) {
       if (work_at(cur)) x = c_hint(x, "enter", "work", UC_ACC);
       if (!report_ || work_of_) x = c_hint(x, "enter", early_ || cur < SEC || off < c_max ? "next" : work_of_ ? "report" : "done", UC_ACC);
       if (work_of_ && cur < SEC) x = c_hint(x, "clear", "report");
-      if (c_max && !work_of_ && methods < 2) { c_arrow(x, 0, -1); c_arrow(x + 10, 0, 1); x = c_hint(x + 17, "", "scroll"); }
       if (methods > 1) c_hint(x, "F4", "method");
       const char * const all = report_ && !work_of_ ? "full report" : "all steps";
       c_hint(XR - ui_text_width(&ui_tb9, "F5", -1) - 4 - ui_text_width(&ui_tr9, all, -1), "F5", all);
@@ -1336,6 +1335,7 @@ static void frame(int methods) {
   ui_fill(0, CB, UI_W, 1, ui_col(0, UC_LINE));
   c_arrow(X, 0, -1); c_arrow(X + 10, 0, 1);
   const int x = c_hint(X + 17, "", report_ && !work_of_ ? "part" : "step");
+  if (work_at(1)) c_hint(x, "enter", "work", UC_ACC);
   if (methods > 1) c_hint(x, "F4", "method");
   static const char one[] = "one at a time";
   c_hint(XR - ui_text_width(&ui_tb9, "F5", -1) - 4 - ui_text_width(&ui_tr9, one, -1), "F5", one);

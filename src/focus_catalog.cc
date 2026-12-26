@@ -445,7 +445,7 @@ static int ex_top() { return LB + 7 + DH * desc_lines(); } // the example's top,
 
 static void footer_draw() { // the selected entry: what it does, its example, the key
   cat_state & s = *S;
-  ui_fill(0, LB, UI_W, SBOT - LB, col(UC_CARD));
+  ui_fill(0, LB, UI_W, SBOT - LB, col(UC_BG));
   ui_fill(0, LB, UI_W, 1, col(UC_SUB));
   if (!s.ni) return;
   const catalogFunc & c = s.C[s.idx[s.sel]];
@@ -454,16 +454,16 @@ static void footer_draw() { // the selected entry: what it does, its example, th
   if (dn && ui_cy0 < DY + DH * dn && ui_cy1 > DY - 14) {
     const char * const d = catalog_desc(c.desc);
     for (int i = 0; i < dn; ++i)
-      if (i == DL - 1) text_cut(&ui_tr12, d + s.wa[i], -1, 14, DY + DH * i, x - 22, ramp(UC_INK, UC_CARD));
-      else ui_draw_text(&ui_tr12, d + s.wa[i], s.wl[i], 14, DY + DH * i, ramp(UC_INK, UC_CARD), 0);
+      if (i == DL - 1) text_cut(&ui_tr12, d + s.wa[i], -1, 14, DY + DH * i, x - 22, ramp(UC_INK, UC_BG));
+      else ui_draw_text(&ui_tr12, d + s.wa[i], s.wl[i], 14, DY + DH * i, ramp(UC_INK, UC_BG), 0);
   }
-  const int x1 = x + 4 + ui_draw_text(&ui_tb9, "enter", -1, x, SBOT - 7, ramp(UC_ACC, UC_CARD), 0);
-  ui_draw_text(&ui_tr9, "insert", -1, x1, SBOT - 7, ramp(UC_ACC, UC_CARD), 0);
+  const int x1 = x + 4 + ui_draw_text(&ui_tb9, "enter", -1, x, SBOT - 7, ramp(UC_ACC, UC_BG), 0);
+  ui_draw_text(&ui_tr9, "insert", -1, x1, SBOT - 7, ramp(UC_ACC, UC_BG), 0);
   if (s.exlv < 0) return;
   const int EY = ex_top(), EH = SBOT - 3 - EY;
   int y0 = ui_cy0, y1 = ui_cy1; // the band's rows; a tall example stays in its place
   ui_clip(0, y0 > EY ? y0 : EY, x - 8, y1 < SBOT ? y1 : SBOT);
-  ui_math_draw(s.L, s.ex, s.exlv, 14, EY + (EH - (s.L.asc + s.L.desc)) / 2 + s.L.asc, 0, UC_SUB, UC_CARD, UC_ACC);
+  ui_math_draw(s.L, s.ex, s.exlv, 14, EY + (EH - (s.L.asc + s.L.desc)) / 2 + s.L.asc, 0, UC_SUB, UC_BG, UC_ACC);
   ui_clip(0, y0, UI_W, y1);
 }
 

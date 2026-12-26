@@ -1,4 +1,4 @@
-# Left to fix after build 47
+# Left to fix after build 48
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,7 +6,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **Room:** 1.9 KB of flash is free after build 47 (45 KB before it), so the next feature needs a trim first. In reserve: `BARRETT=1` (7.6 KB), Possible trims below, `tools/dev/hot.txt` made again and shorter.
+1. **Room:** 0.8 KB of flash is free after build 48 (45 KB before it), so the next feature needs a trim first. In reserve: `BARRETT=1` (7.6 KB), Possible trims below, `tools/dev/hot.txt` made again and shorter.
 2. **Work for a piecewise function's analysis:** Requests on build 30.
 
 The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
@@ -54,10 +54,12 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 
 ## Interface
 
-The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: the words and formula themselves in every menu and in the tab of an open one, a line at the screen's left edge in the history, the search and the steps, a line under the text in a form, a tint behind the selected cell of the data table (the one fill, chosen by the user). Text starts at 14 and ends at 306.
+The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: the words and formula themselves in every menu and in the tab of an open one, a line at the screen's left edge in the history, the search and the steps, a line under the text in a form, a tint behind the selected cell of the data table (the one fill, chosen by the user). Text, grids and lines start at 14 and end at 306. A heading strip is 24 rows high (`PT`, `HH`), a list's right-hand words are in the 10 px font.
 
 1. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
-2. **More applications for the Algebra menu,** offered and not chosen: completing the square, the inverse of a function, the line through two points. Chosen: Requests on build 30.
+2. **Cases of an inequality with a letter** (a·x²>1) are gray typed text, a line each: `x<-sqrt(1/a) or x>sqrt(1/a)`. As math they need "no solution" as a word inside `cases()` (`cases_geo` in `src/mathinput.cc`).
+3. **The history has no line of keys** once scrolled up: its hints come after the last entry (`hero_peek_paint`, `move_stage` in `src/focus.cc`).
+4. **More applications for the Algebra menu,** offered and not chosen: completing the square, the inverse of a function, the line through two points. Chosen: Requests on build 30.
 
 ## Math packs
 

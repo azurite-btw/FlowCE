@@ -1147,13 +1147,13 @@ static NOINL float circle16(float x, float y, bool note);
 enum { NCIR = 96 };
 static int CIR_[2 * (NCIR + 1)], ncir; // the osculating circle's points (1/16 px; ncir: their number, 0: none)
 static bool tline; // the tangent's note is m and R (too long for the line above): drawn as that line
-// the readout: a tile at the bottom left as wide as what it says: x and y of the trace point (pan:
+// the readout: at the bottom left as wide as what it says: x and y of the trace point (pan:
 // none, the axes' numbers say where the view is), the note under them (a key point's exact values,
 // the tangent, the area)
 static void readout(int b, int e) {
   const bool n = shown_note();
   if ((!mode && !n) || e <= GB - 72) return; // (the tile: 66 rows high at most)
-  enum { X0 = 6, LV = 5 }; // (LV: 14 px)
+  enum { X0 = 4, LV = 5 }; // (LV: 14 px)
   // the note's line: its words, then its math (a fraction: the tile taller)
   const bool ln = n && tline && tang_shown();
   const char * nt = n ? (tang_shown() ? tang_note() : note) : 0, * m = n && !ln ? strchr(nt, '\x01') : 0;
@@ -1172,18 +1172,18 @@ static void readout(int b, int e) {
   const int lw = mode ? 12 + ui_math_text(FR->ln, LV, 0, 0, 0) + (u ? ui_text_width(&ui_tr10, "undefined", -1) : 0) : 0;
   const int w = (lw > nw ? lw : nw) + 20, h = 12 + (mode ? 14 : 0) + (mode && n ? 6 : 0) + (n ? asc + desc : 0), yy = GB - h - 6;
   if (yy + h > b && yy < e) {
-    ui_fill(X0, yy, w, h, ui_col(0, UC_CARD));
+    ui_fill(X0, yy, w, h, ui_col(0, UC_BG));
     int y = yy + 6;
     if (mode) {
-      ui_rrect(0, X0 + 10, y + 4, 6, 6, 3, ccol(tf), UC_CARD);
-      const int x = X0 + 22 + ui_math_text(FR->ln, LV, X0 + 22, y + 11, ui_ramp(0, UC_INK, UC_CARD));
-      if (u) ui_draw_text(&ui_tr10, "undefined", -1, x, y + 11, ui_ramp(0, UC_SUB, UC_CARD), 0);
+      ui_rrect(0, X0 + 10, y + 4, 6, 6, 3, ccol(tf), UC_BG);
+      const int x = X0 + 22 + ui_math_text(FR->ln, LV, X0 + 22, y + 11, ui_ramp(0, UC_INK, UC_BG));
+      if (u) ui_draw_text(&ui_tr10, "undefined", -1, x, y + 11, ui_ramp(0, UC_SUB, UC_BG), 0);
       y += 20;
     }
-    if (ln) ui_math_text(nt, LV, X0 + 22, y + 11, ui_ramp(0, UC_INK, UC_CARD)); // (under x and y)
+    if (ln) ui_math_text(nt, LV, X0 + 22, y + 11, ui_ramp(0, UC_INK, UC_BG)); // (under x and y)
     else if (n) {
-      ui_draw_text(&ui_tb10, nt, m ? (int)(m - nt) : -1, X0 + 10, y + asc, ui_ramp(0, UC_ACC, UC_CARD), 0);
-      if (m) ui_math_draw(L, m + 1, lv, X0 + 16 + tw, y + asc, 0, UC_INK, UC_CARD, UC_ACC);
+      ui_draw_text(&ui_tb10, nt, m ? (int)(m - nt) : -1, X0 + 10, y + asc, ui_ramp(0, UC_ACC, UC_BG), 0);
+      if (m) ui_math_draw(L, m + 1, lv, X0 + 16 + tw, y + asc, 0, UC_INK, UC_BG, UC_ACC);
     }
   }
   if (u) *u = '\x02';
@@ -1970,7 +1970,7 @@ static void redraw() { bar(); paint(false); } // (a menu closed: gone before a p
 static void square_view() { const float m = (vy0 + vy1) / 2, h = (vx1 - vx0) * GH / UI_W; vy0 = m - h / 2; vy1 = m + h / 2; } // (equal units)
 static NOINL void zoom_menu() {
   static const char * const lab[] = {"Zoom in", "Zoom out", "Fit the curve", "Standard", "Trig", "Square", "Window..."};
-  const char * hint[] = {"+", "-", 0, "-10 to 10", ang_ == 1 ? "x: -2pi to 2pi" : "x: -360 to 360", "equal units", 0};
+  const char * hint[] = {"+", "-", 0, "-10 to 10", ang_ == 1 ? "x: -2\xcf\x80 to 2\xcf\x80" : "x: -360 to 360", "equal units", 0};
   const int c = menu(1, "Zoom", 0, lab, hint, 7, 0);
   float cx, cy;
   zcenter(cx, cy);
@@ -2576,7 +2576,7 @@ static NOINL void run(float a, float b, bool eqs, const char * msg) { // (msg: u
       mode = !mode;
       if (mode) { tx = KIND_ ? tnear(tf) : (vx0 + vx1) / 2; if (!KIND_ && tf == NF) { tpi = point_near(tx); tx = DAT_[tpi]; } follow(); }
       bar(); paint(false);
-      if (mode) focus_status_msg("2nd left right: key points");
+      if (mode) focus_status_msg("2nd left/right: key points");
       continue;
     }
     if (!KIND_ && (!NF || (mode && tf == NF)) && (key == KEY_CTRL_EXE || key == KEY_CTRL_F3 || key == KEY_CTRL_F5 || (!NF && key == KEY_CTRL_F4))) {
@@ -2893,7 +2893,7 @@ int focus_graph_input(const char * in) {
   }
   if (ok) {
     NK = -1; lev = 0;
-    run(lo, hi, rel_, ang_ == 1 || !(trig_ || KIND_ == 2) ? "arrows move, + - zoom" : "Angles in degrees");
+    run(lo, hi, rel_, ang_ == 1 || !(trig_ || KIND_ == 2) ? "arrows: move, +/-: zoom" : "Angles in degrees");
   }
   kpt_clear();
   free(K_); K_ = 0;
