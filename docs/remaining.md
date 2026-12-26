@@ -1,4 +1,4 @@
-# Left to fix after build 55
+# Left to fix after build 56
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,7 +6,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-26)
 
-16.6 KB of flash is free (1.3 KB in build 54). The requests of 2026-12-26 come next (below).
+2.8 KB of flash is free (16.6 KB in build 55: the inverse took the rest). What is left of the requests of 2026-12-26 comes next (below).
 
 **If more room is needed:** the hot list of build 52 (`git show 302cf39:tools/dev/hot.txt`): 16 KB, for answers 1 to 2% slower.
 
@@ -14,10 +14,19 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 
 ## Requests of 2026-12-26
 
-In this order: the combining last, once Analyze and the inverse are settled.
+1. **Functions that relate to each other as one:** the list below is for the user to choose from; nothing of it is done. It makes the app simpler, not smaller: all of it together is 3 to 4 KB. Then remove the leftovers.
 
-1. **The inverse of a function for more kinds of problems** (`iv_solve` in `src/steps_inv.inc`). Not answered now, of 150 typical ones: a restricted domain (x², x≥0), eˣ−e⁻ˣ and sinh, tanh, 4ˣ+2ˣ, x+√x, ln(x)+ln(x+1), x^(3/2), (x³+2)⁵, x+√(x²+1), pieces. "No formula found" where "Not one-to-one" is right: x+1/x, x/(x²+1), (eˣ+e⁻ˣ)/2, cot. Wrong: √x/(1+√x) says 0<x<1, 0 belongs to it.
-2. **Functions that relate to each other as one:** find where two or more commands, menu entries or answer forms can be combined into one, as `rem` went into the forms of a division, then remove the leftovers. Show the user the list before a command leaves.
+| Together | How | Gives | Lost |
+|---|---|---|---|
+| `iquo`, `irem` | one "Divide" for whole numbers, 17 = 5·3 + 2, as polynomials have it; or in F4 of 17/5, beside the mixed number | 0.1 KB | a quotient alone to calculate on with |
+| `iegcd`, `egcd` | one Bezout for numbers and polynomials. `egcd(12,18)` says 12 today, right is 6 | small | nothing |
+| `propfrac` | typing the fraction does it since build 55; `propfrac(17/5)` gives 17/5 back | 0 | the name |
+| `matpow` | `[[1,2],[3,4]]^3` gives the numbers; `matpow` gives long roots for the same | 0.2 KB | a letter as the power |
+| `float` and `approx`, `sorted` and `sort`, `map` and `apply`, `makelist` and `seq`, `taylor` and `series`, `proot` and `csolve`, `ratnormal` and `simplify` | keep the second of each | 1 KB, nearly all `makelist` | the other names |
+| `eval`, `evalc`, `quote` | typing the expression does it | 0.5 KB | the names |
+| `abcuv`, `iabcuv` | into the one Bezout, with a third number: au+bv=c | 1.5 KB if they go | a typed form few use |
+| `trigsin`, `trigcos`, `trigtan`, `tlin`, `tcollect`, `texpand` | F4 of the expression offers them already, but not √2·cos(x−π/4) for sin x+cos x (`tcollect`): add it there first | 0 | the names |
+| Disks / washers, Shells (Calculus, Applications) | one "Volume" form that picks the method | small | choosing the method |
 
 ## Giac, measured (2026-12-25)
 
@@ -51,8 +60,10 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 2. **sin(xy)=1/2 and its kind still take 5 to 13 s to open or zoom,** 6 to 7 to move. What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
 3. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`, `0<sin(x)<x`), of sines with different periods, or with a letter besides x: as typed or "could not be solved" (`any_of` in `src/answer.cc`). None of them has steps.
 4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`); not with a second term in x (`a*x^2+x>1`) or another power.
-5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught) and for a cube inside another cube (`iv_solve` in `src/steps_inv.inc`).
+5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught), 8^x−3·2^(−x), a cube inside another cube, piecewise functions, x·|x| and √(x+1)−√x (`iv_solve` in `src/steps_inv.inc`). ln in the answer of a base: 100(1/2)^(x/5) gives ln((x/100)⁵)/(−ln 2).
 6. **y'+2y=−2/y** is right but awkward: √(−C1²+C1e^(−4x))/C1, not √(C1e^(−4x)−1) (`dn_bernoulli` in `src/steps_dn.inc`).
+7. **`fsolve(x^2=2,x)` says "could not be solved"** (build 55 too); with a start, `x=1`, or bounds, `x=0..2`, it answers.
+8. **`propfrac(17/5)`** reads past the end of a list (`_propfrac` in `src/giac/kifactor.cc`, in the original too): the PC build stops there, the app shows 17/5.
 
 ## Interface
 
@@ -103,7 +114,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 54 on a real calculator.
+- Builds 47 to 56 on a real calculator.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

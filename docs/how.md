@@ -61,6 +61,8 @@ Texts are packed as well: the catalog's descriptions and the steps' rules are ke
 | 52, piecewise work | all four | 16 KB |
 | 53, ends of functions shared | all four | 36 KB |
 | 54, differential equations, transforms, inverse of a function | all four | 1.3 KB |
+| 55, copies of functions merged | all four | 16.6 KB |
+| 56, inverse of more functions | all four | 2.8 KB |
 
 The room between builds 31 and 49 went into features: piecewise functions, functions combined, steps for differential equations, systems of inequalities with shaded regions, the work behind each part of an analysis.
 

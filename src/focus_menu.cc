@@ -1087,9 +1087,9 @@ const char * focus_matrix_new(void) {
 // one, the applications' card again. The values stay for the next form (the volume of the region
 // whose area was just found); a line typed before the menu goes in the first field.
 const char * focus_form_line;
-enum { AF_F, AF_G, AF_A, AF_B, AF_X, AF_V, AF_CF, AF_CG, AF_CO, AF_CX, AF_PW, AF_PX, AF_NF, AF_W = 96, AF_BOT = 20 };
+enum { AF_F, AF_G, AF_A, AF_B, AF_X, AF_V, AF_CF, AF_CG, AF_CO, AF_CX, AF_PW, AF_PX, AF_ID, AF_NF, AF_W = 96, AF_BOT = 20 };
 static short af_rh, af_r0, af_top, af_fx, af_fw; // the form shown: its rows' height, the first one's, its top; its boxes' left and width (af_place)
-static char af_val[AF_NF][AF_W];    // the curve, the other curve, the bounds, the axis, the value of x; the functions to combine, the x they are at; a piecewise function, its x
+static char af_val[AF_NF][AF_W];    // the curve, the other curve, the bounds, the axis, the value of x; the functions to combine, the x they are at; a piecewise function, its x; where a function to invert is taken
 // how f and g are combined (AF_CO: a row to choose from), at x: % its place
 static const char * const AF_OPS[] = {"f(%)+g(%)", "f(%)-g(%)", "f(%)*g(%)", "f(%)/g(%)", "(f∘g)(%)", "(g∘f)(%)"};
 static const char * const AF_OPN[] = {"f+g", "f-g", "f*g", "f/g", "(f∘g)(x)", "(g∘f)(x)"};
@@ -1102,9 +1102,9 @@ struct af_field { char role; const char * word, * var, * empty, * hint; }; // em
 // curve, A B its bounds, y x its axis (empty: y = 0, x = 0)
 static const af_field & af_field_of(char c) {
 #ifdef FLOWCE_VECTORS
-  static const char codes[] = "12abcfAByxnFGoX{}uvLMrpsqdiwSPQE";
+  static const char codes[] = "12abcfAByxnFGoX{}DuvLMrpsqdiwSPQE";
 #else
-  static const char codes[] = "12abcfAByxnFGoX{}";
+  static const char codes[] = "12abcfAByxnFGoX{}D";
 #endif
   static const af_field F[] = {
     {AF_F, "between", "y", 0, "a curve, in x"},
@@ -1124,6 +1124,7 @@ static const af_field & af_field_of(char c) {
     {AF_CX, "at", "x", "any x", "a number, or empty for the formula"},
     {AF_PW, 0, "f(x)", 0, "a value, its condition; comma: one more piece"},
     {AF_PX, "at", "x", "none: keep it as f(x)", "a number: the value there"},
+    {AF_ID, "for", 0, "every x", "part of f, like x>=0 or 0<=x<=3"},
 #ifdef FLOWCE_VECTORS
     {AF_F, "split", "u", 0, "the vector: (a,b,c), or its name"},
     {AF_G, "along", "v", 0, "the direction: (a,b,c), or its name"},
@@ -1148,13 +1149,13 @@ static const af_field & af_field_of(char c) {
 #ifdef FLOWCE_VECTORS
 enum { AF_VEC = 7 };
 static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn",
-  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "f", "{}", "FGoX", "f", "fn"};
+  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "fD", "{}", "FGoX", "f", "fn"};
 static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "tangent(",
   "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "invf(", "cases(", "combfg(", "diffquot(", "subst("};
 #define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : (k) == AF_IV ? "Inverse function" : (k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
 #else
 enum { AF_VEC = 99 };
-static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn", "f", "{}", "FGoX", "f", "fn"};
+static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn", "fD", "{}", "FGoX", "f", "fn"};
 static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "tangent(", "invf(", "cases(", "combfg(", "diffquot(", "subst("};
 #define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : (k) == AF_IV ? "Inverse function" : m_apps[k].label)
 #endif
@@ -1184,7 +1185,12 @@ static const char * af_call(int k, int * bad) {
   strcpy(c, AF_NAME[k]);
   if (k == AF_VALUE) { strcat(c, af_val[AF_F]); strcat(c, ",x="); strcat(c, af_val[AF_V]); strcat(c, ")"); return c; }
   if (af_field_of(sp[1] ? sp[1] : *sp).role == AF_V) { strcat(c, af_val[AF_F]); strcat(c, ","); strcat(c, af_val[AF_V]); strcat(c, ")"); return c; } // tangent(f,a)
-  if (k == AF_DQ || k == AF_IV) { strcat(c, af_val[AF_F]); strcat(c, ")"); return c; }
+  if (k == AF_DQ || k == AF_IV) { // invf(x^2,x>=0)
+    strcat(c, af_val[AF_F]);
+    if (k == AF_IV && *af_val[AF_ID]) { strcat(c, ","); strcat(c, af_val[AF_ID]); }
+    strcat(c, ")");
+    return c;
+  }
   if (k == AF_CB) { // combfg(f(g(-1)),f=x^2,g=x+1)
     char * e = c + strlen(c);
     for (const char * p = AF_OPS[af_op]; *p; ++p)
