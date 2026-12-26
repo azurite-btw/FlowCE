@@ -2,7 +2,7 @@
 
 What the `speed` branch changes, what it gained, and what is still slow. Everything against the original: [fork.md](fork.md). What is left to do: [remaining.md](remaining.md).
 
-All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 44, released as `speed-1.0`.
+All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 45; 44 was released as `speed-1.0`.
 
 ## Results
 
@@ -46,6 +46,8 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - `A cos(u) + B sin(u) = 0` is solved as `tan(u) = -A/B`.
 - Steps reject a hopeless substitution with two numeric checks, and remember integrals that failed.
 - A definite integral with no antiderivative goes straight to its decimal value, and the steps say so. The old title, "No elementary antiderivative", was false for some, such as √(1+cos x).
+- Of the table of antiderivatives only the entry used is read; all 20 took 0.35 s in most integrals. Small polynomials with whole coefficients are read directly (`small_poly` in `src/steps.cc`), without giac's `degree`, `coeff` and `factor`.
+- The first step is shown as soon as it is laid out, also when it has steps of its own.
 - The steps reuse what the answer found out: integrals that failed, the last signs, the last 8 limits.
 - ∫√(tan u) and ∫1/√(tan u), u linear, have a direct answer and direct steps. ∫atan(x)/x and similar are proved to have no formula by a residue, before any search.
 - Before factoring a radicand to take a square out of the root, a cheap test for a repeated factor.
@@ -53,8 +55,12 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 
 ### Graphs (`src/focus_graph.cc`)
 
-- Smooth parts are evaluated every 4th column and interpolated between. Corners, jumps and poles are evaluated in full.
-- A pan moves the points already computed. It is 8 pixels, not 9.
+- Smooth parts are evaluated every 4th column (a polynomial: every 16th) and interpolated between. Corners, jumps and poles are evaluated in full.
+- A pan moves the points already computed, a slope field's segments too. It is 8 pixels, not 9.
+- While a graph opens, each point is evaluated once: the values that choose the window are the ones drawn. They come from the quick sine table.
+- A curve is skipped where it is outside the band being drawn (`past`, in RAM), and steep parts take their divisions from tables (`steep`).
+- The numbers on the grid are written once and kept while they are in view.
+- Tracing keeps the shaded region of an inequality.
 - For equations in x and y, blocks the curve cannot enter are skipped, using a curvature bound. Equations with sin, cos, tan, floor or ceil never skip, because the bound is not reliable for them.
 
 ### Interface
@@ -95,6 +101,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 | 41, 42 | sums look for undef once (−2.7%), a line reader of our own: 37.6 KB |
 | 43 | `[5,6][1]`, `and(a,b)`, `mod(7,3)`, right remainders |
 | 44 | the font's own signs, sharper small text, (f∘g)(x), the probability page in 0.59 s instead of 0.99. Released as `speed-1.0` |
+| 45 | first steps sooner, the first steps of 16 problems 33.3 → 27.3 s in all (∫1/(x²−4) 4.1 → 2.25 s, x²−5x+6=0 1.7 → 1.05); 15 graphs: opening 24.3 → 19.6 s, a pan 11.3 → 9.0, zoom 15.2 → 13.2, trace 8.3 → 6.9, a trace step 8.8 → 6.7 |
 
 ### Things that went wrong, and why
 
@@ -118,7 +125,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 - Analyze does not call giac's `solve` when x is mixed with ln x, eˣ or arctan x: in 1,660 such equations it never gave an exact zero. `edgeroots` searches instead.
 - The work of an analysis is written when it is opened: written with the report, it cost 0.3 to 4.6 s.
 - Limits 0/0 at 0: L'Hôpital first, the Taylor series with F4; over x⁴ or more the series first, because four rounds of the rule fill pages.
-- Quadratics are factored when whole numbers do it, the formula is on F4. This and the worked out A and B of partial fractions made such steps slower in build 37 (x²−5x+6=0: 1.4 to 1.9 s until ready).
+- Quadratics are factored when whole numbers do it, the formula is on F4. This and the worked out A and B of partial fractions made such steps slower in build 37; build 45 got the time back (x²−5x+6=0: 1.8 s until ready, now 1.1).
 
 **Interface**
 - The arrows skip the places between a named function's hidden brackets, where delete left half a call.
@@ -134,12 +141,13 @@ What each build brought, and the reasons worth knowing. The full log, with every
 
 ### How a build is checked
 
-`check.py full` compares answers, steps, analyses, graphs, screens and long sessions with the reference build; the scripts are in [CLAUDE.md](../CLAUDE.md). State at build 44:
+`check.py full` compares answers, steps, analyses, graphs, screens and long sessions with the reference build; the scripts are in [CLAUDE.md](../CLAUDE.md). State at build 45, against build 44:
 
-- 607 of 607 known answers. Of the 1,448 PC answers only `l.append(x)` and `l1.extend(l2)` differ from build 39, syntax errors since build 42, on purpose.
-- 1,344 step texts as in build 39. 120 problems with steps and 120 analyses in long sessions: none stuck.
+- 607 of 607 known answers. Of the 1,448 PC answers none differs.
+- 1,308 step texts as in build 44. 120 problems with steps and 120 analyses in long sessions: none stuck.
 - Earlier, by separate tests: 466 differential equations put back in numerically, 1,200 random systems of inequalities at 7,300 points each, 960 results on random piecewise functions, 259,016 cursor moves.
-- Not compared: history and graph scenes with build 44's fonts, and nothing on a real calculator.
+- Graphs: at most 13 pixels a screen differ by a shade (rows between evaluated ones); along the edge of a shaded region up to 70, and an axis midway between two pixels can move by one.
+- Not tried: a real calculator.
 
 ## Known limits
 
@@ -147,12 +155,12 @@ What each build brought, and the reasons worth knowing. The full log, with every
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 60 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 55 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow
 
-The slow problems and what is known about each: [remaining.md](remaining.md), Slow. Besides those: opening a polar graph takes 3.9 s, the start 2.3 s with 8 entries (mostly the animation, kept by choice), a letter in the catalog search about 0.3 s, the graphs of tan(xy)=1 and sin(xy)=1/2 8.0 s and 7.9 s.
+The slow problems and what is known about each: [remaining.md](remaining.md), Slow. Besides those: opening a parametric graph takes 2.8 s, the start 2.3 s with 8 entries (mostly the animation, kept by choice), a letter in the catalog search about 0.3 s, the graphs of tan(xy)=1 and sin(xy)=1/2 8.0 s and 7.9 s.
 
 ## Working on it
 

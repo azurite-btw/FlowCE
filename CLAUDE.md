@@ -3,7 +3,7 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-25):** build 44 is packed, pushed and released as `speed-1.0`, the first release. What each build changed: [docs/speed.md](docs/speed.md). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
+- **Now (2026-12-25):** build 44 is released as `speed-1.0`, the first release. Build 45 (first steps, graphs) is packed and committed, not pushed. What each build changed: [docs/speed.md](docs/speed.md). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -27,10 +27,10 @@ Run from `~/Projects/flowce-bench`. One command builds, installs and compares wi
     python3 check.py ref <state>                                   # after a test build is accepted: compare with it from now on
 
 - **Two tiers.** Use `quick` while working and `full` once at the end. Group several changes into one build.
-- The reference is build 39 (`ref/STATE`). Move it on after each accepted build: every screen changed on purpose is drawn again, which doubled the time of `full`. Everything `full` reports is new since then: look at all of it.
+- The reference is build 44 (`ref/STATE`). Move it on after each accepted build: every screen changed on purpose is drawn again, which doubled the time of `full`. Everything `full` reports is new since then: look at all of it.
 - The PC build and the app both have all four packs, but `#ifdef FLOWCE_SERIES` without `HOSTGIAC` differs: try sums, series and limits on the emulator too.
 - Before `ref`, install the build under its own name: `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly <name> shots`. `dev` is overwritten by every check. `ref` also copies the PC build in `host/bin`, so run it while that matches the same sources (after `check.py full`).
-- The variant tested is `en-steps-p1111-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (60 KB now).
+- The variant tested is `en-steps-p1111-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (55 KB now).
 - Apps built with the plain v15 toolchain (`*-v15`) reset at the first key in this emulator: use them for size only.
 - The PC has 7 GB of RAM and no swap: one build at a time. An emulator takes only a few MB: `check.py` runs up to 16 at once (`EMUS`), its parts side by side; what the reference showed in the steps and analyses is kept in `ref/<state>/` (`refcache.py`).
 - Put temporary files in `flowce-bench/tmp`. Screenshots add up fast and `/tmp` has a small quota.
@@ -51,6 +51,10 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `offered.py [out]` | problems that offer steps but have none |
 | `cmpsteps.py stepcorpus/*.txt` | step texts of the PC build against the reference (look at LOST STEPS and other) |
 | `stepfirst.py` | time from Enter to the first steps screen, and until all steps are ready |
+| `phasetime.py <state> <problem>...` | the time in each phase of a steps page, and when its screen changed |
+| `incprof.py <state> <problem> [least ms]` | time by function, callers included, while the steps are worked out (`IN=<symbol>`: inside one) |
+| `graphself.py <state> <keys> <ms> <function>...` | own time by function for each frame of a graph |
+| `graphpix.py <a> <b>` | 26 graphs opened, moved, zoomed and traced on two builds: the pixels that differ (2 min; a missed press shows as thousands: try other start times) |
 | `cardtest.py <state>` | the steps one at a time: to the answer and back, the same screens; time per step (`ANA=1`: the parts of analyses) |
 | `workcheck.py [seed]`, `worksigns.py` | the work shown in an analysis against the function's own values, on the PC (1 min) |
 | `anatime.py <a> <b>` | time to an analysis' first screen and per part, two builds |
@@ -71,7 +75,7 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `labels.py [old ui_fontdata.c]` | menu labels too wide for their cell: after a font change |
 | `flowprof.py`, `pcprof.py` | time by function after a key, then by address inside one function |
 
-The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. Older ones: `hostgiac-v13` to `-v33`, `ref/v37/hostgiac`, `ref/v38/hostgiac`, the original: `hostgiac-orig`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly dev shots`.
+The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. Older ones: `hostgiac-v13` to `-v33`, `-v44`, `ref/v37/hostgiac`, `ref/v38/hostgiac`, the original: `hostgiac-orig`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly dev shots`.
 
 Function names in profiles can be wrong: the linker merges identical functions, so an unrelated giac name often stands for a UI one.
 

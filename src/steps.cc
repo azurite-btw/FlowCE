@@ -751,7 +751,9 @@ static NOINL gen evm(const gen & a,const gen & b){ return ev(a*b); } // (ev of a
 static NOINL gen eva(const gen & a,const gen & b){ return ev(a+b); }
 static NOINL gen evs(const gen & a,const gen & b){ return ev(a-b); }
 static NOINL gen evq(const gen & a,const gen & b){ return ev(a/b); }
-static NOINL gen degx(const gen & g){ return _degree(makesequence(g,X),CTX); }
+static NOINL int small_poly(const gen & g,long * c); // (below)
+enum { MAXK=8 };
+static NOINL gen degx(const gen & g){ long c[MAXK+1]; const int n=small_poly(g,c); return n>0?gen(n):_degree(makesequence(g,X),CTX); }
 static NOINL gen ratn(const gen & g){ return ratnormal(g,CTX); }
 static NOINL gen nrm(const gen & g){ return normal(g,CTX); }
 static NOINL bool zn(const gen & g){ return is_zero(nrm(g)); } // (normal says it is 0: sqrt(2)^2-2)
@@ -860,6 +862,34 @@ static NOINL void flat(const unary_function_ptr * u,const gen & g,vecteur & v){
   }
   else if (u==at_prod && g.is_neg()){ v.push_back(-1); flat(u,arg(g),v); }
   else v.push_back(g);
+}
+// g written out as a sum of c x^k, c whole numbers, k up to MAXK: its degree and c[k], else -1. giac's
+// degree and coeff turn g into its own polynomials first, 10 to 40 ms a question
+static bool add_terms(const gen & g,int sign,long * c){
+  if (g.is_neg()) return add_terms(g._SYMBptr->feuille,-sign,c);
+  if (g.is_plus() && g._SYMBptr->feuille.type==_VECT){
+    EACH(it,*g._SYMBptr->feuille._VECTptr) if (!add_terms(*it,sign,c)) return false;
+    return true;
+  }
+  const bool prod=g.is_prod() && g._SYMBptr->feuille.type==_VECT;
+  const gen * f=prod?&g._SYMBptr->feuille._VECTptr->front():&g;
+  long k=sign; int e=0;
+  for (int n=prod?g._SYMBptr->feuille._VECTptr->size():1;n;--n,++f){
+    if (f->type==_INT_){ if (f->val>1000 || f->val<-1000 || k>1000 || k<-1000) return false; k*=f->val; }
+    else if (*f==X) ++e;
+    else if (f->is_pow() && f->_SYMBptr->feuille[0]==X && f->_SYMBptr->feuille[1].type==_INT_ && f->_SYMBptr->feuille[1].val>0 && f->_SYMBptr->feuille[1].val<=MAXK) e+=f->_SYMBptr->feuille[1].val;
+    else return false;
+    if (e>MAXK) return false;
+  }
+  c[e]+=k;
+  return c[e]<4000000L && c[e]>-4000000L;
+}
+static NOINL int small_poly(const gen & g,long * c){
+  for (int k=0;k<=MAXK;++k) c[k]=0;
+  if (!add_terms(g,1,c)) return -1;
+  int n=MAXK;
+  while (n && !c[n]) --n;
+  return n;
 }
 // for display: the numbers of each product multiplied together (2*1/3 is 2/3, 1*dx is dx)
 static bool isnum(const gen & g){ return g.type<_IDNT || g.type==_FRAC; }
@@ -1319,9 +1349,9 @@ static NOINL bool power(const gen & g,gen & F,int & r){
 static vecteur * ph_;
 static NOINL gen fill(const char * s,const vecteur & v){
   if (!ph_){
-    gen l("[A,B,C,K,Q,W,T]",CTX);
-    if (l.type!=_VECT) return undef;
-    ph_=new vecteur(*l._VECTptr);
+    ph_=new vecteur;
+    static const char N[][2]={"A","B","C","K","Q","W","T"}; // (an identificateur keeps the pointer)
+    for (unsigned i=0;i<sizeof(N)/sizeof(*N);++i) ph_->push_back(identificateur(N[i]));
   }
   vecteur from(ph_->begin(),ph_->begin()+v.size()),to(v);
   from.push_back(gen(identificateur("X"))); to.push_back(X);
@@ -1341,7 +1371,7 @@ static NOINL bool linpow(const gen & g,gen & F,int & r){
 // The table: f is recognized by its values at 0.37, 0.61 and -0.43 (a negative point: |sin x| is
 // not sin x), those of the derivatives of these antiderivatives in TABV (computed on the PC:
 // differentiating them on the calculator took 2.7 s the first time).
-static const char TABLE[]="[exp(x),sin(x),-cos(x),tan(x),-cot(x),sec(x),-csc(x),ln(abs(sec(x))),ln(abs(sin(x))),ln(abs(sec(x)+tan(x))),-ln(abs(csc(x)+cot(x))),atan(x),asin(x),sinh(x),cosh(x),tanh(x),(sec(x)*tan(x)+ln(abs(sec(x)+tan(x))))/2,ln(cosh(x)),x*abs(x)/2,(sec(x)*tan(x)-ln(abs(sec(x)+tan(x))))/2]";
+static const char * const TABLE[]={"exp(x)","sin(x)","-cos(x)","tan(x)","-cot(x)","sec(x)","-csc(x)","ln(abs(sec(x)))","ln(abs(sin(x)))","ln(abs(sec(x)+tan(x)))","-ln(abs(csc(x)+cot(x)))","atan(x)","asin(x)","sinh(x)","cosh(x)","tanh(x)","(sec(x)*tan(x)+ln(abs(sec(x)+tan(x))))/2","ln(cosh(x))","x*abs(x)/2","(sec(x)*tan(x)-ln(abs(sec(x)+tan(x))))/2"};
 static const double TABV[][3]={
   {1.447734615,1.840431399,0.6505090947},{0.9323273456,0.8196480178,0.9089657497},
   {0.361615432,0.5728674601,-0.4168708024},{1.150437832,1.488487576,1.210333243},
@@ -1355,23 +1385,17 @@ static const double TABV[][3]={
   {0.3539917125,0.5441270989,-0.4053213087},{0.37,0.61,0.43},{0.1613573096,0.5959723752,0.2313984254}};
 static const double TABX[3]={0.37,0.61,-0.43};
 static bool tr_fn(const gen & g); // (below)
-static vecteur * tabF_;
 static NOINL bool table(const gen & f,gen & F){
-  if (!tabF_){
-    gen l(TABLE,CTX);
-    if (l.type!=_VECT) return false;
-    tabF_=new vecteur(*l._VECTptr);
-  }
   double y[3];
   for (int k=0;k<3;++k){
     gen v=evf(sub(f,X,TABX[k]));
     if (v.type!=_DOUBLE_) return false;
     y[k]=v._DOUBLE_val;
   }
-  for (unsigned i=0;i<tabF_->size();++i){
+  for (unsigned i=0;i<sizeof(TABLE)/sizeof(*TABLE);++i){
     int k=0;
     while (k<3 && fabs(y[k]-TABV[i][k])<TOL*(1+fabs(TABV[i][k]))) ++k;
-    if (k==3){ F=sub((*tabF_)[i],gen(identificateur("x")),X); return true; }
+    if (k==3){ F=sub(gen(TABLE[i],CTX),gen(identificateur("x")),X); return true; } // (only this one is read: all 20 took 0.35 s, and the heap)
   }
   return false;
 }
@@ -5382,6 +5406,7 @@ gen steps_problem(const gen & input0,GIAC_CONTEXT){
 // A linear or quadratic equation as a textbook solves it: both sides changed alike, one move a
 // step; a quadratic always by the formula (the user's choice), its values put in as they are.
 static NOINL gen co(const gen & p,int k){ // the coefficient of x^k in p, a polynomial of degree <= 2
+  { long c[MAXK+1]; const int n=small_poly(p,c); if (n>=0 && n<3) return (int)c[k]; }
   gen d=k?D(p,X):p;
   if (k==2){ d=D(d,X)/2; if (d.type==_SYMB && !dep(d)) d=ratn(d); } // (ln(2), not 2 ln(2)/2)
   return ev(sub(d,X,zero));
@@ -5492,7 +5517,7 @@ static NOINL void q_complex(const gen & n,const gen & e,const gen & d){
   PL(R_ALINE,is_zero(P)?"%0=~%2":"%0=%1~%2",X,P,Q);
   S(R_QTWO,eva(P,Q),evs(P,Q)); // (as the console lists them: + first)
 }
-static NOINL bool zero_each(const gen & p); // (below)
+static NOINL bool zero_each(const gen & p,bool sure=false); // (below)
 static NOINL bool pair_for(const gen & A,const gen & B,const gen & C,int & m,int & n);
 // a x^2+b x+c = 0 by factoring, when whole numbers do it (X an expression, sin(x): a name printed like it)
 static NOINL bool q_factor(const gen & a,const gen & b,const gen & c){
@@ -5504,7 +5529,7 @@ static NOINL bool q_factor(const gen & a,const gen & b,const gen & c){
   const gen X0=X;
   if (X.type!=_IDNT) X=gen(identificateur(pr(X)));
   const size_t k=mark();
-  const bool ok=zero_each(ev(a*symb_pow(X,2)+b*X+c));
+  const bool ok=zero_each(ev(a*symb_pow(X,2)+b*X+c),true);
   X=X0;
   if (!ok){ cut(k); steps_methods=0; }
   return ok;
@@ -5596,7 +5621,12 @@ static NOINL bool others(const gen & g){
   EACH(it,v) if (*it!=X) return true;
   return false;
 }
-static NOINL vecteur coeffs(const gen & q){ gen c=_coeff(makesequence(q,X),CTX); return c.type==_VECT?*c._VECTptr:vecteur(); }
+static NOINL vecteur coeffs(const gen & q){
+  long k[MAXK+1];
+  int n=small_poly(q,k);
+  if (n>0){ vecteur v; for (;n>=0;--n) v.push_back((int)k[n]); return v; }
+  gen c=_coeff(makesequence(q,X),CTX); return c.type==_VECT?*c._VECTptr:vecteur();
+}
 static NOINL bool root_of(const gen & c,int k,gen & r){ // c = r^k: a whole number or fraction, or a monomial (4x^2y^2: 2xy) (k = 3: signed)
   if (c.type==_FRAC){
     gen a,b;
@@ -5856,7 +5886,7 @@ static NOINL int nfactors(const gen & g){
 // (nothing shown) when a coefficient in X is not a number: the steps then fail the check below.
 // Already factored: x+1, 7x (one name), x+y+1, x^2+y^2 (several: nothing to take out, as one name's
 // x^2+1): one line, the prime's.
-static NOINL bool fac_steps(const gen & p,bool typed=false){
+static NOINL bool fac_steps(const gen & p,bool typed=false,bool sure=false){ // (sure: a quadratic with whole roots or fractions, two factors: not checked with giac's, 0.3 s)
   static vecteur * f;
   static gen * p0;
   if (!f){ f=new vecteur; p0=new gen; }
@@ -5896,6 +5926,7 @@ static NOINL bool fac_steps(const gen & p,bool typed=false){
   if (f->size()>1) S(R_FGCF,SYM2(at_equal,p,prodq(*f)));
   const size_t m=out_->size();
   ffac(f->size()-1,0);
+  if (sure) return !ctrl_c && !interrupted && nfactors(prodof(*f))==2;
   const gen gf=_factor(p,CTX);
   if (out_->size()==m && f->size()==1) // prime: x^2+9 (no real roots), x^3+x+1 (the count below says if giac's factor is not p)
     S(!multi && c.size()==3 && spos(ev(4*c[0]*c[2]-c[1]*c[1]))?R_FPRIME:R_FPRIME2,p);
@@ -5942,8 +5973,8 @@ static NOINL bool eq_factor(const gen & L,const gen & R){
   return zero_each(p);
 }
 // p = 0: p factored, each factor 0, each solved
-static NOINL bool zero_each(const gen & p){
-  if (!fac_steps(p)) return false;
+static NOINL bool zero_each(const gen & p,bool sure){
+  if (!fac_steps(p,false,sure)) return false;
   std::string z,v;
   vecteur none;
   for (unsigned i=0;i<F_->size();++i){
@@ -5969,6 +6000,12 @@ static NOINL bool zero_each(const gen & p){
 }
 // a polynomial equation L = R in x (numeric coefficients): its steps by its degree
 static NOINL bool eq_poly(const gen & L,const gen & R){
+  long a[MAXK+1],b[MAXK+1];
+  if (small_poly(L,a)>=0 && small_poly(R,b)>=0){ // (most: no need to ask giac what they are)
+    int n=MAXK;
+    while (n && a[n]==b[n]) --n;
+    return n==2?eq_quadratic(L,R):n>2?eq_factor(L,R):eq_linear(L,R);
+  }
   const gen d=rats(L,R);
   if (dep(dnm(d)) || dep(dnm(ratn(L))) || dep(dnm(ratn(R)))) return false; // (x/(x-1) = 1/(x-1)+2: its sides)
   vecteur k=lvarx(nmr(d),X),ids=lidnt(d);
@@ -7345,7 +7382,7 @@ static NOINL bool cancel_steps(const gen & n,const gen & d){
 static vecteur * PU_, * PD_; // the unknowns worked out (pf_0, pf_1...: A, B could be the user's variables), shown (A, B)
 static NOINL gen sh(const gen & g){ return subst(g,*PU_,*PD_,true,CTX); }
 static NOINL int deg(const gen & g){ const gen d=degx(g); return d.type==_INT_?d.val:0; }
-static NOINL gen cof(const gen & g,int p){ return _coeff(makesequence(g,X,p),CTX); }
+static NOINL gen cof(const gen & g,int p){ long c[MAXK+1]; const int n=small_poly(g,c); return n>0 && p<=n?gen((int)c[p]): _coeff(makesequence(g,X,p),CTX); }
 static NOINL gen sumof(const vecteur & v){ return v.empty()?zero:v.size()==1?v.front():SYMV(at_plus,v); }
 static NOINL gen prodof2(const vecteur & v){ return v.size()==1?v.front():SYMV(at_prod,v); }
 static NOINL gen unknown(){ // a new unknown: pf_k worked out, shown as the next capital
@@ -7392,7 +7429,8 @@ static NOINL gen typed_den(const gen & g){
 // x = the root of the linear factor b: every term of rhs but the i-th is 0; its unknown's value
 static NOINL gen pf_root(const gen & n2,const gen & b,const gen & prod,int i){
   const gen x0=ratn(-co(b,0)/co(b,1)),lv=ratn(sub(n2,X,x0));
-  const gen c=ratn(sub(ratn(prod/(*PU_)[i]),X,x0));
+  gen c=ev(sub(sub(prod,(*PU_)[i],1),X,x0));
+  if (!isnum(c)) c=ratn(sub(ratn(prod/(*PU_)[i]),X,x0)); // (a root in it)
   const gen v=spos(-c)?ratn(-lv/evn(c)):ratq(lv,c); // (1/2 over -2: -1/4, not 1/-4)
   std::string t=pr(X); t+="="; t+=pr(x0); t+=","; t+=pr(lv); t+="="; // x=1,1=2*A,A=1/2 (no spaces: a name with one is quoted)
   if (is_minus_one(c)) t+="-";
@@ -7454,7 +7492,7 @@ static NOINL bool pf_steps(const gen & input){
   if (!written(fd,d)) PL(R_PFFACT,"%0=%1",d,fd);
   if (!PU_){ PU_=new vecteur; PD_=new vecteur; }
   PU_->clear(); PD_->clear();
-  vecteur terms,prods,dens; // each fraction; its unknown times the other factors; its denominator
+  vecteur terms,prods,nums,dens; // each fraction; its unknown times the other factors; its two parts
   bool roots=true; // every factor linear and once
   for (unsigned i=0;i<base.size();++i){
     const bool l1=deg(base[i])==1;
@@ -7464,7 +7502,7 @@ static NOINL bool pf_steps(const gen & input){
       gen t=unknown();
       if (!l1) t=SYM2(at_plus,symb_prod(t,X),unknown()); // (B x+C)
       const gen dj=j==1?base[i]:symb_pow(base[i],j);
-      dens.push_back(dj);
+      nums.push_back(t); dens.push_back(dj);
       terms.push_back(symb_prod(t,symb_inv(dj)));
       vecteur o(1,t); // the other factors: the denominator over this one's
       for (unsigned m=0;m<base.size();++m){
@@ -7481,7 +7519,7 @@ static NOINL bool pf_steps(const gen & input){
   if (roots) for (unsigned i=0;i<base.size();++i) val[i]=pf_root(n2,base[i],prods[i],i);
   else if (!pf_coeffs(n2,rhs,val)) return false;
   vecteur res(1,Q); // the fractions with their values, written as the answers are
-  for (unsigned i=0;i<dens.size();++i) res.push_back(fr(subst(symb_prod(terms[i],dens[i]),*PU_,val,false,CTX),dens[i]));
+  for (unsigned i=0;i<dens.size();++i) res.push_back(fr(subst(nums[i],*PU_,val,false,CTX),dens[i]));
   vecteur res2;
   EACH(it,res) if (!is_zero(*it)) res2.push_back(*it);
   S(R_PFRES,sumof(res2));

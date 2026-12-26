@@ -737,6 +737,13 @@ static bool cards;      // one step at a time is shown
 static int NSTEP;       // the steps in all
 static bool inner(int cur, const char *& s, int & n);
 static bool card(int cur, int off, int methods);
+static bool unsolved() { // the first step's equations have a part worked out later (blue in it)
+  static const char * const ops[] = {"int", "diff(", "derive(", "limit(", "sum("};
+  for (const item * p = P; p < P + NP; ++p)
+    if (p->sec == 1 && (p->kind == K_EQ || p->kind == K_WORK))
+      for (unsigned k = 0; k < sizeof(ops) / sizeof(*ops); ++k) if (strstr(p->s, ops[k])) return true;
+  return false;
+}
 // The first step as soon as it is laid out, the rest laid out after it (35 steps: 10 s of layout, one
 // screen of it seen); a key pressed meanwhile is kept, and read when all is done
 static bool early_; // done
@@ -799,7 +806,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
 #ifndef HOSTGIAC
       { // (the first step is whole once the part of its integral in blue is known, or there is none)
         const char * t; int n;
-        if (!early_ && SEC && (inner(1, t, n) || (SEC == 1 && !d))) first_screen();
+        if (!early_ && SEC && (inner(1, t, n) || (SEC == 1 && (!d || !unsolved())))) first_screen();
       }
 #endif
       section(lb, !*title, y);

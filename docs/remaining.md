@@ -1,4 +1,4 @@
-# Left to fix after build 44
+# Left to fix after build 45
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,26 +6,38 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **The first steps that got slower:** Found with the release, 1.
+1. **Requests on build 44:** answers in giac's notation, then the decimal value under an answer.
 2. **What is left of piecewise and combined functions:** Requests on build 30.
 
-60 KB of flash is free.
+55 KB of flash is free.
 
 The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
 
 ## Found with the release (build 44)
 
-1. **Two of the five everyday problems timed show their first step later than in build 33** (`stepfirst.py`; ready is close behind the first screen):
+1. **The Algebra menu opens in 145 ms, 90 in build 27** (135 since build 28, 150 in build 33). Calculus is unchanged. The added Applications row is a guess.
+2. **Other menu pages:** Vectors, Matrices and Other plots take 0.20 to 0.28 s to open, no single cause seen.
+3. **`(f∘g)` without an argument** is a syntax error (`im_compose` in `src/tiinput.cc`): say what is missing, or answer the formula.
 
-   | Problem | Build 33 | Builds 37 to 44 | Original |
-   |---|---|---|---|
-   | ∫1/(x²−4) | 2.6 s | 4.1 to 4.3 s | 8.7 s |
-   | x²−5x+6=0 | 1.1 s | 1.7 to 1.8 s | 2.4 s |
+## Requests on build 44 (the user, 2026-12-25)
 
-   It came with build 37, whose log noted it (until all is ready: 1.4 to 1.9 s for the quadratic): it works out A and B of the partial fractions (`ratfrac`) and the quadratic both ways, factored and by the formula for F4 (`q_factor`), both in `src/steps.cc`. How the time divides was not measured. To try: work out the F4 method only when F4 is pressed or while idle, and show the first step before the numbers of the later ones are known (`first_screen` in `src/focus_steps.cc`). ∫x·eˣ is as fast as before. Then time more problems: `check.py` compares with build 39, so it could not see this.
-2. **The Algebra menu opens in 145 ms, 90 in build 27** (135 since build 28, 150 in build 33). Calculus is unchanged. The added Applications row is a guess.
-3. **Other menu pages:** Vectors, Matrices and Other plots take 0.20 to 0.28 s to open, no single cause seen.
-4. **`(f∘g)` without an argument** is a syntax error (`im_compose` in `src/tiinput.cc`): say what is missing, or answer the formula.
+1. **Answers in giac's own notation instead of proper output.** Seen on the emulator, from a run of the menu functions and the common catalog ones (`src/answer.cc` rewrites others already):
+
+   | Typed | Shown | Should be |
+   |---|---|---|
+   | `pcoeff([-1,1])` (Polynomials, From roots) | poly1⟨1, 0, −1⟩ | x² − 1 |
+   | `coeff(x^2-1,x)` | poly1⟨1, 0, −1⟩ | the coefficients with their powers |
+   | `charpoly(A)` without a letter | ⟨1, −5, −2⟩ | x² − 5x − 2 |
+   | `linear_regression`, `polynomial_regression`, `exponential_regression` | their numbers alone (the last too long for the line) | y = 5/2 x − 2/3 |
+   | `egcd`, `iegcd` (Bezout) | ⟨−1, 1, 6⟩ | 12(−1) + 18(1) = 6 |
+   | `17 mod 5` | 2 mod 5 | 2 |
+   | `hex(255)`, `bin(5)` | "0xff" in quotes | FF, 101 with their base |
+   | `lu(A)`, `jordan(A)` | ⟨0, 1⟩ and matrices, unnamed | P, L, U and P, J named |
+   | `quartiles` | a column of five numbers | named: min, Q1, median, Q3, max |
+   | `egv` of a matrix without enough eigenvectors | ⟨⟩ | in words |
+   | `legendre(10)`, `laguerre(10)`, `rsolve(...)` | the call again, or an error about solve | in the catalog but left out of the app: take the entries out |
+
+   `proot` of a cubic also opens with ⟨ and closes with ] on several lines.
 
 ## Giac, measured (2026-12-25)
 
@@ -51,7 +63,7 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 
 1. **A Lagrange system** (`y=2*l*x, x=2*l*y, x^2+y^2=8`), and other systems of three curves, say "could not be solved" (`steps_iq_points` in `src/steps_iq.inc` crosses two curves in two letters).
 2. **A system with several solutions has no steps** (`steps_able` in `src/focus_steps.cc` does not offer them now).
-3. **Not tried for speed:** the shaded region kept between frames (`region` in `src/focus_graph.cc`, about 0.4 s a pan and trace step, an estimate); 16-bit divisions in `src/mathinput.cc`, 1 to 2% of every answer, an estimate.
+3. **Not tried for speed:** a shaded region's strips shifted on a pan instead of worked out again (`region` in `src/focus_graph.cc`; a trace step keeps them since build 45); 16-bit divisions in `src/mathinput.cc`, 1 to 2% of every answer, an estimate.
 
 ## Requests on build 30
 
@@ -64,17 +76,19 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 1. **Five test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They are rare and have no method in common: x⁴+5 below the bar, sign(x) without bounds, two integrals that are not real or diverge on their interval, a sum with (−x)ⁿ.
 2. **`a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` stay as typed.** `letter_inequality` in `src/answer.cc` gives the cases for x alone and for one function of x (`a*sin(x)>1`), not for powers.
 3. **sin(xy)=1/2 and its kind still take 5 to 13 s to draw** (tan(xy)=1: 8 s). What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
-4. **`or` is not solved:** `x<-2 or x>5` answers `(((-2)>x) or (x>5))` and `solve(x<-2 or x>5,x)` "could not be solved"; `solve(x=2 or x=3,x)` says "all x in the domain", which is wrong. In the original too. `and` and `-2<x<5` are solved (`two_inequalities` in `src/answer.cc`); `0<sin(x)<1/2` says "could not be solved", and none of them has steps.
-5. **csolve of a polynomial of degree 7 with several factors can give decimals off in the 5th digit** (-0.500011+0.866023i): `8x^7+12x^6-136x^5-2x^4-82x^3+136x^2-6x+70`. In the original too. Branch `pr7` solves each rational factor alone (`poly_all` in its `answer.cc`).
-6. **csolve offers steps it does not have** when the polynomial does not factor over the rational numbers: `x^4+x+1`, `x^4+4` (the difference of squares with a middle term added is not tried). `eq_factor` in `src/steps.cc`; the same with `solve`.
+4. **A pan of an implicit curve (x^3+y^3=6xy) takes 2.1 s**, all of it worked out again. To try: the grid of cells fixed to the plane, not the screen, and the values at its corners kept (8 KB): 0.8 s, an estimate (`lattice`, `implicit`, `corner` in `src/focus_graph.cc`).
+5. **`or` is not solved:** `x<-2 or x>5` answers `(((-2)>x) or (x>5))` and `solve(x<-2 or x>5,x)` "could not be solved"; `solve(x=2 or x=3,x)` says "all x in the domain", which is wrong. In the original too. `and` and `-2<x<5` are solved (`two_inequalities` in `src/answer.cc`); `0<sin(x)<1/2` says "could not be solved", and none of them has steps.
+6. **csolve of a polynomial of degree 7 with several factors can give decimals off in the 5th digit** (-0.500011+0.866023i): `8x^7+12x^6-136x^5-2x^4-82x^3+136x^2-6x+70`. In the original too. Branch `pr7` solves each rational factor alone (`poly_all` in its `answer.cc`).
+7. **csolve offers steps it does not have** when the polynomial does not factor over the rational numbers: `x^4+x+1`, `x^4+4` (the difference of squares with a middle term added is not tried). `eq_factor` in `src/steps.cc`; the same with `solve`.
 
 ## Interface
 
 The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: the words and formula themselves in every menu and in the tab of an open one, a line at the screen's left edge in the history, the search and the steps, a line under the text in a form, a tint behind the selected cell of the data table (the one fill, chosen by the user). Text starts at 14 and ends at 306.
 
-1. **Curve colors weak on their page:** orange in Rose (contrast 1.6), Sand, Mint and Paper (2.5 to 3), red in Rose and Arctic (2.2). In the tables of `src/ui_gfx.c`.
-2. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
-3. **More applications for the Algebra menu,** offered and not chosen: completing the square, the inverse of a function, the line through two points. Chosen: Requests on build 30.
+1. **The decimal value under an answer is small and blurry** (the user, 2026-12-25): draw it somewhat larger and sharper, without overdoing it; the exact answer stays the main thing. `hero_prepare` in `src/focus.cc` picks its font and place.
+2. **Curve colors weak on their page:** orange in Rose (contrast 1.6), Sand, Mint and Paper (2.5 to 3), red in Rose and Arctic (2.2). In the tables of `src/ui_gfx.c`.
+3. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
+4. **More applications for the Algebra menu,** offered and not chosen: completing the square, the inverse of a function, the line through two points. Chosen: Requests on build 30.
 
 ## Math packs
 
@@ -120,7 +134,6 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, the release, on a real calculator: speed, and how the sharper small text looks on its screen.
-- History and graph screens with the new fonts were not looked at one by one.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

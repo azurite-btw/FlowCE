@@ -20,6 +20,7 @@
 #include "k_csdk.h"
 #include "focus.h"
 #include "ui_gfx.h"
+#include "ramcode.h"
 #include "ui_font.h"
 #include "ui_fontdata.h"
 #include "ui_math.h"
@@ -454,6 +455,7 @@ struct frame {
   short lx[NKP], ly[NKP];        // their coordinates' places (lx < 0: not shown, over another)
   char ln[64];                   // the readout's line
   int ngx, ngy, nd;
+  float gkx[3], gky[3];          // the view and step the grid lines are for
   short ec[16]; unsigned char ei[16]; int ex[16], ey[16]; int ne; // where a curve's domain ends between two columns (sqrt(25-x^2) at 5): to there from column ec
 };
 static frame * FR;
@@ -504,8 +506,9 @@ static int shx, shy;           // the last sample's shift (pixels; -1000: not a 
 static bool still_;            // the last sample: the view had not moved, every row kept
 static int lnk = -1;           // the key points the frame's pixels are for (-2: new ones)
 static float spw_, sk_, sa_, stop_, sbot_; // a column's width, the row's k and A, the highest and lowest y kept
+static float * SV_;            // while a graph opens: the curves at every 4th column, evaluated already to choose the window (0: none)
 static NOINL int rowat(int i, int c) { // curve i's row at column c, evaluated
-  const float v = val(i, c == UI_W - 1 ? vx1 : vx0 + c * spw_);
+  const float v = SV_ && !(c & 3) ? SV_[i * (UI_W / 4) + c / 4] : val(i, c == UI_W - 1 ? vx1 : vx0 + c * spw_);
   return !fin(v) ? NONE : v > stop_ ? TOPC : v < sbot_ ? BOTC : (int)(sa_ - v * sk_);
 }
 // The row at c from those s, 3s and 5s columns away on both sides, in integers: a cubic through the
@@ -524,6 +527,14 @@ static NOINL int between(const int * y, int c, int s) {
   const int q = t - (p[3] - 3 * (p[2] - p[1]) - p[0]), u = p[5] - 3 * (p[4] - p[3]) - p[2] - t;
   if (q > 16 || q < -16 || u > 16 || u < -16) return EVAL;
   return (9 * m - p[1] - p[4] + 8) >> 4;
+}
+// a polynomial: nothing narrow in it that columns further apart would miss
+static NOINL bool smooth(const prog & p) {
+  for (int k = 0; k < p.n; ++k) {
+    const unsigned char o = p.op[k];
+    if (o != O_X && o != O_C && o != O_ADD && o != O_MUL && o != O_NEG && (o != O_IPOW || p.fn[k] < 64)) return false;
+  }
+  return p.ok;
 }
 static NOINL void sample(int every) {
   const float w = vx1 - vx0, h = vy1 - vy0, pw = w / (UI_W - 1), k = 16 * (GH - 1) / h;
@@ -555,17 +566,18 @@ static NOINL void sample(int every) {
         if (ny && y[c] != NONE && y[c] != TOPC && y[c] != BOTC) y[c] += 16 * ny;
       }
       else { y[c] = NONE; j[c] = 2; }
-    for (int c = 0;; c = c + 4 < UI_W ? c + 4 : UI_W - 1) {
+    const int far = smooth(P_[i]) ? 16 : 4;
+    for (int c = 0;; c = c + far < UI_W ? c + far : UI_W - 1) {
       if (j[c]) { y[c] = rowat(i, c); j[c] = 0; }
       if (c == UI_W - 1) break;
     }
-    if (every == 1) // the others: between those where the curve is smooth, else evaluated
-      for (int s = 2; s; s >>= 1)
-        for (int c = s; c < UI_W; c += 2 * s) {
-          if (!j[c]) continue;
-          const int r = between(y, c, s);
-          y[c] = r == EVAL ? rowat(i, c) : r; j[c] = 0;
-        }
+    // the others: between those where the curve is smooth, else evaluated
+    for (int s = far / 2; s >= every; s >>= 1)
+      for (int c = s; c < UI_W; c += 2 * s) {
+        if (!j[c]) continue;
+        const int r = between(y, c, s);
+        y[c] = r == EVAL ? rowat(i, c) : r; j[c] = 0;
+      }
     int pc = -1;
     for (int c = 0;; c = c + every < UI_W ? c + every : UI_W - 1) {
       if (y[c] == NONE) pc = -1;
@@ -666,6 +678,10 @@ static float sxl, sxh, syl, syh; // the x (and y) the points were worked out ove
 static NOINL bool resample(float w) {
   return under(w, psw / 2) || under(2 * psw, w) || ((KIND_ == 3 || pcut_) && (under(vx0, sxl) || under(sxh, vx1))) || (pcut_ && (under(vy0, syl) || under(syh, vy1)));
 }
+static float * PB_; // while a graph opens: the points at the 96 steps' ends, worked out already for the window (0: none)
+static NOINL void base_at(int c, int k, float t, float & x, float & y) {
+  if (PB_) { const float * p = PB_ + 2 * (97 * c + k); x = p[0]; y = p[1]; } else pt_at(c, t, x, y);
+}
 static NOINL void psample() {
   pkx = (UI_W - 1) / (vx1 - vx0); pky = (GH - 1) / (vy1 - vy0);
   psw = vx1 - vx0;
@@ -685,12 +701,12 @@ static NOINL void psample() {
       if (!q) need = 0;
       psn_ = 0;
       float t = PT0[c], ax, ay;
-      pt_at(c, t, ax, ay);
+      base_at(c, 0, t, ax, ay);
       ps_put(ax, ay);
       for (int k = 1; k <= 96; ++k) {
         const float tb = k == 96 ? PT1[c] : t + dt;
         float bx, by;
-        pt_at(c, tb, bx, by);
+        base_at(c, k, tb, bx, by);
         const bool in = !pin_ || !fin(ax) || !fin(bx) || !aside(ax, ay, bx, by, pgap(ax, ay, bx, by));
         if (!q) need += in;
         else {
@@ -704,6 +720,7 @@ static NOINL void psample() {
     }
     PSN[c] = psn_;
   }
+  free(PB_); PB_ = 0;
 }
 // ---------------------------------------------------------------- slope fields
 // y' = f(x, y) (plotfield, plotode: P_[0], x X_, y Yv_): short segments of slope f over the view,
@@ -711,7 +728,7 @@ static NOINL void psample() {
 static float SX0[NGRP], SY0[NGRP];
 static float fy0_, fy1_;        // the y range given
 enum { NFS = 320 };
-static int * FS_;               // the segments this frame (1/16 px: x0, y0, x1, y1)
+static int * FS_;               // the segments this frame (1/16 px: x0, y0, x1, y1; its place in the grid: j, i, a byte each)
 static int nfs_;
 static NOINL float fxy(float x, float y) { return run_prog(P_[0], F_[0], x, y); }
 // a Runge-Kutta step (NAN: a slope that is not a number; the OS's float routines do not carry one)
@@ -779,46 +796,62 @@ static float sol_y(int c, float x) {
 }
 // the field's segments this frame: every 20 px (at multiples of that step: still while panning),
 // 14 px long
-static NOINL void fieldseg() {
+static int fi_, fj_, fin_, fjn_; // the grid's points they are for: the first, how many
+static NOINL void fieldseg(bool re, int nx, int ny) { // (re: the view only moved, by nx, ny: those still in it kept)
   const float w = vx1 - vx0, h = vy1 - vy0, kx = (UI_W - 1) / w, ky = (GH - 1) / h, sx = 20 / kx, sy = 20 / ky;
-  nfs_ = 0;
-  for (float y = ceilf(vy0 / sy) * sy; y <= vy1 && nfs_ < NFS; y += sy)
-    for (float x = ceilf(vx0 / sx) * sx; x <= vx1 && nfs_ < NFS; x += sx) {
-      const float m = fxy(x, y);
+  const int i0 = (int)ceilf(vx0 / sx), j0 = (int)ceilf(vy0 / sy), ni = (int)floorf(vx1 / sx) - i0 + 1, nj = (int)floorf(vy1 / sy) - j0 + 1;
+  int n = 0;
+  for (int k = 0; k < nfs_ && re; ++k) {
+    const int * p = FS_ + 5 * k;
+    if ((unsigned char)(p[4] - i0) >= ni || (unsigned char)((p[4] >> 8) - j0) >= nj) continue;
+    int * q = FS_ + 5 * n++;
+    q[0] = p[0] - 16 * nx; q[1] = p[1] + 16 * ny; q[2] = p[2] - 16 * nx; q[3] = p[3] + 16 * ny; q[4] = p[4];
+  }
+  nfs_ = n;
+  for (int j = j0; j < j0 + nj; ++j)
+    for (int i = i0; i < i0 + ni && nfs_ < NFS; ++i) {
+      if (re && i >= fi_ && i < fi_ + fin_ && j >= fj_ && j < fj_ + fjn_) continue;
+      const float x = i * sx, y = j * sy, m = fxy(x, y);
       if (!fin(m)) continue;
       float dx = kx, dy = -m * ky; // (pixels, y down)
       if (fabsf(dy) > 1e4f * kx) { dx = 0; dy = 7 * 16; }
       else { const float s = 7 * 16 / sqrtf(dx * dx + dy * dy); dx *= s; dy *= s; }
       const int cx = (int)((x - vx0) * kx * 16) + 8, cy = (int)(GT * 16 + (vy1 - y) * ky * 16);
-      int * q = FS_ + 4 * nfs_++;
-      q[0] = cx - (int)dx; q[1] = cy - (int)dy; q[2] = cx + (int)dx; q[3] = cy + (int)dy;
+      int * q = FS_ + 5 * nfs_++;
+      q[0] = cx - (int)dx; q[1] = cy - (int)dy; q[2] = cx + (int)dx; q[3] = cy + (int)dy; q[4] = (j & 255) << 8 | (i & 255);
     }
+  fi_ = i0; fj_ = j0; fin_ = ni; fjn_ = nj;
 }
 // the points' places this frame, 1/16 px (within 64 screens), NONE: a break
 static view pv_; // the view they are for
+// v (1/16 px) as an integer from lo to hi (comparing floats was half of placing a point)
+static NOINL int whole(float v, int lo, int hi) {
+  fbits u;
+  u.f = v;
+  if (expo2(u) >= 147) return v < 0 ? lo : hi; // (2^20 and more)
+  const int r = (int)v;
+  return r < lo ? lo : r > hi ? hi : r;
+}
 static NOINL void pmap(bool fresh) { // (fresh: the points are new. Moved by whole pixels: theirs shifted)
   int nx, ny;
-  if (moved(pv_, nx, ny) && !fresh) {
+  const bool re = moved(pv_, nx, ny);
+  if (KIND_ == 3 && (!re || nx || ny || !nfs_)) fieldseg(re && nfs_, nx, ny);
+  if (re && !fresh) {
     if (!nx && !ny) return;
     for (int c = 0; c < NC_; ++c) {
       int * m = PM_ + PSS_ * c;
       for (int k = PSN[c]; k > 0; --k, m += 2) if (m[0] != NONE) { m[0] -= 16 * nx; m[1] += 16 * ny; }
     }
-    if (KIND_ == 3) fieldseg();
     return;
   }
-  if (KIND_ == 3) fieldseg();
   const float w = vx1 - vx0, h = vy1 - vy0, kx = 16 * (UI_W - 1) / w, ky = 16 * (GH - 1) / h;
-  const float xl = vx0 - 64 * w, xh = vx1 + 64 * w, yl = vy0 - 64 * h, yh = vy1 + 64 * h;
   for (int c = 0; c < NC_; ++c) {
     const float * p = PS_ + PSS_ * c;
     int * m = PM_ + PSS_ * c;
     for (int k = PSN[c]; k > 0; --k, p += 2, m += 2) {
-      float x = p[0], y = p[1];
-      if (!fin(x)) { m[0] = NONE; continue; }
-      x = x < xl ? xl : x > xh ? xh : x;
-      y = y < yl ? yl : y > yh ? yh : y;
-      m[0] = (int)((x - vx0) * kx) + 8; m[1] = (int)(GT * 16 + (vy1 - y) * ky);
+      if (!fin(p[0])) { m[0] = NONE; continue; }
+      m[0] = whole((p[0] - vx0) * kx, -64 * 16 * (UI_W - 1), 65 * 16 * (UI_W - 1)) + 8; // (64 screens each way)
+      m[1] = whole((vy1 - p[1]) * ky, -64 * 16 * (GH - 1), 65 * 16 * (GH - 1)) + GT * 16;
     }
   }
 }
@@ -836,15 +869,22 @@ static NOINL void prange(float * v, int n, float & lo, float & hi) {
 static NOINL void pfit() {
   float * xs = (float *)malloc(2 * 97 * NGRP * sizeof(float)), * ys = xs + 97 * NGRP, x0 = -10, x1 = 10, y0 = -10, y1 = 10;
   int n = 0;
+  free(PB_);
+  float * b = PB_ = (float *)malloc(2 * 97 * NC_ * sizeof(float));
+  quick_ = true;
   for (int c = 0; c < NC_ && xs; ++c)
     for (int k = 0; k <= 96; ++k) {
       float x, y;
-      if (pt_at(c, PT0[c] + (PT1[c] - PT0[c]) * k / 96, x, y) && fabsf(x) < 1e6f && fabsf(y) < 1e6f) { xs[n] = x; ys[n++] = y; }
+      const bool ok = pt_at(c, PT0[c] + (PT1[c] - PT0[c]) * k / 96, x, y);
+      if (b) { *b++ = x; *b++ = y; }
+      if (ok && fabsf(x) < 1e6f && fabsf(y) < 1e6f) { xs[n] = x; ys[n++] = y; }
     }
   if (n) { prange(xs, n, x0, x1); prange(ys, n, y0, y1); }
+  quick_ = false;
   free(xs);
   const float w = 1.25f * (x1 - x0 > (y1 - y0) * UI_W / GH ? x1 - x0 : (y1 - y0) * UI_W / GH) + 1e-3f, h = w * (GH - 1) / (UI_W - 1);
   vx0 = (x0 + x1) / 2 - w / 2; vx1 = vx0 + w; vy0 = (y0 + y1) / 2 - h / 2; vy1 = vy0 + h;
+  if (!xs || h <= 0.05f) { free(PB_); PB_ = 0; } // (the quick values are not good enough)
   psw = 0;
 }
 // the trace point (false: y not a number there; a function's x is tx all the same)
@@ -1398,16 +1438,28 @@ static NOINL bool implicit(int b, int e, int G) { // (G >= 6)
 static char tnote[72]; // (a circle's equation: 3 numbers of up to 11 characters)
 static char * tang_note() { return tnote; }
 // the grid's lines from lo to hi at step st (k st, k an integer), their numbers
-static NOINL int lines_of(gl * g, float lo, float hi, float st, bool x) {
+// (the n0 lines g had, for the view and step in key: kept when those are the same; the numbers still in
+// view when only moved: writing them out took 25 ms a frame)
+static gl GL_[NG];
+static NOINL int lines_of(gl * g, int n0, float * key, float lo, float hi, float st, bool x) {
+  const float now[3] = {lo, hi, st};
+  if (!memcmp(now, key, sizeof(now))) return n0;
+  if (memcmp(key + 2, &st, sizeof(st))) n0 = 0;
+  memcpy(key, now, sizeof(now));
+  memcpy(GL_, g, sizeof(GL_));
   int n = 0;
-  for (long k = (long)ceilf(lo / st), k1 = (long)floorf(hi / st); k <= k1 && n < NG; ++k) {
+  for (long k = (long)ceilf(lo / st), k1 = (long)floorf(hi / st); k <= k1 && n < NG; ++k, ++g, ++n) {
     const float v = k * st;
-    g[n].v = v;
-    g[n].p = x ? px_of(v) : py_of(v);
-    g[n].t[0] = 0;
-    if (k) { fmt(g[n].t, v, st); trim(g[n].t); } // (0.5, 1, 1.5: not 1.0)
-    g[n].w = (unsigned char)ui_math_text(g[n].t, NL, 0, 0, 0);
-    ++n;
+    const gl * o = GL_, * const e = GL_ + n0;
+    while (o < e && memcmp(&o->v, &v, sizeof(v))) ++o;
+    if (o < e) *g = *o;
+    else {
+      g->v = v;
+      g->t[0] = 0;
+      if (k) { fmt(g->t, v, st); trim(g->t); } // (0.5, 1, 1.5: not 1.0)
+      g->w = (unsigned char)ui_math_text(g->t, NL, 0, 0, 0);
+    }
+    g->p = x ? px_of(v) : py_of(v);
   }
   return n;
 }
@@ -1439,18 +1491,40 @@ static bool noted_;                // the readout had a note
 static bool cut_;                  // the last full frame stopped for a key: it is not finished
 extern "C" { volatile unsigned graph_frames; } // frames drawn (for tools/emu: frames a second)
 // a segment one column wide, a row high at least (16 <= |z - a| <= 4096), from column c to the next:
-// ui_seg16's, with a square root by at most 6 subtractions
+// ui_seg16's
+// (the divisions by du below 128, most: from tables. Each is 0.1 ms, 85 ms of a frame of sin(x))
+static const unsigned char SHW[112] = {78, 73, 69, 54, 52, 49, 47, 45, 34, 33, 32, 30, 29, 28, 27, 20, 19, 18, 18, 17, 17, 16, 16, 16, 15, 15, 9, 9, 9, 9, 9, 8, 8, 8, 8, 8, 8, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}; // 208 (floor(sqrt(du^2 + 256)) - du) / du, du from 16
+static const unsigned short SREC[112] = {4096, 3855, 3640, 3449, 3276, 3120, 2978, 2849, 2730, 2621, 2520, 2427, 2340, 2259, 2184, 2114, 2048, 1985, 1927, 1872, 1820, 1771, 1724, 1680, 1638, 1598, 1560, 1524, 1489, 1456, 1424, 1394, 1365, 1337, 1310, 1285, 1260, 1236, 1213, 1191, 1170, 1149, 1129, 1110, 1092, 1074, 1057, 1040, 1024, 1008, 992, 978, 963, 949, 936, 923, 910, 897, 885, 873, 862, 851, 840, 829, 819, 809, 799, 789, 780, 771, 762, 753, 744, 736, 728, 720, 712, 704, 697, 689, 682, 675, 668, 661, 655, 648, 642, 636, 630, 624, 618, 612, 606, 601, 595, 590, 585, 579, 574, 569, 564, 560, 555, 550, 546, 541, 537, 532, 528, 524, 520, 516}; // 65536 / du
+typedef union { int v; struct __attribute__((packed)) { unsigned char f; short p; } s; } by256; // (s.p: v >> 8, a helper call)
 static NOINL void steep(int c, int a, int z, int b, int e, const unsigned char * r) {
-  int v = c * 16 + 8, k = 0, s = 16;
-  if (z < a) { const int t = a; a = z; z = t; v += 16; s = -16; }
+  int v = (c * 16 + 8) * 16;
+  bool neg = false;
+  if (z < a) { const int t = a; a = z; z = t; v += 256; neg = true; }
   const int du = z - a;
-  if (du < 128) for (int m = 256, o = 2 * du + 1; m >= o; m -= o, o += 2) ++k; // floor(sqrt(du^2 + 256)) = du + k
-  const int hw = k ? 208 + 208 * k / du : 208, st = s * 256 / du;
   int i = (a + 1) >> 4, i1 = (z - 2) >> 4;
-  if (i < b) i = b;
+  const bool cut = i < b;
+  if (cut) i = b;
   if (i1 >= e) i1 = e - 1;
-  v = v * 16 + (i * 16 + 8 - a) * s * 16 / du;
+  if (i > i1) return;
+  int hw = 208, st, o = i * 16 + 8 - a; // (the first row's middle from the start)
+  if (du < 128) {
+    const int rec = SREC[du - 16];
+    by256 q;
+    hw += SHW[du - 16];
+    q.v = rec * 16; st = q.s.p;
+    if (cut) o = o * 256 / du;
+    else { q.v = (o < 0 ? -o : o) * rec; o = o < 0 ? -q.s.p : q.s.p; }
+  }
+  else { st = 4096 / du; o = o * 256 / du; }
+  if (neg) { st = -st; o = -o; }
+  v += o;
   for (unsigned char * d = ui_fb + i * UI_W; i <= i1; ++i, d += UI_W, v += st) ui_stroke(d, 1, v, hw, 0, UI_W, r);
+}
+// from row p on, by st, the first one not above lim (up) or not below it; e: none
+RAMFUNC static const int * past(const int * p, const int * e, int lim, bool up, int st) {
+  if (up) while (p < e && *p < lim) p += st;
+  else while (p < e && *p > lim) p += st;
+  return p;
 }
 // curve i in the band b..e. A flat segment (one column, less than one row) covers its two columns, each
 // around the curve's row there: a column's two segments drawn at once, the thicker (no square root,
@@ -1478,6 +1552,11 @@ static NOINL void curve(int i, int b, int e, bool fast) {
     hp = hn;
     pc = z == NONE ? -1 : c; a = z;
     if ((dp += st) > 11) dp -= 12;
+    if (!hp && (a < lo || a > hi)) { // on to where it comes into the band (walked column by column, this was a quarter of a frame)
+      const int * q = past(yr + c, yr + UI_W, a < lo ? lo : hi, a < lo, st);
+      const int n = (int)(q - yr) - st;
+      if (n > c) { c = n; a = yr[c]; pc = a == NONE ? -1 : c; if (dp >= 0) dp = (c + st) % 12; }
+    }
     if (c == UI_W - 1) break;
   }
   if (hp) ui_stroke(ui_fb + pc, 0, a * 16, hp, b, e, r);
@@ -1526,9 +1605,10 @@ static NOINL void strip_of(short * R, int col) {
   }
 }
 static NOINL void region(int b, int e, bool fast) {
-  const int st = fast ? 16 : 4;
-  const float v[5] = {vx0, vx1, vy0, vy1, (float)st};
-  const bool same = !memcmp(v, RV_, sizeof(v));
+  float v[5] = {vx0, vx1, vy0, vy1, fast ? 16.0f : 4.0f};
+  const bool same = !memcmp(v, RV_, 4 * sizeof(float)) && RV_[4] && (fast || !under(4, RV_[4])); // (traced: the fine strips it had, kept)
+  if (same) v[4] = RV_[4];
+  const int st = (int)v[4];
   memcpy(RV_, v, sizeof(v));
   short * R = RR_;
   for (int c = 0; c < UI_W; c += st, R += 8) {
@@ -1550,8 +1630,8 @@ static NOINL void paint(bool fast) {
   }
   const float sx = xstep_of(vx1 - vx0, UI_W, 44), sy = step_of(vy1 - vy0, GH, 32);
   const int ax = px_of(0), ay = py_of(0);
-  F.ngx = lines_of(F.gx, vx0, vx1, sx, true);
-  F.ngy = lines_of(F.gy, vy0, vy1, sy, false);
+  F.ngx = lines_of(F.gx, F.ngx, F.gkx, vx0, vx1, sx, true);
+  F.ngy = lines_of(F.gy, F.ngy, F.gky, vy0, vy1, sy, false);
   if (NI) {
     if (!still_) IW_->g = IW_->lat = 0;
     if (!fast && !IW_->lat) { quick_ = vy1 - vy0 > 0.05f; lattice(); quick_ = false; IW_->lat = true; }
@@ -1705,16 +1785,19 @@ static NOINL void paint(bool fast) {
       const int x = ax < 0 ? 4 : ax >= UI_W ? UI_W - 4 - g.w : ax - 6 - g.w >= 3 ? ax - 6 - g.w : ax + 6;
       if (g.t[0] && g.p + 4 > GT + 10 && g.p + 4 < GB - 3) text_at(g.t, g.w, x, g.p + 4, UC_SUB, b, e);
     }
-    for (int k = 0; k < nfs_ && KIND_ == 3; ++k) { // a slope field's segments
-      const int * q = FS_ + 4 * k;
-      seg16(q[0], q[1], q[2], q[3], lo, hi, 16, ui_ramp(0, UC_SUB, UC_BG));
+    if (KIND_ == 3) { // a slope field's segments
+      const unsigned char * r = ui_ramp(0, UC_SUB, UC_BG);
+      const int * q = FS_;
+      for (int k = nfs_; k > 0; --k, q += 5)
+        if ((q[1] >= lo || q[3] >= lo) && (q[1] <= hi || q[3] <= hi)) seg16(q[0], q[1], q[2], q[3], lo, hi, 16, r);
     }
     for (int c = 0; c < NC_ && KIND_; ++c) { // parametric, polar: from point to point (a field's solutions)
       const int * m = PM_ + PSS_ * c;
       const unsigned char * r = ui_ramp(0, ccol(c), UC_BG);
       for (int k = 1, n; k < PSN[c]; k += n, m += 2 * n) {
         n = fast && k + 1 < PSN[c] && m[2] != NONE && m[4] != NONE ? 2 : 1; // (a key held: every other point)
-        if (m[0] != NONE && m[2 * n] != NONE) seg16(m[0], m[1], m[2 * n], m[2 * n + 1], lo, hi, 26, r);
+        const int y0 = m[1], y1 = m[2 * n + 1];
+        if ((y0 >= lo || y1 >= lo) && (y0 <= hi || y1 <= hi) && m[0] != NONE && m[2 * n] != NONE) seg16(m[0], m[1], m[2 * n], m[2 * n + 1], lo, hi, 26, r);
       }
     }
     for (int i = 0; i < NF && !KIND_; ++i) { // the curves
@@ -1850,10 +1933,10 @@ static NOINL void hold(int key) {
 }
 
 // ---------------------------------------------------------------- the menus
-static NOINL void fit_y() { // the y range of the curves over the view
-  float lo = 1e30f, hi = -1e30f;
+// the y range of the curves over the view (lo, hi: what is known of it, from the columns before c0 and between)
+static NOINL void fit_y(float lo, float hi, int c0, int st) {
   for (int i = 0; i < NF; ++i)
-    for (int c = 0; c < UI_W; c += 2) {
+    for (int c = c0; c < UI_W; c += st) {
       const float y = val(i, col_x(c));
       if (fin(y)) { if (y < lo) lo = y; if (y > hi) hi = y; }
     }
@@ -1861,6 +1944,10 @@ static NOINL void fit_y() { // the y range of the curves over the view
   if (hi - lo < 1e-6f) { lo -= 1; hi += 1; }
   const float m = (hi - lo) / 4; // (the lows clear the readout's box; the center stays the curves')
   vy0 = lo - m; vy1 = hi + m;
+}
+static NOINL void fit_all() { fit_y(1e30f, -1e30f, 0, 2); }
+static NOINL void fit_rest(bool out, int all, float lo, float hi) { // (functions of their own: with the arguments, the compiler lost the call in run)
+  if (out || (all && under(hi - lo, 5))) fit_y(lo, hi, 2, 4);
 }
 static NOINL bool ask(const char * t, const char * sub, float & v, gen * exact = 0, bool keep = false) {
   std::string s;
@@ -1890,7 +1977,7 @@ static NOINL void zoom_menu() {
   switch (c) {
   case 0: zoom_at(cx, cy, 0.5f); break;
   case 1: zoom_at(cx, cy, 2); break;
-  case 2: if (KIND_ == 1 || KIND_ == 2) pfit(); else if (!KIND_) fit_y(); break;
+  case 2: if (KIND_ == 1 || KIND_ == 2) pfit(); else if (!KIND_) fit_all(); break;
   case 3: vx0 = vy0 = -10; vx1 = vy1 = 10; break;
   case 4: vx1 = ang_ == 1 ? 6.2832f : 360; vx0 = -vx1; vy0 = -4; vy1 = 4; break;
   case 5: square_view(); break;
@@ -2426,24 +2513,31 @@ static NOINL void run(float a, float b, bool eqs, const char * msg) { // (msg: u
     }
     const float h = (vx1 - vx0) * (GH - 1) / (UI_W - 1);
     vy0 = (y0 + y1) / 2 - h / 2; vy1 = vy0 + h;
-    if (far != 20 && !NI && NF && vx1 - vx0 > 100) fit_y(); // (y^2 = sin(x)+1, 720 wide: a flat line)
+    if (far != 20 && !NI && NF && vx1 - vx0 > 100) fit_all(); // (y^2 = sin(x)+1, 720 wide: a flat line)
   }
   w0 = vx1 - vx0;
   int in = 0, all = 0; // y from -10 to 10, unless the curves are mostly outside, or within a quarter
   float lo = 1e30f, hi = -1e30f; // of it (sin x was a flat line): fitted to them
+  if (!eqs && !KIND_ && NF) SV_ = (float *)malloc(NF * (UI_W / 4) * sizeof(float));
+  float * sv = SV_;
+  quick_ = true;
   for (int i = 0; i < NF && !eqs && !KIND_; ++i)
     for (int c = 0; c < UI_W; c += 4) {
       const float y = val(i, col_x(c));
+      if (sv) *sv++ = y;
       if (fin(y)) { ++all; if (y >= -10 && y <= 10) ++in; if (y < lo) lo = y; if (y > hi) hi = y; }
     }
-  if (4 * in < all || (all && hi - lo < 5)) fit_y();
+  fit_rest(4 * in < all, all, lo, hi);
+  quick_ = false;
   if (vy1 - vy0 > 1e4f && !KIND_) { vy0 = -10; vy1 = 10; } // (1/x: not its 1e8 near 0)
   if (DATN_ && !KIND_) fit_points();
   mode = 0; tf = 0; tx = 0; tang = nrm = osc = false; area_a = area_b = fan_a = fan_b = 0; note[0] = 0;
   while (tf < NF - 1 && fin(VX[tf])) ++tf; // (trace: a curve y = f(x))
   focus_view = 1;
   bar();
+  if (vy1 - vy0 <= 0.05f) { free(SV_); SV_ = 0; } // (the quick values are not good enough)
   paint(false);
+  free(SV_); SV_ = 0;
   focus_status_msg(msg);
   for (;;) {
     int key;
@@ -2731,7 +2825,7 @@ static NOINL bool field_of(const gen & a, float & lo, float & hi) {
   if (!add_curve(f, 0, NAN)) return false;
   PS_ = (float *)malloc(NGRP * PSS_ * sizeof(float));
   PM_ = (int *)malloc(NGRP * PSS_ * sizeof(int));
-  FS_ = (int *)malloc(4 * NFS * sizeof(int));
+  FS_ = (int *)malloc(5 * NFS * sizeof(int));
   return PS_ && PM_ && FS_;
 }
 // The functions of plot(f), plot([f,g]), plot(f,x=a..b) typed (or the Graph actions' input), and
