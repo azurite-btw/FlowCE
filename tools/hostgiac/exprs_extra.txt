@@ -10,4 +10,4 @@ solve(sinh(x)=2,x)
 solve(cosh(x)=2,x)
 solve(tanh(x)=1/2,x)
 all_trig_solutions:=0
-map(lambda x:x*x,[1,2,3])
+apply(lambda x:x*x,[1,2,3])

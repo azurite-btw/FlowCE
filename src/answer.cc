@@ -6371,7 +6371,7 @@ static __attribute__((noinline)) void proper(giac::gen & g,const giac::gen & in,
   if (!strcmp(h,"pcoeff") && n) g=poly_of(g,x);
   else if (!strcmp(h,"charpoly") && n>1 && g.subtype!=_SEQ__VECT) g=poly_of(g,x);
   else if (g.subtype==_POLY1__VECT){ g.subtype=0; steps_why="highest power first"; }
-  else if ((!strcmp(h,"egcd") || !strcmp(h,"iegcd") || !strcmp(h,"abcuv") || !strcmp(h,"iabcuv")) && n>1 && f.type==_VECT && f._VECTptr->size()>1){ // a u+b v = d
+  else if ((!strcmp(h,"egcd") || !strcmp(h,"abcuv") || !strcmp(h,"iabcuv")) && n>1 && f.type==_VECT && f._VECTptr->size()>1){ // a u+b v = d
     const vecteur w=*eval(f,1,contextptr)._VECTptr;
     if (n==2 && w.size()<3) return;
     std::string t; // (as text: giac's product would lose the parentheses of 12(-1))
@@ -6422,13 +6422,6 @@ static __attribute__((noinline)) void proper(giac::gen & g,const giac::gen & in,
       d.insert(d.begin()+j,y);
       w.insert(w.begin()+j,named("lambda",v[i][i]));
     }
-    g=gen(w,_SEQ__VECT);
-  }
-  else if (!strcmp(h,"proot") && n){
-    const vecteur ids=lidnt(f);
-    const gen u=ids.size()==1?ids[0]:x;
-    vecteur w;
-    for (unsigned i=0;i<n;++i) w.push_back(symb_equal(u,whole(v[i])));
     g=gen(w,_SEQ__VECT);
   }
   else if (!strcmp(h,"linsolve") && f.type==_VECT && f._VECTptr->size()==2 && f[1].type==_VECT && f[1]._VECTptr->size()==n){
