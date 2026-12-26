@@ -2,6 +2,7 @@
 // own lexer tables (builtin commands, keywords) and the user's assigned variables.
 // Lookup only: unlike find_or_make_symbol, this never creates symbols.
 #include <cstring>
+#include <cctype>
 #include <giac/giacPCH.h>
 #include <giac/input_lexer.h>
 #include <giac/input_parser.h>
@@ -36,6 +37,11 @@ namespace {
       return TI_NAME_VALUE;
     return TI_NAME_KEYWORD;
   }
+
+  // commands taken out whose letters end in another one: tlin( is not t*lin(. The first F4N are forms F4 gives
+  const char * const gone[]={"lnexpand","tcollect","texpand","tlin","trigcos","trigexpand","trigsin","trigtan",
+    "bitand","colnorm","fcoeff","halftan_hyp2exp","ichrem","icontent","iegcd","ifactors","lgcd","tcoeff"};
+  const int GONE=sizeof(gone)/sizeof(*gone),F4N=8;
 
   int classify(const char * name,int len){
     char s[33];
@@ -76,8 +82,23 @@ namespace {
         }
       }
     }
-    return TI_NAME_UNKNOWN;
+    return in_list(gone,GONE,s)?TI_NAME_USERFN:TI_NAME_UNKNOWN;
   }
+}
+
+const char * gone_command(const char * text){
+  for (const char * p=text;*p;){
+    const char * q=p;
+    while (isalnum((unsigned char)*q) || *q=='_') ++q;
+    if (q==p){ ++p; continue; }
+    while (p<q && isdigit((unsigned char)*p)) ++p; // 2tlin(
+    const std::string w(p,q);
+    if (*q=='(')
+      for (int k=0;k<GONE;++k)
+        if (w==gone[k]) return k<F4N?"Type the expression alone, then press F4":"No such command";
+    p=q;
+  }
+  return 0;
 }
 
 bool khicas_implicit_mult(char * line,int maxlen){

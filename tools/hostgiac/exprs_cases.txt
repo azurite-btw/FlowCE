@@ -213,8 +213,6 @@ sqrt(x^2+9)
 sqrt(y/4)
 sum(1/k^2,k,1,inf)
 sum(k^2,k,1,n)
-texpand(sin(2x))
-tlin(sin(x)^2)
 x sqrt(x)
 x/2+1
 x/8

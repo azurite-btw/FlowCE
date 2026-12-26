@@ -1,4 +1,4 @@
-# Left to fix after build 62
+# Left to fix after build 63
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,7 +6,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-26)
 
-1. **More speed or room** (looked at after build 59, 140 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
+1. **More speed or room** (looked at after build 59, 139 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
 2. The rest of the table below, as the user chooses.
 3. The other items, none of them urgent.
 
@@ -16,12 +16,11 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 
 ## Requests of 2026-12-26
 
-1. **Functions that relate to each other as one:** Bezout is one command and seven repeated names are out since build 57, "Divide" is one since build 61. Offered and not chosen yet:
+1. **Functions that relate to each other as one:** Bezout is one command and seven repeated names are out since build 57, "Divide" is one since build 61, the six trig commands are F4's forms since build 63. Offered and not chosen yet:
 
 | Together | How | Gives | Lost |
 |---|---|---|---|
 | `abcuv`, `iabcuv` | into `egcd`, with a third number: au+bv=c | 1.5 KB if they go | a typed form few use |
-| `trigsin`, `trigcos`, `trigtan`, `tlin`, `tcollect`, `texpand` | F4 of the expression offers them already, but not √2·cos(x−π/4) for sin x+cos x (`tcollect`): add it there first | 0 | the names |
 | Disks / washers, Shells (Calculus, Applications) | one "Volume" form that picks the method | small | choosing the method |
 | `makelist` | `seq` does the same; kept by the user before | 1 KB | the menu entry "New list" |
 
@@ -111,7 +110,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 62 on a real calculator.
+- Builds 47 to 63 on a real calculator.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

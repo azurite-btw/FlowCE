@@ -57,12 +57,14 @@ std::string answer_print(const giac::gen & g,const giac::gen & graw,const answer
 //  a number whose decimal value is shown under it: decimal first (at once; simplify of nested
 //    trig can take a second), then simplified, one fraction, factored, expanded;
 //  an expression with sin, cos or tan: the trig forms first: trig combined (tlin: 2sin(x)cos(x)
-//    is sin(2x), sin(x)^2 is 1/2-cos(2x)/2), trig expanded (texpand: sin(2x) is 2sin(x)cos(x)),
+//    is sin(2x), sin(x)^2 is 1/2-cos(2x)/2), as one cosine (tcollect: sin(x)+cos(x) is
+//    sqrt(2)cos(x-pi/4)), trig expanded (texpand: sin(2x) is 2sin(x)cos(x)),
 //    in terms of sin, of cos (Pythagoras: 1-cos(x)^2 is sin(x)^2), of tan (only when tan alone
 //    is left: 2sin(x)cos(x) is 2tan(x)/(tan(x)^2+1)); then simplified (only with trig below a
 //    bar, and when shorter: sin(x)/(1+cos(x)) is tan(x/2); elsewhere giac's simplify gives the tan
 //    form, slowly, or tan(x/2) messes), one fraction, factored, expanded, decimal;
-//  else: simplified, one fraction, factored, completed square, long division, expanded, decimal;
+//  else: simplified, one fraction, factored, completed square, long division, expanded, logs split (ln(x^2*y) is
+//    2ln|x|+ln(y)), decimal;
 //  a fraction a/b with |a|>b also: its mixed number (7/2 is 3+1/2), after decimal.
 // A form is offered when it is new (not shown in the round: texts compared up to the order of
 // their terms) and not much larger than the result. Each is computed once per result.
@@ -70,8 +72,8 @@ std::string answer_print(const giac::gen & g,const giac::gen & graw,const answer
 // (DeltaCE) FORM_CHECK, FORM_CHECKD first for an antiderivative (integrate(f,x)): its derivative,
 // shown as f when it is f ("d/dx: matches the integrand"), else as computed ("d/dx of the answer")
 // FORM_REM first for a division of polynomials ((x^3+1)/(x-2)): its remainder, 9
-enum { FORM_SIMP, FORM_RAT, FORM_FACT, FORM_EXPA, FORM_TLIN, FORM_TEXP, FORM_TSIN, FORM_TCOS, FORM_TTAN, FORM_DEC, FORM_DIV, FORM_SQR, FORM_MIX,
-       FORM_CHECK, FORM_CHECKD, FORM_REM };
+enum { FORM_SIMP, FORM_RAT, FORM_FACT, FORM_EXPA, FORM_TLIN, FORM_TCOL, FORM_TEXP, FORM_TSIN, FORM_TCOS, FORM_TTAN, FORM_DEC, FORM_DIV, FORM_SQR, FORM_MIX,
+       FORM_CHECK, FORM_CHECKD, FORM_REM, FORM_LOGS };
 extern const char * answer_forms_input; // the result's input (main.cc sets it before answer_forms_start)
 extern const char * const answer_form_names[]; // "simplified", ... (by kind)
 struct answer_forms {

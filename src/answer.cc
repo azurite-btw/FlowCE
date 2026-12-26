@@ -13,6 +13,7 @@
 
 using namespace std;
 extern giac::context * contextptr;
+const char * gone_command(const char * text); // a command taken out (tlin): what to do instead; 0: none (tiinput_glue.cc)
 extern "C" {
   bool khicas_implicit_mult(char * line,int maxlen); // paper notation + TI implicit multiplication (tiinput_glue.cc)
   extern volatile unsigned char focus_phase; // focus.cc: the phase probe (tools/emu)
@@ -3341,12 +3342,12 @@ static bool long_one_term(const std::string & t){
 
 bool steps_is_division(const giac::gen & g,giac::gen * rem,const giac::context * contextptr); // steps.cc: (x^3+1)/(x-2) typed
 // ---- F4's forms (answer.h) ----
-const char * const answer_form_names[]={"simplified","one fraction","factored","expanded","trig combined","trig expanded","in terms of sin","in terms of cos","in terms of tan","decimal","long division","completed square","mixed number","d/dx: matches the integrand","d/dx of the answer","remainder"};
+const char * const answer_form_names[]={"simplified","one fraction","factored","expanded","trig combined","as one cosine","trig expanded","in terms of sin","in terms of cos","in terms of tan","decimal","long division","completed square","mixed number","d/dx: matches the integrand","d/dx of the answer","remainder","logs split"};
 static void typed_divide(char * buf); // (below: iquorem(x^3+1,x-2) as a fraction)
 const char * answer_forms_input;
-static const unsigned char o_plain[]={FORM_CHECK,FORM_CHECKD,FORM_REM,FORM_SIMP,FORM_RAT,FORM_FACT,FORM_SQR,FORM_DIV,FORM_EXPA,FORM_DEC},
+static const unsigned char o_plain[]={FORM_CHECK,FORM_CHECKD,FORM_REM,FORM_SIMP,FORM_RAT,FORM_FACT,FORM_SQR,FORM_DIV,FORM_EXPA,FORM_LOGS,FORM_DEC},
   o_number[]={FORM_DEC,FORM_MIX,FORM_SIMP,FORM_RAT,FORM_FACT,FORM_EXPA},
-  o_trig[]={FORM_CHECK,FORM_CHECKD,FORM_TLIN,FORM_TEXP,FORM_TSIN,FORM_TCOS,FORM_TTAN,FORM_SIMP,FORM_RAT,FORM_FACT,FORM_EXPA,FORM_DEC};
+  o_trig[]={FORM_CHECK,FORM_CHECKD,FORM_TLIN,FORM_TCOL,FORM_TEXP,FORM_TSIN,FORM_TCOS,FORM_TTAN,FORM_SIMP,FORM_RAT,FORM_FACT,FORM_EXPA,FORM_DEC};
 
 // tan is the only trig function of g (and it has one): tan identities are quotients by nature,
 // 2tan(x)/(1-tan(x)^2) for tan(2x)
@@ -3755,6 +3756,18 @@ static giac::gen mixed_number(const giac::gen & g){
     return undef;
   return neg?spl(-q,-r/d):spl(q,r/d);
 }
+// cos(atan(3)+2x) as cos(2x+atan(3)): the angle's terms with a letter first
+static giac::gen phase_last(const giac::gen & g,const giac::gen & f,const giac::gen &){
+  using namespace giac;
+  if (g._SYMBptr->sommet==at_cos && isv(f,at_plus,0)){
+    vecteur w,c;
+    for (const_iterateur it=f._SYMBptr->feuille._VECTptr->begin();it!=f._SYMBptr->feuille._VECTptr->end();++it)
+      (lidnt(evf(*it)).empty()?c:w).push_back(*it);
+    if (!c.empty()){ const gen k=ratn(seq(c,at_plus)); c.clear(); if (!is_zero(k)) c.push_back(k); } // (pi/2-3*pi/4)
+    if (!w.empty()) return sym1(at_cos,seq(mergevecteur(w,c),at_plus));
+  }
+  return sym1(&g._SYMBptr->sommet,f);
+}
 static giac::gen form_op(int f,const giac::gen & g){
   using namespace giac;
   if (f==FORM_DIV)
@@ -3763,7 +3776,9 @@ static giac::gen form_op(int f,const giac::gen & g){
     return completed_square(g);
   if (f==FORM_MIX)
     return mixed_number(g);
-  static const unary_function_ptr * const ops[]={at_simplify,at_ratnormal,at_factor,at_expand,at_tlin,at_texpand,at_trigsin,at_trigcos,at_trigtan,at_evalf};
+  if (f==FORM_LOGS)
+    return lnexpand(g,contextptr);
+  static const unary_function_ptr * const ops[]={at_simplify,at_ratnormal,at_factor,at_expand,at_tlin,at_tcollect,at_texpand,at_trigsin,at_trigcos,at_trigtan,at_evalf};
   // (the trig forms: the other functions as names, the trig ones as they are: in terms of sin of
   // x*tan(x)+ln|cos(x)| rewrote inside the ln too, 4 s per form on the calculator)
   if (f==FORM_SIMP || f==FORM_DEC)
@@ -3836,6 +3851,8 @@ static __attribute__((noinline)) void form_compute(answer_forms & F,int k){
     return;
   if (f==FORM_TEXP && big_multiple_angle(F.orig))
     return;
+  if (f==FORM_LOGS && (!contains(g,at_ln) || contains(g,at_log10)))
+    return;
   // a big trig answer (1/(sin(x)+cos(x)) integrated): its trig forms took 1 s on the PC (minutes
   // on the calculator) for messes
   if (f>=FORM_TLIN && f<=FORM_TTAN && F.size>60)
@@ -3888,7 +3905,7 @@ static __attribute__((noinline)) void form_compute(answer_forms & F,int k){
   }
   if ((f==FORM_FACT || f==FORM_EXPA) && (strstr(F.orig.c_str(),"sec(") || strstr(F.orig.c_str(),"csc(") || strstr(F.orig.c_str(),"cot(")))
     r=sec_only(r);
-  if (f!=FORM_DEC && f!=FORM_SQR && r.type==_SYMB && taille(r,200)<200) // in lowest terms inside functions too (not
+  if (f!=FORM_DEC && f!=FORM_SQR && f!=FORM_TCOL && r.type==_SYMB && taille(r,200)<200) // in lowest terms inside functions too (not
     // a completed square: normal of ln((x+3)^2+4) is ln(x^2+6x+13) again)
     r=normal_args(r); // (ln|(sin(x)+1)/cos(x)|, atan((2x-1)/sqrt(3)))
   trace_time("normal_args");
@@ -3912,6 +3929,17 @@ static __attribute__((noinline)) void form_compute(answer_forms & F,int k){
     return; // ((ln|..|*sin(x)^2-ln|..|-sin(x))/(2sin(x)^2-2) for the integral of sec(x)^3)
   if (f==FORM_EXPA && !fully_expanded(r))
     return;
+  if (f==FORM_TCOL){ // one function where there were two (not a*sin(x)+b*cos(x): signs of a and b in the angle)
+    std::vector<std::string> u,v;
+    trig_nodes(g,u);
+    trig_nodes(r,v);
+    if (v.size()>=u.size() || contains(r,at_sign))
+      return;
+  }
+  if (f==FORM_LOGS){ // other logarithms, not fewer
+    const vecteur u=lop(r,at_ln),v=lop(g,at_ln);
+    if (u==v || u.size()<v.size()) return;
+  }
   // a trig form that rewrites no trig function only moved the algebra around
   if (f>=FORM_TLIN && f<=FORM_TTAN && same_trig_nodes(g,r))
     return;
@@ -3924,6 +3952,8 @@ static __attribute__((noinline)) void form_compute(answer_forms & F,int k){
     r=map_nodes(r,half_sqrt,0);
   if (f!=FORM_SQR && r.type==_SYMB && taille(r,200)<200 && !contains(r,at_order_size)) // (a completed square: built in order)
     r=positive_first(r);
+  if (f==FORM_TCOL)
+    r=map_nodes(r,phase_last,0);
   trace_time("positive_first");
   r=unheld(r);
   std::string text=r.print(contextptr);
@@ -5851,6 +5881,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   if (!a.appmsg && isv(g,at_iquorem,2)) g=divide_call(g,a.appmsg);
   if (!a.appmsg && not_square(g)) a.appmsg="The matrix must be square";
   if (!a.appmsg && sizes_clash(g)) a.appmsg="The sizes do not match";
+  if (const char * m=gone_command(buf)) a.appmsg=m;
   if (cases_gap) a.appmsg="Fill in every piece and its condition";
   if (!a.appmsg && (is_undef(g) || g.type==_STRNG) && first_error_line(contextptr)) a.appmsg="syntax error"; // (sin(1+, 2+*3; a text: apply('+',[1,2]))
   if (a.appmsg) g=0; // (a call it cannot read: its message instead of an answer)
@@ -6088,7 +6119,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   // answers off: ga is g, nothing is simplified
   a.simp=answer_simplify();
   a.autosimp=(!(ga==g) || (a.simp && g.is_symb_of_sommet(at_diff)))
-    && !g.is_symb_of_sommet(at_trigcos) && !g.is_symb_of_sommet(at_trigsin) && !g.is_symb_of_sommet(at_trigtan) && !g.is_symb_of_sommet(at_convert); // (their form is the answer)
+    && !g.is_symb_of_sommet(at_convert); // (its form is the answer)
   g=a.tabled?tab:is_zero(parts)?ga:parts; // (parts: evaluated and normalized as giac's answers)
 }
 

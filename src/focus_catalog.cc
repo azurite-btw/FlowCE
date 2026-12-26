@@ -249,8 +249,6 @@ static const char WORDS[] =
   "partfrac:decompose\n"
   "propfrac:synthetic division,polynomial division\n"
   "iquorem:divide,quotient,remainder,long division,modulo\n"
-  "texpand:double angle,sum formula,expand logs\n"
-  "tlin:power reducing,product to sum\n"
   "rref:augmented matrix,gaussian elimination,echelon\n"
   "lcm:common denominator\n"
   "log:change of base\n"
