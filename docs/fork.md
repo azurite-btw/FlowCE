@@ -4,8 +4,8 @@ Build 27 (`0e43b62`) against the original FlowCE 3.0, compared on 2026-12-25; th
 
 | | Original | Forked at | Newer on `main` | Ours since |
 |---|---|---|---|---|
-| FlowCE | [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) | `aa2c5cb` (2026-11-27, version 3.0) | nothing | 23 commits on `speed` |
-| giac | [tommyb3ll/ti-ce-giac](https://github.com/tommyb3ll/ti-ce-giac) | `95bfe97` (the submodule of that commit) | nothing | 7 commits on `speed` |
+| FlowCE | [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) | `aa2c5cb` (2026-11-27, version 3.0) | nothing | 33 commits on `speed`, to build 44 |
+| giac | [tommyb3ll/ti-ce-giac](https://github.com/tommyb3ll/ti-ce-giac) | `95bfe97` (the submodule of that commit) | nothing | 13 commits on `speed` |
 
 Two branches of the original hold work we do not have: [Not merged](#not-merged).
 
@@ -103,7 +103,7 @@ These differ on the emulator:
 
 The list of known answers (`tools/hostgiac/known.txt`) differs on 152 of the 237 problems that could be compared. That is no error rate: most of its inputs are there because something was wrong with them.
 
-Other bugs of the original, found by the [audit](audit.md) and fixed here (the audit says which were reproduced and which only read in the code):
+Other bugs of the original, found by an audit of build 13 and fixed here (the audit is in git: `git show 7de408b:docs/audit.md`):
 
 - **Data:** a session that no longer fit was deleted; a session over about 8 KB could open empty with RAM nearly full; "Save as" replaced a session of the same name; each calculation overwrote the calculator's own Y2.
 - **Crashes:** steps for the derivative of asin, acos or atan in degree mode ended at "RAM Cleared"; some integrals filled the memory.
@@ -149,11 +149,11 @@ Other bugs of the original, found by the [audit](audit.md) and fixed here (the a
 
 ## Size
 
-| | Original | Build 27's sources |
+| | Original | Ours |
 |---|---|---|
-| All four packs | 3,092,167 B: does not fit | 2,797,319 B: fits, at full speed (build 30) |
+| All four packs | 3,092,167 B: does not fit | 2,757,047 B: fits, 60 KB free (build 44, the default) |
 | Statistics and differential equations (the original's release set) | 2,846,199 B: 28 KB too big | not built |
-| No packs (the default here) | not recorded | 2,643,559 B: 174 KB free |
+| No packs | not recorded | 2,643,559 B: 174 KB free (build 27) |
 
 The limit is 2,818,045 B (43 pages). The original was built with the v15 toolchain, ours with the nightly one, so part of the difference is the compiler. 
 
@@ -163,13 +163,15 @@ The room comes from sharing repeated machine code (`tools/dev/share.py`), float 
 
 | | Files | Lines added | Lines removed |
 |---|---|---|---|
-| FlowCE, all | 300 | 9,690 | 19,949 |
-| of these, new files | 19 | 2,970 | |
-| of these, deleted files | 211 | | 9,814 |
-| giac, all | 51 | 935 | 28,706 |
+| FlowCE, all | 368 | 14,666 | 22,046 |
+| of these, new files | 34 | 4,020 | |
+| of these, deleted files | 240 | | 9,861 |
+| giac, all | 60 | 2,448 | 28,749 |
 | of these, deleted files | 38 | | 28,621 |
 
 What was removed and why: [pruning.md](pruning.md).
+
+The lines in this table are build 27's:
 
 | File | Main changes |
 |---|---|
@@ -192,7 +194,6 @@ What was removed and why: [pruning.md](pruning.md).
 ## Where the original is better
 
 - **One slower steps page:** ∫x²·e^(−x³) from 0 to ∞ has all its steps after 7.6 s (build 29) instead of 4.8 s. It has been so since build 14 at the latest.
-- **Packs:** its releases have statistics and differential equations. Ours has all four since build 30.
 - **KhiCAS + Flow**, French, and installing from a web page exist only there.
 
 Wrong in the original, right here since build 29: `csolve(x^5-x=0,x)` gives only x=0, and `solve(z^2-1=0)` without `,z` says "no solution".

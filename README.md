@@ -252,7 +252,6 @@ exist only in the original. The list, with reasons: [docs/pruning.md](docs/pruni
 | [docs/speed.md](docs/speed.md) | what each build changed, and by how much |
 | [docs/factoring.md](docs/factoring.md) | what the factoring steps explain, and their tests |
 | [docs/remaining.md](docs/remaining.md) | what is left to fix |
-| [docs/audit.md](docs/audit.md) | the audit of build 13 |
 
 ## Building
 

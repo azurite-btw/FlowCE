@@ -6,10 +6,26 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **Room:** 60 KB is free.
+1. **The first steps that got slower:** Found with the release, 1.
 2. **What is left of piecewise and combined functions:** Requests on build 30.
 
+60 KB of flash is free.
+
 The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).
+
+## Found with the release (build 44)
+
+1. **Two of the five everyday problems timed show their first step later than in build 33** (`stepfirst.py`; ready is close behind the first screen):
+
+   | Problem | Build 33 | Builds 37 to 44 | Original |
+   |---|---|---|---|
+   | ∫1/(x²−4) | 2.6 s | 4.1 to 4.3 s | 8.7 s |
+   | x²−5x+6=0 | 1.1 s | 1.7 to 1.8 s | 2.4 s |
+
+   It came with build 37, whose log noted it (until all is ready: 1.4 to 1.9 s for the quadratic): it works out A and B of the partial fractions (`ratfrac`) and the quadratic both ways, factored and by the formula for F4 (`q_factor`), both in `src/steps.cc`. How the time divides was not measured. To try: work out the F4 method only when F4 is pressed or while idle, and show the first step before the numbers of the later ones are known (`first_screen` in `src/focus_steps.cc`). ∫x·eˣ is as fast as before. Then time more problems: `check.py` compares with build 39, so it could not see this.
+2. **The Algebra menu opens in 145 ms, 90 in build 27** (135 since build 28, 150 in build 33). Calculus is unchanged. The added Applications row is a guess.
+3. **Other menu pages:** Vectors, Matrices and Other plots take 0.20 to 0.28 s to open, no single cause seen.
+4. **`(f∘g)` without an argument** is a syntax error (`im_compose` in `src/tiinput.cc`): say what is missing, or answer the formula.
 
 ## Giac, measured (2026-12-25)
 
@@ -62,7 +78,7 @@ The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blo
 
 ## Math packs
 
-All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. 9 KB is free, and it has to hold what is below. If it runs out, the steps of item 1 go first. Reserves: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
+All four (series, vectors, statistics, differential equations) are in the default build now, `p1111`; how: [speed.md](speed.md), build 30. What is below has to fit in the room left. Reserves if it runs out: a shorter `tools/dev/hot.txt`, `BARRETT=1` (7.6 KB).
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
@@ -103,7 +119,8 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 
 ## Not tested
 
-- Builds 14 to 22 have no reported try on a real calculator (the user chose to go by the emulator, 2026-12-24). For build 19: analyze(5x-2ln(-2x-2)-5) takes about 4 s, not 25. For build 18: `cos(x)=2` says "no solution", `analyze(sin(2x+pi/6))` says period π, `sum(cos(pi/k)-cos(pi/(k+1)),k,3,inf)` is −1/2.
+- Build 44, the release, on a real calculator: speed, and how the sharper small text looks on its screen.
+- History and graph screens with the new fonts were not looked at one by one.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

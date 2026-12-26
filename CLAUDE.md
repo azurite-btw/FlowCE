@@ -3,7 +3,7 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-25):** build 44 is packed, committed, pushed and released as `speed-1.0`, the first release (the font's own signs, sharper small text, (f∘g)(x), the probability page); build 43 is in one commit with 41 and 42 (entries like `[5,6][1]`, `and(a,b)`, `mod(7,3)`, remainders); builds 41 and 42 are packed as 42 (42: a line reader of our own, 37.6 KB freed; 41: sums and products look for undef once); build 40 is in one commit with builds 38 and 39 (40: 25 KB freed in giac, integer routines in RAM; 39: the search knows textbook words, a tangent line form, matrices in More, a small line under answers; 38: menu functions take the whole line, piecewise functions at a value and as a form); before it builds 36 and 37, build 35 (the work behind each part of an analysis, two themes, 34 KB of parser out; build 34: steps for piecewise functions, differential equations and systems of inequalities, shaded regions, the fixes of its check; builds 30 to 33 in one commit: all four math packs in the one app; a menu function takes the typed line, programs, the largest font and rare commands out; sum values and right answers in the packs; piecewise functions and functions combined). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
+- **Now (2026-12-25):** build 44 is packed, pushed and released as `speed-1.0`, the first release. What each build changed: [docs/speed.md](docs/speed.md). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -14,7 +14,7 @@ A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make i
 | [docs/fork.md](docs/fork.md) | this fork against the original: speed, answers, interface, size, code; how to compare and merge |
 | [docs/speed.md](docs/speed.md) | what each build changed, its times and checks, known limits |
 | [docs/pruning.md](docs/pruning.md) | what was removed, and what was kept on purpose |
-| [docs/audit.md](docs/audit.md), [docs/audit-findings.md](docs/audit-findings.md) | the audit of build 13: history, all of it fixed or moved to remaining.md |
+| [docs/factoring.md](docs/factoring.md) | what the factoring steps explain, their tests |
 
 - `~/Projects/flowce-bench` (outside the repo, not under git) holds the emulator, toolchain, benchmarks and test builds.
 
