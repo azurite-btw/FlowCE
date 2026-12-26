@@ -374,6 +374,13 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
   - `x>y?1:2`: `?` is no longer part of a name or a number (`5?` was the interval [4,6]; no key help or example had it).
   - `5°` is pi/36, or 5 in degrees. Minutes and seconds, `1°30′`, are no longer read: no key types them.
   - `irem`: a zero divisor is undefined (it crashed the PC build), `irem(x^2,x-1)` is 1 (was x^2), `irem(k,3)` is `k-3*floor(k/3)` (was k, so `sum(irem(k,3),k,1,10)` gave 55 for 10). giac's own rule for (-1)^(3n) keeps the old one, `irem_coeffs`.
+- **Build 44 (checked, not committed): the font's own signs, sharper small text, (f∘g)(x).**
+  - The integral, sum and product signs and the ring are STIX Two Math's own (`tools/fonts/add_operators.py`). Bounds stand at the sign's ends, the lower one in under its slant, a thin space before the integrand and before dx (`cons` in `src/mathinput.cc`). A taller sign or parenthesis keeps its ends and stretches only its middle third (`ui_draw_glyph_v`). The root stays drawn with lines: it fits any height.
+  - The interface's text (9, 10, 12 px) and the small math (10, 12, 14 px) are drawn again with their strokes on whole pixels (`tools/fonts/hint.py`, FreeType's hinter; run it after `mkfonts.py` and `add_operators.py`). Each letter has 1 px after it: 9 and 10 px text is 6 to 12% longer, 12 px text and the math are not. `flowce-bench/labels.py` lists the menu labels too wide for a cell. The empty boxes of small math are square: round ones read as a 0.
+  - (f∘g)(x) in the form, the problem line and the steps, which begin with what it means; ∘ is in the Symbols menu, and `(f∘g)(2)` or `f∘g(x)` can be typed (`im_compose` in `src/tiinput.cc` makes it f(g(x)); without an argument, `(f∘g)`, it is a syntax error). In steps π/6 is one fraction, no longer 1/6 π (`pi_top` in `src/focus_steps.cc`).
+  - The probability page opens in 0.59 s (0.99): every 2nd or 4th height of the curve is worked out, a cubic through them gives the rest within about 1/16 px (`pcurve`). The search page: the description's lines are found once for each entry (`desc_lines`), a key takes 10 to 30% less.
+  - Fixed: enter on "Set time" with nothing typed set the clock to 00:00, and took 0.9 s. The blank in "d x" under a derivative in the steps is gone (`unwrap`).
+  - Checks: known answers 607 of 607; of the 1,448 PC answers only the two list methods of build 42 differ; the 1,344 step texts on the PC are the same as build 39's. Math problems on the emulator -6.0% and -5.6% against build 39 (build 43: -3.5%). 120 problems with steps and 120 analyses in long sessions: none stuck, 556 s (589) and 537 s (564). Five long graph sessions, 13 key pairs, 200 comma cases and 2,007 cursor texts pass. Screens cannot be compared with build 39, nearly all changed: the menus, forms, typing and some steps were looked at, history and graph scenes were not compared. Room 61.0 KB (64.7): fonts, signs and the ring.
 - **Sessions:** long runs of graphs, steps and analyses in one session, without a crash.
 
 ## Known limits
@@ -382,7 +389,7 @@ The flash freed by the pruning was tried on several settings (42 answers, 14 ste
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 65 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
+- 60 KB of flash is free with the four packs (build 29 without them: 159 KB). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) 440 KB, part of it spent on speed.
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

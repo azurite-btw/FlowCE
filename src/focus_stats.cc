@@ -657,9 +657,21 @@ static NOINL float pshape(int d, const float * q, float x) {
   return p_pdf(d, q, floorf(x + 0.5f));
 }
 static NOINL void pcurve(int d, const float * q) {
+  // every 4th column worked out, a cubic through them between, in integers (within 1/16 px or so; t's peak is
+  // narrow: every 2nd; chi's start may be infinite: all there). The 149 values took 0.5 s of the page's 1 s
   float h[PCOLS + 1], m = 0; // (floats: 4 bytes each, 600 on the stack)
-  for (int c = 0; c <= PCOLS; ++c) { h[c] = pshape(d, q, px0 + (px1 - px0) * c / PCOLS); if (c > 1 && fin_(h[c]) && h[c] > m) m = h[c]; }
-  for (int c = 0; c <= PCOLS; ++c) { const float y = fin_(h[c]) && m > 0 ? h[c] / m : 0; PH[c] = (short)((y > 1.05f ? 1.05f : y) * (PB_ - PT_ - 4) * 16); }
+  const int st = d == PD_NORM || d == PD_CHI ? 4 : 2;
+  const float k = (px1 - px0) / PCOLS;
+  for (int c = 0; c <= PCOLS; c += c < 4 * st ? 1 : st) { h[c] = pshape(d, q, px0 + k * c); if (!fin_(h[c])) h[c] = 0; if (c > 1 && h[c] > m) m = h[c]; }
+  const int top = (PB_ - PT_ - 4) * 256;
+  m = m > 0 ? top / m : 0;
+  for (int c = 0; c <= PCOLS; c += c < 4 * st ? 1 : st) { const float y = h[c] * m; PH[c] = (short)(y > top + top / 20 ? top + top / 20 : (int)y); }
+  for (int c = 4 * st; c < PCOLS; c += st) {
+    const int a = PH[c - st], b = PH[c], e = PH[c + st], f = c + st < PCOLS ? PH[c + 2 * st] : e;
+    PH[c + st / 2] = (short)(((b + e) * 9 - a - f) / 16);
+    if (st == 4) { PH[c + 1] = (short)((b * 105 + e * 35 - a * 7 - f * 5) / 128); PH[c + 3] = (short)((e * 105 + b * 35 - f * 7 - a * 5) / 128); }
+  }
+  for (int c = 0; c <= PCOLS; ++c) PH[c] = PH[c] > 0 ? PH[c] >> 4 : 0;
 }
 // the curve's height at the middle of screen column x (between two samples), 1/16 px
 static NOINL int ph_at(int x) {

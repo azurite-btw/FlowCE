@@ -34,12 +34,14 @@ typedef int (*mi_wfn)(const char * s, int n, int sm, int st);
 // An interval's own characters: its [ and ] (either may face a parenthesis: [0,2)), and the union sign
 enum { MI_LCLOSED = 0x11, MI_RCLOSED = 0x12, MI_CUP = 0x13 };
 enum { MI_F_IMPLDOT = 1, MI_F_CALLBOX = 2, MI_F_TIDY = 4, MI_F_HINTS = 8, MI_F_SIZE = 16, MI_F_SYSTEM = 32, MI_F_LIST = 64 };
-struct mi_metrics { mi_font big, small; short opgap; mi_wfn wf; short bar, gap, rad, isw, flags; };
+// ish, itk: the integral sign's least height, how far its lower bound goes in under its slant; ssh: the sum sign's height
+struct mi_metrics { mi_font big, small; short opgap; mi_wfn wf; short bar, gap, rad, isw, flags, ish, itk, ssh; };
 
 // display list op codes
 enum { MI_TEXT, MI_DOT, MI_HLINE, MI_SQRT, MI_INTEGRAL, MI_SIGMA, MI_LPAREN, MI_RPAREN,
        MI_LBRACKET, MI_RBRACKET, MI_LBRACE, MI_RBRACE, MI_BAR, MI_BOX, MI_HINT,
-       MI_LANGLE, MI_RANGLE }; // (M3: a vector's angle brackets)
+       MI_LANGLE, MI_RANGLE, // (M3: a vector's angle brackets)
+       MI_PI };
 
 // Display list op; coordinates in pixels, y grows DOWN, y=0 is the baseline of the
 // top-level line, x=0 its left edge.
@@ -49,7 +51,7 @@ enum { MI_TEXT, MI_DOT, MI_HLINE, MI_SQRT, MI_INTEGRAL, MI_SIGMA, MI_LPAREN, MI_
 //  others:  bounding box (x,y top-left, w, h).
 //   MI_DOT: draw a dot centered in the box.     MI_HLINE: fill the box (fraction bar).
 //   MI_SQRT: radical sign in the left 6 px (full height), overbar on the top row up to x+w.
-//   MI_INTEGRAL / MI_SIGMA: the sign scaled to the box.  MI_BAR: vertical line, box center.
+//   MI_INTEGRAL / MI_SIGMA / MI_PI (product): the sign scaled to the box.  MI_BAR: vertical line, box center.
 //   MI_LPAREN..MI_RBRACE: delimiter scaled to the box.   MI_BOX: empty-slot placeholder.
 //   MI_HINT: an argument's name in its empty box (MI_F_HINTS): the static text lit[0,len) at x,
 //            y=baseline (small font, italic), drawn faint.

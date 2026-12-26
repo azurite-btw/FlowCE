@@ -57,7 +57,7 @@ enum {
   R_CSAME, R_CPARD, R_CNEED, R_CDER, R_CEVAL, R_CLINE, R_CARC, R_CLIM, R_CSO, R_CAP1, R_CAP2, R_CAP3, R_CAPY, R_CAPN,
   R_CINTG, R_CIC, R_CSUBS, R_CPTS, R_CCOMP, R_CALL, R_CNONE, R_CRNG, R_CNOCUT, R_CPART, R_PLET, R_PPUT, R_PSOLV, R_PELL, R_PCS, R_PEVERY, R_PNOT, R_PSIGN, R_DCOND, R_DSOLV, R_DOUT, R_FEQ, R_FSOLV, R_FEX, R_VLN,
 #endif
-  R_FGPUT, R_FGNUM, R_FGIN, R_FGDOM, R_FGVAL,
+  R_FGPUT, R_FGNUM, R_FGIN, R_FGDOM, R_FGVAL, R_FGDEF,
   R_PWON, R_PWPICK, R_PWSPL, R_PWRES, R_PWJOIN, R_PWJUMP, R_PWCORN, R_PWMEET, R_PWIN, R_PWOUT, R_PWALL, R_PWNEV, R_PWBOTH,
   R_DEFORM, R_DESEP, R_DEINT, R_DECON, R_DEIC, R_DEPUT, R_DEEXP, R_DESOL, R_DESOLC, R_DELOST, R_DESTD, R_DEMU, R_DEMUL, R_DEDIV, R_DEZERO,
   R_IQONE, R_IQFOR, R_IQTURN, R_IQSOLID, R_IQDASH, R_IQPT, R_IQT, R_IQF, R_IQX, R_IQNEVER, R_IQNEQ, R_IQC, R_IQNC, R_IQRED, R_IQNONE, R_IQRES, R_RNEG,
@@ -576,6 +576,7 @@ static const rule_t RULES[]={
   {ST("Put the inner function in for x"),0,T_A_is_B},
   {ST("The domain, before simplifying"),0,T_A},
   {ST("Put the values in"),0,T_A_is_B},
+  {ST("What the composition means"),0,T_A},
   {ST("On this piece"),0,T_A},
   {ST("The piece whose condition holds"),0,T_A},
   {ST("Split where the piece changes"),0,T_A_is_B},
@@ -5209,6 +5210,7 @@ static NOINL gen tg_(const gen & call,bool show){
   var_=old;
   return r;
 }
+static NOINL void PL(int r,const char * f,const gen & a,const gen & b=zero,const gen & c=zero,const gen & d=zero,const gen & e=zero,const gen & g=zero); // (below)
 // combfg(f(g(-1)),f=x^2,g=x+1), the algebra menu's: f and g combined, at x or at a number
 static gen fg0_;           // its problem, as the steps show it
 static char fgdom_[128];   // its domain, "domain: ..." (empty: not known)
@@ -5267,6 +5269,11 @@ static NOINL gen fg_(const gen & call,bool show){
   gen e=norm(as[0]);
   { vecteur w(1,e); for (int i=1;i<3;++i) w.push_back(is(as[i],at_equal)?SYM2(at_equal,arg(as[i],0),norm(arg(as[i],1))):as[i]); fg0_=gen(w,_SEQ__VECT); }
   if (!dep(e)){ const gen h(identificateur("x__h")); if (dep(e,h)) v=h; } // (x holds a number: answer.cc hold_vars)
+  if (is(e,at_of) && is(arg(e,1),at_of)){ // f(g(x)), as (f∘g)(x)
+    const gen c=line("(%0\xe2\x88\x98%1)(%2)",arg(e,0),arg(arg(e,1),0),arg(arg(e,1),1),zero,zero,zero);
+    (*fg0_._VECTptr)[0]=c;
+    if (show) PL(R_FGDEF,"%0=%1",c,e);
+  }
   gen r=fg_put(e,q,raw,show);
   if (fgbad_){ appmsg_="Use combfg(f(g(x)),f=x^2,g=x+1)"; r=undef; }
   else if (!is_undef(r)){
@@ -5467,7 +5474,7 @@ static NOINL gen line(const char * f,const gen & a,const gen & b,const gen & c,c
   }
   return txt(s);
 }
-static NOINL void PL(int r,const char * f,const gen & a,const gen & b=zero,const gen & c=zero,const gen & d=zero,const gen & e=zero,const gen & g=zero){
+static NOINL void PL(int r,const char * f,const gen & a,const gen & b,const gen & c,const gen & d,const gen & e,const gen & g){
   S(r,line(f,a,b,c,d,e,g));
 }
 static NOINL bool negp(const gen & g){ return pr(g)[0]=='-'; } // (printed with a minus sign: -2, -x+1)

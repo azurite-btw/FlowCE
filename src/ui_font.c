@@ -11,7 +11,8 @@ static char oom_soft;
 
 // glyph codes above 0x7f: 0x80 + index here (same order as EXTRA in mkfonts.py)
 static const unsigned short extra_cp[] = {0x3c0, 0x2212, 0xb7, 0x3b8, 0x3a3, 0xb1, 0xd7, 0x221e,
-                                          0x2192, 0x2264, 0x2265, 0x2260, 0x2248, 0x2026, 0x3bc, 0x3c3, 0x3bb, 0x222a}; // (μ σ λ: text faces; ∪: math)
+                                          0x2192, 0x2264, 0x2265, 0x2260, 0x2248, 0x2026, 0x3bc, 0x3c3, 0x3bb, 0x222a,
+                                          0x222b, 0x2211, 0x220f, 0x2218}; // (μ σ λ: text faces; ∪ ∫ ∑ ∏ ∘: math)
 
 unsigned ui_utf8(const char ** sp, const char * end) {
   const unsigned char * s = (const unsigned char *)*sp;
@@ -123,10 +124,12 @@ int ui_draw_glyph_v(const ui_face * f, unsigned cp, int x, int ytop, int h, cons
   int x0 = x + g->ox, w = g->w;
   if (x0 >= ui_cx1 || x0 + w <= ui_cx0) return g->adv;
   unsigned char xa = x0 < ui_cx0 ? ui_cx0 - x0 : 0, xb = x0 + w > ui_cx1 ? ui_cx1 - x0 : w;
+  const int e = h > g->h ? g->h / 3 : 0; // taller: the ends as they are, the middle third stretched (all of it: rough ends)
   for (int yy = 0; yy < h; ++yy) { // each row from the source row at the same height
     int sy = ytop + yy;
     if (sy < ui_cy0 || sy >= ui_cy1) continue;
-    unsigned k = (unsigned)((yy * 2 + 1) * g->h / (2 * h)) * (unsigned)w;
+    const int row = yy < e ? yy : yy >= h - e ? g->h - h + yy : e + ((yy - e) * 2 + 1) * (g->h - 2 * e) / (2 * (h - 2 * e));
+    unsigned k = (unsigned)row * (unsigned)w;
     blit_rows(ui_fb + sy * UI_W + x0, f->bits + g->off + k / 4, k & 3, w, 1, xa, xb, ramp, 0);
   }
   return g->adv;

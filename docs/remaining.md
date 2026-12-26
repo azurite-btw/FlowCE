@@ -1,4 +1,4 @@
-# Left to fix after build 43
+# Left to fix after build 44
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,7 +6,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-25)
 
-1. **Room:** 65 KB is free.
+1. **Room:** 60 KB is free.
 2. **What is left of piecewise and combined functions:** Requests on build 30.
 
 The app is the one with all four packs (`p1111`). After large changes make `tools/dev/hot.txt` again (`flowce-bench/hotlist.py`).

@@ -501,7 +501,46 @@ static __attribute__((noinline)) int im_defeq(const char * s,int n,ti_classify_f
   return j;
 }
 
-std::string ti_rewrite(const std::string & line,ti_classify_fn classify){
+// (f∘g)(x), f∘g(x) -> f(g(x)); without its argument it stays as it is
+static __attribute__((noinline)) std::string im_compose(const std::string & line){
+  static const char circ[]="\xe2\x88\x98";
+  const char * s=line.c_str(), * p=strstr(s,circ);
+  if (!p)
+    return line;
+  const int n=line.size();
+  int a=p-s,e=a,k=0;
+  while (a>0 && im_namechar(s[a-1]))
+    --a;
+  while (im_digit(s[a])) // 2f∘g(x)
+    ++a;
+  while (e<n && im_namechar(s[e]))
+    ++e;
+  const bool grp=a>0 && s[a-1]=='(' && s[e]==')';
+  const int o=e+grp;
+  std::string out(s,a-grp);
+  for (int i=a;i<e;++i){
+    if (strncmp(s+i,circ,3)){
+      out+=s[i];
+      continue;
+    }
+    i+=2;
+    if (i-2==a || i+1==e || !strncmp(s+i+1,circ,3)) // a name is missing
+      return line;
+    out+='(';
+    ++k;
+  }
+  if (s[o]!='(')
+    return line;
+  const int g=im_groupend(s,o,n);
+  out.append(s+o,g-o);
+  while (k--)
+    out+=')';
+  out.append(s+g,n-g);
+  return im_compose(out); // (the next one)
+}
+
+std::string ti_rewrite(const std::string & typed,ti_classify_fn classify){
+  const std::string line=im_compose(typed);
   const char * s=line.c_str();
   const int n=line.size();
   std::string out;

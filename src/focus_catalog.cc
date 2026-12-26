@@ -43,6 +43,8 @@ struct cat_state {
   short shown[ROWS];
   int m;                   // the first letters of the query that catalog_find looks for
   unsigned char t3[CAT_FIND][256]; // ... and its table
+  const char * wd;         // the description desc_lines has the lines of (0: none), their count, starts and lengths
+  short wn, wa[DL], wl[DL];
 };
 static cat_state * S;
 
@@ -411,31 +413,33 @@ static void row_draw(int r) { // row r of the view: the name; the selected one, 
   if (on && w < 260) text_cut(&ui_tr12, c.name + n, -1, 14 + w, y + 15, 288 - w, ramp(UC_SUB, UC_BG));
 }
 
-// s's words on lines of width w from base y (draw), the last of DL cut: the lines it takes
-static int wrap_desc(const char * s, int y, int w, int last, int draw) {
+// the selected entry's description on lines of 292 px (S->wa: their starts, S->wl: their lengths, the last of DL
+// cut), worked out once for each entry: every band of every key did it twice. Their count
+static int desc_lines() {
+  cat_state & c = *S;
+  const char * const d = c.C[c.idx[c.sel]].desc;
+  if (!d) return 0;
+  if (d == c.wd) return c.wn;
+  const char * const s0 = catalog_desc(d), * s = s0;
   int n = 0;
   while (*s && n < DL) {
     int j = 0, sp = 0, tw = 0;
     while (s[j] && s[j] != '\n') { // (the width so far, not measured again for every letter)
       const char * e = s + j;
       const ui_glyph * g = ui_glyph_of(&ui_tr12, ui_utf8(&e, 0));
-      if (g && (tw += g->adv) > w) break;
+      if (g && (tw += g->adv) > 292) break;
       if (s[j] == ' ') sp = j;
       j = e - s;
     }
     if (s[j] && s[j] != '\n' && s[j] != ' ' && sp) j = sp;
     if (!j && s[j] != '\n') j = 1;
-    if (++n == DL) { if (draw) text_cut(&ui_tr12, s, -1, 14, y, last, ramp(UC_INK, UC_CARD)); break; }
-    if (draw) ui_draw_text(&ui_tr12, s, j, 14, y, ramp(UC_INK, UC_CARD), 0);
-    y += DH;
+    c.wa[n] = (short)(s - s0); c.wl[n++] = (short)j;
     for (s += j; *s == ' ' || *s == '\n'; ++s) ;
   }
-  return n;
+  c.wd = d;
+  return c.wn = n;
 }
-static int ex_top() { // the example's top, under the selected entry's description
-  const catalogFunc & c = S->C[S->idx[S->sel]];
-  return LB + 7 + DH * (c.desc ? wrap_desc(catalog_desc(c.desc), 0, 292, 0, 0) : 0);
-}
+static int ex_top() { return LB + 7 + DH * desc_lines(); } // the example's top, under the selected entry's description
 
 static void footer_draw() { // the selected entry: what it does, its example, the key
   cat_state & s = *S;
@@ -444,7 +448,13 @@ static void footer_draw() { // the selected entry: what it does, its example, th
   if (!s.ni) return;
   const catalogFunc & c = s.C[s.idx[s.sel]];
   const int w = ui_text_width(&ui_tb9, "enter", -1) + 4 + ui_text_width(&ui_tr9, "insert", -1), x = 306 - w;
-  if (c.desc) wrap_desc(catalog_desc(c.desc), DY, 292, x - 22, 1);
+  const int dn = desc_lines();
+  if (dn && ui_cy0 < DY + DH * dn && ui_cy1 > DY - 14) {
+    const char * const d = catalog_desc(c.desc);
+    for (int i = 0; i < dn; ++i)
+      if (i == DL - 1) text_cut(&ui_tr12, d + s.wa[i], -1, 14, DY + DH * i, x - 22, ramp(UC_INK, UC_CARD));
+      else ui_draw_text(&ui_tr12, d + s.wa[i], s.wl[i], 14, DY + DH * i, ramp(UC_INK, UC_CARD), 0);
+  }
   const int x1 = x + 4 + ui_draw_text(&ui_tb9, "enter", -1, x, SBOT - 7, ramp(UC_ACC, UC_CARD), 0);
   ui_draw_text(&ui_tr9, "insert", -1, x1, SBOT - 7, ramp(UC_ACC, UC_CARD), 0);
   if (s.exlv < 0) return;
@@ -578,6 +588,7 @@ static void update() {
 // ------------------------------------------------------------------ the search
 int focus_catalog(const char * query, char * out, int outsize) {
   S = new cat_state;
+  S->wd = 0;
   cat_state & s = *S;
   s.C = catalog_entries(s.nc);
   s.idx = new short[s.nc];

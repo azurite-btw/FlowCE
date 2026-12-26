@@ -356,6 +356,12 @@ static const char * const frags[]={
 struct rcase { const char * in; const char * out; };
 static const rcase rcases[]={
   {"f(x)=x^2","f(x):=x^2"},
+  {"(f∘g)(x)","f(g(x))"},
+  {"2f∘g∘h(x+1)-1","2f(g(h(x+1)))-1"},
+  {"h(x)=(f∘g)(x)","h(x):=f(g(x))"},
+  {"(f∘g)((g∘f)(2))","f(g(g(f(2))))"},
+  {"(f∘g)","(f∘g)"},                         // no argument: unchanged
+  {"(f∘)(x)","(f∘)(x)"},
   {"f(x) = x^2+1","f(x) := x^2+1"},
   {"g(x,y)=x*y","g(x,y):=x*y"},
   {"g( x , y )=x","g( x , y ):=x"},

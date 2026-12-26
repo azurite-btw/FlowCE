@@ -609,3 +609,6 @@ diff(x^5,x$3)	60*x^2
 2^2000/2^1990	1024
 (10^400+1)*(10^400-1)-10^800	-1
 purge(qq,qf,qg,qp,ql,qm)	5,  (x)->x^2+qq,  (x, y)->x*y,  (x)->when(x<0,1,x^2),
+(sin∘cos)(0)	sin(1)
+combfg((f∘g)(x),f=x^2,g=x+1)	x^2+2*x+1
+combfg((g∘f)(3),f=x^2,g=x+1)	10

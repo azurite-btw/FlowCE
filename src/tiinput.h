@@ -30,6 +30,7 @@ std::string ti_implicit_mult(const std::string & line, ti_classify_fn classify, 
                                    function; the parameters are names)
     sin^2(x) -> sin(x)^2   sin^2x -> sin(x)^2   sin^-1(x) -> asin(x)
     sin x -> sin(x)   sinx -> sin(x)   sin2x -> sin(2x)   sinx^2 -> sin(x^2)
+    (f∘g)(x), f∘g(x) -> f(g(x))
     2sinxcosx -> 2sin(x)cos(x)   ln2 -> ln(2)   cost -> cos(t)
   for the unary functions sin cos tan sec csc cot (and their a- and -h forms),
   ln log log10 exp sqrt abs. Strings, comments and units are copied as is.

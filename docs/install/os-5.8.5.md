@@ -19,8 +19,8 @@ Back up your calculator first. FlowCE fills most of the archive and replaces the
    - Press **ON** if the screen stays black after the restart.
 3. **Enable assembly programs:** `apps` → **AsmHook2**. Dismiss “Installation successful!”
    and return to the home screen.
-4. **Send FlowCE:** download [FlowCE](https://tommyb3ll.github.io/FlowCE/files/FlowCE.b84)
-   or [FlowCE Python](https://tommyb3ll.github.io/FlowCE/files/FlowCE-python.b84)
+4. **Send FlowCE:** download `FlowCE-speed-44.b84` from
+   [the latest release](https://github.com/azurite-btw/FlowCE/releases/latest)
    and send the bundle with TI Connect CE. **INST goes in RAM; AppIns files go in Archive.**
    Do not reset RAM or erase apps again between enabling AsmHook2 and running INST.
 5. **Run INST by name:** `prgm` → select **INST** → `enter` → `enter`.

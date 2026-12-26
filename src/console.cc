@@ -1548,7 +1548,7 @@ bool inputdouble(const char * msg1,double & d){
   std::string s1;
   if (inputline(msg1,"New value?",s1,false)==KEY_CTRL_EXIT)
     return false;
-  return stringtodouble(s1,d);
+  return !s1.empty() && stringtodouble(s1,d); // (nothing typed: no value. Enter alone set the clock to 00:00)
 }
 
   static string print_INT_(int i) {

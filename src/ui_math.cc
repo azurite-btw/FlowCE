@@ -61,7 +61,7 @@ static int width_at(int lv, const char * s, int n, int st) {
   const ui_glyph * g;
   int w = 0;
   if (st == MI_SYM) {
-    if (n == 1 && s[0] == 'S') return rnd(ui_math_sizes[lv], 85); // sigma: drawn with lines
+    if (n == 1 && (s[0] == 'S' || s[0] == 'P')) return ui_glyph_of(MU[lv], s[0] == 'S' ? 0x2211 : 0x220f)->w; // the sum and product signs
     unsigned cp[6];
     int it, k = sym(s, n, cp, it);
     for (int j = 0; j < k; ++j)
@@ -103,7 +103,9 @@ const mi_metrics & ui_math_metrics(int lv, int flags) {
         m.bar = (short)(s >= 26 ? 2 : 1);
         m.gap = (short)(rnd(s, 13) < 2 ? 2 : rnd(s, 13));
         m.rad = (short)rnd(s, 56);
-        m.isw = (short)rnd(s, 50);
+        const ui_glyph * const sg = ui_glyph_of(MU[l], 0x222b);
+        m.isw = sg->w; m.ish = sg->h; m.itk = (short)(sg->w * 11 / 20); // (the font's own slant)
+        m.ssh = ui_glyph_of(MU[l], 0x2211)->h;
         m.flags = (short)(k == 1 ? MI_F_IMPLDOT : k == 2 ? MI_F_CALLBOX : k == 3 ? MI_F_TIDY : k == 4 ? MI_F_CALLBOX | MI_F_HINTS : k == 5 ? MI_F_CALLBOX | MI_F_HINTS | MI_F_SYSTEM : k == 6 ? MI_F_TIDY | MI_F_SYSTEM : k == 7 ? MI_F_TIDY | MI_F_IMPLDOT : 0);
       }
     met_ready = 1;
@@ -268,22 +270,10 @@ void ui_math_draw(const mi_layout & L, const char * s, int lv, int x, int y, int
       }
       ui_fill(ox + rw - 1, oy, w - rw + 1, m.bar, r[3]);
     } break;
-    case MI_INTEGRAL: { // an elongated S: hooks at both ends (box = sign)
-      if (ui_shape(UI_SH_INT, w, h, th, ox - 2, oy - 2, w + 4, h + 4, r)) break;
-      int x0 = ox * 16, y0 = oy * 16, W = w * 16, H = h * 16;
-      bezier(x0 + W * 98 / 100, y0 + W * 20 / 100, x0 + W * 90 / 100, y0 - W * 5 / 100,
-             x0 + W * 60 / 100, y0, x0 + W * 58 / 100, y0 + W * 38 / 100, th, r);
-      ui_seg16(x0 + W * 58 / 100, y0 + W * 38 / 100, x0 + W * 42 / 100, y0 + H - W * 38 / 100, th + 4, r);
-      bezier(x0 + W * 42 / 100, y0 + H - W * 38 / 100, x0 + W * 40 / 100, y0 + H,
-             x0 + W * 10 / 100, y0 + H + W * 5 / 100, x0 + W * 2 / 100, y0 + H - W * 20 / 100, th, r);
-      ui_shape_end();
-    } break;
-    case MI_SIGMA: { // top bar, two diagonals, bottom bar
-      if (ui_shape(UI_SH_SIGMA, w, h, th, ox - 2, oy - 2, w + 4, h + 4, r)) break;
-      int x0 = ox * 16, y0 = oy * 16, W = w * 16, H = h * 16;
-      int p[] = {x0 + W - 8, y0 + 8, x0 + 8, y0 + 8, x0 + W * 55 / 100, y0 + H / 2, x0 + 8, y0 + H - 8, x0 + W - 8, y0 + H - 8};
-      ui_poly16(p, 5, th, r);
-      ui_shape_end();
+    case MI_INTEGRAL: case MI_SIGMA: case MI_PI: { // the font's, taller for a tall integrand
+      const ui_face * const pf = MU[o.small ? script(lv) : lv];
+      const unsigned cp = o.code == MI_INTEGRAL ? 0x222b : o.code == MI_SIGMA ? 0x2211 : 0x220f;
+      ui_draw_glyph_v(pf, cp, ox - ui_glyph_of(pf, cp)->ox, oy, h, r);
     } break;
     case MI_LPAREN: case MI_RPAREN: {
       int l = o.code == MI_LPAREN, fl = o.small ? script(lv) : lv;
@@ -325,7 +315,7 @@ void ui_math_draw(const mi_layout & L, const char * s, int lv, int x, int y, int
       ui_poly16(p, 11, th - 6, r);
     } break;
     case MI_BAR: ui_fill(ox + w / 2, oy, osz >= 24 ? 2 : 1, h, r[3]); break;
-    case MI_BOX: ui_rframe(bank, ox, oy, w, h, osz >= 24 ? 3 : 2, acc, bg); (void)ra; break;
+    case MI_BOX: ui_rframe(bank, ox, oy, w, h, osz >= 24 ? 3 : osz >= 17 ? 2 : 0, acc, bg); (void)ra; break; // (small: square, a round one read as a 0)
     case MI_HINT: { // an argument's name in its empty box: small italics, faint
       const unsigned char * rs = ui_ramp(bank, UC_SUB, bg);
       const ui_face * f;

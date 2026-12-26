@@ -71,7 +71,7 @@ enum { MAXN = 192, MAXD = 24, MAXOPS = 400, RMAX = 2 * MAXD + 4, MAXC = 64 };
 
 // token types: TK_* or the punctuation char itself
 enum { TK_END, TK_NUM, TK_NAME, TK_STR, OP_DEF, OP_IMP, OP_ARR, OP_EQ, OP_NE, OP_LE, OP_GE,
-       OP_POW, OP_PM, OP_X, TK_OTHER = 31 }; // (OP_X: the cross product's x, M3)
+       OP_POW, OP_PM, OP_X, OP_CIRC, TK_OTHER = 31 }; // (OP_X: the cross product's x, M3; OP_CIRC: f∘g)
 
 // node kinds; leaves first
 enum { K_TEXT, K_OP, K_OPU, K_SEP, K_DOT, K_BLANK, K_FLAT, K_PI, K_INF, K_THETA,
@@ -158,6 +158,7 @@ static int pword(int i) {
          (i == 4 || !namec(ch(i - 5))) && (((ch(i + 1) | 32) >= 'a' && (ch(i + 1) | 32) <= 'z') || digit(ch(i + 1)) || S[i + 1] == '(' || S[i + 1] == '[');
 }
 #endif
+static int circ(int i) { return i + 2 < L && ch(i) == 0xe2 && ch(i + 1) == 0x88 && ch(i + 2) == 0x98; } // (the ring of f∘g)
 static void lex(int i) {
   ta = i;
   while (i < L && blank(ch(i))) ++i;
@@ -184,6 +185,9 @@ static void lex(int i) {
   } else if (c == 0xc3 && d == 0x97) { // (M3: the cross product's x, an operator as * is: u x v, <1,2,3> x <0,1,1>)
     i += 2;
     tt = OP_X;
+  } else if (circ(i)) {
+    i += 3;
+    tt = OP_CIRC;
   } else if (c == 0xe2 && d == 0x89 && i + 2 < L && (ch(i + 2) == 0xa0 || ch(i + 2) == 0x88 || ch(i + 2) == 0xa4 || ch(i + 2) == 0xa5)) {
     tt = ch(i + 2) == 0xa4 ? OP_LE : ch(i + 2) == 0xa5 ? OP_GE : OP_NE; // (M3: the steps' 10/3 != 16/3, theta ~ 0.6896: relations, not names)
     i += 3;
@@ -202,7 +206,7 @@ static void lex(int i) {
 #endif
   } else if (namec(c)) {
     if (c != '_' && c < 0x80 && sub_at(i + 1)) { tb = i + 1; tt = TK_NAME; return; } // (the letter alone)
-    while (i < L && (namec(ch(i)) || digit(ch(i))) && !(ch(i) == 0xc2 && i + 1 < L && ch(i + 1) == 0xb1)) ++i; // (b+-c: not one name)
+    while (i < L && (namec(ch(i)) || digit(ch(i))) && !(ch(i) == 0xc2 && i + 1 < L && ch(i + 1) == 0xb1) && !circ(i)) ++i; // (b+-c: not one name)
     // pi right before a letter (2pir typed with the pi key) is its own token, drawn as the pi
     // glyph, as the input pre-pass reads it (2*pi*r); not before ( : piecewise(...) is a name
     if (i - tc > 2 && S[tc] == 'p' && S[tc + 1] == 'i' && (S[tc + 2] | 32) >= 'a' &&
@@ -230,7 +234,7 @@ static int binlev(int t) { // binary operator precedence level, 0: none
   case OP_DEF: case OP_IMP: case OP_ARR: return 2;
   case '=': case OP_EQ: case OP_NE: case '<': case '>': case OP_LE: case OP_GE: return 3;
   case '+': case '-': case OP_PM: case MI_CUP: return 4;
-  case '*': case '/': case OP_X: return 5;
+  case '*': case '/': case OP_X: case OP_CIRC: return 5;
   }
   return 0;
 }
@@ -769,21 +773,26 @@ static void cons(int n, int x, int y, int sm) {
     cw = 2 * t + 2 + A.w;
     break;
   case K_INT: case K_DEFINT: { // sign, [bounds], f (in parens if it is a sum), gap, d, x
-    int s = ISW, g = GAP, dw = lw("d", 1, sm);
+    int s = sm ? ISW * sf.adv / M->big.adv : ISW, g = GAP, dw = lw("d", 1, sm);
+    const int ish = sm ? M->ish * sf.adv / M->big.adv : M->ish, itk = sm ? M->itk * sf.adv / M->big.adv : M->itk;
+    const int th = M->wf ? mx(2, a / 3) : g; // a thin space, a sixth of the size: before f, before d
     i = needp(sn[0]);
     ca = mx(ca, B.as); cd = mx(cd, B.ds);
-    dec(MI_INTEGRAL, sm, 0, -ca - g, s, ca + cd + 2 * g);
+    const int top = mn(-ca - g, -ax - ish / 2), bot = mx(cd + g, -ax + ish - ish / 2);
+    dec(MI_INTEGRAL, sm, 0, top, s, bot - top);
     t = s + 1;
-    if (k == K_DEFINT) { // a at the bottom right, b at the top right, never overlapping
+    if (k == K_DEFINT) { // b right of the sign's top, a at its foot, in under the slant; never overlapping
+      const int e = M->wf ? mx(1, a / 8) : 0;
       u = (cd - ca) / 2;
-      sl(2, s + 1, mx(cd + g - C.ds, u + 1 + C.as), 1);
-      sl(3, s + 1, mn(-ca - g + D.as, u - 1 - D.ds), 1);
-      t += mx(C.w, D.w) + 1;
+      sl(2, s + 1 + e - itk, mx(bot - C.ds, u + 1 + C.as), 1);
+      sl(3, s + 1 + e, mn(top + D.as, u - 1 - D.ds), 1);
+      t += mx(C.w - itk, D.w) + 1 + e;
     }
+    if (M->wf) t += th - 1;
     if (i) { dec(MI_LPAREN, sm, t, -ca, h + 1, ca + cd); t += h + 1; }
     sl(0, t, 0, sm);
     if (i) { dec(MI_RPAREN, sm, t + A.w, -ca, h + 1, ca + cd); t += h + 1; }
-    t += A.w + g;
+    t += A.w + th;
     dtext("d", 1, sm, t, 0);
     sl(1, t + dw, 0, sm);
     cw = t + dw + B.w + 2; // trailing gap: "after the construct" differs from "end of x"
@@ -803,23 +812,19 @@ static void cons(int n, int x, int y, int sm) {
     cw = t + A.w + (i ? h + 1 : 2);
   } break;
   case K_SUM: case K_PROD: { // column: b, sigma (or pi), k=a; then f
-    int sh = 2 * f.asc, sw = M->wf ? lw("S", 1, sm) : a + 4, st = -ax - sh / 2, bx, bb, ew = lw("=", 1, 1);
+    const int sh = !M->ssh ? 2 * f.asc : sm ? M->ssh * sf.adv / M->big.adv : M->ssh, sw = M->wf ? lw(k == K_SUM ? "S" : "P", 1, sm) : a + 4, st = -ax - sh / 2;
+    const int q = M->wf ? mx(1, a / 5) : 1, ew = lw("=", 1, 1); // the bounds' distance from the sign
+    int bx, bb;
     u = B.w + ew + C.w; v = mx(sf.asc, mx(B.as, C.as));
     t = mx(sw, mx(u, D.w));
-    if (k == K_SUM) dec(MI_SIGMA, sm, (t - sw) / 2, st, sw, sh);
-    else { // (two strokes under a bar)
-      const int b = BAR + 1, x0 = (t - sw) / 2, q = mx(1, sw / 6);
-      dec(MI_HLINE, sm, x0, st, sw, b);
-      dec(MI_HLINE, sm, x0 + q, st, b, sh);
-      dec(MI_HLINE, sm, x0 + sw - q - b, st, b, sh);
-    }
-    bx = (t - u) / 2; bb = st + sh + 1 + v;
+    dec(k == K_SUM ? MI_SIGMA : MI_PI, sm, (t - sw) / 2, st, sw, sh);
+    bx = (t - u) / 2; bb = st + sh + q + v;
     sl(1, bx, bb, 1);
     dtext("=", 1, 1, bx + B.w, bb);
     sl(2, bx + B.w + ew, bb, 1);
-    sl(3, (t - D.w) / 2, st - 1 - D.ds, 1);
+    sl(3, (t - D.w) / 2, st - q - D.ds, 1);
     i = needp(sn[0]); // a sum in parentheses: the sum of (1-(-1)^n), not of 1, minus (-1)^n
-    t += 2;
+    t += M->wf ? mx(2, a / 3) : 2;
     if (i) { dec(MI_LPAREN, sm, t, -ca, h + 1, ca + cd); t += h + 1; }
     sl(0, t, 0, sm);
     if (i) { dec(MI_RPAREN, sm, t + A.w, -ca, h + 1, ca + cd); t += h + 1; }
@@ -990,7 +995,7 @@ static void measure(int n, int sm) {
       unitspan(n, c, d.b, sm, uc, ue, ug);
       w += dn ? dw(dn, sm) : ug + tw(uc, ue - uc, sm, style(n, k));
       w += pgap(n, c, f.adv);
-      if (k == K_OP) w += 2 * M->opgap;
+      if (k == K_OP && !circ(T[n].c)) w += 2 * M->opgap; // (the ring has its own room)
       if (k == K_SEP) w += h;
     }
     d.w = w;
@@ -1292,7 +1297,7 @@ static void place(int n, int x, int y, int dp, int sm) {
   if (k < K_EMPTY) { // leaf
     for (p = d.a + 1; p <= c; ++p) { xx += h; P(p, xx, y, sm, dp); } // leading blanks
     if (c < d.b) {
-      int gx = xx + (k == K_OP ? M->opgap : 0) + pgap(n, c, f.adv);
+      int gx = xx + (k == K_OP && !circ(T[n].c) ? M->opgap : 0) + pgap(n, c, f.adv);
       // (the product's dot on the math axis, as high as the middle of +: lower, it read as a decimal point)
       if (k == K_DOT) { if (!hidedot(n)) op(MI_DOT, sm, gx, y - f.ax - 1, h + 2, 3, c, 1, 0); }
       else {

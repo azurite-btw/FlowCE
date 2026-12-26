@@ -497,7 +497,7 @@ void ui_rframe(int bank, int x, int y, int w, int h, int r, int c, int bg) {
   if (r * 2 > w) r = w / 2;
   ui_fill(x + r, y, w - 2 * r, 1, k); ui_fill(x + r, y + h - 1, w - 2 * r, 1, k);
   ui_fill(x, y + r, 1, h - 2 * r, k); ui_fill(x + w - 1, y + r, 1, h - 2 * r, k);
-  corners(x, y, w, h, r, ramp, 1);
+  if (r) corners(x, y, w, h, r, ramp, 1);
 }
 
 // The stroke across one line of pixels (d: its first; steep: a row, else a column), from v - hw to

@@ -1,6 +1,6 @@
 # This fork and the original
 
-Build 27 (`0e43b62`) against the original FlowCE 3.0, compared on 2026-12-25: the code with `git diff`, the behaviour by running both.
+Build 27 (`0e43b62`) against the original FlowCE 3.0, compared on 2026-12-25; the tables under Speed and Steps were measured again with build 44: the code with `git diff`, the behaviour by running both.
 
 | | Original | Forked at | Newer on `main` | Ours since |
 |---|---|---|---|---|
@@ -11,9 +11,9 @@ Two branches of the original hold work we do not have: [Not merged](#not-merged)
 
 ## In short
 
-- **Faster everywhere measured:** answers 3.4 times as fast in total, analyses 3.2, steps and graphs about 2, menus 2 to 3.
+- **Faster everywhere measured:** answers 3.5 times as fast in total, analyses 3.3, steps and graphs about 2, menus 2 to 3.
 - **More right answers:** divergent integrals, trig equations and inequalities, limits, `ifactor`, letters in inequalities.
-- **More steps:** of 1,334 problems, 145 gained steps and one lost them.
+- **More steps:** of 1,344 problems, 1,128 have steps instead of 979.
 - **Another look:** no filled blocks, steps one at a time, interval notation.
 - **Smaller:** all four packs fit in one app; the original's did not with the toolchain used here. KhiCAS + Flow and the web installer are gone.
 - **What the original does better:** [below](#where-the-original-is-better).
@@ -28,46 +28,46 @@ Two branches of the original hold work we do not have: [Not merged](#not-merged)
 
 Emulated seconds, or milliseconds until the calculator takes the next key.
 
-| What | Original | Build 27 |
+| What | Original | Build 44 |
 |---|---|---|
-| 42 short problems, answers | 444.0 s | 77.2 s |
-| 142 textbook problems, answers | 998.8 s | 343.3 s |
-| 60 functions analyzed | 881.2 s | 276.1 s |
-| All steps ready, 13 problems both finish | 129.1 s | 64.2 s |
-| Start, until the home page is still (empty, with 8 entries) | 3.4 s, 3.4 s | 1.3 s, 2.3 s |
+| 42 short problems, answers | 444.0 s | 74.3 s |
+| 142 textbook problems, answers | 998.8 s | 337.4 s |
+| 60 functions analyzed | 882.2 s | 270.6 s |
+| All steps ready, 13 problems both finish (build 27) | 129.1 s | 64.2 s |
+| Start, until the home page is still (empty, with 8 entries) | 3.4 s, 3.4 s | 1.3 s, 2.3 s (build 27) |
 
 - Of the 184 answers 183 are faster, 1.8 times as fast in the median case. The totals are led by slow problems: 38 took over 10 s, now 2. The original was stopped at 90 s on two of them, so its total is too low.
 
 First steps screen, everyday problems:
 
-| Problem | Original | Build 27 |
+| Problem | Original | Build 44 |
 |---|---|---|
 | ∫x·eˣ | 3.0 s | 1.9 s |
-| ∫1/(x²−4) | 8.7 s | 2.6 s |
-| x²−5x+6=0 | 2.4 s | 1.1 s |
+| ∫1/(x²−4) | 8.7 s | 4.1 s |
+| x²−5x+6=0 | 2.4 s | 1.7 s |
 | (x²·sin x)′ | 2.2 s | 1.2 s |
-| lim sin(x)/x at 0 | 4.1 s | 2.1 s |
+| lim sin(x)/x at 0 | 4.1 s | 2.2 s |
 
-Graphs, 15 of them (the median graph is this many times as fast, and the sum of all 15):
+Graphs, 15 of them (the sum of all 15, and how many times as fast it is):
 
-| Action | Faster by | Original | Build 27 |
+| Action | Faster by | Original | Build 44 |
 |---|---|---|---|
-| Open | 1.7 times | 39.2 s | 23.5 s |
-| Move right | 1.8 | 23.1 s | 11.2 s |
-| Zoom in | 1.9 | 27.3 s | 15.2 s |
-| Trace on | 2.0 | 16.8 s | 7.9 s |
-| Trace a step | 2.2 | 21.2 s | 8.6 s |
+| Open | 1.6 times | 39.2 s | 24.3 s |
+| Move right | 2.0 | 23.1 s | 11.3 s |
+| Zoom in | 1.8 | 27.3 s | 15.2 s |
+| Trace on | 2.0 | 16.8 s | 8.3 s |
+| Trace a step | 2.4 | 21.2 s | 8.7 s |
 
 Parametric and polar graphs zoom at the same speed as before.
 
 Keys (busy time):
 
-| Action | Original | Build 27 |
+| Action | Original | Build 44 |
 |---|---|---|
-| Enter on `1+1`, short history | 205 ms | 140 ms |
-| Enter with 34 entries | 360 ms | 155 ms |
-| Open Algebra, Calculus, Trig, Symbols | 285, 425, 265, 240 ms | 90, 140, 125, 130 ms |
-| Left in a line | 45 to 50 ms | 10 to 15 ms |
+| Enter on `1+1`, short history | 205 ms | 140 ms (build 27) |
+| Enter with 34 entries | 360 ms | 155 ms (build 27) |
+| Open Algebra, Calculus, Trig, Symbols | 285, 425, 265, 240 ms | 145, 145, 125, 130 ms |
+| Left in a line | 45 to 50 ms | 10 ms |
 | Type a digit | 10 to 20 ms | 10 to 15 ms |
 
 Typing itself is about the same.
@@ -111,14 +111,14 @@ Other bugs of the original, found by the [audit](audit.md) and fixed here (the a
 
 ## Steps
 
-| Problems (PC) | Count | Original has steps | Build 27 |
+| Problems (PC) | Count | Original has steps | Build 44 |
 |---|---|---|---|
 | Textbook set | 657 | 487 | 493 |
-| Rational functions | 267 | 236 | 267 |
-| Algebraic functions | 260 | 125 | 208 |
+| Rational functions | 272 | 241 | 272 |
+| Algebraic functions | 265 | 125 | 213 |
 | Trig | 114 | 104 | 114 |
 | Roots | 36 | 22 | 36 |
-| Together | 1,334 | 974 | 1,118 |
+| Together | 1,344 | 979 | 1,128 |
 
 - 29 of the algebraic ones are in the set twice.
 - New: Euler's substitutions, reduction formulas for secⁿ and cscⁿ, power sums, telescoping sums, trig inequalities, |f|, letters that hold a value, degree mode.

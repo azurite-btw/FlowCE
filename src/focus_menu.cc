@@ -38,7 +38,7 @@ static const fm_item m_alg[] = { // (each example of what it takes or gives over
 };
 static const fm_item m_aapps[] = { // the algebra menu's applications
   {"cases(,,,)", 4, "cases(x^2,x<0,x+1,x>0)", "Piecewise function", 0, FA_PW}, // (value, condition, ...: answer.cc)
-  {0, 0, "f(g(x))", "Combine functions", 0, FA_CB},
+  {0, 0, "(f∘g)(x)", "Combine functions", 0, FA_CB},
   {0, 0, "(f(x+h)-f(x))/h", "Difference quotient", 0, FA_DQ},
 };
 static const fm_item m_calc[] = {
@@ -71,7 +71,7 @@ static const fm_item m_vec[] = {
   {"abs()", 1, "abs(u)", "Magnitude", 0, 0},
   {"proj_()", 1, "proj_v u", "Projection", 0, 0}, // (the subscript box, then u after it: two boxes needed two right arrows)
   {"scal_()", 1, "scal_v u", "Scalar projection", 0, 0},
-  {"angle(,)", 2, "\xce\xb8", "Angle between u, v", 0, 0},
+  {"angle(,)", 2, "\xce\xb8", "Angle of u and v", 0, 0},
   {0, 0, "u=P+N", "Vectors, lines, curves", "u = P + N, lines, tangent lines, arc length", FA_VAPPS},
 };
 #endif
@@ -113,7 +113,7 @@ static const fm_item m_sym[] = { // what the keypad has no key for, or hides beh
   // the prime: y'=2y in desolve, f'(x) of a defined f (no key has it; in place of ^(), the ^ key)
   {"'", 0, "y'", 0, 0, 0}, {"exp()", 1, 0, 0, 0, 0}, {"ln()", 1, 0, 0, 0, 0}, {"()/()", 4, 0, 0, 0, 0},
   {"=", 0, 0, 0, 0, 0}, {"<=", 0, 0, 0, 0, 0}, {">=", 0, 0, 0, 0, 0}, {"!=", 0, 0, 0, 0, 0},
-  {"<", 0, 0, 0, 0, 0}, {">", 0, 0, 0, 0, 0},
+  {"<", 0, 0, 0, 0, 0}, {">", 0, 0, 0, 0, 0}, {"∘", 0, "f∘g", 0, 0, 0},
 };
 static const fm_item m_more[] = {
   {0, 0, 0, "Graph", "line or answer", FA_GRAPH},
@@ -284,7 +284,7 @@ static void warm_shapes(int nw) {
       const mi_layout & L = q->L[k];
       int has = 0;
       if (q->lv[k] >= 0)
-        for (unsigned j = 0; j < L.ops.size(); ++j) has |= L.ops[j].code == MI_INTEGRAL || L.ops[j].code == MI_SQRT || L.ops[j].code == MI_SIGMA;
+        for (unsigned j = 0; j < L.ops.size(); ++j) has |= L.ops[j].code == MI_SQRT;
       if (!has) continue;
       if (ui_band_open(64) < 64) return;
       const char * t = m.items[k].pv ? m.items[k].pv : m.items[k].text;
@@ -1084,8 +1084,8 @@ enum { AF_F, AF_G, AF_A, AF_B, AF_X, AF_V, AF_CF, AF_CG, AF_CO, AF_CX, AF_PW, AF
 static short af_rh, af_r0, af_top, af_fx, af_fw; // the form shown: its rows' height, the first one's, its top; its boxes' left and width (af_place)
 static char af_val[AF_NF][AF_W];    // the curve, the other curve, the bounds, the axis, the value of x; the functions to combine, the x they are at; a piecewise function, its x
 // how f and g are combined (AF_CO: a row to choose from), at x: % its place
-static const char * const AF_OPS[] = {"f(%)+g(%)", "f(%)-g(%)", "f(%)*g(%)", "f(%)/g(%)", "f(g(%))", "g(f(%))"};
-static const char * const AF_OPN[] = {"f+g", "f-g", "f*g", "f/g", "f(g(x))", "g(f(x))"};
+static const char * const AF_OPS[] = {"f(%)+g(%)", "f(%)-g(%)", "f(%)*g(%)", "f(%)/g(%)", "(f∘g)(%)", "(g∘f)(%)"};
+static const char * const AF_OPN[] = {"f+g", "f-g", "f*g", "f/g", "(f∘g)(x)", "(g∘f)(x)"};
 enum { AF_NOP = 6 };
 static signed char af_op = 4;
 static signed char af_last = -1; // the application the axis was typed for (each has its own)
@@ -1304,7 +1304,7 @@ static void af_band(int b, int e, int all) {
     ui_fill(0, y, UI_W, rh, ui_col(1, UC_BG));
     if (f.role == AF_CO) { // the ways to combine: the one chosen in the accent color, as a menu's cell (typed elsewhere: in ink)
       for (int j = 0, cx = X0, w; j < AF_NOP; ++j, cx += w) {
-        w = j < 4 ? 45 : 56; // (f(g(x)) is wide)
+        w = j < 2 ? 46 : j < 4 ? 32 : 68; // (fg is short, (f∘g)(x) wide)
         mi_layout L;
         const char * const t = AF_OPN[j];
         const int lv = ui_math_fit(t, strlen(t), -1, 4, w - 4, rh - 8, MI_F_IMPLDOT, L), x = cx + (w - L.width) / 2, c = j == af_op;

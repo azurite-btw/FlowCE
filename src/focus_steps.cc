@@ -538,6 +538,30 @@ static __attribute__((noinline)) void unwrap(char * s) {
     }
     a = *b ? b + 1 + ((*b == '<' || *b == '>') && b[1] == '=') : b;
   }
+  for (char * p = s; (p = strstr(p, ", ")); ++p) // diff(sin(x), x): the blank stood in d x
+    if (isalpha((unsigned char)p[2]) && p[3] == ')') memmove(p + 1, p + 2, strlen(p + 1));
+}
+// a fraction times pi as one fraction, as the answers write it: 1/6*pi -> pi/6, 5/6*pi -> 5*pi/6
+static __attribute__((noinline)) void pi_top(char * s) {
+  for (char * p = s; (p = strstr(p, "*pi")); p += 3) {
+    if (isalnum((unsigned char)p[3]) || p[3] == '_' || p[3] == '(' || p[3] == '^') continue;
+    char * b = p, * a;
+    while (b > s && isdigit((unsigned char)b[-1])) --b;
+    if (b == p || b == s || b[-1] != '/') continue;
+    for (a = b - 1; a > s && isdigit((unsigned char)a[-1]); --a);
+    if (a == b - 1 || (a > s && (isalnum((unsigned char)a[-1]) || strchr("^/*.)_", a[-1])))) continue;
+    const bool one = b - a == 2 && *a == '1';
+    char t[24]; // (/6, moved behind the pi)
+    const int n = p - b + 1;
+    if (n >= (int)sizeof(t)) continue;
+    memcpy(t, b - 1, n);
+    char * d = one ? a : b - 1;
+    memmove(d, p + one, 3 - one);
+    d += 3 - one;
+    memcpy(d, t, n);
+    memmove(d + n, p + 3, strlen(p + 3) + 1);
+    p = a;
+  }
 }
 // where a line of s[0,n) may break: before a + or - between terms, at top level, after the =; after
 // a comma of a list (x=pi/12,x=pi/6,...: the answer ran off the box)
@@ -754,7 +778,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
     if (oom_hit) break;
     char * s = dup(t.c_str(), t.size());
     if (!s) break;
-    if (tb.empty()) unwrap(s);
+    if (tb.empty()) { unwrap(s); pi_top(s); }
     if (*title || (d < prevd && last[d])) { // a part: a step, or back to the one a part was for
       finish(k0);
       char lb[96];
@@ -1311,7 +1335,7 @@ static __attribute__((noinline)) const char * build(const char * in, const char 
     if (!giac::interrupted) {
       const steps_free fr(g, contextptr);
       head = cases_text(steps_problem(g, contextptr));
-      if (char * h = dup(head.c_str(), head.size())) { unwrap(h); head = h; free(h); } // (2(x+3)=4x-5, not =(4x-5))
+      if (char * h = dup(head.c_str(), head.size())) { unwrap(h); pi_top(h); head = h; free(h); } // (2(x+3)=4x-5, not =(4x-5))
       waiting(head.c_str());
       giac::control_c_hook = focus_busy_tick;
       quiet(1);
