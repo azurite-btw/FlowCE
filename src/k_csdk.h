@@ -109,7 +109,6 @@ extern "C" {
 #else
   int os_draw_string_medium(int x,int y,int c,int bg,const char * s,int fake);
 #endif
-  inline int os_draw_string_medium_(int x,int y,const char * s){ return os_draw_string_medium(x,y,SDK_BLACK,SDK_WHITE,s,0);}
 
   inline void Printmini(int x,int y,const char * s,int i){
     // dbg_printf("Printmini %i %i %s %i\n",x,y,s,i);
@@ -154,7 +153,6 @@ extern "C" {
   inline void sprint_double(char * c,double d){ sprintf(c,"%.4g",d);}
   int GetSetupSetting(int k);
   inline int Setup_GetEntry(int k){ return GetSetupSetting(k); }
-  void SetQuitHandler( void (*f)(void));
 #define RTC_GetTicks millis
   inline void Bdisp_AllClr_VRAM(void){ clear_screen(); }
   

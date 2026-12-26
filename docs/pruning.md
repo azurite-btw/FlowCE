@@ -11,7 +11,7 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 
 ## Cut features, and how to bring them back
 
-Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 24 KB is free after build 50. None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
+Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 30 KB is free after build 51. None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
 
 | Cut | With | What is gone | Room | The way back |
 |---|---|---|---|---|
@@ -51,6 +51,7 @@ Everything a user could notice, newest first. "Room" is what the feature gave ba
   - words: `ou`, `feuille` (`op` stays), `args`, `label`, `throw`, `augmente_de`, `diminue_de`, `est_divise_par`, `est_multiplie_par`, `est_eleve_puissance`, and `xcas_mode`, the only way into the modes for Maple, MuPAD and the TI-89
   - `&`, `|`, `~`, `=>*` and `=>+` stay: they are in the catalog.
   - with build 43: `5?` (an interval) and minutes and seconds, `1°30′`
+- **With build 51:** 5.7 KB, nothing a user can notice: what the script editor (a session's script is still kept as it is), Python and the turtle left behind, `textGUI.cc`, drawing functions nothing called, commented-out code.
 - **With build 50:** 24.7 KB. The five of the table above that name it, and what nobody sees:
   - **The old text screens,** 5.3 KB: two bitmap fonts, KhiCAS's menu box, its prompt and its question. The pages of the interface always open now; `draw_string` writes in the interface's font. A session that cannot be loaded says so.
   - **Each glyph's code** in the font tables, 1.5 KB (`tools/fonts/slim.py`): the index tables find a glyph without it.

@@ -105,5 +105,4 @@ int doMenu(Menu* menu, MenuItemIcon* icontable= nullptr);
 // returns 0 on exit, 1 on success
 extern const char shortcuts_string[];
 extern const char apropos_string[];
-void init_locale();
 #endif

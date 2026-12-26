@@ -58,7 +58,6 @@ void focus_table(const char * const * head, int ncol, const char * const * cells
 // Returns the entry chosen, -1 if cancelled, -2 - j to open menu j instead.
 int focus_fmenu(int idx, const char * const * entries, int n);
 const char * focus_matrix_new(void); // its size asked: [[,],[,]], 0 if cancelled
-int focus_screen();                     // 1 if the screen shows the Focus console (menus open over it)
 extern int focus_view;                  // 1 while another view (the graph) owns the screen: popovers
                                         // do not repaint the console when they close
 void focus_bar_redraw();                // repaints the F-key bar

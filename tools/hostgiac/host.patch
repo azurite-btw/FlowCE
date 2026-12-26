@@ -315,9 +315,9 @@ diff -ruN pristine/giac/kunary.cc work/giac/kunary.cc
 diff -ruN pristine/src/console.h work/src/console.h
 --- pristine/src/console.h	2026-10-06 02:22:50.663922310 -0400
 +++ work/src/console.h	2026-10-06 02:24:17.874500333 -0400
-@@ -83,6 +83,9 @@
-   Char mode;
- } ;
+@@ -53,6 +53,9 @@
+ 
+ #define MAX_FILENAME_SIZE 32 // was 270
  
 +#ifdef HOSTGIAC
 +#undef LINE_MAX // glibc's <limits.h>

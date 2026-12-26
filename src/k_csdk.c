@@ -14,7 +14,6 @@ int exam_duration=0;
 // <0: indicative duration, ==0 time displayed during exam, >0 end exam_mode after
 static const int exam_bg1=0x4321,exam_bg2=0x1234;
 
-void SetQuitHandler( void (*f)(void)){}
 
 #define LONG_MAX ((long)(~0UL>>1))
 #define LONG_MIN (~LONG_MAX)
@@ -294,14 +293,12 @@ int getkey(int allow_suspend){
             alphalock=alpha=prevalpha;            
         }
       }
-      //statusline(0);
       return KEY_CTRL_ALPHA; // continue;
     case sk_2nd:
       if (alphalock)
         alpha=3-alpha; // maj <> min
       else
         shift=!Shift;
-      //statusline(0);
       return KEY_CTRL_SHIFT; // continue;
     case sk_Math: // 2nd MATH (TEST on the keyboard): '=' directly, for x^2-4=0 and f(x)=...
       return Alpha?KEY_CHAR_A+decal:(Shift?KEY_CHAR_EQUAL:KEY_CTRL_SYMB);
@@ -314,7 +311,6 @@ int getkey(int allow_suspend){
     case sk_Annul:
       return Shift?KEY_CTRL_AC:KEY_CTRL_EXIT;
     case sk_TglExact:
-      //dbg_printf("tab\n");
       return Alpha?KEY_CHAR_D+decal:'\t';
     case sk_Sin: // (TI-83 Premium CE: trig, the six functions to choose as KhiCAS's 83 build; 2nd: pi)
       if (sdk_ti83() && !Alpha && !Shift){
@@ -397,10 +393,8 @@ int iskeydown(int key){
 
 // if (kb_On) ...
 void enable_back_interrupt(){
-  // kb_EnableOnLatch();
 }
 void disable_back_interrupt(){
-  // kb_DisableOnLatch();
 }
 void lock_alpha(){
   alpha=2; alphalock=1;
@@ -458,33 +452,26 @@ const char * read_file(const char * filename){
     }
   }
   int archived;
-  //dbg_printf("read_file var=%s\n",var);
   var_t * ptr_=os_GetAppVarData(var,&archived);
   if (!ptr_)
     return 0;
   const char * ptrc = (const char*)ptr_->data;
   int s=ptr_->size;
-  //dbg_printf("read_file name=%s size=%i %x %x %x %x | %x %x %x %x | %x %x %x %x | %x %x %x %x | %x %x %x %x | %x %x %x %x\n",var,s,ptrc[0],ptrc[1],ptrc[2],ptrc[3],ptrc[4],ptrc[5],ptrc[6],ptrc[7],ptrc[8],ptrc[9],ptrc[10],ptrc[11],ptrc[12],ptrc[13],ptrc[14],ptrc[15],ptrc[16],ptrc[17],ptrc[18],ptrc[19],ptrc[20],ptrc[21],ptrc[22],ptrc[23]);
   if (s>7){
-    //unsigned short u;
-    //ti_Read(&u,1,2,h);
     char subtype[8]={0};
     strncpy(subtype,ptrc,4); ptrc+=4;
     if (strncmp(subtype,"PYCD",4)==0 || strncmp(subtype,"PYSC",4)==0 || strncmp(subtype,"XCAS",4)==0 || strncmp(subtype,"TABL",4)==0){
       unsigned char dx = *ptrc; ++ptrc;
-      //dbg_printf("read subtype=%s dx=%i ptrc=%s\n",subtype,(int)dx,ptrc);
       if (dx>0){
         // skip desktop filename
         char buf[256]={0};
         strncpy(buf,ptrc,dx+1); ptrc+=dx+1;
         s -= 6+dx;
-        //dbg_printf("tiread subtype=%s filename=%s dx=%i effsize=%i\n",subtype,buf,dx,s);
       }
       else
         s -= 5; // (the type and dx)
     }
   }
-  //dbg_printf("strlen=%i s=%i ptrc[s-1]=%x\n",strlen(ptrc),s,ptrc[s-1]);
   if (s<=0)
     return 0;
   read_file_size=s;
@@ -497,7 +484,6 @@ const char * read_file(const char * filename){
     return 0;
   memcpy(ptr,ptrc,s);
   ptr[s]=0;
-  //dbg_printf("data=%x %x %x %x | %x %x %x %x | %x %x %x %x | %x %x %x %x\n",ptr[0],ptr[1],ptr[2],ptr[3],ptr[4],ptr[5],ptr[6],ptr[7],ptr[8],ptr[9],ptr[10],ptr[11],ptr[12],ptr[13],ptr[14],ptr[15]);
   return ptr;
 }
 // The session at the start: "sessload" exists while it is loaded. Still there at the next start, that load ended the app.
@@ -522,7 +508,6 @@ bool session_aside(void){
 int write_file(const char * filename,const char * s,int len){
   if (!len)
     len=strlen(s)+1;
-  //dbg_printf("write_file file=%s len=%i\n",filename,len);
   // find extension
   const char * ext=0;
   int l=strlen(filename);
@@ -536,10 +521,8 @@ int write_file(const char * filename,const char * s,int len){
       break;
     }
   }
-  //dbg_printf("write_file var=%s fname=%s ext=%s\n",var,filename,ext);
   // first erase filename
   const int i=file_exists(var);
-  //dbg_printf("write_file exist=%i\n",i);
   if (i==2)
     return 0; // appvar in archive should be unarchived first (file.cc says so)
   int effsize=len;
@@ -552,7 +535,6 @@ int write_file(const char * filename,const char * s,int len){
     if (with_filename)
       effsize += strlen(filename)+1;
   }
-  //dbg_printf("write_file ext=%s\n",ext);
   void * fr;
   int room=os_MemChk(&fr)-32; // (its size word and its entry in the OS's table)
   if (i==1){
@@ -568,7 +550,6 @@ int write_file(const char * filename,const char * s,int len){
     dbg_printf("Unable to write appvar %s\n",var);
     return false;
   }
-  //dbg_printf("write_file var=%s file=%s size=%i effsize=%i\n",var,filename,len,effsize);
   char * ptrc = (char*)ptr_->data;
   if (ispy || isxw || istab){
     strncpy(ptrc,istab?"TABL":(isxw?"XCAS":"PYCD"),4); ptrc+=4;
@@ -583,7 +564,6 @@ int write_file(const char * filename,const char * s,int len){
     }
   }
   memcpy(ptrc,s,len);
-  //dbg_printf("strlen=%i len=%i ptrc[len-1]=%x\n",strlen(s),len,ptrc[len-1]);
   return true;
 }
 
@@ -594,7 +574,6 @@ static inline bool isalpha(char c) {
 int os_file_browser(const char ** filenames,int maxrecords,const char * extension,int storage){
   if (extension && extension[0]=='*' && extension[1]=='.')
     extension+=2;
-  //dbg_printf("os_file_browser max=%i extension=%s\n",maxrecords,extension);
   if (maxrecords>FILENAME_MAXRECORDS)
     maxrecords=FILENAME_MAXRECORDS;
   void * ptr=os_GetSymTablePtr();
@@ -606,13 +585,11 @@ int os_file_browser(const char ** filenames,int maxrecords,const char * extensio
     char * ext = NULL;
     const uint8_t * ptr2 = (uint8_t*)ptr - 1;
     ptr = os_NextSymEntry(ptr, &type, &l, s, (void**)&dataptr);
-    //    if (isalpha(s[0])) dbg_printf("os_file_browser name=%s l=%i type=%i dataptr=%x [count=%i cur=%i ptr=%x ptr2=%x]\n",s,l,type,dataptr,count,cur,ptr,ptr2);
     if (l >= FILENAME_MAXSIZE || !dataptr || !isalpha(s[0]) || type != 21 || *ptr2)
       continue;
     s[l] = '\0';
     var_t * ptr_=os_GetAppVarData(s,0);
     dataptr = (char*)(ptr_->data - 2);
-    //dbg_printf("filebrowser varname=%s type=%i data=%x %x %x %x | %x %x %x %x | %x %x %x %x | %x %x %x %x\n",s,type,dataptr[0]&0xff,dataptr[1]&0xff,dataptr[2]&0xff,dataptr[3]&0xff,dataptr[4]&0xff,dataptr[5]&0xff,dataptr[6]&0xff,dataptr[7]&0xff,dataptr[8]&0xff,dataptr[9]&0xff,dataptr[10]&0xff,dataptr[11]&0xff,dataptr[12]&0xff,dataptr[13]&0xff,dataptr[14]&0xff,dataptr[15]&0xff);
     // if type==21 dataptr[1]*256+dataptr[0]==size, then data
     // xcas session begins with 4 bytes size, on the 83 should be 00 00 xx xx
     if (type==21 && dataptr[2]==0 && dataptr[3]==0)
@@ -628,8 +605,6 @@ int os_file_browser(const char ** filenames,int maxrecords,const char * extensio
       else if (strncmp(&dataptr[2],"TABL",4)==0)
         ext="tab";
       else { // extension from filename _xw or _py or _...
-        //dbg_printf("os_file_browser2 %i %i %x\n",type,l,dataptr);
-        //dbg_printf("filename2 %i %s\n",count,s);
         for (uint24_t j = l - 1;j>0;--j){
           if (s[j]=='_'){
             ext=s+j+1;
@@ -638,15 +613,12 @@ int os_file_browser(const char ** filenames,int maxrecords,const char * extensio
         }
       }
     }
-    //dbg_printf("filebrowser ext=%s [arg extension=%s]\n",ext,extension);
     if (ext && strcmp(ext,extension)==0){
       strncpy(os_filenames[cur],s,FILENAME_MAXSIZE);
       filenames[cur]=os_filenames[cur];
-      //dbg_printf("extension match %i %s %s\n",cur,s,filenames[cur]);
       ++cur;
     }
   }
-  //dbg_printf("filebrowser end %i\n",cur);
   return cur;
 }
 // gfx_Begin, gfx_SetDrawBuffer(); gfx_End
@@ -664,8 +636,6 @@ int os_file_browser(const char ** filenames,int maxrecords,const char * extensio
 // gfx_SetTextScale(uint8_t width_scale, uint8_t height_scale)
 // gfx_SetTextConfig
 void sync_screen(){
-  //gfx_Wait();
-  // gfx_BlitBuffer(); // shoud be done if gfx_SetDrawBuffer() is active;
 }
 
 int convertcolor(int c){
@@ -673,7 +643,6 @@ int convertcolor(int c){
   c &= 0xffff;
   const int r=(c>>11)&0x1f,g=(c>>5)&0x3f,b=c&0x1f;
   const int R = ((r>>3)<<5) | ((g>>3)<<2) | (b>>3);
-  //dbg_printf("convertcolor rgb565=%x r=%i/32 g=%i/64 b=%i/32 to rgb232=%i palette[]=%x\n",c,r,g,b,R,lcd_Palette[R]);
   return R;
 }
 
@@ -682,7 +651,6 @@ int convertbackcolor(int c){
   int r=(c>>5)&0x3,g=(c>>2)&0x7,b=c&0x3;
   r <<= 3; g <<= 3; b <<= 3;
   const int R = (r<<11) | (g<<5) | b;
-  //dbg_printf("convert %i r=%i g=%i b=%i to %i\n",c,r,g,b,R);
   return R;
   
 }
@@ -739,10 +707,8 @@ void set_time(int h,int m){
   uint8_t day_of_month;
   uint8_t s = rtc_Seconds;
   boot_GetDate(&day_of_month, &month, &year);
-  //dbg_printf("set_time s=%i m=%i h=%i d=%i\n",s,m,h,d);
   boot_SetTime(s,m,h);
   boot_SetDate(day_of_month, month, year);
-  //rtc_Set(s,m,h,d);
 }
 
 void get_time(int *h,int *m){

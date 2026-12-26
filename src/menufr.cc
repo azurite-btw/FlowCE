@@ -7,7 +7,6 @@
 #include <ctype.h>
 
 #include "menuGUI.h"
-#include "textGUI.h"
 #include "console.h"
 #include "focus.h"
 #if !defined std
@@ -39,9 +38,6 @@ int doMenu(Menu* menu, MenuItemIcon*) {
 
 #define XCAS_ONLY 0
 // CAT_CATEGORY_*: menuGUI.h
-
-void init_locale(){
-}
 
 constexpr const char aide_khicas_string[]="Help";
 const char shortcuts_string[]="Keys:\nF1 to F5: algebra, calculus, trig, symbols and more. With 2nd or alpha: more menus (lists, matrices, complex numbers...).\nmath: templates (fraction, root, integrals, limit, sum).\nup: your past calculations (left: the entry, right: its answer, enter: use it again; right on an answer: its steps). down: search every command.\nF4 on an answer: its other forms, if it has any (decimal, one fraction, factored...).\nenter on an answer: its steps, enter again: the next one. After an error: the line, to mend it.\nclear: erase the line (up right after it: undo); on an empty line, the answer.\n2nd quit: back here from any screen; here, quit (your session is kept).\n\nTyping:\n/ makes a fraction of what is before it. ^ opens an exponent; the right arrow leaves it. A ( right after / or ^ is that box, and ) closes what you opened: 1/(x+1) and x^(1/2) type as they read.\n(-) is a minus sign. del right after ) goes inside the brackets.\n\nGraphs:\nmore, then Graph: graphs the line (or the answer). In the graph: the arrows move, + and - zoom. F1: trace, then 2nd left and right for the key points. F2: zoom and window. F3: points (value, roots, extrema). F4: table of values. F5: more (tangent, area).\n\nClock:\nmode, then Set time.";

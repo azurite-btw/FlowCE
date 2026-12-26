@@ -12,7 +12,6 @@
 
 #include "console.h"
 #include "menuGUI.h"
-#include "textGUI.h"
 #include "file.h"
 #include "main.h"
 #include "focus.h"
@@ -27,68 +26,10 @@ using namespace std;
 #define GIAC_HISTORY_SIZE 2
 #define GIAC_HISTORY_MAX_TAILLE 32
 
-bool freeze=false,freezeturtle=false;
-size_t pythonjs_stack_size=20*1024,pythonjs_heap_size=max_heap_size*3*1024/4;
-static int xcas_python_eval=0;
-char * pythonjs_static_heap=nullptr;
-char * python_heap=nullptr;
+bool freeze=false;
 extern giac::context * contextptr;
 giac::context * contextptr=nullptr;
 namespace giac { extern bool (*control_c_hook)(); } // kglobal.cc: called by each check for ON
-extern "C" {
-  extern int execution_in_progress_py;
-  extern volatile int ctrl_c_py;
-  //void set_abort_py();
-  //void clear_abort_py();
-}
-
-void python_free(){
-  if (!python_heap) return;
-  mp_deinit();
-  if (!pythonjs_static_heap){
-    if ( ((size_t) python_heap)>1)
-      free(python_heap);
-  }
-  python_heap=nullptr;
-}
-
-int python_init(int stack_size,int heap_size){
-  python_free();
-  // python_heap=micropy_init(8192,16384);
-  //string s(("Heap "+print_INT_(heap_size/1024)+"K MicroPython not available"));
-  //Console_Output((const Char *)s.c_str());
-  //os_draw_string_medium(0,180,COLOR_BLACK,COLOR_WHITE,s.c_str(),false);
-  //dConsolePut(s.c_str());
-  //Console_NewLine(LINE_TYPE_OUTPUT,1);
-  Console_Disp(1);
-  python_heap=micropy_init(stack_size,heap_size);
-  //confirm("heap","init");
-  if (!python_heap)
-    return 0;
-  return 1;
-}
-
-int micropy_ck_eval(const char *line){
-  freeze=false; freezeturtle=false;
-  if (python_heap && line[0]==0)
-    return 1;
-  if (!python_heap){
-    python_init(pythonjs_stack_size,pythonjs_heap_size);
-  }
-  if (!python_heap){
-    return RAND_MAX;
-  }
-  ctrl_c_py=0;
-  execution_in_progress_py = 1;
-  const int res= micropy_eval(line);
-  execution_in_progress_py = 0;
-  if (ctrl_c_py & 1){
-    confirm("Interrupted","F1/F5: ok",""); // insure ON has been removed from keyboard buffer
-  }  
-  //while (1) { int key; ck_getkey(&key); if (key==KEY_CTRL_EXIT) break; }
-  return res;
-}
-
 int select_item(const char ** ptr,const char * title,bool askfor1){
   int nitems=0;
   for (const char ** p=ptr;*p;++p)
@@ -104,13 +45,8 @@ int select_item(const char ** ptr,const char * title,bool askfor1){
   Menu smallmenu;
   smallmenu.numitems=nitems; 
   smallmenu.items=smallmenuitems;
-  smallmenu.height=nitems>=11?12:nitems+1;
-  smallmenu.scrollbar=1;
-  smallmenu.scrollout=1;
   smallmenu.title = (char*) title;
-  //MsgBoxPush(5);
   const int sres = doMenu(&smallmenu);
-  //MsgBoxPop();
   if (sres!=MENU_RETURN_SELECTION && sres!=KEY_CTRL_EXE)
     return -1;
   return smallmenu.selection-1;
@@ -119,7 +55,6 @@ int select_item(const char ** ptr,const char * title,bool askfor1){
 int fileBrowser(char * filename, const char * ext, const char * title){
   constexpr const int N=32;
   const char * filenames[N]={nullptr};
-  //dbg_printf("fileBrowser ext=%s title=%s\n",ext,title);
   int res=os_file_browser(filenames,N,ext,2);
   if (res<=0 || res>=N){
     if (res<=0)
@@ -127,20 +62,13 @@ int fileBrowser(char * filename, const char * ext, const char * title){
     return 0;
   }
   res=select_item(filenames,title,/* ask for even if 1 file avail*/ true);
-  //dbg_printf("fileBrowser %i\n",res);
   if (res<0)
     return 0;
   strcpy(filename,filenames[res]);
-  //dbg_printf("fileBrowser %s\n",filename);
   return 1;
 }
 
 int process_freeze(){
-  if (freezeturtle){
-    displaylogo();
-    freezeturtle=false;
-    return 1;
-  }
   if (freeze){
     freeze=false;
     int key;
@@ -150,8 +78,6 @@ int process_freeze(){
   return 0;
 }    
 
-// extern U ** mem;
-// extern unsigned int **free_stack;
 
 // #define SYMBOLSSTATEFILE (char*)"\\\\fls0\\lastvar.py"
   
@@ -171,13 +97,11 @@ const char * select_var(){
     if (v[i].type==giac::_IDNT){
       giac::gen w;
       v[i]._IDNTptr->in_eval(0,v[i],w,contextptr,true);
-      //vector<int> vi(9); tailles(w,vi); total += vi[8]; vs[i] += " ~"; vs[i] += giac::print_INT_(vi[8]);
       vs[i] += ',';
       vs[i] += typ[w.type];
     }
     smallmenuitems[i].text=(char *) vs[i].c_str();
   }
-  // total += sizeof(giac::context)+contextptr->tabptr->capacity()*(sizeof(const char *)+sizeof(giac::gen)+8)+bytesize(giac::history_in(contextptr))+bytesize(giac::history_out(contextptr));
   vs[i]="Delete a variable ("+giac::print_INT_(total)+" B used)";
   smallmenuitems[i].text=(char *)vs[i].c_str();
   smallmenuitems[i+1].text=(char *)"Assume something of one";
@@ -185,15 +109,10 @@ const char * select_var(){
   Menu smallmenu;
   smallmenu.numitems=v.size()+3;
   smallmenu.items=smallmenuitems;
-  smallmenu.height=12;
-  smallmenu.scrollbar=1;
-  smallmenu.scrollout=1;
   int freemem=(int)malloc(0xffffff);
   string title=("Variables, "+giac::print_INT_(freemem/1024)+" KB free");
   smallmenu.title = (char*) title.c_str();
-  //MsgBoxPush(5);
   int sres = doMenu(&smallmenu);
-  //MsgBoxPop();
   if (smallmenu.selection && smallmenu.selection<=v.size() && (sres==MENU_RETURN_SELECTION || sres==KEY_CTRL_DEL)){
     g=v[smallmenu.selection-1];
     if (sres==KEY_CTRL_DEL)
@@ -212,7 +131,6 @@ const char * select_var(){
   return "";  
 }  
 
-//const char * keywords[]={"do","faire","for","if","return","while"}; // added to lexer_tab_int.h
 
   constexpr char const * const python_keywords[] = {   // List of known giac keywords...
     "False",
@@ -440,7 +358,7 @@ void do_eval(giac::gen & g){
 }
 
 bool console_python_mode(){
-  return xcas_python_eval==1 || giac::python_compat(contextptr);
+  return giac::python_compat(contextptr);
 }
 
 extern "C" { volatile int heap_free_probe, heap_list_probe, heap_big_probe; } // heap after the last evaluation (tools/emu)
@@ -470,7 +388,6 @@ const char * console_form_name="exact"; // the form of the line F4 cycles (Focus
 bool console_form_of(const char * s){
   return form_line && s==form_line && !strcmp(s,(form_idx?forms->text[form_idx-1]:forms->orig).c_str());
 }
-bool console_form_none(const char * s){ return form_none && console_form_of(s); }
 // (DeltaCE) line s shows the check of an antiderivative (its derivative: no "+ C")
 bool console_form_check(const char * s){
   return console_form_of(s) && form_idx && (forms->order[form_idx-1]==FORM_CHECK || forms->order[form_idx-1]==FORM_CHECKD);
@@ -545,7 +462,7 @@ int select_script_and_run() {
 // the variables and the modes as a line to evaluate at the next start
 char * khicas_state(int & skipped){
   const giac::gen g(giac::_VARS(-1,contextptr));
-  const int b=xcas_python_eval==1?4:python_compat(contextptr);
+  const int b=python_compat(contextptr);
   python_compat(0,contextptr);
   int l=0;
   oom_soft=1;
@@ -593,11 +510,8 @@ string remove_extension(const string & st){
 }
 
 void save(const char * fname){
-  //clear_abort();
   const string filename(remove_path(remove_extension(fname)));
   save_console_state_smem((filename+".xw").c_str()); 
-  if (edptr)
-    check_leave(edptr);
 }
 
 void save_session(){
@@ -610,12 +524,6 @@ void save_session(){
     }    
   }
   save("session");
-  // this is only called on exit, no need to reinstall the check_execution_abort timer.
-  if (edptr && edptr->changed && edptr->filename!="session.py"){
-    if (!check_leave(edptr)){
-      save_script("lastprg.py",merge_area(edptr->elements));
-    }
-  }
 }
 
 static bool starting; // main1: the session restored at start (the FlowCE start screen)
@@ -753,135 +661,118 @@ void do_run(const char * s){
   }
   int yn=0; // (no equation of the OS's Y= list written unless asked: Y2 was, at each answer)
   if (S>=5){ // detect "...=>Yk"
-    //dbg_printf("detect %s %x %x %x %x\n",buf+S-4,buf[S-4],buf[S-3],buf[S-2],buf[S-1]);
     char c=buf[S-1];
     if (c>='0' && c<='9'){
       char y=buf[S-2];
       if ((y=='y' || y=='Y') && buf[S-3]=='>' && buf[S-4]=='='){
-        //buf[S-4]=0;
         yn = (c=='0')?0x19:(c-'1'+0x10);
       }
     }
   }
   giac::ctrl_c=giac::kbd_interrupted=giac::interrupted=false;
-  if (1 && xcas_python_eval==0){
-    if (!contextptr)
-      contextptr=new giac::context;
-    focus_phase=80; // evaluation phases, for tools/emu (80 parse ... 89 shown)
-    const int defn=simple_definition(buf); // (KhiCAS shows giac's notes on definitions)
-    stdostream * savelog=giac::logptr(contextptr);
-    if (defn)
-      giac::logptr(0,contextptr);
-    // Focus: giac's notes ("No checks were made for answer...", "Warning: ...") are not shown;
-    // what a program prints is
-    if (!strstr(buf,"print"))
-      dconsole_mode=0;
-    giac::gen g(buf,contextptr);
-    focus_phase=90; // (parsed; 91: the graph's check done)
-    int graphed=focus_graph_input(buf);
-    focus_phase=91;
-    if (graphed){ // plot(...): DeltaCE's graph screen (focus_graph.cc)
-      dconsole_mode=1;
-      if (defn)
-        giac::logptr(savelog,contextptr);
-      Console_Output(graphed>0?"Graph":graphed==-2?"Can't graph an inequality in x and y":"Can't graph that: one letter, 4 curves at most");
-      Console_NewLine(LINE_TYPE_OUTPUT,1);
-      free(buf);
-      return;
-    }
-    answer_ctx actx; // the steps around eval are in answer.cc (the host tests run them too)
-    focus_busy(1); // "Calculating" after 0.4 s, from giac's checks of the ON key
-    giac::control_c_hook=focus_busy_tick;
-    answer_before(g,actx,buf,true);
-    const char * const note=answer_note(g);
-    if (actx.tabled)
-      eval_stopped=0;
-    else {
-      focus_phase=81;
-      do_eval(g);
-    }
-    focus_phase=82;
-    std::string msg; // a plain message instead of the result
-    giac::gen graw; // g before positive_first
-    if (eval_stopped){ // ON, or memory ran out: what the calculation built is freed
-      msg=eval_stopped==2?"Out of memory":eval_stopped==3?"Too many recursion levels":"Interrupted";
-      g=0;
-    }
-    else {
-      answer_after(g,actx,msg,graw);
-      focus_phase=87;
-      if (msg.empty() && !giac::interrupted) // ("diverges": g is not shown)
-        result_approx(g);
-      focus_phase=88;
-      if (giac::interrupted || giac::ctrl_c){ // ON while simplifying: giac's "Stopped by user
-        msg=oom_hit?"Out of memory":giac::stack_hit?"Too many recursion levels":"Interrupted"; // interruption" texts were in the result
-        g=0;
-      }
-    }
-    giac::control_c_hook=0;
-    focus_busy(0);
-    const char * dv=msg.empty()?answer_diverges(g,actx):0; // a definite integral without a value
-    if (dv)
-      msg=dv;
-    if (oom_hit && msg.empty()){ // memory ran out while simplifying
-      msg="Out of memory";
-      g=0;
-    }
+  if (!contextptr)
+    contextptr=new giac::context;
+  focus_phase=80; // evaluation phases, for tools/emu (80 parse ... 89 shown)
+  const int defn=simple_definition(buf); // (KhiCAS shows giac's notes on definitions)
+  stdostream * savelog=giac::logptr(contextptr);
+  if (defn)
+    giac::logptr(0,contextptr);
+  // Focus: giac's notes ("No checks were made for answer...", "Warning: ...") are not shown;
+  // what a program prints is
+  if (!strstr(buf,"print"))
+    dconsole_mode=0;
+  giac::gen g(buf,contextptr);
+  focus_phase=90; // (parsed; 91: the graph's check done)
+  int graphed=focus_graph_input(buf);
+  focus_phase=91;
+  if (graphed){ // plot(...): DeltaCE's graph screen (focus_graph.cc)
     dconsole_mode=1;
-    if (defn){
+    if (defn)
       giac::logptr(savelog,contextptr);
-      if (g.is_symb_of_sommet(giac::at_program)) // the 2D input above shows the function
-        msg=std::string(buf,defn)+" defined";
-    }
-    if (!msg.empty())
-      Console_Output(msg.c_str());
-    else {
-    giac::gen gs;
-    int do_logo_graph_eqw=6; // drawn in 2D in the history: no viewer
-    xcas::check_do_graph(g,gs,do_logo_graph_eqw,contextptr);
-    const bool big=taille(g,256)>=256;
-    std::string printed; // (a pointer into the temporary dangled)
-    if (!big)
-      printed=answer_print(g,graw,actx);
-    if (big || printed.size()>=EDIT_LINE_MAX) // (a line of the console holds no more)
-      Console_Output("Too long to show");
-    else {
-      const char * str = printed.c_str();
-      set_approx_for(printed);
-      Console_Output(str);
-      vector<unsigned char> v;
-      if (yn)
-        tokenize(str,v);
-      //dbg_printf("Y2 %s v.size()=%i\n",str,v.size());
-      if (v.size()>2){
-        char equation_buf[3] = {0x5e, 0, 0};
-        equation_buf[1] = yn;
-        int res = os_CreateEquation(equation_buf,(equ_t *)&v.front());
-        // dbg_printf("create Y2 res=%i\n",res);
-      }
-    }
-    }
+    Console_Output(graphed>0?"Graph":graphed==-2?"Can't graph an inequality in x and y":"Can't graph that: one letter, 4 curves at most");
     Console_NewLine(LINE_TYPE_OUTPUT,1);
-    focus_status_keep(msg.empty()?note:0);
-    if (oom_hit)
-      giac::ctrl_c=giac::interrupted=false;
-    oom_rearm();
-    heap_free_probe=(int)malloc(0xffffff); // for tools/emu: free heap after each evaluation
-    heap_list_probe=(int)malloc(0xfffffe); // the freed blocks (reusable), and the largest one
-    heap_big_probe=(int)malloc(0xfffffd);
+    free(buf);
+    return;
+  }
+  answer_ctx actx; // the steps around eval are in answer.cc (the host tests run them too)
+  focus_busy(1); // "Calculating" after 0.4 s, from giac's checks of the ON key
+  giac::control_c_hook=focus_busy_tick;
+  answer_before(g,actx,buf,true);
+  const char * const note=answer_note(g);
+  if (actx.tabled)
+    eval_stopped=0;
+  else {
+    focus_phase=81;
+    do_eval(g);
+  }
+  focus_phase=82;
+  std::string msg; // a plain message instead of the result
+  giac::gen graw; // g before positive_first
+  if (eval_stopped){ // ON, or memory ran out: what the calculation built is freed
+    msg=eval_stopped==2?"Out of memory":eval_stopped==3?"Too many recursion levels":"Interrupted";
+    g=0;
   }
   else {
-    execution_in_progress_py = 1;
-    // set_abort_py();
-    int res=micropy_ck_eval(buf);
-    execution_in_progress_py = 0;
+    answer_after(g,actx,msg,graw);
+    focus_phase=87;
+    if (msg.empty() && !giac::interrupted) // ("diverges": g is not shown)
+      result_approx(g);
+    focus_phase=88;
+    if (giac::interrupted || giac::ctrl_c){ // ON while simplifying: giac's "Stopped by user
+      msg=oom_hit?"Out of memory":giac::stack_hit?"Too many recursion levels":"Interrupted"; // interruption" texts were in the result
+      g=0;
+    }
   }
+  giac::control_c_hook=0;
+  focus_busy(0);
+  const char * dv=msg.empty()?answer_diverges(g,actx):0; // a definite integral without a value
+  if (dv)
+    msg=dv;
+  if (oom_hit && msg.empty()){ // memory ran out while simplifying
+    msg="Out of memory";
+    g=0;
+  }
+  dconsole_mode=1;
+  if (defn){
+    giac::logptr(savelog,contextptr);
+    if (g.is_symb_of_sommet(giac::at_program)) // the 2D input above shows the function
+      msg=std::string(buf,defn)+" defined";
+  }
+  if (!msg.empty())
+    Console_Output(msg.c_str());
+  else {
+  giac::gen gs;
+  int do_logo_graph_eqw=6; // drawn in 2D in the history: no viewer
+  xcas::check_do_graph(g,gs,do_logo_graph_eqw,contextptr);
+  const bool big=taille(g,256)>=256;
+  std::string printed; // (a pointer into the temporary dangled)
+  if (!big)
+    printed=answer_print(g,graw,actx);
+  if (big || printed.size()>=EDIT_LINE_MAX) // (a line of the console holds no more)
+    Console_Output("Too long to show");
+  else {
+    const char * str = printed.c_str();
+    set_approx_for(printed);
+    Console_Output(str);
+    vector<unsigned char> v;
+    if (yn)
+      tokenize(str,v);
+    if (v.size()>2){
+      char equation_buf[3] = {0x5e, 0, 0};
+      equation_buf[1] = yn;
+      int res = os_CreateEquation(equation_buf,(equ_t *)&v.front());
+    }
+  }
+  }
+  Console_NewLine(LINE_TYPE_OUTPUT,1);
+  focus_status_keep(msg.empty()?note:0);
+  if (oom_hit)
+    giac::ctrl_c=giac::interrupted=false;
+  oom_rearm();
+  heap_free_probe=(int)malloc(0xffffff); // for tools/emu: free heap after each evaluation
+  heap_list_probe=(int)malloc(0xfffffe); // the freed blocks (reusable), and the largest one
+  heap_big_probe=(int)malloc(0xfffffd);
   free(buf);
-  // clear_abort_py();
-  if (get_free_memory()<8*1024){
-    // FIXME? clear turtle, display msg
-  } 
-  //Console_Output("Done"); return ;
 }
 
 void flowce_angle_from_os(){ giac::angle_radian(os_get_angle_unit(),contextptr); }
@@ -892,7 +783,6 @@ void run(const char * s,int do_logo_graph_eqw){
     return;
   do_run(s);
   process_freeze();
-  //return ge; 
 }
 
 // returns 1 if script was run, 0 otherwise
@@ -914,16 +804,13 @@ void load_khicas_vars(const char * BUF){
   giac::gen g(BUF,contextptr);
   try_parse_i(bi,contextptr);
   statuslinemsg("Evaluating vars",COLOR_RED);
-  //       dbg_printf("load_khicas_vars BUF=%s g=%s\n",BUF,g.print().c_str());
   if (g.type==giac::_VECT){
     const giac::vecteur & v =*g._VECTptr;
     for (int i=0;i<v.size();++i){
       const giac::gen & vi=v[i];
-      //dbg_printf("load_khicas_vars i=%i v[i]=%s\n",i,vi.print().c_str());
       if (vi.is_symb_of_sommet(giac::at_nodisp) && vi._SYMBptr->feuille.is_symb_of_sommet(giac::at_sto)){
         const giac::gen &f=vi._SYMBptr->feuille._SYMBptr->feuille;
         if (f.type==giac::_VECT && f._VECTptr->size()==2){
-          //dbg_printf("load_khicas_vars i=%i\n",i,vi.print().c_str());
           giac::sto(f._VECTptr->front(),f._VECTptr->back(),contextptr);
         }
       }
@@ -946,7 +833,6 @@ extern "C" void * _atexit_functions;
 void stop(const char * s)
 {
   _atexit_functions=0;
-  python_free();
 #if __clang_major__ >= 19 // CE toolchain v15: GNU as
   asm("ld  sp, (0xD19888)");
 #else
@@ -961,8 +847,6 @@ void stop(const char * s)
   exit(1);
 }
 
-vector<logo_turtle> & turtle_stack();
-
 extern "C" unsigned char __heapbot[];
 extern "C" unsigned char __heaptop[];
 
@@ -970,49 +854,25 @@ int main1(){
   std::vector<giac::gen> ustlv;
   const unsigned * ustlptr=(unsigned *)&ustlv;
   giac::ustl_vecteur_prolog=*ustlptr;
-  //dbg_printf("ustlv len=%i %x %x %x %x\n",sizeof(ustlv),ustlptr[0],ustlptr[1],ustlptr[2],ustlptr[3]);
-  //dbg_printf("ref_eqwdata=%i ref_complex=%i ref_symbolic=%i ref_vecteur=%i\n",sizeof(giac::ref_eqwdata),sizeof(giac::ref_complex),sizeof(giac::ref_symbolic),sizeof(giac::ref_vecteur));
-  //dbg_printf("archive index plus=%i sin=%i\n",giac::archive_function_index(giac::at_plus),giac::archive_function_index(giac::at_sin));
-  //dbg_printf("allocfast size refv=%i refs=%i refc=%i\n",sizeof(giac::ref_vecteur),sizeof(giac::ref_symbolic),sizeof(giac::ref_complex));
   if (!contextptr)
     contextptr = new giac::context;
   giac::epsilon(contextptr)=1e-5;
 
-  //do_confirm("SDK init"); return 0;
   // main starts after malloc init
   int i = 0, j = 0;
   
-  SetQuitHandler(save_session); // automatically save session when exiting
-  // FIXME turtle
-  turtle(); 
-  turtle_stack(); // required to init turtle
   Console_Init();
   // FlowCE runs on every OS version (KhiCAS refused OS 5.8.2 and later on the TI-84 Plus CE)
-  // do_confirm("console init");
   focus_init(); // the palette, for the start screen
   starting=true;
   restore_session("session");
   answer_simplify(); // the restored setting, for the status bar
   angle_radian(os_get_angle_unit(),contextptr);
 	
-  //dbg_printf("main1\n");
-  //dbg_printf("plus %x %x\n",(size_t)giac::at_plus->ptr(),(size_t) giac::_plus);
-  //pythonjs_static_heap=(char *)malloc(pythonjs_heap_size);
-  python_init(pythonjs_stack_size,pythonjs_heap_size);
-  //dbg_printf("main2\n");
-  //do_confirm("after init");
-  //load_config();
-  //{int K; ck_getkey(&K); sdk_end(); return 0;}
   focus_init();
   Console_Disp(1);
-  init_locale();
-  // { statuslinemsg("after console init"); int key; GetKey(&key); }
-  //do_confirm("ready");
-  //Bkey_SetAllFlags(0x80); // disable catalog syscall 0x0EA1 on the Prizm
   // initialize failed ?
-  // if (!(line && free_stack && mem && stack && symtab && binding && arglist && logbuf))		return 0;
   while (1) { 
-    //dbg_printf("main1 loop\n");
     const Char *expr;
     if ( (expr=Console_GetLine())== nullptr)
       stop("memory error");
@@ -1028,7 +888,6 @@ int main1(){
       if (confirm("Clear variables?","F1: cancel,  F5: confirm")!=KEY_CTRL_F5){
         Console_Output(" cancelled");
         Console_NewLine(LINE_TYPE_OUTPUT,1);
-        //ck_getkey(&key);
         Console_Disp(1);
         continue;
       }
@@ -1044,9 +903,7 @@ int main1(){
       run(expr);
       focus_evaluated();
     }
-    //print_mem_info();
     Console_NewLine(LINE_TYPE_OUTPUT,1);
-    //ck_getkey(&key);
     Console_Disp(1);
   }
   return 1;
@@ -1078,18 +935,13 @@ int main(){
     );
 #endif
   sdk_init();
-  mp_stack_ctrl_init();
 #ifdef WITH_LCDMALLOC
   giac::tab11=(giac::char11*) malloc(giac::ALLOC11*sizeof(giac::char11));
   giac::tab16=(giac::char16*) malloc(giac::ALLOC16*sizeof(giac::char16));
   giac::tab15=(giac::char15*) malloc(giac::ALLOC15*sizeof(giac::char15));
   giac::tab36=(giac::char36*) malloc(giac::ALLOC36*sizeof(giac::char36));
 #else
-#ifdef WITH_LCDMALLOC  // should never be reached
-  giac::tab11=(giac::char11*) (((unsigned char *) __heapbot);
-#else
   giac::tab11=(giac::char11*) (((unsigned char *) lcd_Ram)+LCD_WIDTH_PX*LCD_HEIGHT_PX);
-#endif
   giac::tab16=(giac::char16*)(giac::tab11+giac::ALLOC11);
   giac::tab15=(giac::char15*)(giac::tab16+giac::ALLOC16);
   giac::tab36=(giac::char36*)(giac::tab15+giac::ALLOC15);
@@ -1098,7 +950,6 @@ int main(){
   stack_floor();
   main1();
   _atexit_functions=0; // (stop)
-  python_free();
   sdk_end();
 #if __clang_major__ >= 19 // CE toolchain v15: GNU as
   asm("ld  sp, (0xD19888)");

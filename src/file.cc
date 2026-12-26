@@ -2,7 +2,6 @@
 #include <string>
 
 #include "k_csdk.h"
-#include "textGUI.h"
 #include "console.h"
 #include "focus.h"
 #include "ui_gfx.h"
@@ -22,19 +21,13 @@ string filename_script(const char * filename){
   return f + "_.py"; // _ to end var name
 }  
 
-bool save_script(const char * filename,const string & s){
-  return write_file(filename_script(filename).c_str(),s.c_str());
-}
-
 int load_script(const char * filename,std::string & s){
   const char * ptr=read_file(filename_script(filename).c_str());
-  //dbg_printf("load %x %s\n",ptr,(ptr?ptr:""));
   if (!ptr){
     ptr=read_file(filename);
     if (!ptr)
       return 0;
   }
-  //dbg_printf("load %x %x %x %x\n",ptr[0],ptr[1],ptr[2],ptr[3]);
   s=ptr;
   return 1;
 }
@@ -75,16 +68,14 @@ static bool session_sound(const char * hf,const char * e){
   }
 }
 
+char * session_script;
 #define Current_Line (Start_Line + Cursor.y)
 bool load_console_state_smem(const char * filename){
   char statbuf[32];
   strcpy(statbuf,"Loading ");
   strcat(statbuf,filename);  
   statuslinemsg(statbuf,COLOR_RED);
-  //dbg_printf("load_console_state %s\n",filename);
   const char * hf=read_file(filename);
-  //if (!hf){ console_output(filename,strlen(filename)); console_output(" not found\n",11); return true; }
-  // if (strcmp(filename,"session.xw")){ console_output(hf,8); return true; }
   if (!hf) return false;
   const char * end=hf+read_file_size;
   string str;
@@ -137,31 +128,14 @@ bool load_console_state_smem(const char * filename){
   free(BUF);
   dconsole_mode=1;
   // read script
+  free(session_script); session_script=0;
   L=Bfile_ReadFile_OS4(hf);
-  //dbg_printf("read script size=%i\n",L);
   if (L>8000) // (not on the stack; this app has no editor for it)
     hf+=L;
   else if (L>0){
-    char bufscript[L+1];
-    Bfile_ReadFile_OS(hf,bufscript,L);
-    bufscript[L]=0;
-    if (edptr==nullptr)
-      edptr=new textArea;
-    if (edptr){
-      edptr->elements.clear();
-      edptr->clipline=-1;
-      edptr->filename=remove_path(remove_extension(filename))+".py";
-      //cout << "script " << edptr->filename << endl;
-      edptr->editable=true;
-      edptr->changed=false;
-      edptr->python=FLOWCE_PYTHON; // the build's program syntax (a build with units has no Python)
-      edptr->elements.clear();
-      edptr->y=0;
-      add(edptr,bufscript);
-      edptr->line=0;
-      //edptr->line=edptr->elements.size()-1;
-      edptr->pos=0;
-    }    
+    oom_soft=1; session_script=(char *)malloc(L+1); oom_soft=0;
+    if (session_script) memcpy(session_script,hf,L), session_script[L]=0;
+    hf+=L;
   }
   // read console state
   // insure parse messages are cleared
@@ -169,7 +143,6 @@ bool load_console_state_smem(const char * filename){
   Console_Clear_EditLine();
   for (;;){
     unsigned short int l = Bfile_ReadFile_OS2(hf);
-    //dbg_printf("read level size=%i\n",l);
     if ( l==0){
       break;
     }
@@ -183,7 +156,6 @@ bool load_console_state_smem(const char * filename){
     char buf[l+1];
     Bfile_ReadFile_OS(hf,buf,l);
     buf[l]=0;
-    //dbg_printf("read level size=%i %s\n",l,buf);
     // ok line ready in buf
     while (Line[Current_Line].readonly)
       Console_MoveCursor(CURSOR_DOWN);
@@ -196,10 +168,8 @@ bool load_console_state_smem(const char * filename){
       cur.start_col+=curs>l?0:curs;
     }
   }
-  //dbg_printf("console loaded\n");
   console_changed=0;
   focus_invalidate();
-  Console_FMenu_Init(); // insure the menus are sync-ed
   return true;
 }
 
@@ -225,24 +195,17 @@ static void save_failed(const char * why="Not saved: memory full"){
   console_changed=1;
   focus_status_keep(why);
 }
-void save_console_state_smem(const char * filename,bool xwaspy){
+void save_console_state_smem(const char * filename){
   console_changed=0;
-  //dbg_printf("save_console_state %s\n",filename);
   int skipped=0; // (variables too large for the memory left)
   struct freer { char * p; ~freer(){ free(p); } } state={khicas_state(skipped)};
   if (!state.p)
     return save_failed();
   const int statesize=strlen(state.p);
-  //dbg_printf("save_console_state %s %i\n",filename,statesize);
-  string script;
-  if (edptr)
-    script=merge_area(edptr->elements);
-  const int scriptsize=script.size();
+  const int scriptsize=session_script?strlen(session_script):0;
   // save format: line_size (2), start_col(2), line_type (1), readonly (1), line
   int size=2*sizeof(int)+statesize+scriptsize;
-  int start_row=0;//Last_Line-max_lines_saved; 
-  if (start_row<0) start_row=0;
-  for (int i=start_row;i<=Last_Line;++i){
+  for (int i=0;i<=Last_Line;++i){
     size += 2*sizeof(short)+2*sizeof(char)+strlen((const char *)Line[i].str);
   }
   if ((size_t)&size<giac::stack_floor+size) // (the buffer is on the stack)
@@ -254,10 +217,9 @@ void save_console_state_smem(const char * filename,bool xwaspy){
   Bfile_WriteFile_OS(hFile, state.p, statesize);
   // save script
   Bfile_WriteFile_OS4(hFile, scriptsize);
-  Bfile_WriteFile_OS(hFile, script.c_str(), scriptsize);
+  Bfile_WriteFile_OS(hFile, session_script, scriptsize);
   // save console state
-  // save console state
-  for (int i=start_row;i<=Last_Line;++i){
+  for (int i=0;i<=Last_Line;++i){
     const line & cur=Line[i];
     const unsigned short l=strlen((const char *)cur.str);
     Bfile_WriteFile_OS2(hFile, l);
@@ -281,42 +243,8 @@ void save_console_state_smem(const char * filename,bool xwaspy){
   // char BUF[3]={0,0,0}; // might be more secure...
   Bfile_WriteFile_OS(hFile, BUF, sizeof(BUF));
   int len=hFile-savebuf;
-  //dbg_printf("save_session xwaspy=%i len=%i data=%x %x %x %x %x %x %x %x\n",xwaspy,len,savebuf[0]& 0xff,savebuf[1]& 0xff,savebuf[2]& 0xff,savebuf[3]& 0xff,savebuf[4]& 0xff,savebuf[5]& 0xff,savebuf[6]& 0xff,savebuf[7]& 0xff);
-  if (
-      0
-      ){
-    // save as an ascii file beginning with #xwaspy
-    char * buf=savebuf;
-    int newlen=4*(len+2)/3+10;
-    char newbuf[newlen];
-    strcpy(newbuf,"#xwaspy\n");
-    hFile=newbuf+8;
-    for (int i=0;i<len;i+=3,hFile+=4){
-      // keep space \n and a..z chars
-      char c;
-      while (i<len && ((c=buf[i])==' ' || c=='\n' || c=='{' || c==')' || c==';' || c==':' || c=='\n' || (c>='a' && c<='z')) ){
-        if (c==')')
-          c='}';
-        if (c==':')
-          c='~';
-        if (c==';')
-          c='|';
-        *hFile=c;
-        ++hFile;
-        ++i;
-      }
-      unsigned char a=buf[i],b=i+1<len?buf[i+1]:0,C=i+2<len?buf[i+2]:0;
-      hFile[0]=xwaspy_shift+(a>>2);
-      hFile[1]=xwaspy_shift+(((a&3)<<4)|(b>>4));
-      hFile[2]=xwaspy_shift+(((b&0xf)<<2)|(C>>6));
-      hFile[3]=xwaspy_shift+(C&0x3f);
-    }
-    //dbg_printf("save_session XWASPY %s\n",newbuf);
-    //*hFile=0; ++hFile; 
-    //*hFile=0; ++hFile;
-    write_file(filename,newbuf,hFile-newbuf);
-  }
-  else {
+
+{
     if (!write_file(filename,savebuf,len)){
       string var(remove_extension(filename)); // (as write_file: 8 letters)
       if (var.size()>8)
@@ -366,7 +294,6 @@ int get_filename(char * filename,const char * extension,const char * title){
 // read equation or matrix from 83 OS to a string
 // token list https://github.com/adriweb/tivars_lib_cpp/blob/master/programs_tokens.csv
 string detokenize(const unsigned char * ptr,int len){
-  //dbg_printf("detokenize ptr=%x len=%i\n",(unsigned)ptr,len);
   string res;
   if (len<=0)
     return res;
@@ -374,7 +301,6 @@ string detokenize(const unsigned char * ptr,int len){
   char buf[32];
   for (;ptr<ptrend;++ptr,res+=buf){
     unsigned char c=*ptr;
-    //dbg_printf("detokenize loop ptr=%x char c=%x\n",(unsigned)ptr,c);
     buf[0]=buf[1]=buf[2]=buf[3]=buf[4]=buf[5]=0; // prepare for *buf=character
     switch (c){
     case 0x6:
@@ -621,7 +547,6 @@ string get_tivar(const char * varname){
     // matrix
   } else {
     const equ_t * eqptr=os_GetEquationData(varname,nullptr);
-    //dbg_printf("get_tivar varname[0]=%x [1]=%x [2]=%x ptr=%x\n",varname[0],varname[1],varname[2],(unsigned) eqptr);
     if (!eqptr)
       return "";
     ptr=(unsigned char *)eqptr->data;
@@ -754,7 +679,6 @@ int in_tokenize(const char * s,unsigned char * t){
     }
     // we have a word between s and ptr, *s included, *ptr not
     int l=ptr-s;
-    //dbg_printf("tokenize s=%s ptr=%s l=%i\n",s,ptr,l);
     if (l==0) return 0; // not recognized
     if (l==1){
       if (c=='i')
@@ -803,7 +727,6 @@ int in_tokenize(const char * s,unsigned char * t){
       hyper=true;
       ++s1; --l;
     }
-    //dbg_printf("tokenize1 rems=%s s1=%s l=%i invert-%i hyper=%i\n",s,s1,l,invert,hyper);
     if (l==3){
       if (s1[0]=='e' && s1[1]=='x' && s1[2]=='p' && !hyper && !invert){
         nextmaybeneg=true;
@@ -892,7 +815,6 @@ int in_tokenize(const char * s,unsigned char * t){
     if (l==4){
       if (strncmp(s1,"sqrt",4)==0){
         nextmaybeneg=true;
-        //dbg_printf("tokenize sqrt\n");
         *t=0xbc;
       }
       else if (strncmp(s1,"conj",4)==0){
@@ -980,10 +902,8 @@ bool dfc(real_t d,double eps,vector<int> &v){
       return false;
     v.push_back(di);
     i=os_Int24ToReal(di);
-    //dbg_printf("dfc df=%f di=%i i=%f\n",df,di,os_RealToFloat(&i));
     d=os_RealSub(&d,&i);
     df=os_RealToFloat(&d);
-    //dbg_printf("dfc push=%i rem=%f\n",di,df);
     if (df<eps)
       return true;
     d=os_RealInv(&d);
@@ -998,14 +918,12 @@ bool dfc2f(real_t x,double eps,int & n,int & d){
     return false;
   fracfloat res(v.back());
   for (;;){
-    //dbg_printf("dfc2f vback=%i res=%f/%f\n",v.back(),res.n,res.d);
     v.pop_back();
     if (v.empty()){
       real_t N=os_FloatToReal(res.n),D=os_FloatToReal(res.d);
       D=os_RealInv(&D);
       const real_t F=os_RealMul(&N,&D),E=os_RealSub(&F,&x);
       const float e=os_RealToFloat(&E);
-      //dbg_printf("dfc2f N=%f D=%f F=%f E=%f err=%f\n",os_RealToFloat(&N),os_RealToFloat(&D),os_RealToFloat(&F),os_RealToFloat(&E),e);
       if (fabs(e)<eps)
         break;
       return false;
@@ -1019,7 +937,6 @@ bool dfc2f(real_t x,double eps,int & n,int & d){
   
 bool dfc2s(real_t x,double eps,char * buf){
   unsigned char * ptr = (unsigned char *) &x;
-  //dbg_printf("size=%i %x %x %x %x %x %x %x %x %x\n",sizeof(x),ptr[0],ptr[1],ptr[2],ptr[3],ptr[4],ptr[5],ptr[6],ptr[7],ptr[8]);
   const bool neg=ptr[0]&0x80;
   ptr[0] &= 0x7f; // make it positive
   const int type=ptr[0];
@@ -1081,7 +998,6 @@ bool dfc2s(real_t x,double eps,char * buf){
         buf[l]=0;
       }
     }
-    //dbg_printf("sqrt %s\n",buf);
     return true;
   }
   const bool divbypi= (type==0x20 || type==0x21);
@@ -1108,7 +1024,6 @@ bool dfc2s(real_t x,double eps,char * buf){
 // float os_RealToFloat(const real_t *arg)
 // real_t os_FloatToReal(float arg)
 string get_timatrix(int matrix_index){
-  //dbg_printf("get matrix %i\n",i);
   string res;
   if (matrix_index < 0 || matrix_index > 9)
     return res;
@@ -1118,7 +1033,6 @@ string get_timatrix(int matrix_index){
   };
   const char * name = tab[matrix_index];
   int r=0,c=0,err=os_GetMatrixDims(name,&r,&c);
-  //dbg_printf("get matrix err=%i r=%i c=%i\n",err,r,c);
   if (err || r==0 || c==0)
     return res;
   res += '[';
@@ -1130,7 +1044,6 @@ string get_timatrix(int matrix_index){
         return "";
       const float f=os_RealToFloat(&aij);
       const int fi=f;
-      //dbg_printf("get matrixelem err=%i i=%i j=%i f=%f fi=%i\n",err,i,j,f,fi);
       char buf[256];
       if (f==fi)
         sprintf(buf,"%d",fi);
@@ -1149,7 +1062,6 @@ string get_timatrix(int matrix_index){
       res += ',';
   }
   res +=']';
-  //dbg_printf("get matrix %s\n",res.c_str());
   return res;
 }
 

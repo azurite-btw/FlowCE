@@ -1,4 +1,4 @@
-# Left to fix after build 50
+# Left to fix after build 51
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,7 +6,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-26)
 
-24 KB of flash is free after build 50. First: dead code out, code simpler and faster, nothing lost (the user, 2026-12-26). Then:
+30 KB of flash is free after build 51 (dead code out). Next:
 
 1. **Piecewise functions:** the work behind an analysis, steps for 2 times one and for the sum of two (Requests on build 30, 1).
 2. **Inequalities with a letter** as math (Interface, 2).
@@ -52,6 +52,7 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 
 ## Fixes
 
+0. **"Erase" at "Keep variables?" erases nothing** (More, File, Clear history; seen on build 50): `confirm`'s answer is not used (`sel==CLEAR` in `src/console.cc`). `clear` closes the question with the same value as Erase, so ask with `focus_choose`, as `confirm_overwrite` does, then `run("restart")`.
 1. **Five test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They are rare and have no method in common: x⁴+5 below the bar, sign(x) without bounds, two integrals that are not real or diverge on their interval, a sum with (−x)ⁿ.
 2. **sin(xy)=1/2 and its kind still take 5 to 13 s to draw** (tan(xy)=1: 8 s). What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
 3. **A pan of an implicit curve (x^3+y^3=6xy) takes 2.1 s**, all of it worked out again. To try: the grid of cells fixed to the plane, not the screen, and the values at its corners kept (8 KB): 0.8 s, an estimate (`lattice`, `implicit`, `corner` in `src/focus_graph.cc`).

@@ -34,7 +34,6 @@ int console_caret();                // console.cc: caret index in the edit line,
 extern const char * console_form_name; // main.cc: the form F4 last gave (console_form_of)
 bool console_form_check(const char * s); // main.cc: s shows the check of an antiderivative (no + C)
 bool console_form_of(const char * s);
-bool console_form_none(const char * s);
 const char * console_form_steps(const char * s); // main.cc: F4's form on line s has steps: their input
 extern const char * steps_why; // steps.cc: which test the series just summed converges by
 extern const char * console_approx_for; // main.cc: the decimal value of that printed result
@@ -1647,7 +1646,6 @@ void focus_repaint(int y0, int y1) { stage_rows(y0, y1); ui_band_close(); }
 void focus_bar_redraw() { bar_draw(bar_keyflag, 1); }
 void focus_bar_reset() { bar_draw(0, 1); }
 int focus_bar_layer() { return bar_sig[0] > '0'; } // (1: the 2nd or alpha words shown)
-int focus_screen() { return screen_is_ours(); }
 int focus_view;
 // a full-screen view (the command search) drew over everything with entries >= 128, so
 // screen_is_ours() cannot tell: forget what is on screen

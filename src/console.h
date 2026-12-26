@@ -22,14 +22,12 @@ typedef char Char;
 #define lang 0 // English, for giac
 
   extern int xthetat;
-extern Char* original_cfg;
 
   bool isalphanum(char c);
   bool isalpha(char c);
 const char * paste_clipboard();
 const char * select_var();
   void copy_clipboard(const std::string & s,bool status=true);
-  void delete_clipboard();
 void set_xcas_status();
 void console_disp_status(int keyflag);
   int confirm(const char * msg1,const char * msg2,bool acexit=false);
@@ -39,7 +37,6 @@ void console_disp_status(int keyflag);
 int print_msg12(const char * msg1,const char * msg2,int textY=40);
 void insert(std::string & s,int pos,const char * add);
 int inputline(const char * msg1,const char * msg2,std::string & s,bool numeric,int ypos=65);
-  void set_pixel(int xc,int yc,unsigned short color);
   extern "C" int clip_ymin; // 0 or 24
   void draw_line(int x1, int y1, int x2, int y2, int color=0,unsigned short motif=0xffff);
   void draw_circle(int xc,int yc,int r,int color,bool q1=true,bool q2=true,bool q3=true,bool q4=true);
@@ -55,15 +52,6 @@ int giacmin(int a,int b);
 int giacmax(int a,int b);
 
 #define MAX_FILENAME_SIZE 32 // was 270
-//#define CONSOLESTATEFILE (char*)DATAFOLDER"\\khicas.erd"
-
-struct DISPBOX {
-  int     left;
-  int     top;
-  int     right;
-  int     bottom;
-  Char mode;
-} ;
 
 enum CONSOLE_SCREEN_SPEC{
   LINE_MAX = 64,
@@ -103,11 +91,6 @@ enum CONSOLE_LINE_TYPE{
   LINE_TYPE_CONT=2 // continuation row of a result drawn in 2D (see console_displine)
 };
 
-enum CONSOLE_CASE{
-  LOWER_CASE,
-  UPPER_CASE
-};
-
 struct line{
   Char *str=nullptr;
   short int readonly;
@@ -118,19 +101,8 @@ struct line{
 extern struct line * Line;
 extern int Start_Line, Last_Line,editline_cursor;
 
-struct FMenu{
-  char* name;
-  char** str;
-  Char count;
-};
-
 extern struct location Cursor;
 
-#define MAX_FMENU_ITEMS 8
-#define FMENU_TITLE_LENGHT 4
-
-#define is_wchar(c) (((unsigned char)c == 0x7F) || ((unsigned char)c == 0xF7) || ((unsigned char)c == 0xF9) || ((unsigned char)c == 0xE5) || ((unsigned char)c == 0xE6) || ((unsigned char)c == 0xE7))
-#define printf(s) Console_Output((const Char *)s);
 
 int Console_DelStr(Char *str, int end_pos, int n);
 int Console_InsStr(Char *dest, const Char *src, int disp_pos);
@@ -147,11 +119,10 @@ int Console_Init(void);
 void console_displine(int i,int redraw_mode);
 int Console_Disp(int redraw_mode); // bit0=0 means minimal redraw (current line only)
 int Console_FMenu(int key);
-extern char menu_f1[16],menu_f2[16],menu_f3[16],menu_f4[16],menu_f5[16],menu_f6[16];
+// named by giac's own screens only (kdisplay.cc, kmisc.cc: draw_arc, draw_filled_arc, draw_filled_polygon, translate_fkey too), which the link drops: not defined here
 const char * console_menu(int key,Char* cfg,int active_app);
 const char * console_menu(int key,int active_app);
 void Console_FMenu_Init(void);
-const char * Console_Draw_FMenu(int key, struct FMenu* menu,Char * cfg_,int active_app);
 const Char *Console_GetLine(void);
 Char* Console_GetEditLine();
 void dConsolePut(const char *);
@@ -159,6 +130,7 @@ void dConsolePutChar(const char );
 void dConsoleRedraw(void);
 extern int dconsole_mode;
 extern int console_changed; // 1 if something new in history
+extern char * session_script; // a script saved with the session: kept as it is (no editor here)
 extern char session_filename[MAX_FILENAME_SIZE+1];
 unsigned translate_fkey(unsigned input_key);
 bool inputdouble(const char * msg1,double & d);

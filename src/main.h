@@ -9,11 +9,10 @@
 #define GEN_PRINT_BUFSIZE 1024
 #define lang 0 // English, for giac
 
-extern bool freeze,freezeturtle;
+extern bool freeze;
 void load_khicas_vars(const char * BUF);
 int get_free_memory();
 bool eqws(char * s,bool eval); // from main.cc, s must be at least 512 char
-bool save_script(const char * filename,const std::string & s);
 int run_script(const char* filename) ;
 void save(const char * fname); // save session
 int restore_session(const char * fname);
@@ -63,19 +62,9 @@ extern "C" {
   int do_confirm(const char * s);
   const char * read_file(const char * filename);
   int load_script(const char * filename,std::string & s);
-  char * micropy_init(int stack_size,int heap_size);
-  int micropy_eval(const char * line);
-  void  mp_deinit();
-  void mp_stack_ctrl_init();
   int process_freeze(); // returns 1 if freezed
   extern int parser_errorline,parser_errorcol;
-  void python_free();
-  extern size_t pythonjs_stack_size,pythonjs_heap_size;
-  extern char * python_heap,*pythonjs_static_heap;
-  int python_init(int stack_size,int heap_size);
-
   int select_item(const char ** ptr,const char * title,bool askfor1=true);
-  int micropy_ck_eval(const char *line);
   const char * caseval(const char * s);
   bool console_python_mode(); // console evaluates Python (or Python-compatible syntax)
   void console_cycle_form(int l); // F4 on a history result: its next form (main.cc)

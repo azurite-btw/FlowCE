@@ -74,7 +74,7 @@ LTOCOLD ?= -10
 # per pixel: answer, console, the catalog, the menus, main, menufr, the steps page (0.9 KB less;
 # file.cc stays: with less inlining v15 miscompiled load_console_state_smem, v15_biascheck.py)
 INLFILE = -mllvm -inline-threshold=-10
-%/fake.cc.bc %/file.cc.bc %/focus.cc.bc %/focus_edit.cc.bc %/focus_graph.cc.bc %/mathedit.cc.bc %/mathinput.cc.bc %/mathinput_glue.cc.bc %/textGUI.cc.bc %/tiinput.cc.bc %/tiinput_glue.cc.bc %/ui_math.cc.bc: INLFILE :=
+%/fake.cc.bc %/file.cc.bc %/focus.cc.bc %/focus_edit.cc.bc %/focus_graph.cc.bc %/mathedit.cc.bc %/mathinput.cc.bc %/mathinput_glue.cc.bc %/tiinput.cc.bc %/tiinput_glue.cc.bc %/ui_math.cc.bc: INLFILE :=
 
 # The Focus drawing code works per pixel: compiled for speed (with -Oz, shifts and multiplies
 # become helper calls). Small files: a few KB of flash.
