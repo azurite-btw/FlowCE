@@ -1,4 +1,4 @@
-# Left to fix after build 57
+# Left to fix after build 58
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -6,7 +6,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-26)
 
-4.5 KB of flash is free (16.6 KB in build 55: the inverse took 13.8). What is left of the requests of 2026-12-26 comes next (below).
+3.8 KB of flash is free (16.6 KB in build 55: the inverse took 13.8). What is left of the requests of 2026-12-26 comes next (below).
 
 **If more room is needed:** the hot list of build 52 (`git show 302cf39:tools/dev/hot.txt`): 16 KB, for answers 1 to 2% slower.
 
@@ -25,8 +25,6 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 | `makelist` | `seq` does the same; kept by the user before | 1 KB | the menu entry "New list" |
 
 Looked at and not the same, so kept: `evalc` (typing 1/(1+i√3) does not split it), `propfrac` (divides with letters, sums of fractions and over 11 degrees apart; F4's steps use it), `taylor` (`taylor(f,x,3)` is of order 3, `series(f,x,3)` around 3), `ratnormal` (keeps the denominator factored; the steps read it).
-
-2. **Clear the function in the header and keep the expression** (the user, 2026-12-26): after Analyze, x²−4x stays "Analyze" and cannot be used for something else without getting rid of that first. Today DEL at the very start of the line does it, and another function from a menu takes its place (`focus_fn_end` and the keys around `fn_view` in `src/focus.cc`), but nothing says so. Wanted: one key that does it from anywhere in the line, named on the screen; also for an expression brought back from the history or an analysis.
 
 ## Giac, measured (2026-12-25)
 
@@ -114,7 +112,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 57 on a real calculator.
+- Builds 47 to 58 on a real calculator.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

@@ -28,7 +28,7 @@
 FlowCE Speed is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) 3.0, itself built on
 KhiCAS and the Giac engine. It keeps what makes FlowCE good, and reworks the engine, the steps and
 the screens underneath. [**Download the latest release**](https://github.com/azurite-btw/FlowCE/releases/latest)
-or read [how to install it](#install). The source here is build 57; the numbers below are build 49's.
+or read [how to install it](#install). The source here is build 58; the numbers below are build 49's.
 
 ## Against the original
 
@@ -234,6 +234,7 @@ through your history and **▼** searches every command, by textbook words too.
 | `2nd enter` | the last input again (ENTRY); press again for the one before |
 | `sto→` | stores a value: `5 → b` |
 | `clear` | erases the line (`▲` right after it: undo); on an empty line, the answer |
+| `2nd clear` | removes the function named at the top right (Analyze, Factor...) and keeps the expression |
 | `2nd quit` | back to the calculation screen from anywhere; there, quits |
 | ON or `clear` while computing | stops the calculation |
 | calculus menu, `0` | Applications: area, volumes, arc length, surface area, average value |

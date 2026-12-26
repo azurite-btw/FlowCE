@@ -2032,6 +2032,16 @@ int Console_GetKey(){
         chk_clearscreen();
         continue;
       }
+      if (console_input2d()){ // analyze(x^2-4x): x^2-4x, for something else
+        int p=Current_Col;
+        if (focus_fn_drop((char *)Edit_Line,&p)){
+          Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
+          console_changed=1;
+          console_set_caret(p);
+          Console_Disp(0);
+          continue;
+        }
+      }
       console_keep_cleared();
       Edit_Line[0] = '\0';
       Line[Current_Line].start_col = 0;

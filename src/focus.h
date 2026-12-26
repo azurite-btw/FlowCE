@@ -98,6 +98,7 @@ extern const char * focus_form_line;
 int focus_move(const char * s, int caret, int dir); // mi_move on it
 bool focus_fn_key(char * s, int cap, int * caret, int key); // a comma or a closing bracket where
 bool focus_fn_del(char * s, int * caret); // ... DEL where only it knows the line as drawn
+bool focus_fn_drop(char * s, int * caret); // 2nd clear: the function goes, its expression stays
 int focus_fn_named(const char * s);                       // s starts with such a call: 1; 2: one for a whole line, factor(...
 int focus_fn_arg(const char * s, int * off, int * n);     // a line shown by its name: what is shown; 2: a system; 0: not such a line
 int focus_fn_end(const char * s, bool start = false);      // s such a call: the end of its argument, else -1

@@ -352,6 +352,23 @@ bool focus_fn_del(char * s, int * caret) {
   return true;
 }
 
+// 2nd clear: the function goes, what it was used on stays, analyze(x^2-4x) -> x^2-4x: the expression alone where
+// it takes one (without the letter, the point), else its arguments. false: no such line
+bool focus_fn_drop(char * s, int * caret) {
+  fnview v;
+  if (!fn_view(s, v)) return false;
+  int at = v.off, n = v.n;
+  if (!at) { at = strchr(s, '(') + 1 - s; n = strlen(s) - 1 - at; } // (drawn as a whole: subst)
+  if (focus_fn_named(s) == 2 && !(v.fl & MI_F_SYSTEM))
+    for (int i = 0, d = 0; i < n; ++i) { d += bracket(s[at + i]); if (s[at + i] == ',' && !d) n = i; }
+  const int p = *caret - at;
+  memmove(s, s + at, n);
+  s[(int)strspn(s, ",") >= n ? 0 : n] = 0; // (empty boxes: an empty line)
+  n = strlen(s);
+  *caret = p < 0 ? 0 : p > n ? n : p;
+  return true;
+}
+
 // messages ("Done", "f(x) defined", warnings) rather than math
 static bool is_text(const char * s) {
   if (!*s) return true;
@@ -1120,6 +1137,7 @@ static void status_draw(int force) {
   // the middle: a message, else the modes go on as on a TI ("SIMPLIFY OFF", mode's setting)
   const char * mid = smsg[0] || stat_view || answer_simplify_on ? smsg : "\1Simplify off";
   const char * fnl = stat_view || hist_sel >= 0 ? "" : fn_lab;
+  if (*fnl && !*mid) mid = "\1" "2nd clear: remove"; // (focus_fn_drop; left out beside a long name)
   const int df = strcmp(fnl, stat_f);
   int dl = force || strcmp(buf, stat_l), dm = force || df || strcmp(mid, stat_m), dr = force || df || r != stat_r;
   const ui_face * const lf = &ui_tb10;
@@ -1147,7 +1165,7 @@ static void status_draw(int force) {
     const int mw = ui_text_width(mf, mt, -1);
     int mx = mid[0] == 1 ? stat_x0 + 4 : (UI_W - mw) / 2; // the middle of the screen, unless it would touch the texts beside it
     if (mx + mw > stat_x - 4) mx = stat_x - 4 - mw;
-    if (mx < stat_x0 + 4) mx = stat_x0 + 4;
+    if (mx < stat_x0 + 4) { mx = stat_x0 + 4; if (mid[0] == 1 && *fnl) mt = ""; }
     ui_text(mf, mt, mx, 12, mid[0] && cl ? UC_HEADSUB : UC_INK, UC_HEAD, 0);
   }
   if (dr) {
