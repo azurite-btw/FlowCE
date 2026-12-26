@@ -54,7 +54,8 @@ static int matrix_grid(const char * r, int top, int maxh, int maxw, int lv0, int
 enum { TOP_KH = 0, GT = 0, NMSG = 2 };
 #define HIST2D 1
 
-enum { SB = 16, MB = 22, ST = SB, SBOT = UI_H - MB, SH = SBOT - ST, PEEK = 20, MAXE = 64,
+enum { SB = 16, MB = 22, ST = SB, SBOT = UI_H - MB, SH = SBOT - ST, PEEK = 20, HB = SBOT - PEEK, MAXE = 64, // (HB: the history's entries end there, its keys under them)
+      
        IN_LV = 5, OUT_LV = 3, HERO_LV = 1, W_IN = 284, W_OUT = 292, IN_MAXH = 34, TOP = 0, HX = 12 };
 
 static int hero_last;      // the last result is shown large (until edited or cleared)
@@ -1146,7 +1147,7 @@ static void status_draw(int force) {
     int mx = mid[0] == 1 ? stat_x0 + 4 : (UI_W - mw) / 2; // the middle of the screen, unless it would touch the texts beside it
     if (mx + mw > stat_x - 4) mx = stat_x - 4 - mw;
     if (mx < stat_x0 + 4) mx = stat_x0 + 4;
-    ui_text(mf, mt, mx, 12, mid[0] && cl ? UC_HEADSUB : UC_HEADINK, UC_HEAD, 0);
+    ui_text(mf, mt, mx, 12, mid[0] && cl ? UC_HEADSUB : UC_INK, UC_HEAD, 0);
   }
   if (dr) {
     stat_r = r;
@@ -1169,7 +1170,7 @@ static void status_draw(int force) {
     const int bx = BX;
     ui_rframe(0, bx, 4, 15, 8, 2, UC_HEADSUB, UC_HEAD);
     ui_fill(bx + 15, 6, 1, 4, col(UC_HEADSUB));
-    ui_fill(bx + 2, 6, lv > 0 ? (lv * 11 + 3) / 4 : 1, 4, col(lv <= 1 ? UC_ACC : UC_HEADSUB));
+    ui_fill(bx + 2, 6, lv > 0 ? (lv * 11 + 3) / 4 : 1, 4, col(lv <= 1 ? UC_RED : UC_HEADSUB));
   }
   ui_noclip();
   focus_phase = ph;
@@ -1315,17 +1316,17 @@ void focus_bar_tabs(const char * const * labels, int on) {
 static void stage_paint(int y0, int y1) { // rows [y0, y1) of the stage, in the current band
   ui_clip(0, y0, UI_W, y1);
   ui_fill(0, y0, UI_W, y1 - y0, col(UC_BG));
-  int bot = M.hist ? SBOT : M.hero_y, yy = ST + TOP - M.scroll;
+  int bot = M.hist ? HB : M.hero_y, yy = ST + TOP - M.scroll;
   for (int k = 0; k < M.col_n; ++k) {
     const fent & e = E[k];
-    if (yy + e.h > y0 && yy < y1 && yy < bot) {
+    if (yy + e.h > y0 && yy < y1 && yy < bot && y0 < bot) { // (y0: a clip upside down drew all over memory)
       ui_clip(0, y0 > ST ? y0 : ST, UI_W, y1 < bot ? y1 : bot);
       draw_entry(e, yy, k == M.sel, M.selout, !M.hist || k < M.col_n - 1);
     }
     yy += e.h;
   }
   if (M.hist) {
-    if (yy < y1) { ui_clip(0, y0 > yy ? y0 : yy, UI_W, y1); hero_peek_paint(yy); }
+    if (y1 > HB) { ui_clip(0, y0 > HB ? y0 : HB, UI_W, y1); hero_peek_paint(HB); }
   } else if (M.hero_y < y1) {
     ui_clip(0, y0 > M.hero_y ? y0 : M.hero_y, UI_W, y1);
     hero_paint();
@@ -1337,8 +1338,8 @@ static int stage_shift; // the next stage_rows moves the stage up by so many row
 static void shift_now(unsigned char * scr) {
   const int d = stage_shift;
   stage_shift = 0;
-  if (d > 0) memmove(scr + ST * UI_W, scr + (ST + d) * UI_W, (SH - d) * UI_W);
-  else if (d < 0) memmove(scr + (ST - d) * UI_W, scr + ST * UI_W, (SH + d) * UI_W);
+  if (d > 0) memmove(scr + ST * UI_W, scr + (ST + d) * UI_W, (HB - ST - d) * UI_W);
+  else if (d < 0) memmove(scr + (ST - d) * UI_W, scr + ST * UI_W, (HB - ST + d) * UI_W);
 }
 static void stage_rows(int y0, int y1) { // repaints rows [y0, y1) through the strip
   if (y0 < ST) y0 = ST;
@@ -1482,14 +1483,14 @@ static void move_stage(int d) {
   if (M.sel >= 0 && (M.sel != PM.sel || M.selout != PM.selout || M.form != PM.form)) { a = entry_top(M.sel); b = a + E[M.sel].h; }
   if (PM.sel >= 0 && PM.sel < M.col_n && PM.sel != M.sel) { oa = entry_top(PM.sel); ob = oa + E[PM.sel].h; }
   if (d) { // with the rows uncovered
-    const int ua = d > 0 ? SBOT - d : ST, ub = d > 0 ? SBOT : ST - d;
+    const int ua = d > 0 ? HB - d : ST, ub = d > 0 ? HB : ST - d;
     if (a >= b) { a = ua; b = ub; }
     else { if (ua < a) a = ua; if (ub > b) b = ub; }
     if (a < ST) a = ST;
-    if (b > SBOT) b = SBOT;
+    if (b > HB) b = HB;
   }
   if (oa < ST) oa = ST;
-  if (ob > SBOT) ob = SBOT;
+  if (ob > HB) ob = HB;
   if (oa < ob && a < b) { // both in one band, or the old one's rows the first did not paint
     const int lo = oa < a ? oa : a, hi = ob > b ? ob : b;
     if (hi - lo <= 64) { a = lo; b = hi; }
@@ -1548,7 +1549,7 @@ void focus_disp(int mode) {
     focus_phase = 21;
     move_stage(M.scroll - PM.scroll);
     focus_phase = 23;
-    if (!nonempty && peek_right() != peek_was) stage_rows(entry_top(M.col_n) - 1, SBOT);
+    if (!nonempty && peek_right() != peek_was) stage_rows(HB, SBOT);
     ui_band_close();
     status_draw(0);
     bar_draw(bar_keyflag, 0); // (symbols on an input, forms on an answer)

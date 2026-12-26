@@ -360,7 +360,7 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
   if (bar) { // the bar: its preview, the label over the hint, a chevron
     preview(k, t, X0, y + h / 2, 64, fg, bg, 0);
     ui_draw_text(&ui_tr12, it.label, -1, 88, y + 15, ui_ramp(1, fg, bg), 0);
-    if (it.hint) ui_draw_text(&ui_tr10, it.hint, -1, 88, y + 28, ui_ramp(1, sub, bg), 0);
+    if (it.hint) ui_draw_text(&ui_tr10, it.hint, -1, 88, y + 28, ui_ramp(1, UC_SUB, bg), 0);
     for (int i = 0; i < 4; ++i) ui_fill(X1 - 4 + 3 - i, y + h / 2 - i, 1, 2 * i + 1, ui_col(1, sub));
   }
   else if (m.grid == 2) { // a cell: the preview, its label under it (a label alone: centered)
@@ -378,16 +378,16 @@ static __attribute__((noinline)) void paint_item(const fm_menu & m, int k, int s
     if (k < 10) { const char num[2] = {(char)(k < 9 ? '1' + k : '0'), 0}; ui_draw_text(&ui_tr10, num, -1, X0, b, ui_ramp(1, sub, bg), 0); }
     int lx = X0 + 20;
     if (it.text && !named(it)) {
-      if (it.label) ui_draw_text(&ui_tr10, it.label, -1, xr - ui_text_width(&ui_tr10, it.label, -1), b, ui_ramp(1, sub, bg), 0);
+      if (it.label) ui_draw_text(&ui_tr10, it.label, -1, xr - ui_text_width(&ui_tr10, it.label, -1), b, ui_ramp(1, UC_SUB, bg), 0);
       ui_clip(x, y, lx + lroom(m, k), y + h);
       preview(k, t, lx, y + h / 2, 0, fg, bg, 0);
       ui_noclip();
       return;
     }
-    if (named(it)) preview(k, t, xr - (PLV[k] < 0 ? 0 : PL[k].width), y + h / 2, 0, sub, bg, 0);
+    if (named(it)) preview(k, t, xr - (PLV[k] < 0 ? 0 : PL[k].width), y + h / 2, 0, UC_SUB, bg, 0);
     else if (it.pv) { if (PLV[k] >= 0) preview(k, t, lx - 4, y + h / 2, 56, fg, bg, 1); else sym_text(it.pv, lx + 20, y + h / 2, fg, bg); lx += PLV[k] >= 0 ? 60 : 50; } // the symbol column
     ui_draw_text(&ui_tr12, it.label, -1, lx, b, ui_ramp(1, fg, bg), 0);
-    if (it.hint) ui_draw_text(&ui_tr10, it.hint, -1, xr - ui_text_width(&ui_tr10, it.hint, -1), b, ui_ramp(1, sub, bg), 0);
+    if (it.hint) ui_draw_text(&ui_tr10, it.hint, -1, xr - ui_text_width(&ui_tr10, it.hint, -1), b, ui_ramp(1, UC_SUB, bg), 0);
   }
   ui_noclip();
 }

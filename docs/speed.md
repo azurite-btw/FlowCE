@@ -2,7 +2,7 @@
 
 What the `speed` branch changes, what it gained, and what is still slow. Everything against the original: [fork.md](fork.md). What is left to do: [remaining.md](remaining.md).
 
-All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 48; 44 was released as `speed-1.0`.
+All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 49; 44 was released as `speed-1.0`.
 
 ## Results
 
@@ -105,6 +105,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 | 46 | answers in proper form instead of giac's lists (the polynomial of From roots, y = … of a regression, 12(−1)+18(1)=6, P, L, U, λ), decimals under answers a size larger, `or` solved, lists in braces, x⁴+4 factored with steps, csolve exact where it was off in the 5th digit (a 7th-degree one 30.8 → 10.8 s), no steps offered where there are none (plain lists, x⁵−x−1=0), seven weak curve colors stronger |
 | 47 | the work behind each part of Analyze told in full (the numbers put in, the second test, limits step by step), its first step at once; Analyze for piecewise functions, with how the pieces meet; steps for y''+by'+cy=0 and for systems with several solutions; Lagrange systems; `normalcdf`, `binompdf`, `mode` and their kind typed; a·x²>1 by cases, 0<sin x<1/2, ∫e^(2x)cos(eˣ)dx. Wrong before: x²+y²=4, xy=0 lost (0, ±2) and x²+xy=0, y²+xy=3 had "no solution" (a factor x was dropped, `iq_upright`); `sin(x)<0 or sin(x)=1` was "true". 43 KB of flash. The work of a part opens in 0.1 to 1.8 s (0.1 to 2.0 before, for much less of it) and is complete after up to 8.8 s (1.6) |
 | 48 | the layout gone over screen by screen (109 screens): 4 px more under a page's heading, grid cells centered between the page's margins (the outer columns were 7 px off), a last row of fewer cells fills its row, the steps' and answers' math in the middle of the free rows, the same margins and heading strip on the statistics, fit and probability pages, a system's solutions one a line. Wrong before: the tabs under Probability > Tests showed random letters (a list of names that was not there), k=(1/2) in a system's solutions, the last word of a message on a line of its own |
+| 49 | colors by what they mean: the accent only for what is selected, comes next or is a curve, black for names and values, gray for labels, hints and rules, red for errors and a low battery. In six themes the error red was hard to read or nearly the accent's color (two curves alike in Coal, Ember and Rose). The history keeps its keys on the bottom line while scrolling; the trace's values sit in the graph's corner |
 
 ### Things that went wrong, and why
 

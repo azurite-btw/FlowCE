@@ -164,7 +164,7 @@ static NOINL void paint_data() {
     else {
       itos(np, f);
       strcat(f, np == 1 ? " point" : " points");
-      const int w = mixed(&ui_tr10, f, 14, SBOT - 6, UC_INK, UC_BG);
+      const int w = mixed(&ui_tr10, f, 14, SBOT - 6, UC_SUB, UC_BG);
       focus_key_hint(28 + w, SBOT - 6, "del", "delete the row");
     }
     if (rows) ui_band_end();
@@ -221,7 +221,7 @@ static NOINL void paint_one(int k, const onevar & o) {
     ui_fill(0, Y0, UI_W, SBOT - Y0, col(UC_BG));
     ui_strip(Y0, HH, 0); // the title: x  L1  ·  8 values
     int x = 14;
-    x += text(&ui_mi17, k ? "y" : "x", x, Y0 + 17, UC_ACC, UC_BG) + 6;
+    x += text(&ui_mi17, k ? "y" : "x", x, Y0 + 17, UC_INK, UC_BG) + 6;
     x += text(&ui_tr10, LNAME[k], x, Y0 + 16, UC_SUB, UC_BG) + 10;
     char t[24];
     itos(o.n, t);
@@ -383,7 +383,7 @@ static NOINL void paint_fit(const fitr & o) {
     ui_fill(0, Y0, UI_W, SBOT - Y0, col(UC_BG));
     ui_strip(Y0, HH, 0); // the model in words and as a formula
     int x = 14;
-    x += text(&ui_tb10, FIT_NAME[o.m], x, Y0 + 16, UC_ACC, UC_BG) + 8;
+    x += text(&ui_tb10, FIT_NAME[o.m], x, Y0 + 16, UC_INK, UC_BG) + 8;
     math(("y=" + std::string(FIT_FORM[o.m])).c_str(), x, Y0 + 16, 12, 200, UC_SUB, UC_BG);
     // the curve's equation, large; its decimals under it (no card, as FlowCE's answers)
     math(eq.c_str(), UI_W / 2, ap.empty() ? Y0 + 80 : Y0 + 72, 2, UI_W - 40, UC_INK, UC_BG, 1);
@@ -789,7 +789,7 @@ static NOINL void paint_prob(int y0 = Y0, int y1 = SBOT) {
     ui_fill(0, b, UI_W, e - b, col(UC_BG));
     if (b < PTOP1) {
       int x = 14;
-      if (ptest < 0) x += text(&ui_tb12, PNAME[pd], x, Y0 + 18, UC_ACC, UC_BG) + 12;
+      if (ptest < 0) x += text(&ui_tb12, PNAME[pd], x, Y0 + 18, UC_INK, UC_BG) + 12;
       for (int i = 0; i < np; ++i) x += pchip(i, x, Y0 + 4);
     }
     paint_plot(b, e);

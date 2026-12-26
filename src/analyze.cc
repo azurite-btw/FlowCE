@@ -943,7 +943,7 @@ static NOINL bool explain(const gen & p,unsigned cap){
     if (*t){
       line(AN_SECTION,0,t);
       const char * f=steps_formula(v[i]);
-      if (f) line(AN_EQ,"",f);
+      if (f) line(AN_EQ,"r",f); // (the rule: gray, as over a step)
     }
     line(AN_EQ,"",steps_math(v[i],CTX).print(CTX));
   }

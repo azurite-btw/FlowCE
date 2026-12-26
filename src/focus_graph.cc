@@ -1157,7 +1157,7 @@ static void readout(int b, int e) {
   // the note's line: its words, then its math (a fraction: the tile taller)
   const bool ln = n && tline && tang_shown();
   const char * nt = n ? (tang_shown() ? tang_note() : note) : 0, * m = n && !ln ? strchr(nt, '\x01') : 0;
-  const int tw = ln ? 12 + ui_math_text(nt, LV, 0, 0, 0) : n ? ui_text_width(&ui_tb10, nt, m ? (int)(m - nt) : -1) : 0;
+  const int tw = ln ? 12 + ui_math_text(nt, LV, 0, 0, 0) : n ? ui_text_width(&ui_tr10, nt, m ? (int)(m - nt) : -1) : 0;
   mi_layout L;
   int lv = 0, asc = 10, desc = 3, nw = tw;
   if (m) {
@@ -1170,9 +1170,10 @@ static void readout(int b, int e) {
   char * u = strchr(FR->ln, '\x02');
   if (u) *u = 0;
   const int lw = mode ? 12 + ui_math_text(FR->ln, LV, 0, 0, 0) + (u ? ui_text_width(&ui_tr10, "undefined", -1) : 0) : 0;
-  const int w = (lw > nw ? lw : nw) + 20, h = 12 + (mode ? 14 : 0) + (mode && n ? 6 : 0) + (n ? asc + desc : 0), yy = GB - h - 6;
-  if (yy + h > b && yy < e) {
-    ui_fill(X0, yy, w, h, ui_col(0, UC_BG));
+  const int w = (lw > nw ? lw : nw) + 20, h = 12 + (mode ? 14 : 0) + (mode && n ? 6 : 0) + (n ? asc + desc : 0), yy = GB - h;
+  if (yy < e) {
+    ui_fill(0, yy, X0 + w, GB - yy, ui_col(0, UC_BG)); // (the corner, two thin lines around it)
+    ui_fill(0, yy, X0 + w, 1, ui_col(0, UC_LINE)); ui_fill(X0 + w, yy, 1, GB - yy, ui_col(0, UC_LINE));
     int y = yy + 6;
     if (mode) {
       ui_rrect(0, X0 + 10, y + 4, 6, 6, 3, ccol(tf), UC_BG);
@@ -1182,7 +1183,7 @@ static void readout(int b, int e) {
     }
     if (ln) ui_math_text(nt, LV, X0 + 22, y + 11, ui_ramp(0, UC_INK, UC_BG)); // (under x and y)
     else if (n) {
-      ui_draw_text(&ui_tb10, nt, m ? (int)(m - nt) : -1, X0 + 10, y + asc, ui_ramp(0, UC_ACC, UC_BG), 0);
+      ui_draw_text(&ui_tr10, nt, m ? (int)(m - nt) : -1, X0 + 10, y + asc, ui_ramp(0, UC_SUB, UC_BG), 0);
       if (m) ui_math_draw(L, m + 1, lv, X0 + 16 + tw, y + asc, 0, UC_INK, UC_BG, UC_ACC);
     }
   }
@@ -2893,7 +2894,7 @@ int focus_graph_input(const char * in) {
   }
   if (ok) {
     NK = -1; lev = 0;
-    run(lo, hi, rel_, ang_ == 1 || !(trig_ || KIND_ == 2) ? "arrows: move, +/-: zoom" : "Angles in degrees");
+    run(lo, hi, rel_, ang_ == 1 || !(trig_ || KIND_ == 2) ? "arrows move,  +  -  zoom" : "Angles in degrees");
   }
   kpt_clear();
   free(K_); K_ = 0;

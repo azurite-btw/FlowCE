@@ -983,7 +983,7 @@ static const item * line_of(int sec) {
 enum { NX = 18 }; // the long page: a step's title and formula, after its number
 static void draw_item(const item & it, int y, bool lit) { // y: its top on the screen; lit: of the part selected
   const int bg = UC_BG;
-  const int b = y + it.base, ink = it.kind == K_FORM ? UC_SUB : UC_INK;
+  const int b = y + it.base, ink = it.kind == K_FORM || (it.kind == K_MATH && it.num == 9) ? UC_SUB : UC_INK;
   const bool alone = cards && report_;
   int x = it.x + (alone && !it.grp ? c_dx : 0);
   if (!cards && it.x == X && (it.kind == K_TITLE || (it.kind == K_FORM && it.w + NX <= W))) x += NX;
@@ -1555,11 +1555,13 @@ static __attribute__((noinline)) void lay_report(const std::vector<an_line> & v)
       if (!s) break;
       unwrap(s); pi_top(s);
       an_line t = l;
-      t.math = s; free(s);
+      t.math = s; free(s); t.text = "";
+      const int p0 = NP;
       const int c = col_; // (the labels' column is for the rows after it)
       col_ = X;
       y = row(t, y) + 8;
       col_ = c;
+      if (*l.text) for (int k = p0; k < NP; ++k) P[k].num = 9; // (a rule)
     }
     else if (l.kind == AN_HEAD) {
       HEAD = dup(l.math.c_str(), l.math.size());
