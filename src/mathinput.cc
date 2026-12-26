@@ -74,7 +74,7 @@ enum { TK_END, TK_NUM, TK_NAME, TK_STR, OP_DEF, OP_IMP, OP_ARR, OP_EQ, OP_NE, OP
        OP_POW, OP_PM, OP_X, OP_CIRC, TK_OTHER = 31 }; // (OP_X: the cross product's x, M3; OP_CIRC: f∘g)
 
 // node kinds; leaves first
-enum { K_TEXT, K_OP, K_OPU, K_SEP, K_DOT, K_BLANK, K_FLAT, K_PI, K_INF, K_THETA,
+enum { K_TEXT, K_OP, K_OPU, K_SEP, K_DOT, K_BLANK, K_FLAT, K_PI, K_INF, K_THETA, K_LAMBDA,
        K_EMPTY, K_ROW, K_GROUP, K_CALL, K_FRAC, K_POW,
        K_SQRT, K_SURD, K_ABS, K_INT, K_DEFINT, K_DIFF, K_SUM, K_PROD, K_LIM, K_EXP, K_SER, K_LOGB, K_SUBS, K_AT,
        K_FLOOR, K_CEIL, K_CONJ, K_DET, K_TRAN, K_MPOW, K_BINOM };
@@ -256,7 +256,7 @@ static int newnode(int k, int a, int b, int ops) {
 static int leaf(int k) { int n = newnode(k, ta, tb, 1); T[n].c = tc; return n; }
 static int box(int p) { return newnode(K_EMPTY, p, p, 1); }
 // the symbol drawn for a name (ui_math maps these literals to glyphs)
-static const char * symlit(int k) { return k == K_PI ? "pi" : k == K_INF ? "oo" : "theta"; }
+static const char * symlit(int k) { return k == K_PI ? "pi" : k == K_INF ? "oo" : k == K_LAMBDA ? "lambda" : "theta"; }
 // budget exhausted: keep a reserve for the nodes created while unwinding (<= 2 per level)
 static int over() { return nops > MAXOPS - 16 || nn + 2 * dep + 16 > MAXN; }
 static int flat() { // the rest of the buffer as plain text
@@ -462,6 +462,7 @@ static int primary() {
     if (namei(n, "pi")) T[n].k = K_PI;
     else if (namei(n, "infinity") || namei(n, "oo") || namei(n, "inf")) T[n].k = K_INF;
     else if (namei(n, "theta")) T[n].k = K_THETA;
+    else if (namei(n, "lambda")) T[n].k = K_LAMBDA;
     else T[n].f |= F_NAME;
     if (tt == '^' && fnpow(n)) T[n].f |= F_FN; // sin^2(x): sin is a function, upright
     return tt == '(' ? pcall(n) : n;
@@ -988,7 +989,7 @@ static void measure(int n, int sm) {
   d.as = f.asc; d.ds = f.desc;
   if (k < K_EMPTY) { // leaf: leading blanks, glyphs, gaps
     if (k == K_DOT) { const int g = hidedot(n); w += g ? g : h + 2; }
-    else if (k == K_PI || k == K_INF || k == K_THETA) w += lw(symlit(k), 1, sm);
+    else if (k == K_PI || k == K_INF || k == K_THETA || k == K_LAMBDA) w += lw(symlit(k), 1, sm);
     else if (k != K_BLANK) {
       const char * dn = dname(n);
       int uc, ue, ug;
@@ -1301,7 +1302,7 @@ static void place(int n, int x, int y, int dp, int sm) {
       // (the product's dot on the math axis, as high as the middle of +: lower, it read as a decimal point)
       if (k == K_DOT) { if (!hidedot(n)) op(MI_DOT, sm, gx, y - f.ax - 1, h + 2, 3, c, 1, 0); }
       else {
-        int st = style(n, k), sy = k == K_PI || k == K_INF || k == K_THETA;
+        int st = style(n, k), sy = k == K_PI || k == K_INF || k == K_THETA || k == K_LAMBDA;
         const char * dn = sy ? 0 : dname(n);
         int uc, ue, ug;
         unitspan(n, c, d.b, sm, uc, ue, ug);
@@ -1569,7 +1570,7 @@ int mi_backspace(const char * s, int len, int caret, int & from, int & to, const
   }
   // visible char: delete one glyph
   from = i; to = c;
-  if (k == K_PI || k == K_INF || k == K_THETA || k == K_OP) { if (i >= T[n].c) { from = T[n].c; to = T[n].b; } } // (<= => as a whole)
+  if (k == K_PI || k == K_INF || k == K_THETA || k == K_LAMBDA || k == K_OP) { if (i >= T[n].c) { from = T[n].c; to = T[n].b; } } // (<= => as a whole)
   else {
     while (from > T[n].a && !gstart(from)) --from;
     while (to < T[n].b && !gstart(to)) ++to;

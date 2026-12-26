@@ -49,6 +49,7 @@ static int sym(const char * s, int n, unsigned * cp, int & it) {
   if (n == 2 && s[0] == 'p' && s[1] == 'i') { cp[0] = 0x3c0; return 1; }
   if (n == 2 && s[0] == 'o' && s[1] == 'o') { cp[0] = 0x221e; return 1; }
   if (n == 5 && !strncmp(s, "theta", 5)) { cp[0] = 0x3b8; it = 1; return 1; }
+  if (n == 6 && !strncmp(s, "lambda", 6)) { cp[0] = 0x3bb; return 1; }
   if (n == 1 && s[0] == '\x1e') { cp[0] = 0x2192; return 1; }
   if (n == 1 && s[0] == 'e') { cp[0] = 'e'; it = 1; return 1; }
   int k = 0;

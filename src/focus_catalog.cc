@@ -264,6 +264,8 @@ static const char WORDS[] =
   "combfg:composite function,composition\n"
   "desolve:separable,initial value,slope field\n"
   "linear_regression:line of best fit,scatter plot\n"
+  "seq:sequence\n"
+  "fsolve:newtons method,numeric\n"
   "plot:graph,draw,sketch\n"
   "plotfield:direction field\n"
   "stddev:spread\n"

@@ -501,7 +501,7 @@ static __attribute__((noinline)) int im_defeq(const char * s,int n,ti_classify_f
   return j;
 }
 
-// (f∘g)(x), f∘g(x) -> f(g(x)); without its argument it stays as it is
+// (f∘g)(x), f∘g(x) -> f(g(x)); without its argument: of x
 static __attribute__((noinline)) std::string im_compose(const std::string & line){
   static const char circ[]="\xe2\x88\x98";
   const char * s=line.c_str(), * p=strstr(s,circ);
@@ -529,10 +529,8 @@ static __attribute__((noinline)) std::string im_compose(const std::string & line
     out+='(';
     ++k;
   }
-  if (s[o]!='(')
-    return line;
-  const int g=im_groupend(s,o,n);
-  out.append(s+o,g-o);
+  const int g=s[o]=='('?im_groupend(s,o,n):o;
+  if (g>o) out.append(s+o,g-o); else out+="(x)";
   while (k--)
     out+=')';
   out.append(s+g,n-g);
@@ -540,7 +538,9 @@ static __attribute__((noinline)) std::string im_compose(const std::string & line
 }
 
 std::string ti_rewrite(const std::string & typed,ti_classify_fn classify){
-  const std::string line=im_compose(typed);
+  std::string line=im_compose(typed);
+  if (line.find(';')==std::string::npos && line.find("->")==std::string::npos) // {1,2,3}, a list as the TI-84 has it (a program's braces stay)
+    for (unsigned k=0;k<line.size();++k) line[k]=line[k]=='{'?'[':line[k]=='}'?']':line[k];
   const char * s=line.c_str();
   const int n=line.size();
   std::string out;

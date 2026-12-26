@@ -94,6 +94,16 @@ static int alg_able(const char * s) {
   }
   return v != 0;
 }
+// solutions in decimals, none typed: found by numbers (x^5-x-1=0), no steps lead there. Complex ones of solve(...): its steps say no real solution
+static int by_number(const char * s, const char * ans) {
+  if (!ans || strchr(s, '.')) return 0;
+  for (const char * p = ans; *p;) {
+    const int n = strcspn(p, ",");
+    if (memchr(p, '.', n) && (*s == 'c' || !memchr(p, 'i', n))) return 1;
+    p += n + (p[n] == ',');
+  }
+  return 0;
+}
 // (DeltaCE) one name besides the calls, no function of it (canonical_form(x^2+6x+5), propfrac((x^3+1)/(x-2)))
 static int one_name(const char * s) {
   if (refused(s, N1)) return 0;
@@ -411,16 +421,33 @@ int focus_steps_able(const char * s, const char * ans) {
 #ifdef FLOWCE_SERIES
 extern char ti_seq_names[4]; // (tiinput_glue.cc: the sequences' names)
 #endif
+#if defined FLOWCE_VECTORS || defined HOSTGIAC
+static __attribute__((noinline)) bool list_call(const char * s) { // idivis(12), reverse([1,2]): a list by a named function, or just typed: no vector steps
+  if (*s == '[' || *s == '{') {
+    int d = 0;
+    const char * p = s;
+    do d += (*p == '[' || *p == '{') - (*p == ']' || *p == '}'); while (*p++ && d);
+    if (!*p) return true;
+  }
+  static const char * const own[] = {"dot(", "norm(", "l2norm(", "simplify(", "subst(", "grad(", "solve(", "factor(", "abs("};
+  unsigned n = 0;
+  while (isalnum((unsigned char)s[n]) || s[n] == '_') ++n;
+  if (n < 3 || s[n] != '(') return false;
+  for (unsigned k = 0; k < sizeof(own) / sizeof(*own); ++k) if (starts(s, own[k])) return false;
+  return true;
+}
+#endif
 static int steps_able(const char * s, const char * ans) {
 #ifdef WITH_DESOLVE
   if (starts(s, "desolve(")) return !(ans && strstr(ans, "integrate(")) && steps_de_able(s, contextptr);
 #endif
+  if (strstr(s, " or ")) return 0; // (x<-2 or x>5: the answer only)
   if (strstr(s, "desolve(")) return 0; // (its diff(y,x) is the equation, not a derivative to work out)
 #ifdef FLOWCE_SERIES
   if (isalpha((unsigned char)*s) && (s[1] == '(' || s[1] == '_') && strchr(ti_seq_names, *s)) return 1; // (a_3 of a recurrence: its terms one by one)
 #endif
   if (starts(s, "implicitdiff(")) return 1;
-  if (starts(s, "csolve(")) return !strpbrk(s, "<>[") && !strstr(s, "sqrt(") && alg_able(s + 1); // (a polynomial's, as solve(...)'s, its complex solutions too)
+  if (starts(s, "csolve(")) return !strpbrk(s, "<>[") && !strstr(s, "sqrt(") && alg_able(s + 1) && !by_number(s, ans); // (a polynomial's, as solve(...)'s, its complex solutions too)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   static const char * const lists[] = {"mean(", "median(", "stddev(", "variance(", "covariance(", "correlation(", "linear_regression(", "quartile", "sum([", "max(", "min(", "len(", "sort(", "append(", "apply(", "charpoly(", "pcoeff("}; // (lists, no vectors: no steps)
   bool list = false;
@@ -428,9 +455,9 @@ static int steps_able(const char * s, const char * ans) {
   if (strstr(s, "[[") || starts(s, "range(") || starts(s, "makelist(") || starts(s, "seq(") || (starts(s, "solve(") && ans && strstr(ans, "],"))) { if (!list) return 0; } // (matrices, lists made, a system with several solutions: worked out, no steps)
   if (!list) { // (M3: vectors, typed or the answer one; their computations and the lines' and curves' forms)
     static const char * const vops[] = {"\xc3\x97", "\xc2\xb7", "proj_", "scal_", "angle(", "pn(", "cross(", "lines(", "tanline(",
-                                        "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "[", "abs(("};
+                                        "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "abs(("};
     for (unsigned k = 0; k < sizeof(vops) / sizeof(*vops); ++k) if (strstr(s, vops[k])) return 1;
-    if (ans && *ans == '[') return 1;
+    if ((strchr(s, '[') || (ans && *ans == '[')) && !list_call(s)) return 1;
   }
 #endif
   if (!starts(s, "solve(") && strlen(s) < 200 && relation(s)) { // as solve(...)
@@ -450,7 +477,7 @@ static int steps_able(const char * s, const char * ans) {
     if (p == s || !isalnum((unsigned char)p[-1]))
       for (unsigned k = 0; k < sizeof(ops) / sizeof(ops[0]); ++k)
         if (starts(p, ops[k])) return 1;
-  if ((starts(s, "solve(") || (starts(s, "factor(") && !strchr(s, '.') && !holds(s))) && alg_able(s)) return 1; // (factor(0.5x^2-2): decimals)
+  if ((starts(s, "solve(") || (starts(s, "factor(") && !strchr(s, '.') && !holds(s))) && alg_able(s)) return !by_number(s, ans); // (factor(0.5x^2-2): decimals)
   if (isalpha((unsigned char)*s) && strchr(s, '(') && steps_user_series(s, contextptr)) return 1; // (f(1) of a series f defined)
   return div_able(s, ans) && !holds(s);
 }

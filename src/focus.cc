@@ -724,10 +724,7 @@ __attribute__((noinline)) static int mwidth(const char * s, int n, int lv, int &
   if (WLL->desc > wl_d) wl_d = WLL->desc;
   return WLL->width;
 }
-__attribute__((noinline)) static int wrapped(const char * r, int maxw, int maxh, int lvmax, int lvmin = 3) {
-  unsigned hs = shash(r);
-  if (r == wl_src && hs == wl_hash) return wl_n;
-  wl_src = r; wl_hash = hs; wl_n = 0;
+__attribute__((noinline)) static int wrap_at(const char * r, int maxw, int maxh, int lvmax, int lvmin, bool commas) { // (commas: solutions kept whole)
   int n = strlen(r), nc = 0, d = 0;
   short cut[48], tw[48];
   const bool num = n == (int)strspn(r, "0123456789"); // 50!: cut anywhere
@@ -739,7 +736,7 @@ __attribute__((noinline)) static int wrapped(const char * r, int maxw, int maxh,
     char c = r[i];                            // (13x^14+...)/182 was cut inside its parentheses)
     if (c == '(' || c == '[') ++d;
     else if (c == ')' || c == ']') --d;
-    else if (i && !d && (c == '+' || c == '-') && !strchr("^*/(e=,", r[i - 1])) cut[nc++] = (short)i;
+    else if (i && !d && !commas && (c == '+' || c == '-') && !strchr("^*/(e=,", r[i - 1])) cut[nc++] = (short)i;
     else if (d == list && c == ',' && i + 1 < n) cut[nc++] = (short)(i + 1); // (a list's too)
     else if (num && i && i % 12 == 0) cut[nc++] = (short)i;
   }
@@ -772,6 +769,13 @@ __attribute__((noinline)) static int wrapped(const char * r, int maxw, int maxh,
     if (w <= maxw) { wl_n = lines; wl_lv = lv; wl_w = w; wl_h = wl_a + wl_d + 4; return wl_n; }
   }
   return 0;
+}
+static int wrapped(const char * r, int maxw, int maxh, int lvmax, int lvmin = 3) {
+  const unsigned hs = shash(r);
+  if (r == wl_src && hs == wl_hash) return wl_n;
+  wl_src = r; wl_hash = hs; wl_n = 0;
+  if (strchr(r, ',') && wrap_at(r, maxw, maxh, lvmax, lvmin, true)) return wl_n;
+  return wrap_at(r, maxw, maxh, lvmax, lvmin, false);
 }
 
 // the layouts kept are built again when drawn: a history of long lists held half the heap, and the app quit
@@ -957,7 +961,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     fitc ic = {0};
     if (!iv.empty()) ic = fitted(iv.c_str(), 4, RW, 34, MI_F_IMPLDOT);
     const bool ivs = ic.p && ic.w <= RW;
-    enum { VH = 20 }; // (that line's room)
+    enum { VH = 22 }; // (that line's room)
     const int na = act_n, ab = y0 + h - 6; // the baseline of the line of keys
     const int end = na || st ? ab - 14 : y0 + h, vh = *val ? VH : ivs ? ic.a + ic.d + 12 : 0;
     int cy = end - 8; // that value's baseline
@@ -1005,7 +1009,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
         draw_math(iv.c_str(), ic, x + lw, cy, UC_SUB, UC_BG, MI_F_IMPLDOT);
       }
     }
-    if (*val && in_band(cy - 12, cy + 5)) ui_text(&ui_tr10, val, UI_W / 2, cy, UC_SUB, UC_BG, 1);
+    if (*val && in_band(cy - 14, cy + 5)) ui_text(ui_text_width(&ui_tr12, val, -1) <= RW ? &ui_tr12 : &ui_tr10, val, UI_W / 2, cy, UC_SUB, UC_BG, 1);
     // the keys: enter its steps, F4 an antiderivative's check, the right arrow what to do next: then the
     // actions (console.cc, the likeliest first, "more" the whole list) take the line, left and right
     // move, enter does the one selected

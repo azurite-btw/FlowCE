@@ -31,7 +31,7 @@ enum {
   R_AREA, R_DISK, R_WASH, R_SHELL, R_ARC, R_ARCP, R_SURF, R_AVG, R_DQ, R_TGP, R_TGS, R_TGL, R_MEET, R_SQ, R_LINE, R_SGEOMD, R_SCONV, R_LSIDE,
   R_ADIST, R_ALCD, R_ASWAP, R_ASUB, R_AADD, R_ADIV, R_ACONT, R_ATRUE, R_AFALSE,
   R_QSTD, R_QABC, R_QFORM, R_QDISC, R_QSIMP, R_ALINE, R_QTWO, R_QTWO2, R_QONE, R_QNONE,
-  R_FGCF, R_FDSQ, R_FSUMC, R_FDIFC, R_FPSQ, R_FTWO, R_FSPLIT, R_FGROUP, R_FQUAD, R_FROOT, R_FZERO, R_FSOLVE, R_FNOREAL, R_FPRIME, R_FPRIME2, R_FREORD, R_FQFORM, R_FSOAP, R_FCHECK,
+  R_FGCF, R_FDSQ, R_FMID, R_FSUMC, R_FDIFC, R_FPSQ, R_FTWO, R_FSPLIT, R_FGROUP, R_FQUAD, R_FROOT, R_FZERO, R_FSOLVE, R_FNOREAL, R_FPRIME, R_FPRIME2, R_FREORD, R_FQFORM, R_FSOAP, R_FCHECK,
   R_REXCL, R_RLCD, R_RKEEP, R_RDROP, R_RSQ, R_ROK, R_RBAD, R_RNONE,
   R_CSGROUP, R_CSFACT, R_CSHALF, R_CSADD, R_CSSQ, R_CSDIST, R_CSCOMB, R_CSVERT, R_CSIN, R_CSBACK,
   R_DLEAD, R_DSUB, R_DREM, R_DCHECK, R_DANS, R_SYSET, R_SYTAB, R_SYDOWN, R_SYMUL, R_SYREAD, R_SYDIVA, R_KFAC, R_KCAN,
@@ -252,6 +252,7 @@ static const rule_t RULES[]={
   // factoring (DeltaCE): A a line written as text, or an equation
   {ST("Factor out the greatest common factor"),0,T_A},
   {ST("Difference of squares"),ST("a^2-b^2=(a-b)(a+b)"),T_A},
+  {ST("Complete a square, then a difference of squares"),ST("a^2-b^2=(a-b)(a+b)"),T_A},
   {ST("Sum of cubes"),ST("a^3+b^3=(a+b)(a^2-ab+b^2)"),T_A},
   {ST("Difference of cubes"),ST("a^3-b^3=(a-b)(a^2+ab+b^2)"),T_A},
   {ST("Perfect square trinomial"),ST("a^2+2ab+b^2=(a+b)^2"),T_A},
@@ -5826,6 +5827,20 @@ static NOINL bool rational_root(const gen & q,vecteur & rep){
   }
   return false;
 }
+// x^4+4 = (x^2+2)^2-(2x)^2: the middle term that is missing added and taken away
+static NOINL bool middle_term(const gen & q,const vecteur & c,vecteur & rep){
+  const int n=c.size()-1;
+  gen a,b,d;
+  if (!root_of(c[0],2,a) || !root_of(c[n],2,b)) return false;
+  for (int k=0;k<2;++k,b=ev(-b)){
+    if (!root_of(ev(2*a*b-c[n/2]),2,d) || is_zero(d)) continue;
+    const gen A=ev(a*up(n/2)+b),D=ev(d*up(n/4)),f1=evs(A,D),f2=eva(A,D);
+    PL(R_FMID,"%0=(%1)^2-$2^2=(%3)*(%4)",q,A,D,f1,f2);
+    rep.push_back(f1); rep.push_back(f2);
+    return true;
+  }
+  return false;
+}
 // the factor at i in F_ factored further; returns how many factors it became
 static int ffac(unsigned i,int depth);
 static int ffac1(unsigned i,int depth){
@@ -5838,6 +5853,7 @@ static int ffac1(unsigned i,int depth){
   const bool multi=others(q); // (a name in the coefficients: no rational root; x only there, or in one term: grouping alone)
   if (!((n>=2 && terms==2 && two_terms(q,c,rep))
       || (n>=2 && n%2==0 && !is_zero(c[n]) && ((terms==3 && !is_zero(c[n/2])) || (terms==2 && n==2 && !multi)) && trinomial(q,c,rep))
+      || (!multi && n>=4 && n%4==0 && !is_zero(c[n]) && (terms==2 || (terms==3 && !is_zero(c[n/2]))) && middle_term(q,c,rep))
       || (terms==4 && grouping(q,tm,rep))
       || (!multi && n>=2 && rational_root(q,rep)))) return 1;
   const bool rest=F_->size()>1; // (the polynomial itself: its line was the whole)
@@ -5972,6 +5988,15 @@ static NOINL bool eq_factor(const gen & L,const gen & R){
   if (!is_zero(R) || !written(p,L)) S(R_QSTD,p);
   return zero_each(p);
 }
+static NOINL bool has_root(const gen & p){ // a real one, by its numeric roots
+  const gen r=_proot(p,CTX);
+  if (r.type!=_VECT) return true;
+  EACH(it,*r._VECTptr){
+    const gen y=it->type==_CPLX?evalf_double(im(*it,CTX),1,CTX):gen(0.0);
+    if (y.type!=_DOUBLE_ || fabs(y._DOUBLE_val)<1e-5) return true;
+  }
+  return false;
+}
 // p = 0: p factored, each factor 0, each solved
 static NOINL bool zero_each(const gen & p,bool sure){
   if (!fac_steps(p,false,sure)) return false;
@@ -5993,7 +6018,10 @@ static NOINL bool zero_each(const gen & p,bool sure){
   S(R_FZERO,txt(z));
   if (!v.empty()) S(R_FSOLVE,txt(v));
   EACH(it,none){
-    if (!allz_) S(R_FNOREAL,*it);
+    if (!allz_){
+      if (degx(*it)>2 && has_root(*it)) return false; // (x^5-x-1: a root, but no formula for it)
+      S(R_FNOREAL,*it);
+    }
     else if (degx(*it)!=2 || !eq_quadratic(*it,0)) return false;
   }
   return true;
