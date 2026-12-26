@@ -1665,10 +1665,11 @@ void focus_steps(const char * in, const char * ans) {
   steps_method = 0;
 }
 // DeltaCE: a function's analysis (analyze.cc), on the steps' page
-void focus_analyze(const char * in) {
+int focus_analyze(const char * in) { // the key that left
   focus_status_label("Analysis");
-  show(build_report(in), 0);
+  const int key = show(build_report(in), 0);
   analyze_forget();
+  return key;
 }
 // (DeltaCE) the page's keys: up/down read on (a part taller than the screen a screen at a time),
 // left/right a whole part, 2nd up/down the first part and the answer; the status bar says where.

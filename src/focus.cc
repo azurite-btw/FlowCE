@@ -5,6 +5,7 @@
 // its result). All text is drawn with ui_math (STIX Two, 4 shades) and ui_font (Atkinson).
 #include <string.h>
 #include <stdlib.h>
+#include <ctype.h>
 #ifdef TICE
 #include <time.h>              // clock (before console.h: giac's first.h defines a clock macro)
 #endif
@@ -34,6 +35,8 @@ int console_caret();                // console.cc: caret index in the edit line,
 extern const char * console_form_name; // main.cc: the form F4 last gave (console_form_of)
 bool console_form_check(const char * s); // main.cc: s shows the check of an antiderivative (no + C)
 bool console_form_of(const char * s);
+int console_forms_known(const char * s); // main.cc: F4 has other forms of s (worked out while idle): 1, 0 none, -1 not known
+bool console_forms_warm(int l);
 const char * console_form_steps(const char * s); // main.cc: F4's form on line s has steps: their input
 extern const char * steps_why; // steps.cc: which test the series just summed converges by
 extern const char * console_approx_for; // main.cc: the decimal value of that printed result
@@ -199,7 +202,7 @@ static const fndef FNS[] = {
   {"bin(", "Binary", 0, 0, T_INT},
 };
 enum { FNW = 40 }; // ("Implicit dy/dx in ", 17 letters, the caret)
-static bool fn_view(const char * s, fnview & v) {
+static bool fn_view(const char * s, fnview & v, bool edit = false) { // (edit: a second argument of any length, it is drawn in the line)
   for (unsigned k = 0; k < sizeof(FNS) / sizeof(*FNS); ++k) {
     const fndef & f = FNS[k];
     const int l = *s == *f.f ? strlen(f.f) : 0;
@@ -213,8 +216,8 @@ static bool fn_view(const char * s, fnview & v) {
     }
     v.sep = c ? f.sep : 0; // (solve(z^2=1), without its letter)
     if (s[i] != ')' || s[i + 1]) return false;
-    // shortcut: a second argument too long for the status bar shows the call: draw its end there if it ever matters
-    if (v.sep && (c > f.c0 || (int)(strlen(f.name) + strlen(f.sep)) + i - at > FNW - 4)) return false;
+    // shortcut: a second argument too long for the strip shows the call: draw its end there if it ever matters
+    if (v.sep && (c > f.c0 || ((!edit || s[l] == '[') && (int)(strlen(f.name) + strlen(f.sep)) + i - at > FNW - 4))) return false;
     v.extra = c > f.c0;
     v.s = s; v.off = l; v.n = (v.sep ? at : i) - l; v.name = f.name; v.want = f.want ? f.want : "Type an expression"; v.vo = v.sep ? at + 1 : i; v.vn = i - v.vo; v.fl = f.want == T_LIST ? MI_F_LIST : 0;
     if (mi_drawn_as_template(f.f, l - 1, c + 1)) { v.off = v.extra = v.vn = 0; v.vo = v.n = i + 1; }
@@ -235,7 +238,19 @@ static void fn_words(const fnview & v, char * b, bool apart = true) { // (apart:
 }
 // ... for the edit line, with the caret in it (or not on it): before the name or after the ) the call is shown
 static bool fn_edit(const char * s, int caret, fnview & v) {
-  return s && fn_view(s, v) && (caret < 0 || (caret >= v.off && caret <= v.off + v.n) || (v.sep && caret >= v.vo && caret <= v.vo + v.vn));
+  return s && fn_view(s, v, true) && (caret < 0 || (caret >= v.off && caret <= v.off + v.n) || (v.sep && caret >= v.vo && caret <= v.vo + v.vn));
+}
+// the second argument in the header: letters only ("Solve for x"), the caret not in it. Else it is drawn in the
+// line after its comma, with the header the name alone (fsolve(cos(x)=1,x=0..20): typed in the header, it was not seen)
+static bool fn_plain(const fnview & v) {
+  if (!v.vn || (int)(strlen(v.name) + strlen(v.sep)) + v.vn > FNW - 5) return false;
+  for (int i = 0; i < v.vn; ++i) if (!isalpha((unsigned char)v.s[v.vo + i]) && v.s[v.vo + i] != ',') return false;
+  return true;
+}
+static bool fn_line(fnview & v, int caret) { // v is then both arguments (a system's letters: always in the header)
+  if (!v.sep || (v.fl & MI_F_SYSTEM) || (caret <= v.off + v.n && fn_plain(v))) return false;
+  v.n = v.vo + v.vn - v.off; v.sep = 0; v.fl = 0;
+  return true;
 }
 int focus_fn_named(const char * s) {
   for (unsigned k = 0; k < sizeof(FNS) / sizeof(*FNS); ++k) if (!strncmp(s, FNS[k].f, strlen(FNS[k].f))) return 1 + FNS[k].whole;
@@ -243,27 +258,33 @@ int focus_fn_named(const char * s) {
 }
 int focus_fn_arg(const char * s, int * off, int * n) {
   fnview v;
-  if (!fn_view(s, v) || !v.off) return 0; // (floor and its kind are drawn: they stay in the line)
+  if (!fn_view(s, v, true) || !v.off) return 0; // (floor and its kind are drawn: they stay in the line)
   *off = v.off; *n = v.n;
   return v.fl & MI_F_SYSTEM ? 2 : 1;
 }
-int focus_fn_end(const char * s, bool start) { fnview v; return !fn_view(s, v) ? -1 : start ? v.off : v.off + v.n; }
+int focus_fn_end(const char * s, bool start) {
+  fnview v;
+  if (!fn_view(s, v, true)) return -1;
+  return start ? v.off : v.sep && v.vn && !fn_plain(v) ? v.vo + v.vn : v.off + v.n;
+}
 int focus_move(const char * s, int caret, int dir) { // mi_move on the line as drawn
   fnview v;
   const int len = strlen(s);
   if (fn_edit(s, caret, v)) {
-    if (caret > v.off + v.n) { // (the second argument, in the status bar)
+    if ((v.fl & MI_F_SYSTEM) && caret > v.off + v.n) { // (a system's letters)
       if (dir >= 2) return -1;
       if (caret == (dir ? v.vo + v.vn : v.vo)) return dir ? caret : v.off + v.n;
       return caret + (dir ? 1 : -1);
     }
-    const int p = caret - v.off, q = mi_move(s + v.off, v.n, p, dir, focus_metrics());
+    fnview w = v;
+    fn_line(w, caret);
+    const int p = caret - w.off, q = mi_move(s + w.off, w.n, p, dir, focus_metrics());
     if (q < 0) return q;
-    if (q != p) return q + v.off;
+    if (q != p) return q + w.off;
     if (dir >= 2) return caret;
-    return dir && v.sep ? v.vo + v.vn : caret; // (off its end: to the second argument's, never out of the call)
+    return dir && w.sep ? v.vo + v.vn : caret; // (off its end: to the second argument's, never out of the call)
   }
-  if (dir < 2 && fn_view(s, v)) { // back into it, not between its brackets
+  if (dir < 2 && fn_view(s, v, true)) { // back into it, not between its brackets
     if (dir && caret < v.off) return v.off;
     if (caret > v.vo) return v.vo + v.vn;
   }
@@ -352,7 +373,7 @@ bool focus_fn_del(char * s, int * caret) {
 // it takes one (without the letter, the point), else its arguments. false: no such line
 bool focus_fn_drop(char * s, int * caret) {
   fnview v;
-  if (!fn_view(s, v)) return false;
+  if (!fn_view(s, v, true)) return false;
   int at = v.off, n = v.n;
   if (!at) { at = strchr(s, '(') + 1 - s; n = strlen(s) - 1 - at; } // (drawn as a whole: subst)
   if (focus_fn_named(s) == 2 && !(v.fl & MI_F_SYSTEM))
@@ -655,7 +676,7 @@ enum { HELP_H = 32 };    // ... at the bottom of the hero
 static bool fn_on;     // HM_MATH: the line is shown as a function's argument (FN), its name in the status bar
 static fnview FN;
 static int fn_empty; // a box of it is empty: what to type is said under it
-static char fn_lab[FNW]; // that name, \1 where the caret is in the letter; empty: none
+static char fn_lab[FNW]; // that name, \1 where the caret is in a system's letters; empty: none
 
 static void hero_prepare(int y0, int h) {
   fn_on = false; fn_lab[0] = 0;
@@ -668,8 +689,11 @@ static void hero_prepare(int y0, int h) {
   help_e = -1;
   if (s && *s && console_edit2d()) {
     if ((fn_on = fn_edit(s, hcaret, FN))) {
-      fn_words(FN, fn_lab, false); // (the caret counts its letters)
-      const int p = hcaret - FN.vo; // (the caret in the second argument: drawn there)
+      const char * const sep = FN.sep;
+      if (fn_line(FN, hcaret) && hcaret == FN.vo && !FN.vn) // (its box is empty)
+        FN.want = sep[1] == 'a' ? "Type the value of x" : *s == 'f' ? "Type x, or x=0..20 to search there" : "Type a letter, like x";
+      const int p = hcaret - FN.vo; // (the caret in a system's letters: drawn there)
+      fn_words(FN, fn_lab, !FN.sep || p < 0); // (it counts them)
       if (FN.sep && p >= 0) {
         const int l = strlen(fn_lab) - FN.vn + p;
         memmove(fn_lab + l + 1, fn_lab + l, strlen(fn_lab + l) + 1);
@@ -1039,12 +1063,13 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     // actions (console.cc, the likeliest first, "more" the whole list) take the line, left and right
     // move, enter does the one selected
     act_y = na ? ab : 0;
-    if ((na || st) && in_band(ab - 14, ab + 6)) {
+    const bool forms = console_forms_known((const char *)Line[e.out].str) == 1 && (na || st || cy + 6 < ab - 14); // (no line of keys yet: where it is free)
+    if ((na || st || forms) && in_band(ab - 14, ab + 6)) {
       ui_fill(0, ab - 14, UI_W, 1, col(UC_LINE));
       int x = x0;
       if (act_sel < 0) {
         if (st) x = focus_key_hint(x, ab, "enter", er ? "edit" : gr ? "open" : "steps", UC_ACC);
-        if (check) focus_key_hint(x, ab, "F4", "check");
+        if (check || forms) focus_key_hint(x, ab, "F4", check ? "check" : "forms");
         if (na) focus_key_hint(UI_W - focus_key_hint(0, 0, ">", "graph, more", 0, 0), ab, ">", "graph, more");
       }
       else for (int k = 0; k <= na; ++k) {
@@ -1133,7 +1158,11 @@ static void status_draw(int force) {
   // the middle: a message, else the modes go on as on a TI ("SIMPLIFY OFF", mode's setting)
   const char * mid = smsg[0] || stat_view || answer_simplify_on ? smsg : "\1Simplify off";
   const char * fnl = stat_view || hist_sel >= 0 ? "" : fn_lab;
-  if (*fnl && !*mid) mid = "\1" "2nd clear: remove"; // (focus_fn_drop; left out beside a long name)
+  if (*fnl && !*mid) { // (focus_fn_drop; beside a long name the angle mode alone)
+    mid = "\1" "2nd clear: remove";
+    if (ui_text_width(&ui_tr10, buf, -1) + ui_text_width(&ui_tr10, mid + 1, -1) + ui_text_width(&ui_tb10, fnl, -1) > SZ_R + 14)
+      if (char * p = strchr(buf, ' ')) *p = 0; // (the room: from 14 + 6 + 4 to UI_W - 30 - 8 - 14 - 4)
+  }
   const int df = strcmp(fnl, stat_f);
   int dl = force || strcmp(buf, stat_l), dm = force || df || strcmp(mid, stat_m), dr = force || df || r != stat_r;
   const ui_face * const lf = &ui_tb10;
@@ -1169,7 +1198,7 @@ static void status_draw(int force) {
     strcpy(stat_f, fnl);
     ui_clip(stat_x, 0, UI_W, SB);
     ui_fill(stat_x, 0, UI_W, SB, col(UC_HEAD));
-    if (*fnl) { // the function typed in, at the app's name's place; the caret in its letter
+    if (*fnl) { // the function typed in, at the app's name's place; the caret in a system's letters
       const char * q = strchr(fnl, 1);
       int x = fx + ui_draw_text(lf, fnl, q ? q - fnl : -1, fx, 12, ramp(UC_HEADINK, UC_HEAD), 0);
       if (q) { ui_fill(x, 3, 1, 11, col(UC_HEADINK)); ui_draw_text(lf, q + 1, -1, x + 2, 12, ramp(UC_HEADINK, UC_HEAD), 0); }
@@ -1386,6 +1415,14 @@ static int screen_is_ours() { // a grid of 6 x 6 points: a message box over the 
     for (int x = 3; x < UI_W; x += 62)
       if (ui_fb[y * UI_W + x] < 128) return 0;
   return 1;
+}
+// idle: whether F4 has other forms of the answer shown large, for its hint; false: nothing to do
+bool focus_forms_warm() {
+  if (hm != HM_RESULT || !NE || !screen_is_ours()) return false;
+  const int l = E[NE - 1].out;
+  if (console_forms_known((const char *)Line[l].str) >= 0 || is_text(shown(Line[l].str)) || !console_forms_warm(l)) return false;
+  if (console_forms_known((const char *)Line[l].str) == 1) { stage_rows(hy0 + hh - 21, hy0 + hh); ui_band_close(); focus_phase = 0; }
+  return true;
 }
 
 // Calculating: enter on a long calculation left the prompt ("Type a calculation") on screen for

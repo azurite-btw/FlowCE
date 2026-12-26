@@ -307,7 +307,7 @@ static void warm_shapes(int nw) {
 // pressed meanwhile is kept (prepare latches keys) and read right after
 extern "C" void focus_warm(void) {
   static signed char next;
-  if (focus_hist_warm()) return;
+  if (focus_forms_warm() || focus_hist_warm()) return;
   enum { NW = 7 };
   while (next < NW && KP[next]) ++next;
   if (next >= NW) { warm_shapes(NW); return; }

@@ -221,7 +221,7 @@ through your history and **▼** searches every command, by textbook words too.
 | `enter` after an answer | its steps (calculus, equations, inequalities, factoring, divisions) |
 | `enter` on a step | the next step; after the last, back |
 | `enter` after an error | your line again, to fix it |
-| `▶` after an answer | the row of next steps: `◀` `▶` move, `enter` does it |
+| `▶` after an answer | the row of next steps: `◀` `▶` move, `enter` does it; *more* also pastes the answer or the problem alone, for another operation |
 | left, right on the steps | the step before, the next one |
 | F5 on the steps or an analysis | everything on one long page, and back |
 | F4 on the steps page | another method, when there is one (long or synthetic division, factoring or the quadratic formula, L'Hôpital's rule or the Taylor series) |

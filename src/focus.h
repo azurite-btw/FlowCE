@@ -63,6 +63,7 @@ extern int focus_view;                  // 1 while another view (the graph) owns
 void focus_bar_redraw();                // repaints the F-key bar
 void focus_bar_reset();                 // repaints the F-key bar, plain layer
 void focus_invalidate();                // the next focus_disp repaints everything (after a full-screen view)
+bool focus_forms_warm();                // idle: whether F4 has forms of the answer shown, its hint drawn
 int focus_hist_warm();                  // idle: one more history entry measured ahead (0: none left)
 void focus_layouts_free();              // memory is short
 extern const char * focus_msg_next;     // a message for the console's next key wait (it starts with a clean status bar)
@@ -101,7 +102,7 @@ bool focus_fn_del(char * s, int * caret); // ... DEL where only it knows the lin
 bool focus_fn_drop(char * s, int * caret); // 2nd clear: the function goes, its expression stays
 int focus_fn_named(const char * s);                       // s starts with such a call: 1; 2: one for a whole line, factor(...
 int focus_fn_arg(const char * s, int * off, int * n);     // a line shown by its name: what is shown; 2: a system; 0: not such a line
-int focus_fn_end(const char * s, bool start = false);      // s such a call: the end of its argument, else -1
+int focus_fn_end(const char * s, bool start = false);      // s such a call: the end of what is drawn of it, else -1
 int focus_theme();                     // the theme (of ui_themes, ui_gfx.h)
 void focus_set_theme(int i);           // theme i at once (the palette), saved in the appvar FocusUI
 int focus_popover(int key, const char ** text, int * back);
@@ -127,7 +128,7 @@ void focus_entry_help(int e, char * desc, int dsize, char * ex, int esize);
 int focus_steps_able(const char * s, const char * ans = 0);
 void focus_steps_none(const char * s); // (its steps failed: the chip goes)
 void focus_steps(const char * in, const char * ans);
-void focus_analyze(const char * in);     // DeltaCE: a function's analysis (analyze.cc) on the steps' page
+int focus_analyze(const char * in);     // DeltaCE: a function's analysis (analyze.cc) on the steps' page
 const char * focus_steps_input(const char ** ans);
 const char * focus_steps_at(int l, const char ** ans);
 bool focus_is_text(const char * s);           // an answer in words

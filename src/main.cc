@@ -381,7 +381,8 @@ static int h2d_next;
 static const char * form_line; // text of the result being cycled (its str pointer)
 static answer_forms * forms;   // its forms
 static int form_idx;           // the form shown: 0 the original, k form k-1 of forms->order
-static bool form_none;         // F4 found no other form of it: its chip goes
+static bool form_none;         // F4 found no other form of it
+static signed char form_known=-1; // form_line has other forms: 1, 0 none (console_forms_warm)
 const char * console_form_name="exact"; // the form of the line F4 cycles (Focus chip)
 // s (a history line) is the result F4 cycles: its address, with the form's text still (a cleared
 // line can give its address to the next result, whose F4 then cycled the old forms)
@@ -392,6 +393,7 @@ bool console_form_of(const char * s){
 bool console_form_check(const char * s){
   return console_form_of(s) && form_idx && (forms->order[form_idx-1]==FORM_CHECK || forms->order[form_idx-1]==FORM_CHECKD);
 }
+int console_forms_known(const char * s){ return console_form_of(s)?form_known:-1; }
 static void form_busy(){ statuslinemsg("computing..."); }
 // (DeltaCE) line s shows a form with steps (completed square, long division, factored): the command
 // that gives it from the result, propfrac(...), factor(...), or \1 and the result (its square completed: no command); 0 for none
@@ -405,25 +407,56 @@ const char * console_form_steps(const char * s){
   *in+=forms->orig; if (f!=FORM_SQR) *in+=")";
   return in->c_str();
 }
-void console_cycle_form(int l){
+static void forms_start(int l){ // the forms of the result at line l
   using namespace giac;
   if (!forms)
     forms=new answer_forms;
+  const std::string orig((const char *)Line[l].str);
+  answer_forms_input=0; // (DeltaCE) its input, for the check of an antiderivative
+  for (int k=l-1;k>=0 && k>=l-8;--k)
+    if (Line[k].type==LINE_TYPE_INPUT){ answer_forms_input=(const char *)Line[k].str; break; }
+  answer_forms_start(*forms,orig,*console_approx() && orig==console_approx_for && orig.find('=')==std::string::npos); // (not a list of solutions)
+  form_idx=0;
+}
+// idle: whether the result at line l has other forms, for the hint "F4 forms"; what is worked out is kept for F4. A key
+// stops it (tried again at the next pause); false then
+static bool form_key(){ return key_waiting()!=0; }
+bool console_forms_warm(int l){
+  using namespace giac;
+  stdostream * savelog=logptr(contextptr);
+  logptr(0,contextptr);
+  dconsole_mode=0;
+  form_line=0;
+  ctrl_c=interrupted=false;
+  control_c_hook=form_key;
+  forms_start(l);
+  const bool has=!ctrl_c && !interrupted && answer_forms_next(*forms,0,forms->orig,0)>0;
+  control_c_hook=0;
+  logptr(savelog,contextptr);
+  dconsole_mode=1;
+  const bool oom=oom_hit,stop=ctrl_c || interrupted;
+  ctrl_c=interrupted=false;
+  oom_rearm();
+  if (stop && !oom) return false;
+  form_line=(const char *)Line[l].str;
+  form_known=has;
+  console_form_name="exact";
+  return true;
+}
+void console_cycle_form(int l){
+  using namespace giac;
   stdostream * savelog=logptr(contextptr);
   logptr(0,contextptr);
   dconsole_mode=0; // giac's notes ("Warning: unable to find oo integer solutions...") are not shown
   if (!console_form_of((const char *)Line[l].str)){ // another result: its forms
-    const std::string orig((const char *)Line[l].str);
-    answer_forms_input=0; // (DeltaCE) its input, for the check of an antiderivative
-    for (int k=l-1;k>=0 && k>=l-8;--k)
-      if (Line[k].type==LINE_TYPE_INPUT){ answer_forms_input=(const char *)Line[k].str; break; }
-    answer_forms_start(*forms,orig,*console_approx() && orig==console_approx_for && orig.find('=')==std::string::npos); // (not a list of solutions)
-    form_idx=0;
+    forms_start(l);
+    form_known=-1;
   }
   const std::string cur((const char *)Line[l].str);
   const int was=form_idx;
   form_idx=answer_forms_next(*forms,form_idx,cur,form_busy);
   form_none=!was && !form_idx && !oom_hit && !ctrl_c && !interrupted;
+  if (form_idx) form_known=1; else if (form_none) form_known=0;
   logptr(savelog,contextptr);
   dconsole_mode=1;
   const bool oom=oom_hit; // memory ran out (a huge expansion): back to the original form

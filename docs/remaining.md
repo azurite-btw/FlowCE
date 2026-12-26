@@ -1,4 +1,4 @@
-# Left to fix after build 64
+# Left to fix after build 65
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -7,12 +7,16 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 ## Order (set 2026-12-26)
 
 1. **More speed or room** (looked at after build 59, 138 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
-2. **Next (2026-12-26):** the user tries build 64 on the calculator first. Then Analyze for piecewise functions with sines in Degrees (Requests on build 30, item 1), and release 1.2 when the user says so.
+2. **Next (2026-12-26):** Analyze for piecewise functions with sines in Degrees (Requests on build 30, item 1), and release 1.2 when the user says so.
 3. The other items, none of them urgent.
 
 **The settings of `share.py`, measured on build 59** (room, answers slower than build 58): `SHARE=5` with the list of 556 functions (`git show c5dabaf:tools/dev/hot.txt`) 85 KB, 0.6%; `SHARE=3` with it 126 KB, 1.5%; as it is now 146 KB, 2.3%; without a list 289 KB, 37%. The user takes up to 10%.
 
 The app is the one with all four packs (`p1111`). After large changes add to `tools/dev/hot.txt` what `flowce-bench/hotlist.py` finds, and drop nothing without timing it.
+
+## Seen while working on build 65
+
+1. **F4 on a matrix with a polynomial in it** ([[x²−1,2],[3,4]]) shows nonsense as "long division", with `poly1` in it; build 64 has the same code. A matrix has no such form: `form_compute` in `src/answer.cc`.
 
 ## Requests of 2026-12-26
 

@@ -1443,6 +1443,22 @@ static int console_apply_action(const char * text,bool menu){
 
 // DeltaCE: analyze(f) typed or from the calculus menu: the analysis of f (focus_steps.cc), ans()
 // as the answer it stands for; false if f is empty
+// a[0,n) with ans() written out; 0: no memory
+static char * ans_put(const char * a,int n,const char * ans){
+  const char * const end=a+n;
+  int na=0;
+  for (const char * p=a;(p=strstr(p,"ans()")) && p<end;p+=5) ++na;
+  char * buf=(char *)malloc(n+((int)strlen(ans)+2)*na+1);
+  if (!buf) return 0;
+  int k=0;
+  for (const char * p=a;p<end;){
+    if (!strncmp(p,"ans()",5)){ buf[k++]='('; strcpy(buf+k,ans); k+=strlen(ans); buf[k++]=')'; p+=5; }
+    else buf[k++]=*p++;
+  }
+  buf[k]=0;
+  return buf;
+}
+static int analyze_key; // the key that left the analysis
 static bool console_analyze(const char * line){
   const char * a=line+8, * end=a+strlen(a);
   while (end>a && end[-1]==' ') --end;
@@ -1450,18 +1466,9 @@ static bool console_analyze(const char * line){
   if (end==a) return false;
   const int rl=focus_result_line();
   const char * ans=rl>=0 && Line[rl].str?(const char *)Line[rl].str:"0";
-  int na=0;
-  for (const char * p=a;(p=strstr(p,"ans()")) && p<end;p+=5) ++na;
-  const int n=end-a,cap=n+((int)strlen(ans)+2)*na+1;
-  char * buf=(char *)malloc(cap);
+  char * buf=ans_put(a,end-a,ans);
   if (!buf) return false;
-  int k=0;
-  for (const char * p=a;p<end;){
-    if (!strncmp(p,"ans()",5)){ buf[k++]='('; strcpy(buf+k,ans); k+=strlen(ans); buf[k++]=')'; p+=5; }
-    else buf[k++]=*p++;
-  }
-  buf[k]=0;
-  focus_analyze(buf);
+  analyze_key=focus_analyze(buf);
   free(buf);
   return true;
 }
@@ -1480,7 +1487,9 @@ static const char * console_action_answer(char * v,int cap){
     if ((p==a || (!isalpha((unsigned char)p[-1]) && p[-1]!='_')) && !isalnum((unsigned char)p[vn]) && p[vn]!='(' && p[vn]!='_') has=true;
   return has?a:0;
 }
-static const char * const answer_labels[]={"Factor","Expand","Simplify","Solve = 0","Derivative","Integral","Value at","Graph","Analyze"};
+enum { NPASTE=2 }; // (before the actions)
+static const char * const answer_list[]={"Paste the answer","Paste the problem","Factor","Expand","Simplify","Solve = 0","Derivative","Integral","Value at","Graph","Analyze"};
+static const char * const * const answer_labels=answer_list+NPASTE;
 // (DeltaCE) the row under an answer shown large (focus.cc): its likeliest actions, their number
 // (0: none). A function (sin, ln, sqrt): Derivative, Integral, Graph; else Factor (Expand for a
 // product or a power of a sum), Solve = 0, Graph.
@@ -1496,16 +1505,57 @@ int console_answer_row(const char ** lab,signed char * idx){
   for (int i=0;i<3;++i) lab[i]=answer_labels[(int)idx[i]];
   return 3;
 }
+static const char * console_input_of(int l);
+static void console_put_line(const char * s);
+// the answer a, or the problem's expression without its function (factor(x^2-4), the integral of x: x^2-4, x), on the
+// edit line for the next operation
+static __attribute__((noinline)) void paste_expression(const char * a,bool problem){
+  char * b=0;
+  if (problem){
+    int l=focus_result_line();
+    while (l>0 && Line[l].type!=LINE_TYPE_INPUT) --l;
+    const char * const s=console_input_of(l);
+    for (--l;l>0 && Line[l].type!=LINE_TYPE_OUTPUT;--l) ; // (ans() there: the answer before)
+    b=ans_put(s,strlen(s),l>=0 && Line[l].type==LINE_TYPE_OUTPUT && Line[l].str?(const char *)Line[l].str:"0");
+    if (!b) return;
+    int p=0;
+    if (!focus_fn_drop(b,&p)){
+      static const char * const calc[]={"integrate(","int(","diff(","limit(","sum(","product("};
+      for (unsigned i=0;i<sizeof(calc)/sizeof(*calc);++i){
+        const int n=strlen(calc[i]);
+        if (strncmp(b,calc[i],n)) continue;
+        int e=n,d=0,z; // its first argument, if the call is the whole line
+        for (;b[e] && (d || (b[e]!=',' && b[e]!=')'));++e) d+=strchr("([{",b[e])?1:strchr(")]}",b[e])?-1:0;
+        for (z=e,d=0;b[z] && d>=0;++z) d+=strchr("([{",b[z])?1:strchr(")]}",b[z])?-1:0;
+        if (d<0 && !b[z]){ memmove(b,b+n,e-n); b[e-n]=0; }
+        break;
+      }
+    }
+    // (ans() written out alone: without its parentheses)
+    const int n=strlen(b);
+    int d=0,i=0;
+    if (*b=='(') do d+=b[i]=='('?1:b[i]==')'?-1:0; while (d && b[++i]);
+    if (n>2 && i==n-1){ memmove(b,b+1,n-2); b[n-2]=0; }
+    a=b;
+  }
+  Console_Clear_EditLine();
+  console_put_line(a);
+  free(b);
+}
 // the actions on the answer: pick (an index in answer_labels), or the list of all (pick < 0)
 static int console_answer_actions(int pick){
   char v[16];
   const char * a=console_action_answer(v,sizeof(v));
   if (!a) return -1;
   const int vn=strlen(v);
-  const char * const * labels=answer_labels;
   static const char * const how[]={"factor(ans())","expand(ans())","simplify(ans())","solve(ans()=0,@)","diff(ans(),@)","integrate(ans(),@)","","",""};
-  const int c=pick>=0?pick:focus_list("Use this answer",labels,9,0,0,0);
-  if (c<0){ Console_Disp(1); return CONSOLE_SUCCEEDED; }
+  int c=pick;
+  if (pick<0){
+    c=focus_list("Use this answer",answer_list,9+NPASTE,0,0,0);
+    if (c<0){ Console_Disp(1); return CONSOLE_SUCCEEDED; }
+    if (c<NPASTE){ paste_expression(a,c); return CONSOLE_SUCCEEDED; }
+    c-=NPASTE;
+  }
   if (c==6) // Value at: subst(Ans, x=[]) with the caret in the box
     return console_apply_action("subst(,x=)",false)?CONSOLE_SUCCEEDED:-1;
   if (c==8){ console_analyze("analyze(ans())"); Console_Disp(1); return CONSOLE_SUCCEEDED; }
@@ -1560,6 +1610,14 @@ static __attribute__((noinline)) bool graph_again(const char * in){ // a graph o
   answer_prepass(buf,cap,true);
   focus_graph_input(buf);
   free(buf);
+  return true;
+}
+static __attribute__((noinline)) bool drop_fn(){ // 2nd clear: analyze(x^2-4x) is x^2-4x again
+  int p=Current_Col;
+  if (!focus_fn_drop((char *)Edit_Line,&p)) return false;
+  Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
+  console_changed=1;
+  console_set_caret(p);
   return true;
 }
 int Console_GetKey(){
@@ -2033,14 +2091,7 @@ int Console_GetKey(){
         continue;
       }
       if (console_input2d()){ // analyze(x^2-4x): x^2-4x, for something else
-        int p=Current_Col;
-        if (focus_fn_drop((char *)Edit_Line,&p)){
-          Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
-          console_changed=1;
-          console_set_caret(p);
-          Console_Disp(0);
-          continue;
-        }
+        if (drop_fn()){ Console_Disp(0); continue; }
       }
       console_keep_cleared();
       Edit_Line[0] = '\0';
@@ -2059,6 +2110,7 @@ int Console_GetKey(){
     if (key == KEY_CTRL_EXE){
       if (Current_Line == Last_Line){
         if (Edit_Line && !strncmp((const char *)Edit_Line,"analyze(",8) && console_analyze((const char *)Edit_Line)){
+          if (analyze_key==KEY_CTRL_AC && console_input2d()) drop_fn(); // (2nd clear: once is enough)
           Console_Disp(1); // (DeltaCE: the analysis screen; the line stays, to edit or open again)
           continue;
         }
