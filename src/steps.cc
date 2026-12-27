@@ -2275,6 +2275,24 @@ static NOINL gen qpow(const gen & g){
   return q;
 }
 static NOINL std::string pr(const gen & g); // (below)
+static NOINL gen numroot(const gen & g){ return !dep(g) && (is(g,at_sqrt) || (g.is_pow() && arg(g,1).type==_FRAC))?g:first_of(g,numroot); }
+// k (a x+b)/(x^2+p x+c) with roots in p or c, no real zeros (the halves of 1/(x^4+1)): the logarithm and the arctangent written down
+static NOINL gen rootquad(const gen & f){
+  const gen fe=ev(f);
+  gen a,b,A,B,C;
+  if (!shape(fe,SH_FRAC) || is_zero(numroot(fe)) || !is_linear_wrt(nmr(fe),X,a,b,CTX) || dep(a) || dep(b) || !is_quadratic_wrt(dnm(fe),X,A,B,C,CTX) || is_zero(A)
+      || !lidnt(makevecteur(a,b,A,B,C)).empty()) return undef;
+  const gen p=smp(B/A),c=smp(C/A),r=smp(c-p*p/4),h=smp(a/(2*A)),m=smp(b/A-h*p);
+  if ((isnum(p) && isnum(c)) || !spos(r)) return undef;
+  const gen q=ev(X*X+p*X+c),dq=ev(2*X+p),s=smp(sqrt(r,CTX)),v=ev(X+smp(p/2)),L=ev(h*dq*symb_inv(q)),T=ev(m*symb_inv(q)),
+    IL=ev(h*symb_ln(q)),IT=ev(smp(m/s)*atan_radians(SYM(at_atan,evx(v/s)))),F=symb_plus(IL,IT);
+  const bool two=!is_zero(h) && !is_zero(m);
+  if (two) S(R_SPLIT,f,symb_plus(L,T));
+  if (!is_zero(h)){ S(R_SUB,gen(identificateur(UNAMES[nsub_])),q,dq); S(R_LNI,L,IL); }
+  if (!is_zero(m)){ S(R_SQUARE,q,symb_plus(symb_pow(v,plus_two),r)); S(R_ATAN,T,IT); }
+  if (two) S(R_EQI,f,F);
+  return two?F:is_zero(m)?IL:IT;
+}
 // (A x^2+C)^-2, A C > 0: always x = a tan t, k cos(t)^2 (found by the search, and worked out in full, it took 7 s)
 static NOINL bool sqtwo(const gen & f){
   gen A,B,C;
@@ -2452,6 +2470,7 @@ static gen isteps_(const gen & f0,int lev){
     F=evn(F); S(R_EQI,f,F);
     return F;
   }
+  if (!is_undef(F=rootquad(f))) return F;
   vecteur c,v; factors(f,c,v);
   gen k=ev(prodof(c));
   int r;

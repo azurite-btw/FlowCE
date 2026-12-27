@@ -1528,8 +1528,8 @@ static __attribute__((noinline)) giac::gen cos_split(const giac::gen & f,const g
   F=evl(sbs(F,t,u)/a);
   return derives(F,f,x)?F:gen(0);
 }
-// f a product of sin, cos, tan of several angles n X+b (X=w x, n whole), one below the bar at least, its zeros there all different:
-// f = the sum of r cot(X-p) (period pi) or r/sin(X-p), and what is left at infinity, a cos(d X+q). giac's fraction in tan(x/2)
+// f a product of sin, cos, tan of several angles n X+b (X=w x, n whole), one below the bar at least, its zeros there of order 1 to 3:
+// f = the sum of r cot(X-p) (period pi) or r/sin(X-p), of r/sin(X-p)^2 or r cot(X-p)/sin(X-p), r cos/sin^3, and what is left at infinity, a cos(d X+q). giac's fraction in tan(x/2)
 // has degree 8 and more: sec(4x+3)*tan(x-1) did not end
 struct angle_factor { giac::gen n,b; bool c; int e; };
 static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const giac::gen & x,giac::gen * sum=0){ // *sum: f as that sum (the steps)
@@ -1564,7 +1564,7 @@ static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const
     }
     else return 0;
   }
-  if (!two || is_zero(w)) return 0;
+  if (!(two || shift) || is_zero(w)) return 0; // (tan(3x+1)^2 too: giac finds nothing)
   int d=0,most=0,poles=0;
   bool odd=false;
   gen ph=0; // (at i infinity each sin is e^(-i u)/(-2i), each cos e^(-i u)/2)
@@ -1575,10 +1575,9 @@ static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const
     if (m.type!=_INT_ || m.val>12) return 0;
     h.n=m; d+=m.val*h.e; ph=ph+h.e*(h.b-(h.c?gen(0):cst_pi/2)); odd=odd!=bool(m.val*h.e&1);
     if (m.val>most) most=m.val;
-    if (h.e<-1) return 0;
     if (h.e<0){ den=true; poles+=m.val; }
   }
-  if (!den || (most<4 && !shift) || poles>12 || d>12) return 0;
+  if (!den || poles>12 || d>12) return 0;
   const gen X=w*x;
   gen F=0,P=0;
   if (d>=0){ // (each factor over its first term is 1+-e^(-2i u): multiplied out down to the constant)
@@ -1605,29 +1604,55 @@ static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const
       for (unsigned l=0;l<j;++l) if (fr[l]==fr[j] && q[l]==q[j]){ co[l]+=co[j]; co[j]=0; }
     }
     for (unsigned j=0;j<fr.size();++j) if (co[j]){
-      const gen u=fr[j]*X+ratn(q[j]),c=ratn(fr[j]?A*co[j]:A*co[j]/2*evl(symb_cos(u-fr[j]*X)));
-      F=F+(fr[j]?ratn(c/fr[j])*symb_sin(u):c*X);
-      if (sum) P=P+(fr[j]?c*symb_cos(u):c);
+      const gen T(identificateur("t__"));
+      const bool sn=fr[j] && dv(sbs(ratn(q[j]),cst_pi,T),T)==gen(-1)/2; // (cos(u-pi/2) is sin(u))
+      const gen u=fr[j]*X+ratn(sn?q[j]+cst_pi/2:q[j]),c=ratn(fr[j]?A*co[j]:A*co[j]/2*evl(symb_cos(u-fr[j]*X)));
+      F=F+(!fr[j]?c*X:sn?-ratn(c/fr[j])*symb_cos(u):ratn(c/fr[j])*symb_sin(u));
+      if (sum) P=P+(!fr[j]?c:c*(sn?symb_sin(u):symb_cos(u)));
     }
   }
-  for (unsigned i=0;i<v.size();++i) if (v[i].e<0) for (int j=0;j<v[i].n.val;++j){
+  for (unsigned i=0;i<v.size();++i) if (v[i].e<0) for (int j=0;j<v[i].n.val;++j){ // f near X=p: r/u^o (1+s u+(s^2+w2)/2 u^2)
     const gen p=ratn(((v[i].c?cst_pi/2:gen(0))+j*cst_pi-v[i].b)/v[i].n);
-    gen r=k/v[i].n*((j&1)!=int(v[i].c)?-1:1);
-    for (unsigned l=0;l<v.size();++l) if (l!=i){
-      const gen u=ratn(v[l].n*p+v[l].b);
-      const bool tn=l+1<v.size() && l+1!=i && !v[l].c && v[l+1].c && v[l].e==-v[l+1].e && v[l].n==v[l+1].n && v[l].b==v[l+1].b; // (a tan as one)
-      const gen q=evl(v[l].c?symb_cos(u):tn?symb_tan(u):symb_sin(u));
+    gen r=k,s=0,w2=0; // (w2: the second order of ln)
+    int o=0;
+    bool seen=false;
+    for (unsigned l=0;l<v.size() && !seen;++l){
+      const gen u=ratn(v[l].n*p+v[l].b),q=evl(v[l].c?symb_cos(u):symb_sin(u)),q1=evl(v[l].c?-symb_sin(u):symb_cos(u));
       double y;
       if (!real_of(q,y)) return 0;
-      if (tn && fabs(y)>1e5){ if (v[l].e>0) return 0; r=0; break; }
-      if (fabs(y)<1e-5){ if (v[l].e<0) return 0; r=0; break; } // (a double pole; a zero above the bar)
-      r=r*pow(q,v[l].e,contextptr);
-      if (tn) ++l;
+      if (fabs(y)<1e-5){ seen=l<i && v[l].e<0; o-=v[l].e; r=r*pow(v[l].n*q1,v[l].e,contextptr); w2=w2-v[l].e*v[l].n*v[l].n/3; continue; }
+      w2=w2-v[l].e*pow(v[l].n/q,2,contextptr);
+      s=s+v[l].e*v[l].n*q1/q;
+      const bool tn=l+1<v.size() && !v[l].c && v[l+1].c && v[l].e==-v[l+1].e && v[l].n==v[l+1].n && v[l].b==v[l+1].b
+        && real_of(evl(symb_cos(u)),y) && fabs(y)>1e-5; // (a tan as one)
+      if (tn){ s=s+v[l].e*v[l].n*evl(symb_tan(u)); ++l; w2=w2-v[l].e*pow(v[l].n/evl(symb_cos(u)),2,contextptr); }
+      r=r*pow(tn?evl(symb_tan(u)):q,v[l-tn].e,contextptr);
     }
-    if (is_zero(r)) continue;
-    const gen u=ratn(X-p);
-    if (sum) P=P+(odd?ratn(r)*symbolic(at_csc,u):is_one(v[i].n) && v[i].c?-ratn(r)*symb_tan(ratn(X+v[i].b)):ratn(r)*symbolic(at_cot,u));
-    F=F+ratn(r)*symb_ln(symb_abs(odd?symb_tan(ratn(u/2)):is_one(v[i].n) && v[i].c?symb_cos(ratn(X+v[i].b)):symb_sin(u)));
+    if (seen || o<1) continue;
+    if (o>2+!odd) return 0;
+    const bool c1=(is_one(v[i].n) && v[i].c) || p==cst_pi/2;
+    const gen u=ratn(X-p),z=ratn(u+cst_pi/2);
+    r=ratn(evl(r));
+    s=ratn(evl(s));
+    { const gen q=evl(r); if (q.type==_INT_ || q.type==_FRAC) r=q; } // (-4/(3*3); not 1/(5*tan(2)): 1/(5*tan(2)*ln(...)) was printed)
+    if (o==3){ // cos/sin^3 is 1/u^3 and nothing in 1/u
+      if (sum) P=P+(c1?-r:r)*symb_prod(symb_pow(symbolic(c1?at_sec:at_csc,c1?z:u),2),c1?symb_tan(z):symbolic(at_cot,u));
+      F=F-r/2*symb_inv(symb_pow(c1?symb_cos(z):symb_sin(u),2));
+    }
+    double y;
+    if (o>1 && !real_of(s,y)) return 0;
+    if (o==2 || (o==3 && fabs(y)>1e-5)){
+      const gen h=o==3?ratn(r*s):r;
+      if (sum) P=P+h*(odd?c1?symb_prod(symbolic(at_sec,z),symb_tan(z)):symb_prod(symbolic(at_csc,u),symbolic(at_cot,u)):symb_pow(symbolic(c1?at_sec:at_csc,c1?z:u),2));
+      F=F+(c1?h:-h)*(odd?symb_inv(c1?symb_cos(z):symb_sin(u)):c1?symb_tan(z):symb_inv(symb_tan(u)));
+    }
+    if (o>1){
+      r=ratn(r*(o==2?s:(s*s+w2)/2));
+      if (!real_of(r,y)) return 0;
+      if (fabs(y)<1e-5) continue;
+    }
+    if (sum) P=P+(odd?r*symbolic(at_csc,u):c1?-r*symb_tan(z):r*symbolic(at_cot,u));
+    F=F+r*symb_ln(symb_abs(odd?symb_tan(ratn(u/2)):c1?symb_cos(z):symb_sin(u)));
   }
   F=F/w;
   if (sum) *sum=P;

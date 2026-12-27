@@ -1,13 +1,17 @@
-# Left to fix after build 80
+# Left to fix after build 81
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
 Every item was seen on build 18's sources or later, on the PC build or the emulator. Function names are given instead of lines, which move.
 
-## Order (set 2026-12-26)
+## Order (set 2026-12-27)
 
-1. **More speed or room** (looked at after build 59, 138 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
-2. The other items, none of them urgent. The list was gone through on 2026-12-26 before release 1.2: what is left is rare, needs a method of its own, or was not chosen.
+1. **Needs the user: try a recent build on a real calculator.** None since build 47 has been properly tested on one, apart from a quick look at build 64 ("Not tested" below).
+2. **Still slow:** the steps of x²/(x²+x+1)² and (x³+x)/(x²−2x+5)² (about 33 s each), and analyze of one antiderivative with a square root (48 s). "Slow" below.
+3. **Rare math gaps:** for example y''=y³ with starting values, fourth-order angle products like tan(x)³·tan(3x), steps for a·√x>1, and equations with two piecewise functions.
+4. **Two interface ideas, not decided by the user:** key hints on the home page whenever the line is empty, and the expression instead of "Ans" in the top strip ("Interface" below).
+5. **More speed or room** (looked at after build 59, 138 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
+6. The other items, none of them urgent. The list was gone through on 2026-12-26 before release 1.2: what is left is rare, needs a method of its own, or was not chosen.
 
 **The settings of `share.py`, measured on build 59** (room, answers slower than build 58): `SHARE=5` with the list of 556 functions (`git show c5dabaf:tools/dev/hot.txt`) 85 KB, 0.6%; `SHARE=3` with it 126 KB, 1.5%; as it is now 146 KB, 2.3%; without a list 289 KB, 37%. The user takes up to 10%.
 
@@ -17,7 +21,7 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 
 Its five worst finds are fixed in build 67, the others in builds 68 and 69, except:
 
-1. **Integrals of two angles** are done for simple poles (`many_angles` in `src/answer.cc`, build 79); not with a squared one (sec(x)²·tan(3x)) or two that meet (csc(x)·csc(4x), giac's way). Steps since build 80 (`angles` in `src/steps.cc`). Longer answers show "Done" on the PC build's one line.
+1. **Integrals of several angles** are done for zeros below the bar of order 1 and 2, and of order 3 when the product has period π (`many_angles` in `src/answer.cc`, build 81; steps: `angles` in `src/steps.cc`); not beyond (sec(x)³·sin(2x+1), tan(x)³·tan(3x)) or with more than 12 zeros. Some of those do not end. Longer answers show "Done" on the PC build's one line.
 2. **Still slow** (calculator): `sum(atan(1/n)/n,n,1,inf)` 10.6 s (40 up to build 72, 20 in 73, 13 in 77), in giac's series of the term for the tests.
 3. **No formula found** for `integrate(sqrt(3-2*x-x^2)/(x^2+4),x)`: giac splits it and leaves a part (`intcheck` in the bench; between bounds it gives decimals).
 
@@ -77,7 +81,7 @@ All four (series, vectors, statistics, differential equations) are in the defaul
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
-1. **`desolve`, what is left:** of the second order, y''+by'+cy=0 with the sign of b²−4c open is solved for b²−4c > 0 only (it says so), and y''=y³ without values "could not be solved" (its solutions are elliptic functions, no ordinary formula). y''=k/y³ is solved since build 80. y''=−1/y² is a relation between x and y since build 79 (`dn_fall`), for C1 > 0 without values. No steps for an order above 2 with given values, or for systems. y'+xy=1 with a given point has no closed form.
+1. **`desolve`, what is left:** of the second order, y''+by'+cy=0 with the sign of b²−4c open is solved for b²−4c > 0 only (it says so), and y''=y³ without values is left as an integral since build 81 (its solutions are elliptic functions); with values it "could not be solved". y''=k/y³ is solved since build 80. y''=−1/y² is a relation between x and y since build 79 (`dn_fall`), for C1 > 0 without values. No steps for an order above 2 with given values, or for systems. y'+xy=1 with a given point has no closed form.
 2. **Sums by a test** take 2 to 5 s (build 73: `sum(ln(n)/n^2,n,1,inf)` 3.8 s, `sum(2^n/n!,n,0,inf)` 2.4 s), part of it the first 200 terms for the decimal value: `sum200` in `src/answer.cc`.
 
 ## Possible trims
@@ -97,7 +101,7 @@ Times on the emulator, build 74. "First screen": the first steps can be read, th
 
 | What | First screen | All ready | What is known |
 |---|---|---|---|
-| Steps of 1/(x⁴+1) | 31.4 s | 49.1 s | (build 80.) 39 steps. 18 s: the two integrals, step by step. 19 s: laying out the formulas |
+| Steps of 1/(x⁴+1) | 19.6 s | 27.3 s | (build 81.) 18 steps |
 | Steps of x²/(x²+x+1)² | 21.3 s | 33.1 s | (build 80.) Two thirds search, spread over all of it, one third text and layout. Checking the substitutions' results again and again is only 5 to 10%: not worth the risk of leaving it out |
 | Steps of (x³+x)/(x²−2x+5)² | 22.7 s | 32.7 s | the same |
 | Steps of ∫cot⁵(2x) from π/8 to π/4 | 13.1 s | 17.4 s | no part over 3 s |
@@ -111,7 +115,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 80 on a real calculator, but for a first look at 64.
+- Builds 47 to 81 on a real calculator, but for a first look at 64.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

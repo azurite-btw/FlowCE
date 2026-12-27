@@ -392,7 +392,16 @@ static NOINL bool d2_red(deq2 & e,vecteur & out){
         break;
       }
     }
-    if (!ny && dep(U,K) && !qu && dep(ratn(U/K),K)) return false; // (y'=y^3+C1: giac's integral of 1/(y^3+C1) does not end)
+    if (!ny && dep(U,K) && !qu && dep(ratn(U/K),K)){ // (y'=y^3+C1: giac's integral of 1/(y^3+C1) does not end; y'=+-sqrt(y^4/2+C1), y''=y^3: elliptic, left as an integral)
+      if (e.n || us.size()!=2 || !is_zero(ratn(us[0]+us[1]))) return false;
+      const bool neg=it!=us.begin();
+      const gen i=symb_inv(SYM(at_sqrt,evx(ratn(U*U)))),dx=txt("d"+pr(e.x));
+      PL(R_DNBACK,"%0'=%1",e.y,U);
+      S(R_DESEP,symb_prod(i,txt("d"+pr(e.y))),neg?gen(symb_neg(dx)):dx);
+      out.push_back(symb_equal(SYM2(at_integrate,sub(i,K,c0),e.y),symb_plus(neg?gen(-e.x):e.x,c1)));
+      strcpy(dn_why_,"no formula for this integral");
+      continue;
+    }
     const bool sq=!ny && !e.n && qu && !is_zero(A) && is_zero(B) && !is_zero(C) && !dep(A,K) && !dep(ratn(C/K),K);
     if (sq) U=A*(symb_pow(e.y,2)+symb_pow(K,2)); // (y'=y^2+C1^2: C1*tan(C1*x), no roots of C1)
     if (sq) PL(R_DESOLC,"%0=%1",u,U);

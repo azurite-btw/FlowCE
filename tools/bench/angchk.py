@@ -5,7 +5,7 @@ ang=lambda: (lambda n,b: f"{'' if n==1 else n}x{b}")(random.choice([1,1,2,3,4,5]
 while len(Q)<150:
     if random.random()<.3: a,b=random.sample([-5,-3,-2,2,3,'0',5],2); q=f"1/((cos(x)-({a}))*(cos(x)-({b})))"
     else:
-        fs=[random.choice(['sin','cos','tan','sec','csc','cot'])+f"({ang()})" for _ in range(random.choice([2,2,3]))]; q='*'.join(fs)
+        fs=[random.choice(['sin','cos','tan','sec','csc','cot'])+f"({ang()})"+random.choice(['']*5+['^2','^2','^3']) for _ in range(random.choice([2,2,3]))]; q='*'.join(fs)
     Q.append(q)
 S={k:getattr(math,k) for k in ('sin','cos','tan','sqrt','exp')}; S.update(ln=math.log,pi=math.pi,abs=abs,atan=math.atan,sec=lambda u:1/math.cos(u),csc=lambda u:1/math.sin(u),cot=lambda u:1/math.tan(u),asin=math.asin,sign=lambda u:(u>0)-(u<0))
 P=lambda s: re.sub(r'(\d)(?=[a-z(])',r'\1*',s).replace('^','**')

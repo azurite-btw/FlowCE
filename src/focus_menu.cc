@@ -733,7 +733,7 @@ int focus_text(const char * t, const char * s, int fk) {
 // flicker. A key ends it at once, and is kept: the console takes it.
 static int ease_out(int u) { u = u < 0 ? 0 : u > 256 ? 256 : u; return u * (512 - u) / 256; }
 static long splash_until; // the start screen is held until then (0: not held)
-// The Coal theme's greeting: Clawd pops up behind the name, waves, says hi and blinks, all within the start screen's own
+// The Coal theme's greeting: Clawd pops up behind the name, hops, waves and blinks, all within the start screen's own
 // time (ms since its start; the session loading holds one pose). greet_t0 0: no greeting
 static long greet_t0;
 static void greet() {
@@ -741,9 +741,10 @@ static void greet() {
   static short was;
   if (!greet_t0) return;
   const int t = (int)(((long)(clock)() - greet_t0) * 1000 / 32768), u = t < 330 ? (330 - t) * 256 / 180 : 0;
-  const int rise = t < 150 ? 0 : t < 390 ? 37 - 37 * u / 256 * u / 256 : 34; // (3 px too high, then down)
-  const int arm = t < 440 ? 0 : t < 1200 ? 1 + (t - 440) / 110 % 2 : 1;
-  const bool blink = t >= 680 && t < 760;
+  const int v = t - 430, hop = v > 0 && v < 240 ? 36 * v / 240 * (240 - v) / 240 : 0; // (9 px at most: TOP is 10 above its head)
+  const int rise = t < 150 ? 0 : t < 390 ? 37 - 37 * u / 256 * u / 256 : 34 + hop; // (3 px too high, then down)
+  const int arm = t < 690 ? 0 : t < 1450 ? 1 + (t - 690) / 110 % 2 : 1;
+  const bool blink = t >= 930 && t < 1010;
   const short now = (short)(rise * 8 + arm * 2 + blink);
   if (now == was) return;
   was = now;
@@ -761,7 +762,6 @@ static void greet() {
     ui_fill(X + c[0] * W, y + c[1] * H + c[3], c[2] * W, c[4], ui_col(0, UC_ACC));
   }
   for (int k = 5; k < 13; k += 7) ui_fill(X + k * W, y + H + (blink ? 2 : 0), W, blink ? 2 : H, ui_col(0, UC_BG)); // (the eyes)
-  if (arm) ui_draw_text(&ui_tr12, "hi!", -1, X + 62, FL - 26, ui_ramp(0, UC_INK, UC_BG), 0);
   if (band) ui_band_end();
   ui_noclip();
 }
@@ -921,7 +921,7 @@ void focus_splash(int first) {
     const char * go = "press any key";
     ui_draw_text(&ui_tb12, go, -1, (UI_W - ui_text_width(&ui_tb12, go, -1)) / 2, y + 82, ui_ramp(0, UC_ACC, UC_BG), 0);
   }
-  else if (!skip) splash_until = (long)(clock)() + 9830; // held 300 ms (it flashed by), the session loading meanwhile
+  else if (!skip) splash_until = (long)(clock)() + 18022; // held 550 ms (it flashed by; the greeting's wave ends in it), the session loading meanwhile
   focus_invalidate();
 }
 

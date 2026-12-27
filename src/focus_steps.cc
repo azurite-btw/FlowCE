@@ -493,7 +493,7 @@ static int joined_able(const char * s, const char * ans) {
 }
 static int steps_able(const char * s, const char * ans) {
 #ifdef WITH_DESOLVE
-  if (starts(s, "desolve(")) return !(ans && strstr(ans, "integrate(")) && steps_de_able(s, contextptr);
+  if (starts(s, "desolve(")) return !(ans && strstr(ans, "integrate(") && !strstr(ans, "=x+C2")) && steps_de_able(s, contextptr);
   if (starts(s, "laplace(") || starts(s, "ilaplace(")) return steps_lp_able(s, contextptr);
 #endif
   { const int k = joined_able(s, ans); if (k >= 0) return k; }
