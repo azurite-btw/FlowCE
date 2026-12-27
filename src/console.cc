@@ -1379,6 +1379,21 @@ static __attribute__((noinline)) std::string action_call(const char * text,const
   s+=rest;
   return s;
 }
+// Ans was put into a function chosen on an empty line (d/dx Ans): what is typed next takes its place, unless it goes on from it (+, ^, enter)
+static bool ans_new=false;
+static void ans_drop(){
+  char * const s=(char *)Edit_Line,* const p=ans_new && s?strstr(s,"ans()"):0;
+  ans_new=false;
+  if (!p) return;
+  memmove(p,p+5,strlen(p+5)+1);
+  Line[Current_Line].disp_len=Console_GetDispLen(Edit_Line);
+  console_changed=1;
+  console_set_caret(p-s);
+}
+static bool ans_replaced_by(int key){
+  return ti_value_key(key) || key==KEY_CHAR_NDFRAC || key==KEY_CHAR_PMINUS || key==KEY_CHAR_LPAR || key==KEY_CHAR_LBRCKT || key==KEY_CTRL_PASTE ||
+    (key>' ' && key<=126 && !strchr("+-*/^=,)]}<>!:&|%'",key));
+}
 // menu: from KhiCAS' own menus or the search (abs is the modulus there; in the symbols |x| goes where the caret is)
 static int console_apply_action(const char * text,bool menu){
   static const char * const acts[]={"solve(","factor(","expand(","simplify(","partfrac(","integrate(","diff(","limit(","series(","subst(","analyze(",
@@ -1436,6 +1451,8 @@ static int console_apply_action(const char * text,bool menu){
     for (;*c && c[1] && at<0;++c)
       if ((c[0]==',' && (c[1]==',' || c[1]==')')) || (c[0]=='=' && c[1]==')')) at=c+1-p; // the first empty slot
   }
+  ans_new=at<0 && expr=="ans()";
+  if (ans_new) focus_status_keep("type to replace Ans");
   if (at<0) at=focus_fn_end((const char *)Edit_Line); // (where it was typed: the call is not shown)
   if (at>=0) console_set_caret(at);
   return 1;
@@ -1643,6 +1660,9 @@ int Console_GetKey(){
     if (key==KEY_CTRL_SHIFT || key==KEY_CTRL_ALPHA)
       continue;
     focus_status_keep(0); // (a message stays until the next key)
+    const bool ans_was=ans_new;
+    if (ans_replaced_by(key)) ans_drop();
+    ans_new=false;
     if (line_cleared){
       char * const s=line_cleared;
       line_cleared=0;
@@ -1693,6 +1713,8 @@ int Console_GetKey(){
         to_edit_line(); // a template goes there
         if (console_apply_action(text,false)) // factor(x^2-1), factor(Ans)
           return CONSOLE_SUCCEEDED;
+        ans_new=ans_was;
+        ans_drop();
         quick_item q={0,text,(signed char)back};
         return console_insert_template(q);
       }
@@ -1756,6 +1778,7 @@ int Console_GetKey(){
         continue;
       }
       if (a!=FA_FILE){
+        ans_new=ans_was; // (a menu closed again)
         Console_Disp(1);
         continue;
       }

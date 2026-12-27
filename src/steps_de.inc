@@ -197,8 +197,13 @@ gen steps_de_value(const gen & input,const gen & s,GIAC_CONTEXT){ // answer.cc: 
 }
 // giac's solutions s satisfy L(y)=R+c for one c (L in y, maybe x): the same number at three x. c: the constant of y(a)=b, or
 // undef: any. sg: c is C1 (1), -C1 (-1) or something else (0)
-static NOINL bool de_fits(const deq & e,const gen & s,const gen & L,const gen & R,const gen & c,int & sg){
-  const gen C(idn("c_0")),d=sub(L,e.y,s)-R;
+static NOINL gen de_letters(gen g,const gen & x){ // y'=-k(y-20): numbers for the letters besides x and the constant
+  const vecteur ids=lidnt(g);
+  EACH(it,ids) if (it->type==_IDNT && *it!=x && strcmp(it->_IDNTptr->id_name,"c_0") && evd(*it).type!=_DOUBLE_) g=sub(g,*it,gen(0.6+0.07*(it->_IDNTptr->id_name[0]%13)));
+  return g;
+}
+static NOINL bool de_fits(const deq & e,const gen & s,const gen & L,const gen & R,const gen & c0,int & sg){
+  const gen C(idn("c_0")),d=de_letters(sub(L,e.y,s)-R,e.x),c=is_undef(c0)?c0:de_letters(c0,e.x);
   const double cs[]={0.7,-1.1,0.3,-5};
   bool ok=false,p=true,m=true;
   for (int i=0;i<4;++i){
