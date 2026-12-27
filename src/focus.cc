@@ -464,16 +464,23 @@ static int NE;
 static unsigned nosteps[4]; // the last problems whose steps failed, hashed: not offered again
 static unsigned char nosn;
 void focus_steps_none(const char * s) { nosteps[nosn++ & 3] = shash(s); }
+// an answer in words that has steps too: a limit's "does not exist", a series' "converges (by the ratio test)"
+static bool explained(const char * r) {
+  static const char * const W[] = {"does not exist", "diverges", "converges", "no limit", "no solution",
+#ifdef FLOWCE_VECTORS
+    "only ", "the whole curve", "the curve does not", "not on the curve", "skew", "parallel", "the same line", "intersects", "domain", "every t", "no ", "it meets",
+#endif
+  };
+  for (const char * w : W) if (!strncmp(r, w, strlen(w))) return true;
+#ifdef FLOWCE_VECTORS
+  if (r[0] >= 'a' && r[0] <= 'z' && r[1] == ' ' && r[2] == '=') return true; // (t = 2)
+#endif
+  return false;
+}
 static const char * steps_input(const fent & e) {
   const char * r = e.out < 0 ? 0 : shown((const char *)Line[e.out].str);
   if (const char * f = e.out < 0 ? 0 : console_form_steps((const char *)Line[e.out].str)) return focus_steps_able(f) ? f : 0; // (DeltaCE: F4's completed square, long division, factored)
-  if (e.in < 0 || !r || (is_text(r) && strncmp(r, "does not exist", 14) && strncmp(r, "diverges", 8) && strncmp(r, "converges", 9) && strncmp(r, "no limit", 8) && strncmp(r, "no solution", 11)
-#ifdef FLOWCE_VECTORS
-                                    && strncmp(r, "only ", 5) && strncmp(r, "the whole curve", 15) && strncmp(r, "the curve does not", 18) && strncmp(r, "not on the curve", 16)
-                                    && strncmp(r, "skew", 4) && strncmp(r, "parallel", 8) && strncmp(r, "the same line", 13) && strncmp(r, "intersects", 10)
-                                    && strncmp(r, "domain", 6) && strncmp(r, "every t", 7) && strncmp(r, "no ", 3) && strncmp(r, "it meets", 8) && !(r[0] >= 'a' && r[0] <= 'z' && r[1] == ' ' && r[2] == '=')
-#endif
-                                    )) return 0; // (a limit's "does not exist" or "no limit", a series' "diverges" or "converges (by the ratio test)", an equation's "no solution" too)
+  if (e.in < 0 || !r || (is_text(r) && !explained(r))) return 0;
   const char * s = (const char *)Line[e.in].str;
   const unsigned h = shash(s);
   for (int k = 0; k < 4; ++k) if (nosteps[k] == h) return 0;

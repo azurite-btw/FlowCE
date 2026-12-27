@@ -18,7 +18,7 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 Its five worst finds are fixed in build 67, the others in builds 68 and 69, except:
 
 1. **Slow integrals of two angles** (PC): `integrate(sec(4x+3)*tan(x-1),x)` over 20 s, `integrate(sin(x)/tan(5x),x)` 3 s with 34-digit numbers. giac's rational function of tan(x/2) has degree 8 and more; needs an integration of its own for sines of k·x, not a small fix.
-2. **Still slow** (calculator): `integrate(sqrt(a^2-x^2),x,0,a)` 18 s and `integrate(1/sqrt(a^2-x^2),x,0,a)` 17 s (over 90 and 48 s up to build 68), in giac's limits of asin; `sum(sin(1/n)/n,n,1,inf)` 57 s, in the steps' `pser`.
+2. **Still slow** (calculator): `integrate(sqrt(a^2-x^2),x,0,a)` 13 s and `integrate(1/sqrt(a^2-x^2),x,0,a)` 12 s (18 and 17 s up to build 72), all of it in giac's own integral; `sum(atan(1/n)/n,n,1,inf)` 19 s (40), in the series' tests.
 3. **No formula found** for `integrate(sqrt(3-2*x-x^2)/(x^2+4),x)`: giac splits it and leaves a part (`intcheck` in the bench; between bounds it gives decimals).
 
 ## Requests of 2026-12-26
@@ -62,11 +62,11 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 ## Fixes
 
 1. **Five test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They are rare and have no method in common: x⁴+5 below the bar, sign(x) without bounds, two integrals that are not real or diverge on their interval, a sum with (−x)ⁿ.
-2. **sin(xy)=1/2 and its kind still take 5 to 13 s to open or zoom,** 6 to 7 to move. What is left is spread out: the system's float calls 27%, `levels` in `src/focus_graph.cc` 15%, the line drawing 12%. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
+2. **sin(xy)=1/2 and its kind still take 8 s to open** (emulator, build 72), 7 to move. Profiled on 2026-12-27, no worthwhile speedup left: about half is drawing the lines (`ui_seg16`, `ui_stroke`), a quarter finding them (`levels` in `src/focus_graph.cc`), a quarter the function's values; whole-number steps in place of the divisions in `corner` gave 1% and were left out. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
 3. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`, `0<sin(x)<x`), of sines with different periods, or with a letter besides x: as typed or "could not be solved" (`any_of` in `src/answer.cc`). None of them has steps.
 4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`); not with a second term in x (`a*x^2+x>1`) or another power.
 5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught), 8^x−3·2^(−x), a cube inside another cube, piecewise functions, x·|x| and √(x+1)−√x (`iv_solve` in `src/steps_inv.inc`).
-6. **`fsolve`, what is left** (`touching_root`, `bisection_solver` in `src/giac/ksolve.cc`): on the calculator, with 7 digits, a root where the curve is very flat is right to about 4: (sin(x)−1)²=0 gives 1.57075 and 7.85419. So is one too near the edge of the domain, where the curve is steep: √(x−2)=0.01 (2.0001) is not found there.
+6. **`fsolve`, what is left** (`touching_root`, `bisection_solver` in `src/giac/ksolve.cc`): on the calculator, with 7 digits, a root where the curve is very flat is right to about 4: (sin(x)−1)²=0 gives 1.57075 and 7.85419.
 
 ## Interface
 
@@ -82,7 +82,7 @@ All four (series, vectors, statistics, differential equations) are in the defaul
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
 1. **`desolve`, what has no steps:** equations without a closed form (y'+xy=1 with a given point says "could not be solved"), of a higher order, systems.
-2. **Sums by a test** take 5 to 12 s, about half of it the first 200 terms for the decimal value (an estimate): `sum200` in `src/answer.cc`.
+2. **Sums by a test** take 2 to 5 s (build 73: `sum(ln(n)/n^2,n,1,inf)` 3.8 s, `sum(2^n/n!,n,0,inf)` 2.4 s), part of it the first 200 terms for the decimal value: `sum200` in `src/answer.cc`.
 
 ## Possible trims
 
@@ -116,7 +116,6 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 
 ## Not tested
 
-- The bench on Alpine Linux: it was set up from an empty home folder on Arch only ([tools/bench/README.md](../tools/bench/README.md)).
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
 - Builds 47 to 69 on a real calculator, but for a first look at 64.
 - Pack sets other than all four: they build, nothing more is checked.

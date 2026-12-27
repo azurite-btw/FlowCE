@@ -635,7 +635,7 @@ x<1 or x=1 or x>4	x<=1, x>4
 x<5 or x>1	all x in the domain
 solve(x^2=2 or x^2<1,x)	x=-sqrt(2), -1<x<1, x=sqrt(2)
 x^2<-1 or x^2<-2	no solution
-csolve(8x^7+12x^6-136x^5-2x^4-82x^3+136x^2-6x+70=0,x)	x=1, x=-5, x=7/2, x=i*sqrt(2)/2, x=(-i)*sqrt(2)/2, x=(i*sqrt(3)-1)/2, x=((-i)*sqrt(3)-1)/2
+csolve(8x^7+12x^6-136x^5-2x^4-82x^3+136x^2-6x+70=0,x)	x=1, x=-5, x=7/2, x=(i*sqrt(3)-1)/2, x=((-i)*sqrt(3)-1)/2, x=i*sqrt(2)/2, x=(-i)*sqrt(2)/2
 csolve(x^4+4=0,x)	x=1+i, x=1-i, x=-1+i, x=-1-i
 csolve((x^2+1)^2=0,x)	x=i, x=-i
 csolve(x^4+x+1=0,x)	x=0.727136+0.934099*i, x=0.727136-0.934099*i, x=-0.727136+0.430014*i, x=-0.727136-0.430014*i

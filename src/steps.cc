@@ -3637,11 +3637,15 @@ static const char * const KVS[]={"u^k/k!","(-1)^k*u^(2*k+1)/(2*k+1)!","(-1)^k*u^
 static const char * const KVF[]={"exp(x)","sin(x)","cos(x)","ln(1+x)","atan(x)","ln(1+x)"};
 // q(k+1)/q(k) for q a product of constant bases to powers linear in k ((-1)^k (pi/2)^(2k)/4^k: -pi^2/16),
 // from the exponents (giac's simplify of the quotient took 20 s on the calculator); else the simplified quotient
-static NOINL gen gratio(const gen & q,const gen & k){
+// only: k itself at once if q is no c s^k by its values at 1, 2, 3 (sin(1/k): the quotient's simplify took 50 s there)
+static NOINL gen gratio(const gen & q,const gen & k,bool only=false){
   vecteur w,o; flat(at_prod,q,w);
   EACH(it,w){ gen b=*it; const gen e=bexp(b); if (!dep(*it,k)) continue; gen al,be;
     if (is(b,at_exp) && is_one(e) && is_linear_wrt(arg(b),k,al,be,CTX)){ o.push_back(SYM(at_exp,al)); continue; } // (e^(-k): e^(-1))
-    if (dep(b,k) || !is_linear_wrt(e,k,al,be,CTX)) return smp(ev(sub(q,k,k+1)/q));
+    if (dep(b,k) || !is_linear_wrt(e,k,al,be,CTX)){
+      if (only){ const double q1=at_(q,1),q2=at_(q,2),q3=at_(q,3); if (fabs(q1*q3-q2*q2)>1e-3*(fabs(q1*q3)+q2*q2)) return k; }
+      return smp(ev(sub(q,k,k+1)/q));
+    }
     o.push_back(symb_pow(b,al)); }
   return ev(prodof(o));
 }
@@ -3666,7 +3670,8 @@ static NOINL gen kval(const gen & op){
   const gen xx=idn("x");
   if (j>=0){
     const int k0=j==3?1:0;
-    const gen q=rn(ev(t*Dn)),rho=is_zero(q)?gen(0):gratio(q,k); // (c s^k)
+    const gen q=rn(ev(t*Dn));
+    const gen rho=is_zero(q)?gen(0):gratio(q,k,true); // (c s^k)
     if (is_zero(rho) || dep(rho,k) || a.val<k0) return undef;
     if (!j) u=rho;
     else if (j==3 || j==5) u=ev(-rho);

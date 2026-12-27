@@ -20,7 +20,7 @@ Copying the whole `flowce-bench` folder (1.1 GB) covers all but the headers and 
 
 **Needed:** bash, git, make, g++, GNU binutils (`ld.bfd`), GNU coreutils, findutils, grep and sed, util-linux (`flock`), curl, Python 3.12 or later with Pillow.
 
-**On Alpine Linux** (not tried): its C library is musl, and the CE toolchain is built for glibc, so the compiler will most likely not start there. The simple way is a Debian or Arch container that shares the home folder (`distrobox create --image debian:testing`), with everything below done inside it. The PC build and the emulator were only ever built with glibc and GCC as well.
+**On Alpine Linux** (in use since 2026-12-26): its C library is musl, and the CE toolchain is built for glibc. So everything below runs in a Debian container that shares the home folder: `distrobox create --name flowce --image docker.io/library/debian:testing`, then `distrobox enter flowce`, and the packages above installed inside it.
 
 **Steps**, tried from an empty home folder on Arch Linux (2026-12-26); the app came out byte-identical:
 

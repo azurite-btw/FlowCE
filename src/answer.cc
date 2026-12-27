@@ -1680,8 +1680,8 @@ static __attribute__((noinline)) giac::gen letters_integral(const giac::gen & g,
   for (unsigned i=0;i<w.size();++i){ if (i) names+=", "; names+=w[i].print(contextptr); }
   if (names.size()>24) return 0;
   // c/x^p from a to infinity: a^(1-p)/(p-1) for p>1
-  const gen p=_simplify(-x*dv(f,x)/f,contextptr);
-  if (free_of(p,x) && w.size()==1 && p==w[0] && hi==plus_inf && is_strictly_positive(lo,contextptr)){
+  if (w.size()==1 && hi==plus_inf && is_strictly_positive(lo,contextptr) && _simplify(-x*dv(f,x)/f,contextptr)==w[0]){
+    const gen & p=w[0];
     strcpy(why,"for "); strcat(why,names.c_str()); strcat(why," > 1"); steps_why=why;
     return evl(_simplify(f*pow(x,p,contextptr),contextptr)*pow(lo,1-p,contextptr)/(p-1));
   }
