@@ -32,18 +32,20 @@ or read [how to install it](#install). The numbers below are those of build 69, 
 
 ## Against the original
 
-The same problems on the same emulated calculator (the older hardware with parallel flash):
+How long you wait, on average, on the same emulated calculator (the older hardware with parallel flash):
 
 | | FlowCE 3.0 | Build 69 | |
 |---|--:|--:|--:|
-| 184 textbook problems, answers | 1,442.8 s | 445.7 s | **3.2×** |
-| of these, over 10 seconds | 38 | 2 | |
-| 60 functions analyzed | 880.0 s | 284.8 s | **3.1×** |
-| 15 graphs: open | 39.2 s | 20.2 s | **1.9×** |
-| 15 graphs: move | 23.1 s | 7.8 s | **3.0×** |
-| 15 graphs: trace a step | 21.2 s | 5.2 s | **4.0×** |
-| Open the Calculus menu | 0.43 s | 0.15 s | **2.9×** |
-| Move the cursor left | 45–50 ms | 10 ms | **4.5×** |
+| An answer (184 textbook problems) | 7.8 s | 2.4 s | **3.2×** |
+| Analyzing a function (60 functions) | 14.7 s | 4.7 s | **3.1×** |
+| Opening a graph (15 graphs) | 2.6 s | 1.3 s | **1.9×** |
+| Moving a graph | 1.5 s | 0.5 s | **3.0×** |
+| Zooming in on a graph | 1.8 s | 0.9 s | **2.0×** |
+| Tracing to the next point | 1.4 s | 0.35 s | **4.0×** |
+| Opening a menu (F1 to F4) | 0.30 s | 0.14 s | **2.2×** |
+| Moving the cursor, left or right | 0.045 s | 0.010 s | **4.5×** |
+
+Answers that take over 10 seconds: 38 of the 184 in FlowCE 3.0, 2 in build 69.
 
 From `enter` to the first step on screen:
 
@@ -55,7 +57,7 @@ From `enter` to the first step on screen:
 | (x²·sin x)′ | 2.2 s | 1.4 s |
 | lim sin(x)/x, x → 0 | 4.1 s | 2.3 s |
 
-The original was stopped at 90 seconds on two answers, so its total is a little too low. Nothing in these
+The original was stopped at 90 seconds on two answers, so its average is a little too low. Nothing in these
 tables was timed on a real calculator. The full comparison, with what the original does better:
 [docs/fork.md](docs/fork.md).
 

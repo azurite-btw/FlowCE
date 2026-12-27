@@ -68,7 +68,7 @@ Keys (busy time):
 | Enter on `1+1`, short history | 205 ms | 145 ms |
 | Enter with 34 entries | 360 ms | 170 ms |
 | Open Algebra, Calculus, Trig, Symbols | 285, 425, 265, 240 ms | 145, 145, 125, 135 ms |
-| Left in a line | 45 to 50 ms | 10 ms |
+| Left or right in a line | 45 to 50 ms | 10 ms |
 | Type a digit | 10 to 20 ms | 10 to 20 ms |
 
 Typing itself is about the same.
