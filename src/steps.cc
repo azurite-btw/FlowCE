@@ -65,7 +65,8 @@ enum {
   R_IQONE, R_IQFOR, R_IQTURN, R_IQSOLID, R_IQDASH, R_IQPT, R_IQT, R_IQF, R_IQX, R_IQNEVER, R_IQNEQ, R_IQC, R_IQNC, R_IQRED, R_IQNONE, R_IQRES, R_RNEG,
   R_IVSWAP, R_IVSQ, R_IVMOVE, R_IVDIV, R_IVMUL, R_IVCOL, R_IVROOT, R_IVPOW, R_IVFN, R_IVDOM, R_IVANS, R_IVLOG, R_IVONE, R_IVQUAD, R_IVSIDE,
   R_DNBER, R_DNBDIV, R_DNLET, R_DNLIN, R_DNBACK, R_DNFORM, R_DNMU, R_DNMUL, R_DNTEST, R_DNPHI, R_DNK, R_DNHOM, R_DNZERO, R_DNTRY, R_DNTRYX, R_DNPUT, R_DNVARY, R_DNWRON, R_DNUV, R_DNPART, R_DNSUM,
-  R_LPSUM, R_LPPOW, R_LPEXP, R_LPSIN, R_LPCOS, R_LPSINH, R_LPCOSH, R_LPSHIFT, R_LPT, R_ILPE, R_ILSQ, R_ILDEL, R_LPALL,
+  R_LPSUM, R_LPPOW, R_LPEXP, R_LPSIN, R_LPCOS, R_LPSINH, R_LPCOSH, R_LPSHIFT, R_LPT, R_ILPE, R_ILSQ, R_ILDEL, R_LPALL, R_LPGAM, R_LPHEAV, R_LPPW, R_LPABS,
+  R_CETRY, R_CEREAL, R_CEONE, R_CECPX, R_HNFAC, R_HNROOT, R_SELFABS, R_SELFPOS,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -699,6 +700,18 @@ static const rule_t RULES[]={
   {ST("Complete the square below"),0,T_A},
   {ST("Times e^(-as): starts later, at t=a"),ST("ilaplace(exp(-a*s)*F(s))=f(t-a)*Heaviside(t-a)"),T_A},
   {ST("Add them up"),0,T_A},
+  {ST("The table: any power above -1"),ST("laplace(t^p)=Gamma(p+1)/s^(p+1)"),T_A},
+  {ST("Starts at t=a: e^(-as) times the transform of f(t+a)"),ST("laplace(f(t)*Heaviside(t-a))=exp(-a*s)*laplace(f(t+a))"),T_A},
+  {ST("The pieces as steps: each switched on, then off"),0,T_A},
+  {ST("One arch, again and again"),ST("laplace(abs(sin(b*t)))=b*(1+exp(-pi*s/b))/((s^2+b^2)*(1-exp(-pi*s/b)))"),T_A},
+  {ST("Cauchy-Euler: try a power of x"),0,T_A},
+  {ST("Two real roots: a power of x for each"),ST("C1*x^r_1+C2*x^r_2"),T_A},
+  {ST("One double root: the second one times ln(x)"),ST("C1*x^r+C2*x^r*ln(x)"),T_A},
+  {ST("Complex roots: a cosine and a sine of ln(x)"),ST("x^a*(C1*cos(b*ln(x))+C2*sin(b*ln(x)))"),T_A},
+  {ST("Factor it"),0,T_A},
+  {ST("A power of e for each root; times x if it repeats"),0,T_A},
+  {ST("The left side is the absolute value of the right one"),0,T_A},
+  {ST("Never negative: true where the right side is not either"),0,T_A},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -6245,6 +6258,15 @@ static NOINL gen root_term(const gen & side,gen & c,gen & o){
 // square roots: one alone on its side, both sides squared (twice when a root is left: sqrt(x) +
 // sqrt(x+5) = 5), the polynomial equation, each candidate put back in the equation as given (Lc = Rc:
 // squaring can add solutions)
+// sqrt((x-1)^2)=x-1, |x-1|=x-1 (P: the square of the left side): true where x-1>=0; false: another kind
+static NOINL bool eq_self(const gen & L,const gen & R,const gen & P){
+  gen a,b;
+  if (!dep(R) || !is_linear_wrt(R,X,a,b,CTX) || !isnum(evf(a)) || is_zero(a) || !is_zero(ratn(P-R*R))) return false;
+  if (!(L==SYM(at_abs,R))) S(R_SELFABS,symb_equal(L,SYM(at_abs,R)));
+  S(R_SELFPOS,SYM2(at_superieur_egal,R,0));
+  S(R_IQFOR,SYM2(spos(a)?at_superieur_egal:at_inferieur_egal,X,ratn(-b/a)));
+  return true;
+}
 static NOINL bool eq_radical(const gen & L0,const gen & R0,const gen & Lc,const gen & Rc,int depth){
   gen L=L0,R=R0;
   if (!nroots(L)){ S(R_ASWAP,R,L); gen t=L; L=R; R=t; }
@@ -6264,6 +6286,7 @@ static NOINL bool eq_radical(const gen & L0,const gen & R0,const gen & Lc,const 
     S(R_ACONT,L,R);
   }
   const gen u=arg(s,0),R2=ratn(evxm(R,R));
+  if (!depth && eq_self(L,R,u)) return true;
   PL(R_RSQ,"(%0)^2=(%1)^2",L,R);
   S(R_ACONT,u,R2);
   if (nroots(u)+nroots(R2)) return eq_radical(u,R2,Lc,Rc,depth+1); // (a root left: again)
@@ -7213,6 +7236,7 @@ static NOINL bool abs_steps(const gen & eq,int rl){
     rel_=r; S(!r || lt?R_AFALSE:R_ATRUE,B,k); rel_=0;
     return true;
   }
+  if (!r && eq_self(SYM(at_abs,A),k,A*A)) return true;
   if (!r){ // two cases
     PL(R_BTWO,"%0=%1,%0=%2",A,k,mk);
     lin_part(R_BCASE1,A,k,0);
@@ -8543,7 +8567,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   ctx_=contextptr; out_=&out; depth_=0; nsub_=0; var_=&x; in_=in0; gen la_home=plus_inf; la_=&la_home; ldir_=0; // (no limit point left from a call before: la_ pointed at a gone local)
   steps_methods=0; steps_method_name=""; rel_=0;
   if (pw_steps(input) || iq_steps(input)){ *in0=input; return !out.empty(); }
-  if (has_op(input,*at_piecewise)) return false; // (no piece holds there, ...)
+  if (has_op(input,*at_piecewise) && !is(input,at_laplace)) return false; // (no piece holds there, ...)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   if (m3_steps(input)){ *in0=input; return !out.empty(); } // (vectors: u x v, proj_v u, |u|, u+3v)
 #endif

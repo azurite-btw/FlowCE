@@ -7,28 +7,20 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 ## Order (set 2026-12-26)
 
 1. **More speed or room** (looked at after build 59, 138 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
-2. **Next (2026-12-26):** the scan of build 66 below, as far as the user chooses; release 1.2 when the user says so, then Analyze for piecewise functions with sines in Degrees (Requests on build 30, item 1).
+2. **Next (2026-12-26):** release 1.2 when the user says so, then Analyze for piecewise functions with sines in Degrees (Requests on build 30, item 1).
 3. The other items, none of them urgent.
 
 **The settings of `share.py`, measured on build 59** (room, answers slower than build 58): `SHARE=5` with the list of 556 functions (`git show c5dabaf:tools/dev/hot.txt`) 85 KB, 0.6%; `SHARE=3` with it 126 KB, 1.5%; as it is now 146 KB, 2.3%; without a list 289 KB, 37%. The user takes up to 10%.
 
 The app is the one with all four packs (`p1111`). After large changes add to `tools/dev/hot.txt` what `flowce-bench/hotlist.py` finds, and drop nothing without timing it.
 
-## Found by the scan of build 66 (2026-12-26)
+## Left from the scan of build 66 (2026-12-26)
 
-The five worst are fixed in build 67; the user asked for all of them (build 68). In the order to fix them. Run again on the PC build unless marked (a): seen by the scanning agent only. "Fork": right in an earlier build.
+Its five worst finds are fixed in build 67, the others in build 68, except:
 
-1. **"diverges" when it depends on a letter:** `integrate(e^(-s*t),t,0,inf)` (1/s for s>0), `integrate(1/(x^2+a^2),x,0,inf)`. `answer_diverges` in `src/answer.cc`.
-2. **Divergent integrals with a value:** `tan(x)*sec(x)^3` 0 to 2π (fork, between builds 14 and 33), `1/(x*ln(x)^2)` 0 to inf, `tan(x)` from 3 to 0 (fork).
-3. **Series:** `sum((2+sin(n))/n^2,n,1,inf)` "diverges"; it converges. The `away` test in `src/answer.cc`.
-4. **Steps of √(x²−2x+1)=x−1** say "every number is a solution"; the answer, x>=1, is right since build 67.
-5. **Laplace:** the pieces of `cases` are ignored (`laplace(cases(1,t<2,0,t>=2),t,s)` gives 1/s), and `abs(sin(t))` gives 0 (a). `Heaviside(t-2)` and `sqrt(t)` say "Bad Argument Value".
-6. **Analyze:** an end of the domain is open and its x-intercept missing at some irrational ends (`sqrt(x^2-3)` at -√3); false critical numbers for sums of absolute values (`abs(x-1)+abs(x+2)`: -1.99702 and 0).
-7. **Equations and lists:** `tan(x/2)=cos(x-pi/3)` "no solution" on the PC (right: near 1.476; fork, between builds 14 and 19); `z+2conj(z)=3+i` and `conj(z)=2+i` are solved as if conj(z) were z; `[1,2,3]-[4,5]` gives [-3,-3,3]; `cosec` and `cotan` (a) are read as letters.
-8. **No or poor answer:** `y'+cot(x)*y=csc(x)` too large on the PC, over 40 s on the emulator; `x^2*y''+x*y'-y=0` and `solve([1/x+1/y=1/2,1/x-1/y=1/6],[x,y])` "could not be solved"; `integrate(x+sec(x),x)` unreadable; `1000!` too large on the PC, over 25 s on the emulator; `y'=e^(x-y)` leaves out constants (ln(e^x-e^C1)); constants of y''''-y=0 not gathered (a).
-9. **Slow** (a, PC): `integrate(sec(4x+3)*tan(x-1),x)` over 20 s, `integrate(sin(x)/tan(5x),x)` 3 s with 34-digit numbers.
-10. **Wording:** `det([1,2])` says "Error: Bad Argument Value", not what is wrong with it.
-11. **Inequalities cut at their zeros** (`checked_solve`, build 67): `4^x-7*2^x<-8` takes 10 s on the calculator, most of it simplifying its two logarithms.
+1. **Slow integrals of two angles** (PC): `integrate(sec(4x+3)*tan(x-1),x)` over 20 s, `integrate(sin(x)/tan(5x),x)` 3 s with 34-digit numbers. giac's rational function of tan(x/2) has degree 8 and more; needs an integration of its own for sines of k·x, not a small fix.
+2. **Slow with a letter** (calculator): `integrate(sqrt(a^2-x^2),x,0,a)` over 90 s and `integrate(1/sqrt(a^2-x^2),x,0,a)` 48 s, in giac's `integrate` (`tr_basic`, limits of asin); `sum(sin(1/n)/n,n,1,inf)` 57 s, in the steps' `pser`. All as slow in build 67.
+3. **`z*conj(z)=4`** says "could not be solved": every z with |z|=2, a circle. `conj_solve` in `src/answer.cc` gives single solutions only.
 
 ## Requests of 2026-12-26
 

@@ -39,16 +39,79 @@ static NOINL gen lp_sum(const gen & f0,gen & t,const gen & s){ // term by term, 
   return any?lp_end(R_LPALL,f0,r):r;
 }
 static NOINL gen lp_end(int r,const gen & f,const gen & v,bool back){ PL(r,back?"ilaplace(%0)=%1":"laplace(%0)=%1",f,v); return v; }
+// e^(at+c), sin(bt+c), cos(bt+c): c taken out
+static NOINL gen lp_apart(const gen & g,const gen & t){
+  if (g.type==_VECT){ vecteur v(*g._VECTptr); for (iterateur it=v.begin();it!=v.end();++it) *it=lp_apart(*it,t); return gen(v,g.subtype); }
+  if (g.type!=_SYMB) return g;
+  const gen & u=arg(g);
+  const bool ex=is(g,at_exp),sn=is(g,at_sin);
+  if ((ex || sn || is(g,at_cos)) && dep(u,t)){
+    const gen c=ratn(sub(u,t,0)),v=ratn(u-c);
+    if (is_zero(c)) return g;
+    if (ex) return SYM(at_exp,v)*ev(SYM(at_exp,c));
+    const gen s1=SYM(at_sin,v),c1=SYM(at_cos,v),s2=ev(SYM(at_sin,c)),c2=ev(SYM(at_cos,c));
+    return sn?s1*c2+c1*s2:c1*c2-s1*s2;
+  }
+  return symbolic(g._SYMBptr->sommet,lp_apart(u,t));
+}
+// a factor of f that starts or changes at some t: Heaviside(t-a), a piecewise function (as steps), |sin(bt)|; 0: none
+static NOINL gen lp_jump(const gen & f,const vecteur & p,gen & t,const gen & s){
+  for (unsigned i=0;i<p.size();++i){
+    gen g=1;
+    for (unsigned j=0;j<p.size();++j) if (j!=i) g=g*p[j];
+    if (is(p[i],at_Heaviside)){
+      const gen a=ratn(t-arg(p[i]));
+      if (dep(a,t)) return undef;
+      if (!spos(a)) return is_zero(a) || spos(-a)?lp_sum(lp_flat(expand(ev(g),CTX)),t,s):gen(undef);
+      const gen h=expand(ev(lp_apart(ev(sub(g,t,t+a)),t)),CTX),v=lp_sum(lp_flat(h),t,s);
+      return is_undef(v)?v:lp_end(R_LPHEAV,f,symb_prod(ev(SYM(at_exp,-a*s)),v));
+    }
+    if (is(p[i],at_piecewise)){
+      vecteur lo,hi,e;
+      if (!steps_pw_pieces(p[i],t,lo,hi,e,0,CTX)) return undef;
+      gen h=0,was=0,end=0; // (each change of piece at its t)
+      for (unsigned k=0;k<e.size();++k){
+        if (!is_inf(hi[k]) && !spos(hi[k])) continue;
+        const bool first=is_inf(lo[k]) || !spos(lo[k]);
+        if (is_undef(e[k]) || !(first || ratn(lo[k]-end)==0)) return undef;
+        const gen q=ev(e[k]*g),d=ratn(q-was);
+        if (!is_zero(d)) h=lp_plus(h,first?d:is_one(d)?SYM(at_Heaviside,t-lo[k]):symb_prod(d,SYM(at_Heaviside,t-lo[k])));
+        was=q; end=hi[k];
+      }
+      if (!is_inf(end)) return undef;
+      PL(R_LPPW,"%0=%1",f,h);
+      return lp_sum(lp_flat(h),t,s);
+    }
+    if (is(p[i],at_abs) && is(arg(p[i]),at_sin) && p.size()==1 && angle_radian(CTX)){
+      gen b=ratn(arg(arg(p[i]))/t);
+      if (spos(-b)) b=-b;
+      if (dep(b,t) || !spos(b)) return undef;
+      const gen E=ev(SYM(at_exp,-cst_pi*s/b));
+      return lp_end(R_LPABS,f,symb_prod(symb_prod(b,1+E),symb_inv(symb_prod(symb_plus(symb_pow(s,2),b*b),1-E))));
+    }
+  }
+  return 0;
+}
 static NOINL gen lp_term(const gen & f,gen & t,const gen & s){
   if (!dep(f,t)) return lp_end(R_LPPOW,f,rn(f/s));
   vecteur p; flat(at_prod,f,p);
-  gen al=0,q=1,b;
+  { const gen j=lp_jump(f,p,t,s); if (!is_zero(j)) return j; }
+  gen al=0,q=1,b,fr=0;
   int n=0;
   EACH(it,p){
-    const gen m=pexp(*it,b);
+    const bool iv=is(*it,at_inv); // (1/sqrt(t))
+    gen m=pexp(iv?arg(*it):*it,b);
+    if (iv) m=-m;
+    while (b.is_pow()){ m=ev(m*arg(b,1)); b=arg(b,0); } // ((sqrt(t))^-1)
     if (is(*it,at_exp)){ const gen a=ratn(arg(*it)/t); if (dep(a,t)) return undef; al=al+a; }
     else if (b==t && m.type==_INT_ && m.val>0) n+=m.val;
+    else if (b==t && isnum(m)) fr=fr+m;
     else if (is_one(q)) q=*it; else return undef;
+  }
+  if (!is_zero(fr)){ // sqrt(t), t^(-1/2), with t^n and e^(at)
+    fr=fr+n;
+    if (!is_one(q) || !spos(fr+1)) return undef;
+    return lp_end(R_LPGAM,f,ev(_Gamma(fr+1,CTX)*symb_inv(symb_pow(ratn(s-al),fr+1))));
   }
   if (n>6) return undef;
   if (!is_zero(al) && !(is_one(q) && !n)){ // e^(at) g(t): s-a for s
@@ -126,7 +189,7 @@ static NOINL gen lp_run(const gen & input){ // its value, the steps written; und
   gen r=back?il_run(f,a[2]):lp_sum(lp_flat(expand(f,CTX)),x,a[2]);
   var_=old;
 #ifdef HOSTGIAC // (the tests' check against giac's integral; seconds on the calculator)
-  const gen z=is_undef(r)?gen(0):ev(input)-r;
+  const gen z=is_undef(r) || has_op(f,*at_Heaviside) || has_op(f,*at_piecewise) || has_op(f,*at_abs) || has_op(r,*at_sqrt) || has_op(r,*at_pow)?gen(0):ev(input)-r; // (giac has none of these: laptest.py)
   for (int i=0;i<4 && !is_undef(r);++i){ const gen at(7.3+1.7*i),v=evd(sub(z,a[2],at)); if (v.type!=_DOUBLE_ || std::fabs(v._DOUBLE_val)>1e-6*(1+std::fabs(num(sub(r,a[2],at))))) r=undef; }
 #endif
   if (is_undef(r)) cut(m);
@@ -139,6 +202,20 @@ gen steps_lp_value(const gen & g,GIAC_CONTEXT){ // answer.cc, before giac: a tra
   q.in(g);
   const gen r=lp_run(g);
   if (is_undef(r) || is(g,at_ilaplace)) return r;
+  if (has_op(r,*at_exp)){ // (the terms of each e^(-as) together)
+    if (has_op(r,*at_inv) && !lop(dnm(r),at_exp).empty()) return r;
+    gen l=ev(r),c,q,w=0;
+    const vecteur es=lop(l,at_exp);
+    const gen E(idn("E__"));
+    EACH(it,es) if (dep(*it,arg(g,2))){
+      if (!is_linear_wrt(sub(l,*it,E),E,c,q,CTX) || dep(q,E)) return r;
+      c=fac(ratn(c));
+      if (!is_zero(c)) w=lp_plus(w,symb_prod(c,*it));
+      l=q;
+    }
+    l=fac(ratn(l));
+    return is_zero(l)?w:is_zero(w)?l:symb_plus(l,w);
+  }
   const gen v=ratn(r);
   return symb_prod(nmr(v),symb_inv(fac(dnm(v)))); // (below the bar as factors: s-a)
 }

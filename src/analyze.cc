@@ -53,7 +53,21 @@ static NOINL bool hasroot(const gen & g,bool nested=false,bool in=true){
   return (rt && (in || !nested)) || hasroot(g._SYMBptr->feuille,nested,in || rt);
 }
 // g at v (in decimals at a root of roots: its value is shown so, and the exact one takes seconds)
-static NOINL gen at(const gen & g,const gen & v){ return hasroot(v,true,false)?evalf(subst(g,X,evalf(v,1,CTX),false,CTX),1,CTX):ev(subst(g,X,v,false,CTX)); }
+static NOINL void guards(const gen & g,vecteur & u);
+static NOINL bool zero_exact(const gen & g){ // (in decimals first: normal of roots takes seconds)
+  const gen d=evalf(g,1,CTX);
+  return d.type==_DOUBLE_ && d._DOUBLE_val<1e-3 && d._DOUBLE_val>-1e-3 && is_zero(normal(g,CTX));
+}
+static NOINL gen at(const gen & g,const gen & v){
+  if (hasroot(v,true,false)) return evalf(subst(g,X,evalf(v,1,CTX),false,CTX),1,CTX);
+  if (!hasroot(v)) return ev(subst(g,X,v,false,CTX));
+  gen h=g; // (sqrt(x^2-3) at -sqrt(3): what is 0 there, exactly; a decimal below 0 was no real root)
+  vecteur u;
+  guards(g,u);
+  EACH(it,u) if (zero_exact(ev(subst(*it,X,v,false,CTX)))) h=subst(h,*it,0,false,CTX);
+  const gen r=ev(subst(h,X,v,false,CTX));
+  return r.type==_SYMB && zero_exact(r)?gen(0):r;
+}
 static NOINL double mag(double d){ return d<0?-d:d; }
 // g's value as a real number (false: undefined, complex, infinite)
 static NOINL bool real(const gen & g,double & d){
@@ -169,8 +183,11 @@ static NOINL bool defat(const gen & g,const gen & v){
   }
   return true;
 }
+gen root_shift(const gen & f,const gen & x,const gen & p,GIAC_CONTEXT); // answer.cc
 // the limit of g at p (dir: -1 left, 1 right, 0 both)
-static NOINL gen lim(const gen & g,const gen & p,int dir){ if (ispw(g)){ const gen e=piece(g,p,dir); return is_undef(e)?e:lim(e,p,dir); } return limit(g,*X._IDNTptr,p,dir,CTX); }
+static NOINL gen lim(const gen & g,const gen & p,int dir){ if (ispw(g)){ const gen e=piece(g,p,dir); return is_undef(e)?e:lim(e,p,dir); }
+  if (p.type==_SYMB && hasroot(p) && lop(g,at_ln).size()) return limit(root_shift(g,X,p,CTX),*X._IDNTptr,0,dir,CTX);
+  return limit(g,*X._IDNTptr,p,dir,CTX); }
 
 // ---------------------------------------------------------------- points
 struct pt { gen v; double d; };
@@ -879,6 +896,28 @@ struct an_kept {
   an_ord o[2]; int n;                   // n: derivatives done
 };
 static an_kept * kept_;
+// |x-1|+|x+2|: its pieces, without the bars (their derivative as one fraction had false zeros); g: another kind
+static NOINL gen bars_apart(const gen & g){
+  vecteur as=lop(g,at_abs),c;
+  pts B;
+  for (iterateur it=as.begin();it!=as.end();){ if (dep(*it)) ++it; else it=as.erase(it); }
+  if (as.size()<2 || as.size()>4) return g;
+  EACH(it,as){
+    gen a,b;
+    double d;
+    if (!is_linear_wrt(it->_SYMBptr->feuille,X,a,b,CTX) || !israt(a) || !israt(b) || is_zero(a)) return g;
+    const gen p=-b/a;
+    if (real(p,d)) add(B,p,d);
+  }
+  for (unsigned i=0;i<=B.size();++i){
+    double y;
+    gen h=g;
+    EACH(it,as) h=subst(h,*it,realat(it->_SYMBptr->feuille,test(B,i),y) && y<0?gen(-it->_SYMBptr->feuille):it->_SYMBptr->feuille,false,CTX);
+    if (i<B.size()) c.push_back(symbolic(at_inferieur_strict,makesequence(X,B[i].v)));
+    c.push_back(ratnormal(h,CTX));
+  }
+  return symbolic(at_piecewise,gen(c,_SEQ__VECT));
+}
 void analyze_forget(){ delete kept_; kept_=0; }
 static NOINL void wsome(const char * text,const std::string & m){ if (!m.empty()) line(AN_ROW,text,m); } // (its items, if any)
 static NOINL void wtext(const char * text){ if (text) line(AN_ROW,text,std::string()); } // a sentence
@@ -1636,14 +1675,15 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT,b
   f=ev(f);
   gen fe=f; // (as shown: x^3-3*x, not (x^3)-(3*x) as typed)
   if (f.type==_VECT || f.type==_STRNG || is_undef(f)) return "Type a function of x";
-  const bool pw=contains(f,at_piecewise);
+  bool pw=contains(f,at_piecewise);
   if (pw && kp_) return "Not for a piecewise function"; // (the graph's points)
   vecteur ids=lidnt(f);
   gen x=0;
   EACH(it,ids) if (evalf(*it,1,CTX).type!=_DOUBLE_){ if (!is_zero(x) && *it!=x) return "Only one letter, please"; x=*it; }
   if (is_zero(x)) return "Type a function of x";
   if (pw && !ispw(f)){ f=steps_pw_join(f,x,CTX); ctx_=contextptr; if (is_undef(f)) return "These pieces cannot be read"; fe=f; } // (x + one, the sum of two)
-  var_=&x; f_=&f;
+  var_=&x; f_=&f; win_=false;
+  if (!pw && !kp_){ const gen h=bars_apart(f); if (ispw(h)){ f=fe=h; pw=true; } }
   f=realroots(f);
   Env en;
   env(en,true);

@@ -390,8 +390,17 @@ static __attribute__((noinline)) bool two_meanings(const char * s) {
   return steps_free(g, contextptr).both;
 }
 std::string cases_text(const giac::gen & g); // answer.cc: g printed, a piecewise function as cases(...)
+// z+2conj(z)=3+i: no steps (they read conj(z) as z)
+static __attribute__((noinline)) bool complex_equation(const char * s) {
+  static const char * const fs[] = {"conj(", "re(", "im("};
+  if (strchr(s, '='))
+    for (unsigned k = 0; k < sizeof(fs) / sizeof(*fs); ++k)
+      for (const char * p = s; (p = strstr(p, fs[k])); ++p) if (p == s || !isalpha((unsigned char)p[-1])) return true;
+  return false;
+}
 int focus_steps_able(const char * s, const char * ans) {
   if (*s == '\1') return one_name(s + 1) && !holds(s + 1); // (F4's completed square: main.cc)
+  if (complex_equation(s)) return 0;
   if (const char * r = strpbrk(s, "<>")) // 0<sin(x)<1/2, sin(x)>0 or ...: answered (answer.cc), no steps for two at once
     if ((strstr(s, "sin(") || strstr(s, "cos(") || strstr(s, "tan(")) && (strpbrk(r + 1, "<>") || strstr(s, " or ") || strstr(s, " and "))) return 0;
   if (const char * c = strstr(s, "cases(")) { // a piecewise function: worked out, in one operation (steps_pw.inc)
@@ -404,7 +413,7 @@ int focus_steps_able(const char * s, const char * ans) {
       free(v);
       return r;
     }
-    static const char * const ops[] = {"solve(", "diff(", "integrate(", "limit(", "subst("};
+    static const char * const ops[] = {"solve(", "diff(", "integrate(", "limit(", "subst(", "laplace("};
     for (unsigned k = 0; k < sizeof(ops) / sizeof(*ops); ++k) if (starts(s, ops[k])) return 1;
     return ans && starts(ans, "cases(") && (c > s || strcmp(s, ans)) && !strchr(s, '='); // (2 times one, the sum of two: put together)
   }
