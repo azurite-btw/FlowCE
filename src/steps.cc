@@ -28,7 +28,7 @@ enum {
   R_UNB, R_FTC, R_EQV, R_PART, R_ABSI, R_FTC1, R_LSUB, R_LLAW, R_LALG, R_LCONJ, R_LHOP, R_LDIV, R_LQUOT,
   R_LEXP, R_LINFV, R_LDNE, R_LSQZ, R_LCOMP, R_LFRAC, R_LDOM, R_TDER, R_TVAL, R_TAYLOR,
   R_SDIV, R_SRAT, R_SGEOM, R_PSUM, R_PSUMT, R_SLIM, R_PSER, R_LCMP, R_LFORM, R_AST, R_RATIO, R_ROOT, R_LNQ, R_ITEST, R_COSPI, R_LOSC, R_LDIVQ,
-  R_AREA, R_DISK, R_WASH, R_SHELL, R_ARC, R_ARCP, R_SURF, R_AVG, R_DQ, R_TGP, R_TGS, R_TGL, R_MEET, R_SQ, R_LINE, R_SGEOMD, R_SCONV, R_LSIDE,
+  R_AREA, R_DISK, R_WASH, R_SHELL, R_ARC, R_ARCP, R_SURF, R_AVG, R_DQ, R_TGP, R_TGS, R_TGL, R_LNM, R_LNV, R_MEET, R_SQ, R_LINE, R_SGEOMD, R_SCONV, R_LSIDE,
   R_ADIST, R_ALCD, R_ASWAP, R_ASUB, R_AADD, R_ADIV, R_ACONT, R_ATRUE, R_AFALSE,
   R_QSTD, R_QABC, R_QFORM, R_QDISC, R_QSIMP, R_ALINE, R_QTWO, R_QTWO2, R_QONE, R_QNONE,
   R_FGCF, R_FDSQ, R_FMID, R_FSUMC, R_FDIFC, R_FPSQ, R_FTWO, R_FSPLIT, R_FGROUP, R_FQUAD, R_FROOT, R_FZERO, R_FSOLVE, R_FNOREAL, R_FPRIME, R_FPRIME2, R_FREORD, R_FQFORM, R_FSOAP, R_FCHECK,
@@ -229,6 +229,8 @@ static const rule_t RULES[]={
   {ST("The point: x put into the function"),0,T_A},
   {ST("The slope: x put into the derivative"),0,T_A},
   {ST("The line through that point with that slope"),ST("y-y_1=m*(x-x_1)"),T_A},
+  {ST("The slope between the points"),ST("m=(y_2-y_1)/(x_2-x_1)"),T_A},
+  {ST("The same x: a vertical line"),0,T_A},
   {ST("Where the curves meet"),0,T_A_is_B},
   {ST("A perfect square"),0,T_sqrt_A_is_B},
   {ST(""),0,T_A},
@@ -5364,6 +5366,26 @@ static NOINL gen tg_(const gen & call,bool show){
   return r;
 }
 static NOINL void PL(int r,const char * f,const gen & a,const gen & b=zero,const gen & c=zero,const gen & d=zero,const gen & e=zero,const gen & g=zero); // (below)
+// lineeq([1,2],[3,4]), the algebra menu's: y = the line through two points, or x = c
+static gen ln0_; // the points: the steps' problem
+static NOINL gen ln_(const gen & call,bool show){
+  appmsg_=0;
+  if (!is(call,at_of) || arg(call).type!=_VECT || arg(call)._VECTptr->size()!=2 || !named(arg(call,0),"lineeq") || ev(arg(call,0))!=arg(call,0)) return undef;
+  const gen w=ev(arg(call,1)),x(idn("x")),y(idn("y"));
+  if (w.type!=_VECT || w._VECTptr->size()!=2 || w[0].type!=_VECT || w[1].type!=_VECT || w[0]._VECTptr->size()!=2 || w[1]._VECTptr->size()!=2){ appmsg_="Use lineeq([1,2],[3,4]): two points"; return undef; }
+  const gen a=w[0][0],b=w[0][1],c=w[1][0],d=w[1][1],run=rn(c-a);
+  if (dep(w,x) || dep(w,y)){ appmsg_="Write the points without x and y"; return undef; }
+  if (is_zero(run) && is_zero(rn(d-b))){ appmsg_="The same point twice: no single line"; return undef; }
+  ln0_=line("(%0,%1),(%2,%3)",a,b,c,d,zero,zero);
+  if (is_zero(run)){ const gen r=symb_equal(x,a); if (show) S(R_LNV,r); return r; }
+  const gen m=rn((d-b)/run),r=symb_equal(y,nrm(ev(m*x+b-m*a)));
+  if (show){
+    PL(R_LNM,"m=(%0-#1)/(%2-#3)=%4",d,b,c,a,m);
+    S(R_TGL,symb_equal(subt(y,b),symb_prod(m,subt(x,a))));
+    if (!is_zero(a) || !is_zero(b)) S(R_ALINE,r);
+  }
+  return r;
+}
 // combfg(f(g(-1)),f=x^2,g=x+1), the algebra menu's: f and g combined, at x or at a number
 static gen fg0_;           // its problem, as the steps show it
 static char fgdom_[128];   // its domain, "domain: ..." (empty: not known)
@@ -5469,6 +5491,7 @@ gen steps_app(const gen & g,const char ** msg,GIAC_CONTEXT){
   ctx_=contextptr; var_=&x;
   { const gen d=dq_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; return SYM(at_quote,d); } } // (quoted: 0 is an answer too)
   { const gen d=tg_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; return SYM(at_quote,d); } }
+  { const gen d=ln_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; return SYM(at_quote,d); } }
   { const gen d=fg_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; if (*fgdom_ && !appmsg_) steps_why=fgdom_; return SYM(at_quote,d); } }
   { const gen d=iv_(g,false); if (appmsg_ || !is_undef(d)){ var_=old; *msg=appmsg_; if (*ivdom_ && !appmsg_) steps_why=ivdom_; return SYM(at_quote,d); } }
   gen r=app_(g,false,lhs);
@@ -5490,6 +5513,7 @@ gen steps_problem(const gen & input0,GIAC_CONTEXT){
   ctx_=contextptr;
   if (!is_undef(dq_(input,false))) return dq0_;
   if (!is_undef(tg_(input,false))) return tg0_;
+  if (!is_undef(ln_(input,false))) return ln0_;
   if (!is_undef(fg_(input,false))) return fg0_;
   if (!is_undef(iv_(input,false))) return iv0_;
   { const gen h=iq_problem(input); if (!is_zero(h)) return h; }
@@ -8017,6 +8041,7 @@ static NOINL gen zsign(gen f,const gen & n,bool & alt){
   return f;
 }
 static NOINL gen zexact(const gen & f,const gen & n,int a,bool alt){
+  if (lvarx(f,n)!=vecteur(1,n)) return undef; // (atan(1/n)/n: no c/(n+b)^p, 7 s on the calculator to see it)
   const gen q=zrat(inv(f,CTX)),d=zrat(derive(q,n,CTX));
   if (is_zero(d) || is_undef(d)) return undef;
   const gen r=zrat(q/d),r1=zrat(derive(r,n,CTX)); // (n+b)/p
@@ -8646,6 +8671,8 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (!is_undef(dq_(input,true))) return true;
   if (appmsg_) return false;
   if (!is_undef(tg_(input,true))) return true;
+  if (appmsg_) return false;
+  if (!is_undef(ln_(input,true))) return true;
   if (appmsg_) return false;
   if (!is_undef(fg_(input,true))) return !out.empty();
   if (appmsg_) return false;

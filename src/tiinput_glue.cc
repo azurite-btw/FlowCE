@@ -40,7 +40,7 @@ namespace {
 
   // commands taken out whose letters end in another one: tlin( is not t*lin(. The first two are egcd now, the next up to F4N forms F4 gives
   const char * const gone[]={"abcuv","iabcuv","lnexpand","tcollect","texpand","tlin","trigcos","trigexpand","trigsin","trigtan",
-    "bitand","colnorm","fcoeff","halftan_hyp2exp","ichrem","icontent","iegcd","ifactors","lgcd","tcoeff"};
+    "bitand","colnorm","fcoeff","halftan_hyp2exp","ichrem","icontent","iegcd","ifactors","lgcd","tcoeff","makelist"};
   const int GONE=sizeof(gone)/sizeof(*gone),F4N=10;
 
   int classify(const char * name,int len){
@@ -57,7 +57,7 @@ namespace {
     { static const char * const m3[]={"proj","scal","angle","pn","lines","tanline","arclen","arcparam","posvel","meets","oncurve","line2p","param","domr"};
       for (unsigned k=0;k<sizeof(m3)/sizeof(*m3);++k) if (!strcmp(s,m3[k])) return TI_NAME_USERFN; } // (M3: the steps' own calls, not products)
 #endif
-    if (!strcmp(s,"combfg") || !strcmp(s,"tangent")) return TI_NAME_USERFN; // (the algebra menu's)
+    if (!strcmp(s,"combfg") || !strcmp(s,"tangent") || !strcmp(s,"lineeq")) return TI_NAME_USERFN; // (the algebra menu's)
     if (in_list(keywords,sizeof(keywords)/sizeof(*keywords),s))
       return TI_NAME_KEYWORD;
     if (in_list(flex_values,sizeof(flex_values)/sizeof(*flex_values),s))
@@ -95,7 +95,7 @@ const char * gone_command(const char * text){
     const std::string w(p,q);
     if (*q=='(')
       for (int k=0;k<GONE;++k)
-        if (w==gone[k]) return k<2?"Use Bezout: egcd(a,b,c)":k<F4N?"Type the expression alone, then press F4":"No such command";
+        if (w==gone[k]) return k<2?"Use Bezout: egcd(a,b,c)":k<F4N?"Type the expression alone, then press F4":k==GONE-1?"Use seq(k^2,k,1,5)":"No such command";
     p=q;
   }
   return 0;

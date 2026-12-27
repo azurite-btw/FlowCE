@@ -490,12 +490,13 @@ static int steps_able(const char * s, const char * ans) {
   if (starts(s, "solve(") && strpbrk(s, "<>") && strstr(s, "])")) return steps_iq_able(s, contextptr);
   if (starts(s, "solve(")) { int k = ineq_able(s); if (k >= 0) return k; k = more_able(s); if (k >= 0) return k; }
   if (starts(s, "propfrac(") || starts(s, "partfrac(")) return one_name(s) && !holds(s);
+  if (starts(s, "canonical_form(")) return ans && strstr(ans, ")^2") && one_name(s) && !holds(s); // (x^2+4: nothing to complete)
   // (an antiderivative giac left as an integral with a root in it, or in rootof: no method of the steps finds it)
   if (ans && starts(ans, "integrate(") && indefinite(s)) return 0; // (it came back: no formula)
   if (ans && (strstr(ans, "rootof(") || (strstr(ans, "integrate(") && strstr(ans, "sqrt("))) && indefinite(s)) return 0;
   if (ans && starts(s, "integrate(") && !indefinite(s) && (strstr(ans, "*i") || !strcmp(ans, "i"))) return 0; // (a definite integral that is not real)
   static const char * const ops[] = {"diff(", "integrate(", "int(", "derive(", "limit(", "series(", "taylor(", "sum(",
-                                     "area(", "volume(", "arclength(", "surfacearea(", "average(", "diffquot(", "combfg(", "tangent(", "invf("};
+                                     "area(", "volume(", "arclength(", "surfacearea(", "average(", "diffquot(", "combfg(", "tangent(", "invf(", "lineeq("};
   for (const char * p = s; *p; ++p)
     if (p == s || !isalnum((unsigned char)p[-1]))
       for (unsigned k = 0; k < sizeof(ops) / sizeof(ops[0]); ++k)

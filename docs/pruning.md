@@ -11,16 +11,16 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 
 ## Cut features, and how to bring them back
 
-Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 89 KB is free now (build 69). None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
+Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 84 KB is free now (build 74). None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
 
 | Cut | With | What is gone | Room | The way back |
 |---|---|---|---|---|
+| `makelist` (menu, catalog, typed) | 74 | the user, 2026-12-27: `seq` does the same. Typed, it says so | none to speak of | out of the `RELEASE` lines in `static_lexer.h` and `static_lexer_.h`, a line in `src/menufr.cc`, `menus` in `src/console.cc`, `fm_lab` in `src/focus_menu.cc`, and out of `gone` in `src/tiinput_glue.cc` |
 | `abcuv`, `iabcuv` (catalog, typed) | 64 | the user, 2026-12-26: Bezout, `egcd(a,b,c)`, does both | none: `egcd` uses them | the `RELEASE` lines in `static_lexer.h` and `static_lexer_.h`, their lines in `src/menufr.cc`, and out of `gone` in `src/tiinput_glue.cc` |
 | `tlin`, `tcollect`, `texpand`, `trigsin`, `trigcos`, `trigtan` (menu, catalog, typed) | 63 | the user, 2026-12-26: F4 of the expression gives them. Not inside a longer line, not tan(x)² in terms of sin, nor e^(x+y) as e^x·e^y | none: F4 uses them | their lines in `src/menufr.cc`, `FNS` in `src/focus.cc`, the `RELEASE` lines in `static_lexer.h` and `static_lexer_.h`, and out of `gone` in `src/tiinput_glue.cc` |
 | Remainder and Quotient (menu, catalog) | 61 | the user, 2026-12-26: "Divide" (`iquorem`) gives both, 17=5·3+2. `irem` and `iquo` still work when typed | none | their lines in `src/menufr.cc`, `FNS` in `src/focus.cc`, `menus` in `src/console.cc` and `fm_lab` in `src/focus_menu.cc` |
 | Eight names that repeat another command (menus, catalog, typed) | 57 | the user, 2026-12-26: `iegcd` (`egcd`), `float` (`approx`), `sorted` (`sort`), `map` (`apply`, the function first), `proot` (`csolve`, not a list of coefficients), `matpow` (`^`, not a letter as the power), `eval` and `quote` (type the expression). Scripts of older sessions that use them no longer run them | 1.6 KB | as the ten below, and their lines in `src/menufr.cc`, `src/console.cc`, `src/focus.cc`, `src/focus_menu.cc`, `src/answer.cc` (proot) |
 | Ten commands that repeat another one | 55 | `ifactors` (`ifactor`), `inverse` (`inv`; read as that when typed since build 68), `combine` (`lncollect`, F4, `simplify`), `trigexpand`, `expexpand`, `lnexpand` (F4), `expm1` (e^x-1), `simp2` (type the fraction), `preval` (f(b)-f(a)), `fmod` (`irem`): in no menu | 3 KB | take a command's line out of `#ifdef RELEASE` in both `static_lexer.h` and `static_lexer_.h` (giac) |
-| `canonical_form` (catalog, typed) | 55 | Analyze gives the vertex form with its work, F4 the completed square with its steps (also inside a root or a fraction). Not of a quadratic with letters, a·x²+b·x+c | none: both use it | its line in `src/menufr.cc`, and out of `#ifdef RELEASE` in both lexer tables (giac) |
 | `rem`, `quo` (menu, catalog, typed) | 55 | the user, 2026-12-26: a division typed gives both, F4 the remainder alone. Not where a factor cancels, (x^2-1)/(x^2-3x+2), nor with a second letter: `quorem(p,q)`, typed only, gives quotient and remainder there | 0.3 KB | their lines in `src/console.cc`, `src/focus.cc`, `src/focus_menu.cc`, `src/menufr.cc`, and out of `#ifdef RELEASE` in both lexer tables (giac) |
 | Factoring modulo a prime | 50 | `factor((x^2+1) % 5)` says "Bad Argument Type". gcd modulo a prime, `mod`, `powmod` stay | 2.9 KB | delete `NO_MOD_FACTOR` in `src/giac/config.h` |
 | The 24 px math size | 50 | answers too wide for 28 px are drawn at 20 | 8.7 KB | the faces from `git show 4bd5f7d:src/ui_fontdata.c` (each glyph has one number more there: its code, drop it), then level 2 in `level()` and the tables of `src/ui_math.cc`, `FACE` in `src/focus_steps.cc` |
@@ -71,7 +71,7 @@ Everything a user could notice, newest first. "Room" is what the feature gave ba
 ## Kept on purpose
 
 - **The four packs** (series, vectors, statistics, differential equations) and `tools/dev/packs_build.sh`. Statistics with differential equations, the original's release set, was 143 KB over the limit with this toolchain before the last cuts. All four are in the app since build 30 ([speed.md](speed.md)).
-- **`makelist` and `range`** (the user, 2026-12-26), though `seq` does the same: they are in the menus.
+- **`range`** (the user, 2026-12-26), though `seq` does the same: it is in the menus.
 - **Commands** useful in class, in no menu or not: `rank`, `kernel`, `basis`, `image`, `diag`, `horner`, `lagrange`, `l2norm`, the trig rewriting ones (`tan2cossin2`, `acos2asin`...).
 - **Drawing commands:** they are in the catalog. `when`, `ifte`, `piecewise` and `f(x):=` do not count as programs.
 - **Eigenvalues, eigenvectors and `jordan`** (the user, 2026-12-25), and every rare command a math class might use: `horner`, `trigsimplify`, `lagrange`, `kernel`, `randmatrix`...

@@ -127,6 +127,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"binompdf(n,p,k)", nullptr, D("Odds of exactly k successes in n tries. binomcdf(n,p,k): of k or fewer."), "10,0.5,3", nullptr, CAT_CATEGORY_REAL},
   {"black", "black", D("Display option"), "#display=black", nullptr, CAT_CATEGORY_OPTIONS},
   {"blue", "blue", D("Display option"), "#display=blue", nullptr, CAT_CATEGORY_OPTIONS},
+  {"canonical_form(p)", nullptr, D("A quadratic with its square completed: (x+3)^2-4. Algebra, Applications has a form. Steps: enter after the answer."), "x^2+6x+5", "2x^2-3x+1", CAT_CATEGORY_ALGEBRA},
   {"cases(f1,c1,f2,c2)", "cases(", D("Piecewise function: each piece, then its condition. Algebra, Applications has a form, with its value at x."), "x^2,x<0,x+1,x>=0", nullptr, CAT_CATEGORY_ALGEBRA},
   {"ceil(x)", nullptr, D("Smallest integer not less than x"), "1.2", nullptr, CAT_CATEGORY_REAL},
   {"cfactor(p)", nullptr, D("Factorization over C."), "x^4-1", nullptr, CAT_CATEGORY_ALGEBRA | (CAT_CATEGORY_COMPLEXNUM << 8)},
@@ -224,6 +225,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
 #ifdef WITH_STATS
   {"linear_regression(X,Y)", nullptr, D("Best line y = a*x + b through the points (X[i], Y[i]): returns a, b. Statistics (more menu) shows it with r and r^2 and graphs it with the points."), "[1,2,3,4],[2,4,5,9]", nullptr, CAT_CATEGORY_LIST},
 #endif
+  {"lineeq(P,Q)", nullptr, D("The line through two points: y=m*x+b. Algebra, Applications has a form. Steps: enter after the answer."), "[1,2],[3,4]", "[2,0],[2,5]", CAT_CATEGORY_ALGEBRA},
   {"linsolve([eq1,eq2,..],[x,y,..])", nullptr, D("Linear system solving. May use the output of lu for O(n^2) solving (see example 2)."),"[x+y=1,x-y=2],[x,y]", "#p,l,u:=lu([[1,2],[3,4]]); linsolve(p,l,u,[5,6])", CAT_CATEGORY_SOLVE | (CAT_CATEGORY_LINALG <<8) | (CAT_CATEGORY_MATRIX << 16)},
   {"ln(x)", nullptr, D("Natural logarithm (base e)."), "e^2", nullptr, CAT_CATEGORY_REAL},
   {"log(x,[b])", nullptr, D("Logarithm in base 10, or in base b: log(8,2) is 3."), "100", "8,2", CAT_CATEGORY_REAL},
@@ -232,7 +234,6 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
 #endif
   {"lu(A)", nullptr, D("LU decomposition LU of matrix A, P*A=L*U"), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
   {"magenta", "magenta", D("Display option"), "#display=magenta", nullptr, CAT_CATEGORY_OPTIONS},
-  {"makelist(f,a,b)", nullptr, D("List of the values of f for x from a to b."), "x->x^2,1,5", nullptr, CAT_CATEGORY_LIST},
   {"matrix(r,c,func)", nullptr, D("Matrix from a defining function."), "2,3,(j,k)->j^k", nullptr, CAT_CATEGORY_MATRIX},
   {"max(a,b,...)", nullptr, D("Largest of the numbers."), "3,7,5", nullptr, CAT_CATEGORY_REAL},
 #ifdef WITH_STATS
@@ -279,7 +280,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   //{"rsolve(equation,u(n),[init])", 0, "Solve a recurrence relation.","u(n+1)=2*u(n)+3,u(n),u(0)=1", "([u(n+1)=3*v(n)+u(n),v(n+1)=v(n)+u(n)],[u(n),v(n)],[u(0)=1,v(0)=2]", CAT_CATEGORY_SOLVE},
   {"rref(A)", nullptr, D("Row reduces matrix A (reduced row echelon form)."), "[[1,1,3],[1,-1,1]]", nullptr, CAT_CATEGORY_MATRIX},
   {"sec(x)", nullptr, D("Secant 1/cos(x)."), "pi/3", nullptr, CAT_CATEGORY_TRIG},
-  {"seq(expr,var,a,b)", nullptr, D("Generates a list from an expression."),"j^2,j,1,10", nullptr, CAT_CATEGORY_PROGCMD},
+  {"seq(expr,var,a,b)", nullptr, D("Generates a list from an expression."),"j^2,j,1,10", nullptr, CAT_CATEGORY_LIST},
   //{"si", "si  alors  sinon  fsi;", D("Test."), "#f(x):=si x>0 alors x; sinon -x; fsi;// valeur absolue", 0, CAT_CATEGORY_PROG},
   {"sign(x)", nullptr, D("Returns -1 if x is negative, 0 if x is zero and 1 if x is positive."), nullptr, nullptr, CAT_CATEGORY_REAL},
   {"simplify(expr)", nullptr, D("Returns expr in a simpler form. Shortcut expr=>/"), "sin(3x)/sin(x)", nullptr, CAT_CATEGORY_ALGEBRA},

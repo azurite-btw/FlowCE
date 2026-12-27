@@ -18,16 +18,12 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 Its five worst finds are fixed in build 67, the others in builds 68 and 69, except:
 
 1. **Slow integrals of two angles** (PC): `integrate(sec(4x+3)*tan(x-1),x)` over 20 s, `integrate(sin(x)/tan(5x),x)` 3 s with 34-digit numbers. giac's rational function of tan(x/2) has degree 8 and more; needs an integration of its own for sines of k·x, not a small fix.
-2. **Still slow** (calculator): `integrate(sqrt(a^2-x^2),x,0,a)` 13 s and `integrate(1/sqrt(a^2-x^2),x,0,a)` 12 s (18 and 17 s up to build 72), all of it in giac's own integral; `sum(atan(1/n)/n,n,1,inf)` 19 s (40), in the series' tests.
+2. **Still slow** (calculator): `sum(atan(1/n)/n,n,1,inf)` 12 s (40 up to build 72, 20 in 73), in giac's series of the term for the tests.
 3. **No formula found** for `integrate(sqrt(3-2*x-x^2)/(x^2+4),x)`: giac splits it and leaves a part (`intcheck` in the bench; between bounds it gives decimals).
 
 ## Requests of 2026-12-26
 
-1. **Functions that relate to each other as one:** Bezout is one command and seven repeated names are out since build 57, "Divide" is one since build 61, the six trig commands are F4's forms since build 63, `abcuv` and `iabcuv` are Bezout's third entry since build 64. Offered and not chosen yet:
-
-| Together | How | Gives | Lost |
-|---|---|---|---|
-| `makelist` | `seq` does the same; kept by the user before | 1 KB | the menu entry "New list" |
+1. **Functions that relate to each other as one:** Bezout is one command and seven repeated names are out since build 57, "Divide" is one since build 61, the six trig commands are F4's forms since build 63, `abcuv` and `iabcuv` are Bezout's third entry since build 64. `makelist` is out since build 74, `seq` does the same.
 
 Kept by the user (2026-12-26): Disks / washers and Shells as two entries, since classes ask for one method.
 
@@ -44,7 +40,7 @@ Looked at and not the same, so kept: `evalc` (typing 1/(1+i√3) does not split 
 
 The proposals of the scan of build 35 are all built (A and B: build 36, D: 37, C and E: 39).
 
-1. **Analyze of an antiderivative with a square root in it** takes about two minutes and shows an f'' that is not simplified: `analyze(integrate((2x-3)/((2x^2+3)*(x-2)),x))` (up to build 45 the app quit; `decompose` in giac's `ksubst.cc` gives up now, so its logarithms stay as they are).
+1. **Analyze of an antiderivative with a square root in it** takes 48 s since build 74 (over two minutes before): `analyze(integrate((2x-3)/((2x^2+3)*(x-2)),x))`. Left: 14 s of limits, 10 s of looking for zeros in decimals.
 
 ## Left from the check of build 34 (2026-12-25)
 
@@ -73,7 +69,6 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: the words and formula themselves in every menu and in the tab of an open one, a line at the screen's left edge in the history, the search and the steps, a line under the text in a form, a tint behind the selected cell of the data table (the one fill, chosen by the user). Black is for names and values, gray for labels, hints and general rules, red for errors and a low battery. The main key (enter) is at the left of the bottom line in the accent color, the others gray after it, the way out at the right; the command search has it at the right, its example takes the left. Text, grids and lines start at 14 and end at 306. A heading strip is 24 rows high (`PT`, `HH`), a list's right-hand words are in the 10 px font.
 
 1. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
-2. **More applications for the Algebra menu:** offered and not chosen: completing the square, the line through two points.
 
 ## Math packs
 
@@ -97,22 +92,21 @@ Decided earlier:
 
 ## Slow
 
-Times on the emulator, steps of build 29, answers and analyses of build 22. "First screen": the first steps can be read, the rest is still being laid out (a key pressed meanwhile is kept and acts when all is ready).
+Times on the emulator, build 74. "First screen": the first steps can be read, the rest is still being laid out (a key pressed meanwhile is kept and acts when all is ready).
 
 | What | First screen | All ready | What is known |
 |---|---|---|---|
-| Steps of 1/(x⁴+1) | 31.8 s | 50.0 s | 39 steps. 7 s: factoring x⁴+1 over Q(√2), giac's. 18 s: laying out the formulas |
-| Steps of x²/(x²+x+1)² | 18.7 s | 28.5 s | about 60% search, 30% text and layout. Checking the substitutions' results again and again is only 5 to 10%: not worth the risk of leaving it out |
-| Steps of (x³+x)/(x²−2x+5)² | 17.3 s | 25.1 s | the same |
-| Steps of ∫cot⁵(2x) from π/8 to π/4 | 13.6 s | 17.8 s | |
-| Steps of ∫√(tan x) from 0 to 1 | 11.6 s | 16.2 s | |
-| Steps of 1/(√(x²+1)+1) and its kind | 15.7 s | 16.2 s | build 28: 29.0 s |
-| Analyze ln(x)²−√x+1, then x·arcsin x | | 32 s together | not profiled since build 19 |
-| Answer of `cos(x/2)<cos(x)` | | 15 s | spread over giac's basic operations, no single slow function |
-| Answer of ∫tan x/√(9−cos²x) | | 13 s | |
-| Answer of ∫1/(cos x(cos x−2)) from 0 to 1 and its kind | | over 20 s | it has a value, so the early test for a pole does not help |
+| Steps of 1/(x⁴+1) | 42.9 s | 62.8 s | 39 steps. 11 s: factoring x⁴+1 over Q(√2), giac's, once for the fractions and once for their steps. 20 s: laying out the formulas |
+| Steps of x²/(x²+x+1)² | 24.8 s | 36.6 s | two thirds search, spread over all of it, one third text and layout. Checking the substitutions' results again and again is only 5 to 10%: not worth the risk of leaving it out |
+| Steps of (x³+x)/(x²−2x+5)² | 22.8 s | 32.6 s | the same |
+| Steps of ∫cot⁵(2x) from π/8 to π/4 | 13.1 s | 17.4 s | no part over 3 s |
+| Steps of ∫√(tan x) from 0 to 1 | 11.3 s | 16.1 s | |
+| Steps of 1/(√(x²+1)+1) and its kind | 18.0 s | 18.5 s | half of it substitutions, a third Euler's |
+| Analyze ln(x)²−√x+1, then x·arcsin x | | 17.5 s, 15.3 s | the first: 7 s zeros, 5 s factoring over roots |
+| Answer of ∫tan x/√(9−cos²x) | | 13 s | giac's integral, 9 s, spread |
+| Answer of ∫1/(cos x(cos x−2)) from 0 to 1 and its kind | | 47 s | the antiderivative 23 s, the search for poles 5 s, the check in decimals 5 s. It has a value, so the early test for a pole does not help |
 
-Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>'` on the PC, next to `steptime.py` on the emulator.
+Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>'` on the PC, next to `steptime.py` on the emulator. `chainprof.py` shows which function called the slow one.
 
 ## Not tested
 

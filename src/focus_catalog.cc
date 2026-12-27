@@ -243,6 +243,8 @@ static const char WORDS[] =
   "average:mean value\n"
   "diffquot:average rate of change,limit definition\n"
   "invf:inverse function,one-to-one\n"
+  "canonical_form:completing the square,vertex form\n"
+  "lineeq:line through two points,equation of a line,slope between points,slope intercept form\n"
   "factor:gcf,difference of squares,grouping,trinomial,perfect square\n"
   "expand:foil,distribute,multiply out,binomial theorem\n"
   "simplify:reduce,combine like terms,trig identity\n"

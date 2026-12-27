@@ -34,13 +34,15 @@ static const fm_item m_alg[] = { // (each example of what it takes or gives over
   {"partfrac()", 1, "1/x-1/(x+1)", "Partial fractions", 0, 0},
   {"subst(,x=)", 4, "f(3)=6", "Value at x", 0, FA_VALUE}, // (DeltaCE; a fraction is the / key)
   {"csolve()", 1, "x^2=-4", "Complex solutions", 0, 0},
-  {0, 0, "cases(x^2,x<0,x,x>0)", "Applications", "piecewise, f(g(x)), inverse, more", FA_AAPPS},
+  {0, 0, "cases(x^2,x<0,x,x>0)", "Applications", "piecewise, inverse, square, line", FA_AAPPS},
 };
 static const fm_item m_aapps[] = { // the algebra menu's applications
   {"cases(,,,)", 4, "cases(x^2,x<0,x+1,x>0)", "Piecewise function", 0, FA_PW}, // (value, condition, ...: answer.cc)
   {0, 0, "(f∘g)(x)", "Combine functions", 0, FA_CB},
   {0, 0, "(f(x+h)-f(x))/h", "Difference quotient", 0, FA_DQ},
   {0, 0, "f^(-1)(x)", "Inverse function", 0, FA_IV},
+  {0, 0, "(x+3)^2-4", "Complete square", 0, FA_SQ},
+  {0, 0, "y=m*x+b", "Line, two points", 0, FA_LN},
 };
 static const fm_item m_calc[] = {
   {"integrate(,x)", 3, 0, "Antiderivative", 0, 0},
@@ -140,7 +142,7 @@ static const fm_item m_math[] = {
   {"logb(,)", 1, 0, 0, 0, 0}, {"surd(,)", 2, 0, 0, 0, 0}, {"exp()", 1, 0, 0, 0, 0},
 };
 #define N(a) (char)(sizeof(a) / sizeof(a[0]))
-static const fm_menu M_APPS = {2, 3, N(m_apps), m_apps}, M_AAPPS = {2, 2, N(m_aapps), m_aapps};
+static const fm_menu M_APPS = {2, 3, N(m_apps), m_apps}, M_AAPPS = {2, 3, N(m_aapps), m_aapps};
 #ifdef FLOWCE_VECTORS
 static const fm_menu M_VEC = {2, 3, N(m_vec), m_vec, 1}; // (three by three, its forms across: the 0 key)
 static const fm_menu M_VAPPS = {0, 1, N(m_vapps), m_vapps}; // (a list, each its form)
@@ -947,7 +949,7 @@ static const char * const fm_lab[] = { // command, label, picture (0: the call w
   "egcd", "Bezout", "au+bv=d", "resultant", "Resultant", "Res(p,q)", "matrix", "New matrix", "[[,],[,]]",
   "det", "Determinant", "det(A)", "ranm", "Random", "[[3,1],[4,8]]",
   "rref", "Row reduce", "[[1,0],[0,1]]", "tran", "Transpose", "tran(A)", "egvl", "Eigenvalues", "\xce\xbb",
-  "inv", "Inverse", "A^(-1)", "egv", "Eigenvectors", "Av=\xce\xbb" "v", "makelist", "New list", "[f(k)]", "range", "Range", "[0,1,2]",
+  "inv", "Inverse", "A^(-1)", "egv", "Eigenvectors", "Av=\xce\xbb" "v", "range", "Range", "[0,1,2]",
   "seq", "Sequence", "[f(1),f(2)]", "len", "Length", "n(L)", "append", "Append", "[1,2,x]",
   "ranv", "Random", "[5,2,9]", "sort", "Sort", "1<=2<=3", "apply", "Apply", "f(L)",
   "f", "Function", 0, "plot", "Function", "y=f(x)",
@@ -1108,9 +1110,9 @@ struct af_field { char role; const char * word, * var, * empty, * hint; }; // em
 // curve, A B its bounds, y x its axis (empty: y = 0, x = 0)
 static const af_field & af_field_of(char c) {
 #ifdef FLOWCE_VECTORS
-  static const char codes[] = "12abcfAByxnFGoX{}DuvLMrpsqdiwSPQE";
+  static const char codes[] = "12abcfAByxnFGoX{}DjkmuvLMrpsqdiwSPQE";
 #else
-  static const char codes[] = "12abcfAByxnFGoX{}D";
+  static const char codes[] = "12abcfAByxnFGoX{}Djkm";
 #endif
   static const af_field F[] = {
     {AF_F, "between", "y", 0, "a curve, in x"},
@@ -1131,6 +1133,9 @@ static const af_field & af_field_of(char c) {
     {AF_PW, 0, "f(x)", 0, "a value, its condition; comma: one more piece"},
     {AF_PX, "at", "x", "none: keep it as f(x)", "a number: the value there"},
     {AF_ID, "for", 0, "every x", "part of f, like x>=0 or 0<=x<=3"},
+    {AF_F, "through", 0, 0, "a point: (1,2)"},
+    {AF_G, "and", 0, 0, "another point: (3,4)"},
+    {AF_F, 0, "f(x)", 0, "a quadratic: x^2+6x+5"},
 #ifdef FLOWCE_VECTORS
     {AF_F, "split", "u", 0, "the vector: (a,b,c), or its name"},
     {AF_G, "along", "v", 0, "the direction: (a,b,c), or its name"},
@@ -1155,18 +1160,18 @@ static const af_field & af_field_of(char c) {
 #ifdef FLOWCE_VECTORS
 enum { AF_VEC = 7 };
 static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn",
-  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "fD", "{}", "FGoX", "f", "fn"};
+  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "m", "jk", "fD", "{}", "FGoX", "f", "fn"};
 static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "tangent(",
-  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "invf(", "cases(", "combfg(", "diffquot(", "subst("};
-#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : (k) == AF_IV ? "Inverse function" : (k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
+  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "canonical_form(", "lineeq(", "invf(", "cases(", "combfg(", "diffquot(", "subst("};
+#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : (k) == AF_IV ? "Inverse function" : (k) == AF_SQ ? "Complete the square" : (k) == AF_LN ? "Line through two points" : (k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
 #else
 enum { AF_VEC = 99 };
-static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn", "fD", "{}", "FGoX", "f", "fn"};
-static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "tangent(", "invf(", "cases(", "combfg(", "diffquot(", "subst("};
-#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : (k) == AF_IV ? "Inverse function" : m_apps[k].label)
+static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn", "m", "jk", "fD", "{}", "FGoX", "f", "fn"};
+static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "tangent(", "canonical_form(", "lineeq(", "invf(", "cases(", "combfg(", "diffquot(", "subst("};
+#define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : (k) == AF_IV ? "Inverse function" : (k) == AF_SQ ? "Complete the square" : (k) == AF_LN ? "Line through two points" : m_apps[k].label)
 #endif
 
-enum { AF_VALUE = sizeof(AF_SPEC) / sizeof(*AF_SPEC) - 1, AF_DQ = AF_VALUE - 1, AF_CB = AF_DQ - 1, AF_PC = AF_CB - 1, AF_IV = AF_PC - 1 }; // (the last five: the algebra menu's value at x, difference quotient, functions to combine, piecewise function, inverse)
+enum { AF_VALUE = sizeof(AF_SPEC) / sizeof(*AF_SPEC) - 1, AF_DQ = AF_VALUE - 1, AF_CB = AF_DQ - 1, AF_PC = AF_CB - 1, AF_IV = AF_PC - 1, AF_LN = AF_IV - 1, AF_SQ = AF_LN - 1 }; // (the last seven: the algebra menu's value at x, difference quotient, functions to combine, piecewise function, inverse, line, square)
 
 // application k's call from its fields; 0 (*bad: the field to fill first, af_err why) if one is missing
 static const char * af_call(int k, int * bad) {
@@ -1191,7 +1196,7 @@ static const char * af_call(int k, int * bad) {
   strcpy(c, AF_NAME[k]);
   if (k == AF_VALUE) { strcat(c, af_val[AF_F]); strcat(c, ",x="); strcat(c, af_val[AF_V]); strcat(c, ")"); return c; }
   if (af_field_of(sp[1] ? sp[1] : *sp).role == AF_V) { strcat(c, af_val[AF_F]); strcat(c, ","); strcat(c, af_val[AF_V]); strcat(c, ")"); return c; } // tangent(f,a)
-  if (k == AF_DQ || k == AF_IV) { // invf(x^2,x>=0)
+  if (k == AF_DQ || k == AF_IV || k == AF_SQ) { // invf(x^2,x>=0)
     strcat(c, af_val[AF_F]);
     if (k == AF_IV && *af_val[AF_ID]) { strcat(c, ","); strcat(c, af_val[AF_ID]); }
     strcat(c, ")");
@@ -1205,8 +1210,7 @@ static const char * af_call(int k, int * bad) {
     strcpy(e, ", f="); strcat(e, af_val[AF_CF]); strcat(e, ", g="); strcat(e, af_val[AF_CG]); strcat(e, ")");
     return c;
   }
-#ifdef FLOWCE_VECTORS
-  if (k >= AF_VEC) for (int i = 0;; ++i) {
+  if (k >= AF_VEC || k == AF_LN) for (int i = 0;; ++i) {
     if (!sp[i]) { strcat(c, ")"); return c; } // (a point typed (4,0,-3): [4,0,-3]; an empty optional box: 0)
     const char * v = af_val[af_field_of(sp[i]).role];
     const int n = strlen(v);
@@ -1216,7 +1220,6 @@ static const char * af_call(int k, int * bad) {
     strcat(c, v);
     if (v[0] == '(' && v[n - 1] == ')' && strchr(v, ',')) { e[0] = '['; e[n - 1] = ']'; }
   }
-#endif
   strcat(c, af_val[AF_F]);
   if (strchr(sp, '2') && (af_val[AF_G][0] || !a)) { // one curve and no bounds: with the x-axis
     strcat(c, ",");
@@ -1460,12 +1463,12 @@ static const char * form_run(int k) {
 
 // the algebra menu's forms of one function open empty, and leave the calculus forms their curve
 static const char * app_form(int k) {
-  if (k != AF_VALUE && k != AF_DQ && k != AF_IV) return form_run(k); // (f and g stay, to combine them another way)
-  char f[AF_W];
-  strcpy(f, af_val[AF_F]);
-  af_val[AF_F][0] = af_val[AF_V][0] = 0;
+  if (k < AF_SQ || k == AF_PC || k == AF_CB) return form_run(k); // (f and g stay, to combine them another way)
+  char f[AF_W], g[AF_W];
+  strcpy(f, af_val[AF_F]); strcpy(g, af_val[AF_G]);
+  af_val[AF_F][0] = af_val[AF_G][0] = af_val[AF_V][0] = 0;
   const char * r = form_run(k);
-  strcpy(af_val[AF_F], f);
+  strcpy(af_val[AF_F], f); strcpy(af_val[AF_G], g);
   return r;
 }
 
@@ -1586,8 +1589,8 @@ int focus_popover(int key, const char ** text, int * back) {
       }
     }
     if (res == FA_PW && (af_nest || focus_view || (focus_form_line && *focus_form_line && strncmp(focus_form_line, "cases(", 6)))) res = FA_INSERT; // (in a longer line: its template)
-    if (res == FA_DQ || res == FA_CB || res == FA_PW || res == FA_IV) { // the algebra menu's application (not over a form: nothing)
-      const int f = res == FA_CB ? AF_CB : res == FA_PW ? AF_PC : res == FA_IV ? AF_IV : AF_DQ;
+    if (res == FA_DQ || res == FA_CB || res == FA_PW || res == FA_IV || res == FA_SQ || res == FA_LN) { // the algebra menu's application (not over a form: nothing)
+      const int f = res == FA_CB ? AF_CB : res == FA_PW ? AF_PC : res == FA_IV ? AF_IV : res == FA_SQ ? AF_SQ : res == FA_LN ? AF_LN : AF_DQ;
       res = FA_NONE;
       if (!af_nest && !focus_view) {
         drop_pl();

@@ -1,4 +1,6 @@
 # input<TAB>right answer, as hostgiac -p prints it. Unlike the other corpora, compared with these answers and not with an older build.
+# first: the order of its solutions follows giac's random numbers
+csolve(8x^7+12x^6-136x^5-2x^4-82x^3+136x^2-6x+70=0,x)	x=1, x=-5, x=7/2, x=(i*sqrt(3)-1)/2, x=((-i)*sqrt(3)-1)/2, x=i*sqrt(2)/2, x=(-i)*sqrt(2)/2
 integrate(sqrt((x-1)^2),x,0,3)	5/2
 integrate(abs(x^3-x),x,-1,2)	11/4
 integrate(abs(x^2-1),x,-1,2)	8/3
@@ -557,6 +559,20 @@ tangent(y=x^2,x=3)	y=6*x-9
 tangent(5,1)	y=5
 tangent(1/x,0)	The function has no value there
 tangent(cases(x,x<1,x^2+1,x>=1),1)	No tangent line there: a corner or a jump
+# the completed square and the line through two points (build 74)
+canonical_form(x^2+6x+5)	(x+3)^2-4
+canonical_form(2x^2-3x+1)	2*(x-3/4)^2-1/8
+canonical_form(-x^2+4x)	4-(x-2)^2
+canonical_form(x^2+6x=7)	(x+3)^2-9=7
+canonical_form(x^2+4)	x^2+4
+canonical_form(a*x^2+b*x+c)	a*(x+b/(2*a))^2+(4*a*c-b^2)/(4*a)
+lineeq([1,2],[3,4])	y=x+1
+lineeq([-1,3],[4,-7])	y=1-2*x
+lineeq([2,0],[2,5])	x=2
+lineeq([1,3],[5,3])	y=3
+lineeq([1,2],[1,2])	The same point twice: no single line
+lineeq([1,2,3],[3,4,5])	Use lineeq([1,2],[3,4]): two points
+makelist(x->x^2,1,5)	Use seq(k^2,k,1,5)
 # the line reader kreader.cc: signs side by side, and those no key or menu gives (build 42)
 5--x	x+5
 x++y	x+y
@@ -635,7 +651,6 @@ x<1 or x=1 or x>4	x<=1, x>4
 x<5 or x>1	all x in the domain
 solve(x^2=2 or x^2<1,x)	x=-sqrt(2), -1<x<1, x=sqrt(2)
 x^2<-1 or x^2<-2	no solution
-csolve(8x^7+12x^6-136x^5-2x^4-82x^3+136x^2-6x+70=0,x)	x=1, x=-5, x=7/2, x=(i*sqrt(3)-1)/2, x=((-i)*sqrt(3)-1)/2, x=i*sqrt(2)/2, x=(-i)*sqrt(2)/2
 csolve(x^4+4=0,x)	x=1+i, x=1-i, x=-1+i, x=-1-i
 csolve((x^2+1)^2=0,x)	x=i, x=-i
 csolve(x^4+x+1=0,x)	x=0.727136+0.934099*i, x=0.727136-0.934099*i, x=-0.727136+0.430014*i, x=-0.727136-0.430014*i

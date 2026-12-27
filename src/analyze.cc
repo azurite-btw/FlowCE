@@ -484,9 +484,9 @@ static NOINL bool never0(const gen & u){
 static NOINL bool noexact(const gen & u){
   if (win_) return false;
   const vecteur k=lvarx(u,X);
-  bool bare=false,fn=false;
-  EACH(it,k){ if (*it==X || isroot(*it)) bare=true; else fn=true; }
-  return bare && fn;
+  bool bare=false,fn=false,ar=false,lg=false; // (ln and atan together, an antiderivative's: over a minute)
+  EACH(it,k){ if (*it==X || isroot(*it)) bare=true; else fn=true; if (it->is_symb_of_sommet(at_atan)) ar=true; if (it->is_symb_of_sommet(at_ln)) lg=true; }
+  return (bare && fn) || (ar && lg);
 }
 // the real zeros of u (in the window), into v
 static NOINL void solve0(const gen & u,pts & v);
@@ -1926,7 +1926,7 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT,b
   if (stop()) goto done;
   // the first and the second derivative: their sign charts
   for (int o=1;o<=2 && !stop();++o){
-    gen d=pw?steps_pw_value(symbolic(at_derive,makesequence(o==1?f:d1,x)),CTX):ev(derive(o==1?f:rat?d1n:d1,x,CTX)), dn;
+    gen d=pw?steps_pw_value(symbolic(at_derive,makesequence(o==1?f:d1,x)),CTX):ev(derive(o==1?f:rat || rlvarx(d1n,x).size()<2?d1n:d1,x,CTX)), dn; // (f' a quotient, of an antiderivative or a log: from it simplified, else its f'' kept every root and took 2 minutes)
     ctx_=contextptr; var_=&x;
     if (pw && (!ispw(d) || pieces(d).e.empty())){ // (one number for all of it)
       if (dep(d) || is_undef(d)){ m.clear(); break; }

@@ -2352,7 +2352,7 @@ static const char menus[] =
   "F9   polynomials\0csolve(\0pcoeff(\0gcd(\0egcd(\0resultant(\0"
   "F:   matrices\0matrix(\0det(\0ranm(\0rref(\0tran(\0egvl(\0egv(\0inv(\0"
   "F;  probability\0!\0rand()\0randint(\0binomial(\0"
-  "F<   lists\0makelist(\0range(\0seq(\0len(\0append(\0ranv(\0sort(\0apply(\0"
+  "F<   lists\0range(\0seq(\0len(\0append(\0ranv(\0sort(\0apply(\0"
   "F=   define\0f(x):=\0 and \0 or \0"
   "F@ mat\0[A]\0[B]\0[C]\0[D]\0[E]\0[F]\0[G]\0[H]\0";
 static const char * menu_at(int i){ // the menu's own line

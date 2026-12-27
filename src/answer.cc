@@ -5858,6 +5858,14 @@ static __attribute__((noinline)) giac::gen trig_inequality(const giac::gen & g){
   double tp,y;
   if (!real_of(turn,tp)) return g;
   const double e=tp*2e-5;
+  unsigned nz=1; // the parts whose zeros are f's
+  { const gen l=evl(c._SYMBptr->feuille[0]),r=evl(c._SYMBptr->feuille[1]); // cos(u)-cos(v), sin(u)-sin(v) as a product (giac: 11 s on the calculator for cos(x/2)<cos(x))
+    const bool cs=l.is_symb_of_sommet(at_cos) && r.is_symb_of_sommet(at_cos);
+    if (cs || (l.is_symb_of_sommet(at_sin) && r.is_symb_of_sommet(at_sin))){
+      const gen & u=l._SYMBptr->feuille, & v=r._SYMBptr->feuille;
+      const gen p=ratn((u+v)/2),m=ratn((u-v)/2);
+      if (!free_of(p,x) && !free_of(m,x)){ cut[0]=symbolic(cs?at_sin:at_cos,p); cut.push_back(symbolic(at_sin,m)); nz=2; }
+    } }
   const gen d=_denom(f,contextptr);
   if (!free_of(d,x)) cut.push_back(d);
   for (const_iterateur it=fs.begin();it!=fs.end();++it)
@@ -5872,7 +5880,7 @@ static __attribute__((noinline)) giac::gen trig_inequality(const giac::gen & g){
     for (const_iterateur it=s._VECTptr->begin();it!=s._VECTptr->end();++it){
       if (!real_of(*it,y)) return g;
       if (y>tp-e) continue; // (the first solutions, past 2pi)
-      ineq_point(ratn(*it),y,!i && eq,q,vals,on,e); // (5pi/3, not -pi/3+2pi)
+      ineq_point(ratn(*it),y,i<nz && eq,q,vals,on,e); // (5pi/3, not -pi/3+2pi)
     }
   }
   if (vals.empty() || vals[0]>e) ineq_point(0,0,at(f,x,0,y) && (up?y>0:y<0),q,vals,on,e);
@@ -6463,6 +6471,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   if (focus && !a.appmsg) g=prob_calls(g,a.appmsg);
   if (!a.appmsg && isv(g,at_iquorem,2)) g=divide_call(g,a.appmsg);
   if (!a.appmsg && isv(g,at_egcd,0)) g=bezout_call(g,a.appmsg);
+  if (!a.appmsg && g.is_symb_of_sommet(at_canonical_form)){ const gen r=completed_square(evl(g._SYMBptr->feuille)); if (!is_undef(r)) g=sym1(at_quote,r); } // (an equation or a root too, as F4 and the steps do)
   if (!a.appmsg && not_square(g)) a.appmsg="The matrix must be square";
   if (!a.appmsg && sizes_clash(g)) a.appmsg="The sizes do not match";
   if (const char * m=gone_command(buf)) a.appmsg=m;

@@ -142,6 +142,8 @@ static const fndef FNS[] = {
   {"tangent(", "Tangent line", " at x = ", 1, "Type a function, then the value of x", 1},
   {"diffquot(", "Difference quotient", 0, 0, "Type a function of x", 1},
   {"invf(", "Inverse", 0, 0, "Type a function of x; a comma: x>=0", 1},
+  {"canonical_form(", "Complete the square", 0, 0, "Type a quadratic, like x^2+6x+5", 1},
+  {"lineeq(", "Line through", 0, 1, "Type two points: [1,2],[3,4]", 1},
   {"combfg(", "Combine", 0, 0, "Type f(g(x)), then f=... and g=...", 1},
   {"implicitdiff(", "Implicit dy/dx", " in ", 2, "Type an equation in x and y", 1},
   {"iquorem(", "Divide", 0, 1, "Type two whole numbers or polynomials"},
