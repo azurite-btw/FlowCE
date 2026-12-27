@@ -1,0 +1,89 @@
+x--y
+5--3
+x++y
+2--x
+a+=2
+a-=2
+a*=2
+a/=2
+a^=2
+a**=2
+a%=2
+a&=2
+a|=2
+a/%=2
+a%/=2
+a<<2
+a>>2
+a<<=1
+<<1>>
+a===2
+a=<2
+a=%2
+a/%2
+a%/2
+7%%(3)
+7%%%(3)
+a::b
+::b
+a.b
+l.append(3)
+f@g
+f@@2
+@12
+#x
+#xff
+#++ a ++#
+x '+' y
+apply('+',[1,2])
+'args'
+a&*b
+a&^2
+A^*
+2 est_divise_par 3
+a augmente_de 2
+feuille(x)
+x ou y
+args
+args(1)
+label(1)
+throw(1)
+xcas_mode(1)
+/* a */ x
+x /* a
+x $k
+$k
+seq(x^k,k,1,3)
+x^k$(k=1..3)
+'list'
+integer x
+5=>=>
+5=>,
+x^4-1=>*
+1/(x^2-1)=>+
+sin(x)^2=>cos
+5=>a
+5=>l[1]
+1&2
+1|2
+~7
+a and b
+a or b
+and(a,b)
+or(a,b)
+%[1,2%]
+matrix[[1]]
+{/ 1 /}
+x//y
+"a"
+5%3
+50%
+-/-
+x!=y
+x:y
+x;y
+5°
+a%b
+5%x
+(x+1)%n
+7%3

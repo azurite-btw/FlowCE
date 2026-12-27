@@ -1,0 +1,657 @@
+diff ; integrate(e^(-t^2),t,x,x^3)
+diff ; integrate(sqrt(1+t^4),t,0,x^2)
+eval ; 1/2*integrate((1+cos(t))^2,t,0,2pi)-1/2*integrate(cos(t)^2,t,-pi/2,pi/2) ; 5*pi/4
+eval ; 1/2*integrate((1-cos(t))^2,t,0,2*pi) ; 3*pi/2
+eval ; 1/2*integrate((1+sin(t))^2,t,0,2*pi) ; 3*pi/2
+eval ; 1/2*integrate((2+sin(t))^2,t,0,pi) ; 9*pi/4+4
+eval ; 1/2*integrate((2*sin(t))^2,t,0,pi) ; pi
+eval ; 1/2*integrate((3+6cos(t))^2,t,2pi/3,4pi/3) ; 9*pi-27*sqrt(3)/2
+eval ; 1/2*integrate((4cos(3t))^2,t,-pi/6,pi/6) ; 4*pi/3
+eval ; 1/2*integrate(cos(2t)^2,t,0,2*pi) ; pi/2
+eval ; 1/(pi-0)*integrate(sin(x),x,0,pi) ; 2/pi
+eval ; -23+integrate(12t^5+30t^2,t,4,x) ; 2x^6+10x^3-8855
+eval ; 2*pi*integrate(x^3*sqrt(1+9x^4),x,0,1) ; pi*(10*sqrt(10)-1)/27
+eval ; 2*pi*integrate(x*(x-x^2),x,0,1) ; pi/6
+eval ; 2*sum((1/3)^(2n+1)/(2n+1),n,0,inf) ; ln(2)
+eval ; -6+integrate(6e^(t)-4-10t,t,0,x) ; 6e^(x)-4x-5x^2-12
+eval ; integrate(1/2*(2*cos(t))^2,t,-pi/2,pi/2) ; pi
+eval ; integrate((1-cos(t))*diff(t-sin(t),t),t,0,2pi) ; 3*pi
+eval ; integrate(2pi*sin(t)^3*sqrt(diff(cos(t)^3,t)^2+diff(sin(t)^3,t)^2),t,0,pi/2) ; 6*pi/5
+eval ; integrate(2pi*sqrt(x)*sqrt(1+diff(sqrt(x),x)^2),x,2,6) ; 49*pi/3
+eval ; integrate(2pi*t^2*sqrt(diff(t^3,t)^2+diff(t^2,t)^2),t,0,1) ; pi*(494*sqrt(13)+128)/1215
+eval ; integrate((4-x)*e^(x^2-8x),x,1,4)/(4-1) ; (e^(-7)-e^(-16))/6
+eval ; integrate((6sin(t))^2,t,0,pi/6)+1/2*integrate(9,t,pi/6,5pi/6) ; 6*pi-9*sqrt(3)/2
+eval ; integrate(6x-4x/(x^2+1),x,-3,0)/(0-(-3)) ; -9+2ln(10)/3
+eval ; integrate(8-cos(x/4),x,0,4pi)/(4pi) ; 8
+eval ; integrate(8x^4-7x^3+2,x,-2,1)/(1-(-2)) ; 567/20
+eval ; integrate(9-2e^(4x+1),x,-1,2)/(2-(-1)) ; 9-(e^9-e^(-3))/6
+eval ; integrate(cos(3x)*(2+sin(3x))^4,x,0,pi/6)/(pi/6) ; 422/(5pi)
+eval ; integrate(integrate(1,y,-sqrt(4-x^2),sqrt(4-x^2)),x,1,2) ; 4*pi/3-sqrt(3)
+eval ; integrate(integrate(2sqrt(16-r^2)*r,r,2,4),t,0,2pi) ; 32*sqrt(3)*pi
+eval ; integrate(integrate(2x+5y,y,x^3,x^3+1),x,0,1) ; 19/4
+eval ; integrate(integrate(2,x,y-1,acos(y)),y,0,1) ; 3
+eval ; integrate(integrate(4,x,-sqrt(1-4y^2),sqrt(1-4y^2)),y,0,1/2) ; pi
+eval ; integrate(integrate(8u*v,v,-u^2-1,-u),u,1,2) ; -63
+eval ; integrate(integrate(e^(-r^2)*r,r,0,inf),t,0,2pi) ; pi
+eval ; integrate(integrate(e^(x+y),y,0,1),x,0,1) ; (e-1)^2
+eval ; integrate(integrate(e^(y^2),y,x,1),x,0,1) ; (e-1)/2
+eval ; integrate(integrate(integrate(1,z,0,sqrt(x^2+y^2)),y,x,0),x,-2,0) ; 4/3*(sqrt(2)+ln(1+sqrt(2)))
+eval ; integrate(integrate(integrate(1,z,0,x+y),y,0,1),x,0,1) ; 1
+eval ; integrate(integrate(integrate(2x+5y+7z,z,1,2),y,0,1-x),x,0,1) ; 77/12
+eval ; integrate(integrate(integrate(rho^2*sin(phi),rho,0,2),phi,0,pi),theta,0,2pi) ; 32*pi/3
+eval ; integrate(integrate(integrate(x^2,x,1-y^2,y^2-1),y,-1,1),z,1,2) ; -64/105
+eval ; integrate(integrate(integrate(x+2y*z,z,0,5-x-y),y,0,x),x,0,1) ; 439/120
+eval ; integrate(integrate(integrate(x*z+5z+10,z,0,5-x-y),y,0,5-x),x,0,5)/(125/6) ; 35/2
+eval ; integrate(integrate(integrate(y*ln(x)+z,z,0,1),y,0,ln(x)),x,1,e) ; 7/2-e
+eval ; integrate(integrate(integrate(y,z,0,sqrt(1-x^2-y^2)),y,-sqrt(1-x^2),sqrt(1-x^2)),x,-1,1) ; 0
+eval ; integrate(integrate(integrate(z*sin(x)+y^2,z,-1,2),y,0,1),x,0,pi) ; 3+pi
+eval ; integrate(integrate(integrate(z,z,0,1-x^4-y^4),x,-y,y),y,0,1) ; 113/450
+eval ; integrate(integrate(r^2*r,r,0,2),t,0,2*pi) ; 8*pi
+eval ; integrate(integrate(r^3,r,0,cos(t)),t,-pi/2,pi/2) ; 3*pi/32
+eval ; integrate(integrate(((r*cos(t))^4+(r*sin(t))^4)*r,r,1,2),t,3pi/2,2pi) ; 63*pi/16
+eval ; integrate(integrate(sin(r^2)*r,r,0,4),t,-pi/2,pi/2) ; pi*(1-cos(16))/2
+eval ; integrate(integrate(sin(x+y),y,0,pi/2),x,0,pi/2) ; 2
+eval ; integrate(integrate(sin(y),y,0,3-x),x,0,3) ; 3-sin(3)
+eval ; integrate(integrate(sqrt(x^3+1),x,sqrt(y),1),y,0,1) ; 2*(2*sqrt(2)-1)/9
+eval ; integrate(integrate(t*r,r,2,3),t,pi/4,pi/3) ; 35*pi^2/576
+eval ; integrate(integrate(v+ln(u),v,ln(u),2),u,e,e^2) ; e^2-e/2
+eval ; integrate(integrate((x^2+y^2)^2,x,-sqrt(4-y^2),sqrt(4-y^2)),y,0,2) ; 32*pi/3
+eval ; integrate(integrate(x^2+y^2,x,0,sqrt(9-y^2)),y,0,3) ; 81*pi/8
+eval ; integrate(integrate(x^2+y^2,y,0,1),x,0,1) ; 2/3
+eval ; integrate(integrate(x^2+y,y,x^2-4,4-x^2),x,-2,2) ; 256/15
+eval ; integrate(integrate(x,y,0,x^2),x,0,1) ; 1/4
+eval ; integrate(integrate(x*y+1,x,y^2-1,1-y^2),y,-1,1) ; 8/3
+eval ; integrate(integrate(x*y,y,0,2),x,0,3) ; 9
+eval ; integrate(sqrt(1+(2x)^2),x,0,1) ; (2*sqrt(5)+ln(2+sqrt(5)))/4
+eval ; integrate(sqrt(1+(3/2*sqrt(x))^2),x,0,1) ; (13*sqrt(13)-8)/27
+eval ; integrate(sqrt(1+diff(2x^(3/2)/3-x^(1/2)/2,x)^2),x,1,4) ; 31/6
+eval ; integrate(sqrt(1+diff((9x^2+6)^(3/2)/27,x)^2),x,0,2) ; 10
+eval ; integrate(sqrt(1+diff(x^3/3+1/(4x),x)^2),x,1,3) ; 53/6
+eval ; integrate(sqrt((1-sin(t))^2+diff(1-sin(t),t)^2),t,0,2pi) ; 8
+eval ; integrate(sqrt((2t^2)^2+diff(2t^2,t)^2),t,0,pi) ; 2/3*((pi^2+4)^(3/2)-8)
+eval ; integrate(sqrt((2t)^2+(3)^2),t,0,2) ; 5/2+9/4*ln(3)
+eval ; integrate(sqrt((3t^2)^2+(2t)^2),t,0,1) ; (13*sqrt(13)-8)/27
+eval ; integrate(sqrt(diff(e^(t)*cos(t),t)^2+diff(e^(t)*sin(t),t)^2),t,0,pi/2) ; sqrt(2)*(e^(pi/2)-1)
+eval ; integrate(sqrt(diff(e^(t)-t,t)^2+diff(4*e^(t/2),t)^2),t,-8,3) ; e^3-e^(-8)+11
+eval ; integrate(sqrt(diff(sin(t)^2,t)^2+diff(cos(t)^2,t)^2),t,0,3pi) ; 6*sqrt(2)
+eval ; integrate(sqrt((e^(3t))^2+diff(e^(3t),t)^2),t,0,2) ; sqrt(10)*(e^6-1)/3
+eval ; integrate(sqrt(sin(t/2)^4+diff(sin(t/2)^2,t)^2),t,0,pi) ; 2
+eval ; integrate(sqrt((-sin(t))^2+(cos(t))^2),t,0,2*pi) ; 2*pi
+eval ; integrate(sqrt(x)-x^2,x,0,1) ; 1/3
+eval ; integrate((x+2)-x^2,x,-1,2) ; 9/2
+eval ; integrate(x/(x^2-9),x,4,5)/integrate(1/(x^2-9),x,4,5) ; 3*ln(16/7)/ln(7/4)
+eval ; limit((1-2/n)^n,n,inf) ; e^(-2)
+eval ; limit((2n)^(1/n)-n^(1/n),n,inf) ; 0
+eval ; limit(ln(n+2/(n^2-3)),n,inf) ; inf
+eval ; limit((n!)^2/(2n)!,n,inf) ; 0
+eval ; limit(n!/n^n,n,inf) ; 0
+eval ; limit(sin(n)*sin(1/n),n,inf) ; 0
+eval ; pi*integrate((x)^2-(x^2)^2,x,0,1) ; 2*pi/15
+eval ; pi*integrate(x^4,x,0,1) ; pi/5
+eval ; sum((-1)^(n+1)*x^n/n,n,1,inf) ; ln(1+x)
+eval ; sum((-1)^n*x^(2n+1)/(2n+1),n,0,inf) ; atan(x)
+eval ; sum((-1)^n*x^(2n+1)/(2n+1)!,n,0,inf) ; sin(x)
+eval ; sum((-1)^n*x^(2n)/(2n)!,n,0,inf) ; cos(x)
+eval ; sum((-1)^n*x^(2n),n,0,inf) ; 1/(1+x^2)
+eval ; sum((-1)^n*x^(4n+2)/(2n+1),n,0,inf) ; atan(x^2)
+eval ; sum((1+x^2)^(-n),n,1,inf) ; 1/x^2
+eval ; sum(2^n*x^n/n!,n,0,inf) ; exp(2*x)
+eval ; sum(n*x^(n-1),n,1,inf) ; 1/(1-x)^2
+eval ; sum((x-1)^n,n,0,inf) ; 1/(2-x)
+eval ; sum(x^(2n)/(2n)!,n,0,inf) ; cosh(x)
+eval ; sum(x^(3n)/6^n,n,1,inf) ; x^3/(6-x^3)
+eval ; sum(x^(n+1)/(n+1),n,0,inf) ; -ln(1-x)
+eval ; sum(x^n/3^n,n,0,inf) ; 3/(3-x)
+eval ; sum((x^n+(-x)^n)/(2*n!),n,0,inf) ; (e^(x)+e^(-x))/2
+integrate(10^(5*x+6),x,0,1)
+integrate(1/(1-9*x^2)^(3/2),x,0,1/6)
+integrate(1/(1+sin(x))^2,x,0,pi)
+integrate((-12*x^2-x+33)/((x-1)*(x+3)*(3-2*x)),x)
+integrate(1/(3*x^2),x)
+integrate(1/(5-2*x)^2,x)
+integrate(1/(5*x+9)^2,x)
+integrate(1/(9-4*x^2)^(3/2),x)
+integrate(1/(9+4*x^2),x,0,3/2)
+integrate(1/(9*x^2+12*x+13),x)
+integrate(1/(9*x^2-18*x+14),x)
+integrate(1/(9*x^2+24*x+18),x,0,1)
+integrate(1/(9*x^2-4)^(3/2),x)
+integrate(1/(9*x^2+6*x+8),x,0,1)
+integrate(1/sqrt(1-16*x^2),x)
+integrate(1/sqrt(1-9*x^2),x)
+integrate(1/sqrt(1-x^2),x)
+integrate(1/sqrt(1-x^2),x,0,1)
+integrate(1/sqrt(2-2*x-x^2),x)
+integrate(1/sqrt(3-2*x-x^2),x)
+integrate(1/sqrt(3*x+1),x)
+integrate(1/sqrt(3*x-1),x,1,2)
+integrate(1/sqrt(4-4*x-x^2),x)
+integrate(1/sqrt(4-x^2),x)
+integrate(1/sqrt(6*x-x^2-1),x)
+integrate(1/sqrt(6*x-x^2-7),x)
+integrate(1/sqrt(8-2*x-x^2),x)
+integrate(1/sqrt(8*x-x^2-15),x)
+integrate(1/sqrt(8*x-x^2-8),x)
+integrate(1/sqrt(9-x^2),x,0,3)
+integrate(1/sqrt(9-x^2),x,0,3/2)
+integrate(1/sqrt(abs(x)),x,-2,1)
+integrate(1/(sqrt(x)*(1+x)),x)
+integrate(1/sqrt(x^2-4),x)
+integrate(1/sqrt(x^2+4*x+10),x)
+integrate(1/sqrt(x^2+4*x+6),x,0,1)
+integrate(1/sqrt(x^2-6*x+10),x)
+integrate(1/sqrt(x^2-8*x+24),x)
+integrate(1/x^(1/4)+1/sqrt(x)+8/x^2,x)
+integrate(1/(x^2+16),x,-4,4)
+integrate(1/(x^2+1),x)
+integrate(1/(x^2+2*x+10),x)
+integrate(1/(x^2-2*x+6),x)
+integrate(1/(x^2-34*x+289),x,18,19)
+integrate(1/(x+2)^3,x,0,inf)
+integrate(1/(x^2-4),x)
+integrate(1/(x^2+4*x+13)^(3/2),x)
+integrate(1/(x^2+4*x+5),x)
+integrate(1/(x^2+4*x+7),x)
+integrate(1/(x^2-6*x+10),x)
+integrate(1/(x^2-6*x+10),x,2,4)
+integrate(1/(x^2+6*x+12),x)
+integrate(1/(x^2+6*x+16),x)
+integrate(1/(x^2+8*x+21),x,0,1)
+integrate(1/(x^2*sqrt(16-9*x^2)),x)
+integrate(1/(x^2*sqrt(49-36*x^2)),x)
+integrate(1/(x^2*sqrt(7-x^2)),x)
+integrate(1/(x^2*sqrt(x^2-25)),x,10,20)
+integrate(1/(x^3+1),x)
+integrate(1/(x^3+5*x^2+3*x-9),x)
+integrate(1/(x^3+7*x),x,-4,-1)
+integrate(1/x^3-9,x,1,4)
+integrate(1/((x+3)*(x+7)),x,0,inf)
+integrate(1/((x+4)*(x+7)),x,0,inf)
+integrate(1/(x*ln(x^2)),x)
+integrate(1/(x*sqrt(16+x^2)),x)
+integrate(1/(x*sqrt(9*x^2+25)),x)
+integrate(1/(x*sqrt(x^2-9)),x)
+integrate(1/(x*sqrt(x^2+9)),x,3,6)
+integrate(1/x,x)
+integrate(-2*(1+tan(x))^5*sec(x)^2,x)
+integrate(2*cos(x)-2*sin(x),x,0,pi)
+integrate(2*exp(4*x+5),x,0,ln(2))
+integrate(-2*sec(4*x)*tan(4*x)/sec(4*x)^2,x)
+integrate(2*sin(exp(2*x))*exp(2*x),x)
+integrate(2*sin(x)-4*cos(x)+sec(x)^2-pi,x,0,pi/3)
+integrate(2/sqrt(-x^2+6*x+7),x)
+integrate(2/(x^2-2*x+6),x,0,1)
+integrate((2*x^2-5)/x^2,x)
+integrate((2*x^2+9*x-6)/(x^2+8*x+15),x)
+integrate(2*x^2/(x^2+2*x-8),x)
+integrate((2*x+3)^2,x)
+integrate((2*x^3-7*x^2-x+5)/x^2,x)
+integrate(2x^3*sqrt(x^2+4),x)
+integrate((2*x-3)/((x+5)*(x+4)),x)
+integrate(2*x^4+3*x^2+x+8,x)
+integrate(2/(x^(4)+5),x,0,1)
+integrate(2*x^4-x^(2/5)+9*x^(1/4)-3/x^3,x)
+integrate((2*x-5)/(x^2+2*x+9),x)
+integrate((2*x+5)/(x^3-2*x^2-4*x+8),x)
+integrate(2*x^6-4*x^4+6*sqrt(x)+x^(2/5),x)
+integrate((2*x-6)/(x^3+2*x^2+x+2),x)
+integrate((2*x+7)/sqrt(x),x)
+integrate((2*x+8)/(x*(x-2)),x,3,6)
+integrate((2*x-9)/((x^2+9)*(x+2)),x)
+integrate(2*x/sqrt(x^4-4),x)
+integrate(2*x/((x-5)*(x^2+9)),x,7,10)
+integrate(3/(4*x^2+16*x+17),x)
+integrate(3/(9*x^2+24*x+24),x)
+integrate(3*cos(3*x)*exp(sin(3*x)),x)
+integrate(3*cos(5*x),x)
+integrate(3*cos(sqrt(x))/sqrt(x),x)
+integrate(3*cot(x)*ln(sin(x)),x)
+integrate(3*csc(3*x+1)*cot(3*x+1),x)
+integrate(3*exp(sqrt(x))/sqrt(x),x)
+integrate(3*ln(x)^6/x,x,1,exp(1))
+integrate(3*sin(3*x)^4*cos(3*x),x)
+integrate(3*sqrt(2*x-5),x)
+integrate((3*x^2+4*x-11)/((x^2-1)*(x-2)),x)
+integrate(3/(x+2)^(5/4),x,4,inf)
+integrate((3*x^2-6*x+3)/(x^3-6*x^2+9*x),x)
+integrate(3/((x-2)*(x+1)),x)
+integrate((3*x-2)/(x^2-2*x+10),x)
+integrate(3/(x^3+3*x^2-4),x)
+integrate((3*x^3+4*x^2+2*x-22)/(x^2+3*x+5),x)
+integrate(3x^6/sqrt(25-4x^2),x,0,2)
+integrate((3*x+6)/(x^2-4*x-5),x)
+integrate(3*x^6-x^2-x^(5/3),x)
+integrate((3*x-9)/(x^2-8*x+24),x)
+integrate(3*x/(x^2+7)^2,x)
+integrate(3*x/(x^3+4*x^2+3*x+12),x)
+integrate(3*x/((x-5)*(x^2+1)),x)
+integrate(4/(4*x^2+12*x+14),x,0,1)
+integrate(4*exp(sqrt(x))/sqrt(x),x)
+integrate(4*exp(tan(3*x))*sec(3*x)^2,x,0,pi/12)
+integrate(4*sec(x)^2*(1+tan(x))^2,x)
+integrate(4*sin(x)/(3+cos(x)),x)
+integrate((4*x^2-2)/(x^3-x^2+9*x-9),x)
+integrate((4*x-2)/(x^2+3*x+2),x)
+integrate(4/(x^3-2*x^2-7*x-4),x)
+integrate(4*x*(3*x^2+5)^3,x)
+integrate((4*x^3+x^2+6*x+4)/((x+1)*(x-3)),x,-3,-2)
+integrate((4*x-5)/sqrt(x),x)
+integrate((4*x-9)/((x-3)*(x-2)),x)
+integrate(4*x*sec(2*x^2)^2,x)
+integrate(4/(x*sqrt(ln(x))),x)
+integrate(5*(2*x+9)^2,x)
+integrate(5^(2*x),x,0,1)
+integrate(5/(4*x^2-8*x+11),x,0,1)
+integrate(5*8^x,x)
+integrate(5*cos(x)^3*sin(x),x,0,pi/4)
+integrate(5*csc(x+9),x)
+integrate(5*exp(-4*x),x,0,inf)
+integrate(5*sin(x),x)
+integrate(5/sqrt(x^4-16*x^2),x)
+integrate((5*x^2-2*x+1)/((x+2)*(x-3)),x)
+integrate(5*x^(2/5)-5/x^3-1,x)
+integrate((5*x^2+6*x-2)/(x^2+6*x+5),x)
+integrate(5^x/2,x)
+integrate(5/(x^2+x-20),x)
+integrate(5*x^2/(x^2+2*x-8),x)
+integrate((5*x-2)/(x*(x+1)),x)
+integrate(5*x^(3/2)-9/sqrt(x)+3/x-4,x)
+integrate((5*x^3+6*x^2)/x,x)
+integrate((5*x+3)/(x^3-4*x^2+4*x-16),x)
+integrate(5/((x-5)^2*(x+2)),x)
+integrate((5*x+7)/(x*(x+1)),x)
+integrate((5*x+7)/(x*(x+2)),x,1,3)
+integrate(5*x/((x-1)^2*(x-4)),x)
+integrate(6/(9-x^2),x)
+integrate(6*cos(x)/sin(x)^3,x,pi/6,pi/2)
+integrate(-6*csc(5*x)^2*exp(cot(5*x)),x)
+integrate(6/(sqrt(x)*(4+sqrt(x))),x)
+integrate(6*x^2/(6-x^3)^3,x)
+integrate((6*x^2+8*x-4)/((x-3)*(x^2+6*x+10)),x)
+integrate(6*x^(4/3)+2*x^(2/5)+3/x+3,x)
+integrate(6*x^5+6*x^4-6*x^(4/3),x)
+integrate(6*x+6*x^(2/5)+6/x^4,x)
+integrate(7*cot(4*x-1),x)
+integrate(7*csc(5*x)*cot(5*x),x)
+integrate(7*sec(2*x-5),x)
+integrate(7*sec(2*x),x)
+integrate(7*x^6-3*x^3+8*x^2,x)
+integrate(8*cos(2*x+9),x)
+integrate(8/sqrt(2-x^2),x)
+integrate(8*sqrt(3*x+7),x)
+integrate(8x^2 e^(2x),x)
+integrate(8*x^6+1,x)
+integrate(8*x-6/x^2,x)
+integrate(9*csc(2*x+7)*cot(2*x+7),x)
+integrate(9*exp(3*x+2),x,0,ln(2))
+integrate((9*x^2+11*x+7)/(x*(x+1)^2),x)
+integrate(9*x^5-9*sqrt(x)+3/sqrt(x),x)
+integrate(acos(x),x)
+integrate(asin(2*x),x,0,1/2)
+integrate(asin(3*x),x)
+integrate(asin(3*x),x,0,1/6)
+integrate(asin(4*x),x)
+integrate(asinh(x),x)
+integrate(asin(x),x)
+integrate(atan(2*x),x)
+integrate(atan(2*x),x,0,1/4)
+integrate(atanh(x),x)
+integrate(cos(1/x)/x^2,x,2/pi,4/pi)
+integrate(cos(3*x)^3,x)
+integrate(cos(3*x),x)
+integrate(cos(3*x),x,0,pi/6)
+integrate(cos(4*x)*cos(3*x),x)
+integrate(cos(4*x)*cos(5*x),x)
+integrate(cos(4*x)*sin(2*x),x)
+integrate(cos(5*x)*cos(x),x)
+integrate(cos(5*x)*sin(4*x),x)
+integrate(cos(sqrt(x))/sqrt(x),x)
+integrate(cos(x)/(1+sin(x)^2),x)
+integrate(cos(x)/(2+3*sin(x)),x)
+integrate(cos(x^2),x,0,1/2)
+integrate(cos(x)*(4+sin(x))^2,x)
+integrate(cos(x)*sin(5*x),x)
+integrate(cos(x)*sin(x)^2,x)
+integrate(cot(2*x)^5*csc(2*x)^3,x)
+integrate(cot(2*x)^5,x,pi/8,pi/4)
+integrate(cot(2*x)*csc(2*x)^2,x,pi/8,pi/4)
+integrate(cot(3*x)^4,x)
+integrate(cot(x)^2*csc(x)^2,x)
+integrate(csc(2*x+1)*cot(2*x+1),x)
+integrate(csc(2*x-9)^2,x)
+integrate(csc(2*x)*cot(2*x),x)
+integrate(csc(3*x)*cot(3*x),x)
+integrate(csc(4*x+1)*cot(4*x+1),x)
+integrate(csc(x)*cot(x),x,pi/6,pi/3)
+integrate(e^(-x^2),x,0,1)
+integrate(exp(2*x)*cos(exp(x)),x)
+integrate(exp(-2*x)*cos(x),x,0,inf)
+integrate(exp(2*x)*cos(x),x,-pi/2,pi/2)
+integrate(exp(-2*x)*sin(2*x),x,0,pi/2)
+integrate(exp(2*x),x)
+integrate(exp(3*x)/(1+exp(3*x)),x,-inf,2)
+integrate(exp(3*x)*cos(2*x),x)
+integrate(exp(3*x)*cos(4*x),x)
+integrate(exp(3*x)*cos(x),x)
+integrate(exp(3*x),x,0,ln(2))
+integrate(exp(4*x)*cos(3*x),x)
+integrate(exp(4*x)*sin(2*x),x,0,pi)
+integrate(exp(-4*x)*sin(4*x),x)
+integrate(exp(5-2*x),x,0,inf)
+integrate(exp(5*x+2),x,0,1)
+integrate(exp(5*x)*cos(5*x),x)
+integrate(exp(-cos(x))*sin(x),x,3*pi,3*pi/2)
+integrate(exp(sqrt(x))/sqrt(x),x)
+integrate(exp(tan(3*x))*sec(3*x)^2,x)
+integrate(exp(x)*(1+exp(x))^(-1/3),x)
+integrate(exp(x^2-2*x+1)*(x-1),x)
+integrate(exp(-x)*(2*exp(-x)+3)^9,x,0,1)
+integrate(exp(x+5),x,0,ln(2))
+integrate(exp(x)*sin(exp(x)),x)
+integrate(exp(-x)*sin(x),x)
+integrate(exp(x)*sin(x),x)
+integrate(exp(x)*sqrt(4+exp(2*x)),x)
+integrate(integrate(e^(y^2),y,x,1),x,0,1)
+integrate(integrate(x*y,x,0,1),y,0,2)
+integrate(ln(x+1)^2,x)
+integrate(ln(x)^2,x)
+integrate(ln(x)^(3/2)/x,x,1,exp(1))
+integrate(ln(x)/sqrt(x),x,0,1)
+integrate(ln(x),x)
+integrate(ln(x)/x^3,x)
+integrate(pi(1+cos(x))^2,x,0,pi)
+integrate(sec(ln(x))^2/x,x)
+integrate(sec(x)^3,x)
+integrate(sec(x)^4,x)
+integrate(sec(x)^5,x)
+integrate(sec(x)*tan(x)+csc(x)*cot(x),x)
+integrate(sin(2*x)^2,x)
+integrate(sin(2*x)^3*cos(2*x)^4,x)
+integrate(sin(2*x)/(3+cos(2*x)),x)
+integrate(sin(2*x)*cos(2*x)^4,x)
+integrate(sin(3*x)^3*cos(3*x)^2,x)
+integrate(sin(3*x)^4*cos(3*x)^3,x)
+integrate(sin(3*x)^4,x)
+integrate(sin(3*x)^5*cos(3*x),x)
+integrate(sin(3*x)*cos(3*x)^3,x)
+integrate(sin(3*x)*sin(7*x),x)
+integrate(sin(4*x)^2*cos(4*x)^2,x)
+integrate(sin(5*x)*cos(3*x),x)
+integrate(sin(5*x)*sin(2*x),x)
+integrate(sin(x)/(1+cos(x)^2),x)
+integrate(sin(x/2)^3,x)
+integrate(sin(x)^2*cos(x)^3,x)
+integrate(sin(x)/(2+cos(x))^3,x,0,pi)
+integrate(sin(x)^2*cos(x)^7,x,-pi/2,pi/2)
+integrate(sin(x)^2,x)
+integrate(sin(x)^2,x,0,pi)
+integrate(sin(x^2),x,0,sqrt(pi))
+integrate(sin(x)^3*cos(x)^2,x)
+integrate(sin(x)^3*cos(x)^4,x)
+integrate(sin(x)^3*cos(x)^5,x)
+integrate(sin(x)^3*cos(x),x)
+integrate(sin(x)^3*cos(x),x,0,pi/3)
+integrate(sin(x)^4,x)
+integrate(sin(x)^4,x,0,pi)
+integrate(sin(x)^6*cos(x)^5,x)
+integrate(sin(x)*cos(2*x),x,0,pi)
+integrate(sin(x),x)
+integrate(sin(x),x,0,pi)
+integrate(sqrt(1+4*x-x^2),x)
+integrate(sqrt(16+9*x^2),x)
+integrate(sqrt(16+x^2)/x,x)
+integrate(sqrt(1+cos(x)^2),x,0,pi)
+integrate(sqrt(1+diff(2x^(3/2)/3-x^(1/2)/2,x)^2),x,1,4)
+integrate(sqrt(1+sin^4(x)cos^6(x)),x,0,2)
+integrate(sqrt(1+x^4),x,0,1)
+integrate(sqrt(25+9*x^2)/x^2,x,5/3,10/3)
+integrate(sqrt(25-x^2)/x,x)
+integrate(sqrt(2+x^2),x)
+integrate(sqrt(2-x^2)/x,x)
+integrate(sqrt(2*x+3),x)
+integrate(sqrt(3*x+2),x)
+integrate(sqrt(3*x+5),x,0,2)
+integrate(sqrt(4*x-x^2),x)
+integrate(sqrt(5-x^2)/(7*x^2),x)
+integrate(sqrt(7-2*x-x^2),x)
+integrate(sqrt(9+4*x^2),x)
+integrate(sqrt(9-x^2),x)
+integrate(sqrt(9+x^2)/x^2,x)
+integrate(sqrt(x)+1/sqrt(x),x)
+integrate(sqrt(x^2-11)/x,x)
+integrate(sqrt(x^2+16),x)
+integrate(sqrt(x^2-16),x)
+integrate(sqrt(x^2-1)/x,x)
+integrate(sqrt(x^2+4),x)
+integrate(sqrt(x^2+4),x,0,2)
+integrate(sqrt(x^2-4)/x,x)
+integrate(sqrt(x^2+9),x)
+integrate(sqrt(x^2+9)/x,x)
+integrate(sqrt(x)*(4*x-1),x)
+integrate(sqrt(x)*(4*x-5),x,1,4)
+integrate(sqrt(x)+7/x,x)
+integrate(sqrt(x)+8/x^(2/3),x)
+integrate(sqrt(x)*ln(x),x,1,2)
+integrate(sqrt(x)*ln(x),x,1,exp(1))
+integrate(sqrt(x)/sqrt(1+x^3),x)
+integrate(tan(2*x)^5*sec(2*x),x)
+integrate(tan(2*x)*sec(2*x)^3,x)
+integrate(tan(3*x)^2*sec(3*x)^2,x)
+integrate(tan(3*x)^3*sec(3*x),x,0,pi/12)
+integrate(tan(3*x)^4*sec(3*x)^2,x,0,pi/12)
+integrate(tan(4*x),x)
+integrate(tan(5*x),x)
+integrate(tanh(2*x),x)
+integrate(tan(x)^2*sec(x)^3,x)
+integrate(tan(x)^2,x,0,pi/4)
+integrate(tan(x)^3*sec(x)^4,x)
+integrate(tan(x)^3*sec(x)^5,x,0,pi/4)
+integrate(tan(x)^5*sec(x)^3,x)
+integrate(tan(x)^5*sec(x)^5,x)
+integrate((tan(x)+cot(x))^2,x)
+integrate(tan(x)*sec(x)^6,x,0,pi/4)
+integrate(tan(x)/sqrt(9-cos(x)^2),x)
+integrate((x+1)*(x^2+2*x+9)^2,x)
+integrate(x+1/x^2,x)
+integrate(x^2/(1+x^6),x)
+integrate(x^2/(25-x^2)^(3/2),x)
+integrate((x^2+3)*(x^3-2*x),x)
+integrate(x^2/(3*x^3+8),x)
+integrate(x^2+3x,x)
+integrate((x^2+3)/(x*(x-2)),x)
+integrate(x^2/(5-x^3)^3,x)
+integrate((x^2+5*x-5)/((x-10)*(x^2+4*x+5)),x,-1,1)
+integrate((x^2-6*x)/((x-1)*(x-4)),x)
+integrate((x^2-6*x)/((x+5)*(x^2+8)),x)
+integrate(x^2+8/x^2,x)
+integrate(x^2/(9*x^2-5)^(3/2),x)
+integrate(x^2*atan(x),x,0,1)
+integrate(x^2*cos(3*x),x,0,pi/3)
+integrate(x^2*csc(x^3+1)^2,x)
+integrate(x^2*exp(3*x),x)
+integrate(x^2*exp(-x^3),x,0,inf)
+integrate(x^2*ln(7*x),x)
+integrate(x^2*ln(x),x)
+integrate((x-2)*ln(x),x)
+integrate(x^2*ln(x),x,0,1)
+integrate(x^2*sin(x^3),x,0,1)
+integrate(x^2*sin(x),x)
+integrate(x^2/sqrt(16-x^2),x,0,2)
+integrate(x^2/sqrt(x^2+16),x)
+integrate(x^2/sqrt(x^2+1),x)
+integrate(x^2/sqrt(x^2+3),x)
+integrate(x^2,x,0,3)
+integrate((x^2-x-1)/(x-3)^3,x)
+integrate((x-2)/(x^4+x^2),x)
+integrate(x^3*cos(x),x,0,pi/2)
+integrate(x^3*ln(x),x)
+integrate(x^3*sin(2*x),x)
+integrate(x^3*sin(x^2),x)
+integrate(x^3*sin(x),x)
+integrate(x^3*sin(x),x,0,pi)
+integrate(x^3*sqrt(2-x^2),x)
+integrate(x^3*sqrt(9+4*x^2),x)
+integrate(x^3/sqrt(9+x^2),x)
+integrate(x^3*sqrt(x^2-2),x)
+integrate(x^3/sqrt(x^2+4),x)
+integrate(x^3/((x+1)^2*(x-1)),x)
+integrate((x^3+x+1)/(x^4-1),x)
+integrate(x^3-x^2-9*x^(5/3)-1,x)
+integrate((x^3+x^2+x+1)/x,x)
+integrate(x^3/(x^2-x-20),x)
+integrate(x^4+6*x^2+6*x^(3/2)+1/x^(3/2),x)
+integrate(x^4/sqrt(x^5+1),x)
+integrate((x+4)/(x^2-2*x+4),x)
+integrate(x^4+x^3,x)
+integrate(x^5-6*x^2+2/x^3,x,1,4)
+integrate(x^5-7/x,x,1,8)
+integrate(x^5-sqrt(x)+1/x^(3/2),x,1,4)
+integrate(x^6+1/x^4,x)
+integrate(x^6+7*x^2,x,0,2)
+integrate(x^6-sqrt(x)-9/x^(1/3),x,1,8)
+integrate(x^6-x^4-6/sqrt(x)+1/x^3,x)
+integrate(x^7*cos(x^4),x)
+integrate((x^8-x^4)/x^6,x,1,4)
+integrate((x-9)/(x^2-25),x)
+integrate((x-9)/(x^2+5*x+6),x)
+integrate(x*atan(x),x)
+integrate(x*atan(x),x,0,1)
+integrate(x*cos(4*x),x)
+integrate(x*csc(x)*cot(x),x)
+integrate(x*exp(-2*x^2),x,0,inf)
+integrate(x*exp(-3*x^2),x,0,inf)
+integrate(x*exp(-4*x),x,0,inf)
+integrate(x*e^x,x)
+integrate(x*ln(x-1),x)
+integrate(x*ln(x^2),x)
+integrate(x*ln(x)^2,x,1,exp(1))
+integrate(x*ln(x),x)
+integrate(x*ln(x),x,1,exp(1))
+integrate(x*sec(x^2+7)^2,x)
+integrate(x*sin(x^2+8),x)
+integrate(x/sqrt(2*x-x^2),x)
+integrate(x/sqrt(4-4*x-x^2),x)
+integrate(x*sqrt(-8+6*x-x^2),x)
+integrate(x*sqrt(x-2),x,2,6)
+integrate(x/sqrt(x+3),x)
+integrate(x*sqrt(x),x)
+integrate(x*(sqrt(x)+x^(1/4)),x,0,1)
+integrate(x*(x+1)^(1/5),x)
+integrate(x/(x^2+1)^2,x,0,inf)
+integrate(x/((x-2)^2*(x+5)),x)
+integrate(x/(x^2+4)^2,x,0,inf)
+integrate(x/(x^4+81),x)
+integrate(x/(x+5),x)
+integrate(π/8,x,0,2)
+limit((1+1/n)^n,n,inf)
+limit((1+3*x)^(10/x),x,0,1)
+limit((16-x^4)/(x^2-4),x,2)
+limit(1/ln(x)-1/(x-1),x,1,1)
+limit((1+x^2)^(1/x),x,inf)
+limit(1/(x+8)+(x-8)/(x^2-64),x,8)
+limit(2*ln(x)/(1-exp(x-1)),x,1)
+limit((2n)^(1/n)-n^(1/n),n,inf)
+limit((2*x)^x,x,0,1)
+limit(4*x^2/(2-x),x,2,1)
+limit(4*x^2/(x-2)-4*x,x,inf)
+limit(-abs(x+3)/(x+3),x,-3,1)
+limit((cos(x)-1)/(ln(1+x)-x),x,0)
+limit(cos(x)/(x-pi/2),x,pi/2)
+limit((exp(x)+x)/(2*exp(x)+x^2),x,inf)
+limit(integrate(4/(4-x^2),x,0,t),t,2,-1)
+limit(ln(sin(x/2))/(x-pi)^2,x,pi)
+limit(sin(15*x)/tan(2*x),x,0)
+limit(sin(x)*cos(1/x^2),x,0)
+limit((sin(x)-cos(x))/cos(2*x),x,pi/4)
+limit((sin(x)-x)/(cos(2*x)-1),x,0)
+limit(sin(x)/x,x,0)
+limit(sin(x)^x,x,0,1)
+limit((sqrt(1+x)-1-x/2)/sin(x)^2,x,0)
+limit(sqrt(8+11*x^2)/(4+8*x),x,inf)
+limit((sqrt(9+x)-3)/x,x,0)
+limit(sqrt(x^2+10)-sqrt(x^2-4),x,inf)
+limit(tan(x)/(x-pi/2),x,pi/2,-1)
+limit((x^2-16)/(x^2-4*x-32),x,-4)
+limit((x^2-1)/(x^2-x-6),x,3,-1)
+limit((x^2+6*x-16)/(x^2-3*x+2),x,2)
+limit((x^3-5*x^2+3*x+9)/(x^3-7*x^2+15*x-9),x,3)
+limit((x/sin(x))^(1/x^2),x,0,1)
+limit(x*tan(1/x),x,inf)
+sum ; 10^n/n! ; 1
+sum ; (1-1/n)^(n^2) ; 1
+sum(1/(2*k),k,1,inf)
+sum ; (1/2)^n+(1/3)^n ; 0
+sum((1/3)^k,k,5,13)
+sum ; 1/factorial(2n) ; 0
+sum((-1)^k/3^k,k,0,inf)
+sum(1/k^5,k,1,inf)
+sum(1/(k*(k+3)),k,1,inf)
+sum ; 1/n^(1/2) ; 1
+sum ; (-1)^(n+1)*3^n/n! ; 1
+sum ; (-1)^(n+1)*ln(1+1/n) ; 1
+sum ; (-1)^n*(1-n^(1/n)) ; 1
+sum ; (-1)^(n+1)*(n+1)/(n^3+3n^2+3n+1) ; 1
+sum ; (-1)^(n+1)*((n-1)/n)^n ; 1
+sum ; (-1)^(n+1)/n^2 ; 1
+sum ; (-1)^(n+1)*(sqrt(n+1)-sqrt(n)) ; 1
+sum ; 1/(n^2-1) ; 2
+sum ; 1/(n^2+3n+2) ; 0
+sum ; 1/(n*2^n) ; 1
+sum ; (-1)^n/(2n+1) ; 0
+sum(1/n^2,n,1,inf)
+sum ; (-1)^n*(2pi)^(2n+1)/(2n+1)! ; 0
+sum ; 1/n^3 ; 1
+sum ; 1/(n+5)^3 ; 1
+sum ; (-1)^n/factorial(2n) ; 0
+sum ; 1/(n*ln(n)) ; 2
+sum ; 1/(n*ln(n)^2) ; 2
+sum ; 1/(n*(n+1)*(n+2)) ; 1
+sum ; 1/(n*(n+2)) ; 1
+sum ; (-1)^n/sqrt(n) ; 1
+sum(1/sqrt(k)-1/sqrt(k+1),k,1,inf)
+sum((2*(1+3*(k-1)/n)^2-3)*(3/n),k,1,n)
+sum ; 2^(1/n)-2^(1/(n+1)) ; 1
+sum(-2*(-2/3)^k,k,1,inf)
+sum(2/(2*k+8)^2,k,1,inf)
+sum ; (-2/3)^n ; 1
+sum ; 2^(3n)*(n!)^3/(3n)! ; 1
+sum ; 2/(4n^2-1) ; 1
+sum(2^(k-1)/3^k,k,1,inf)
+sum(2^(k+4)/9^(k-1),k,1,inf)
+sum ; (2n+1)/(n^2+n)^2 ; 1
+sum ; (2^n+3^n)/10^(n/2) ; 1
+sum ; 2^n/n! ; 0
+sum ; 3/2^n ; 0
+sum(3*k^2-2*k,k,1,10)
+sum ; 3^(-ln(n)) ; 1
+sum(-4*k^3+10*k^2-7*k+11,k,1,10)
+sum ; 4/(n*(n+1)) ; 1
+sum(5*(3/4)^k,k,0,inf)
+sum(cos(pi/k)-cos(pi/(k+1)),k,3,inf)
+sum ; cos(pi*n)/n ; 1
+sum ; e^(n)/(1+e^(2n)) ; 1
+sum(k^3,k,16,25)
+sum((k/n)^3*(1/n),k,1,n)
+sum ; ln(1+1/n)/(ln(n)*ln(n+1)) ; 2
+sum(ln(2^(1/k)),k,1,inf)
+sum(ln(k/(k+1)),k,1,inf)
+sum ; ln(n)/n^2 ; 1
+sum ; (n+1)/n ; 1
+sum ; (n+1)/n^2 ; 1
+sum ; (n+1)/n^2*(-1/2)^n ; 1
+sum ; (n+1)/(n^3+n^2+n+1) ; 1
+sum ; n^2/2^n ; 1
+sum ; (n!)^2/(2n)! ; 1
+sum ; (n+2)/(n*(n+1)*2^(n+1)) ; 1
+sum ; n*2^n*(n!)^2/(2n)! ; 1
+sum ; n/3^n ; 1
+sum ; n/e^(n) ; 1
+sum ; n*(n-1)/2^n ; 2
+sum ; n/(n^2+1) ; 1
+sum ; n!/(n/e)^n ; 1
+sum ; (n/(n+ln(n)))^n ; 1
+sum ; (-pi/3)^n ; 0
+sum ; (pi/e^2)^n ; 0
+sum(sin(1)^k,k,0,inf)
+sum ; sin(n*pi/2)/n ; 1
+sum ; sqrt(n)-sqrt(n+1) ; 1

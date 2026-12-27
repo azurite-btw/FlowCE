@@ -1,0 +1,7 @@
+# analyses for hotlist.py: the report, then nothing more (enter: the work of its first part)
+analyze(x^3-3x)
+analyze((x^2-1)/(x-2))
+analyze(x*exp(-x))
+analyze(ln(x)/x)
+analyze(sin(x)+cos(2x))
+analyze(cases(x^2-1,x<=1,3-x))
