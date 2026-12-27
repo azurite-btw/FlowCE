@@ -1,4 +1,4 @@
-# Left to fix after build 69
+# Left to fix after build 77
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -111,7 +111,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 69 on a real calculator, but for a first look at 64.
+- Builds 47 to 77 on a real calculator, but for a first look at 64.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose
