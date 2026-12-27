@@ -2337,12 +2337,6 @@ int Console_FMenu(int key){
     return r;
   }
   if (console_input2d() && l>1 && l<60 && s[l-1]=='(')    return console_input_call(s);
-  if (console_input2d() && !strcmp(s,"()/()")){ // the misc menu's fraction (ALPHA Y= then ENTER,
-    const int r=Console_Input((const Char *)s);  // as n/d on a TI): the caret in the numerator
-    for (int k=0;k<4;++k)
-      Console_MoveCursor(CURSOR_LEFT);
-    return r;
-  }
   return Console_Input((const Char *)s);
 }
 
@@ -2357,10 +2351,9 @@ static const char menus[] =
   "F8 complexes\0abs(\0arg(\0re(\0im(\0conj(\0csolve(\0cfactor(\0cpartfrac(\0"
   "F9   polynomials\0csolve(\0pcoeff(\0gcd(\0egcd(\0resultant(\0"
   "F:   matrices\0matrix(\0det(\0ranm(\0rref(\0tran(\0egvl(\0egv(\0inv(\0"
-  "F;  misc\0()/()\0!\0rand()\0randint(\0binomial(\0 and \0 or \0"
-  "F?   colors\0red\0green\0blue\0magenta\0cyan\0yellow\0white\0filled\0"
+  "F;  probability\0!\0rand()\0randint(\0binomial(\0"
   "F<   lists\0makelist(\0range(\0seq(\0len(\0append(\0ranv(\0sort(\0apply(\0"
-  "F=   program\0:\0hex(\0bin(\0f(x):=\0"
+  "F=   define\0f(x):=\0 and \0 or \0"
   "F@ mat\0[A]\0[B]\0[C]\0[D]\0[E]\0[F]\0[G]\0[H]\0";
 static const char * menu_at(int i){ // the menu's own line
   const char * p=menus;

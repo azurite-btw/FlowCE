@@ -949,8 +949,8 @@ static const char * const fm_lab[] = { // command, label, picture (0: the call w
   "rref", "Row reduce", "[[1,0],[0,1]]", "tran", "Transpose", "tran(A)", "egvl", "Eigenvalues", "\xce\xbb",
   "inv", "Inverse", "A^(-1)", "egv", "Eigenvectors", "Av=\xce\xbb" "v", "makelist", "New list", "[f(k)]", "range", "Range", "[0,1,2]",
   "seq", "Sequence", "[f(1),f(2)]", "len", "Length", "n(L)", "append", "Append", "[1,2,x]",
-  "ranv", "Random", "[5,2,9]", "sort", "Sort", "1<=2<=3", "apply", "Apply", "f(L)", "hex", "Hexadecimal", "255->FF",
-  "bin", "Binary", "5->101", "f", "Function", 0, "plot", "Function", "y=f(x)",
+  "ranv", "Random", "[5,2,9]", "sort", "Sort", "1<=2<=3", "apply", "Apply", "f(L)",
+  "f", "Function", 0, "plot", "Function", "y=f(x)",
   "plotparam", "Parametric", "(x(t),y(t))", "plotpolar", "Polar", "r=f(theta)",
   "plotfield", "Slope field", "(dy)/(dx)", "plotode", "Solution curve", "y(x)", "draw_pixel", "Pixel", 0,
   "draw_line", "Line", 0, "draw_rectangle", "Rectangle", 0, "draw_polygon", "Polygon", 0, "draw_circle", "Circle", 0,
@@ -1026,10 +1026,8 @@ int focus_fmenu(int idx, const char * const * e, int n) {
     const char * const * lb = fm_label(s);
     it[k].label = lb ? lb[0] : 0;
     if (lb && lb[1]) { it[k].pv = lb[1]; continue; }
-    if (!strcmp(s, "()/()")) it[k].label = "Fraction"; // misc (ALPHA Y=): drawn as the template
-    else if (*s == ':') it[k].label = "Next statement";
-    else if (*s == '!') { it[k].pv = "n!"; it[k].label = "Factorial"; }
-    else if (s[0] == ' ' || sym || (!it[k].label && w)) { // (red, filled: the word alone) // an operator ( mod ) or a symbol (: & #): the text alone, upright
+    if (*s == '!') { it[k].pv = "n!"; it[k].label = "Factorial"; }
+    else if (s[0] == ' ' || sym || (!it[k].label && w)) { // an operator ( mod ) or a symbol (& #): the text alone, upright
       int a = 0, b = L;
       while (s[a] == ' ') ++a;
       while (b > a && s[b - 1] == ' ') --b;

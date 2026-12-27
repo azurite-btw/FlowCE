@@ -76,6 +76,8 @@ python3 tools/dev/v15_biascheck.py obj/lto_c.s || { echo "[build] REFUSED (tools
 python3 tools/dev/v15_carrycheck.py obj/lto_c.s || { echo "[build] REFUSED (tools/dev/v15_carrycheck.py)"; exit 1; }
 # and tests flags it has just replaced (a call never made)
 python3 tools/dev/v15_flagcheck.py obj/lto_c.s || { echo "[build] REFUSED (tools/dev/v15_flagcheck.py)"; exit 1; }
+# and loses the copy of a float's high byte (the number goes on with another one)
+python3 tools/dev/v15_loadcheck.py obj/lto_c.s || { echo "[build] REFUSED (tools/dev/v15_loadcheck.py)"; exit 1; }
 pack_all
 if [ "$last" -lt 1024 ]; then
   # INST stops on a last AppIns under 1 KB, whatever their number (DeltaCE: a 42-piece build with 86

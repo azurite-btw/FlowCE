@@ -84,6 +84,7 @@ A build this large meets faults in the compiler itself. A script looks for each 
 - **A call that is never made:** the flags of a test are overwritten before they are used (`v15_flagcheck.py`). It broke functions of *i* in build 12.
 - **A subtraction with a stale borrow** (`v15_carrycheck.py`): a 3-pixel tile was drawn over 16 million rows.
 - **A stack that ends in the wrong place** (`v15_biascheck.py`).
+- **A float without its high byte** (`v15_loadcheck.py`): the byte is loaded, then not copied to the register that needs it. The Probability curve was flat while build 70 was made; up to build 71 one test on a sum's terms compared with a wrong number (no answer seen to change).
 - **Powers of large numbers with a wrong result:** some primes of 9 to 17 digits were called composite. The cause was not found; another method, smaller and slower, is right.
 - **Float comparisons with a wrong result.** The faulty instructions were not found. Calls replace them all.
 

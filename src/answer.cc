@@ -2281,6 +2281,8 @@ static double crest(const giac::gen & f,const giac::gen & n,double m){
   for (int i=0;i<12;++i){ if (!at(f,n,m+i,y)) return -1; y=std::abs(y); if (y>t) t=y; }
   return t;
 }
+// b within 20% of a>0 (its own function: written out in known_sum, clang 22 lost a's high byte, tools/dev/v15_loadcheck.py)
+static __attribute__((noinline)) bool steady(double a,double b){ return b-a<0.2*a && a-b<0.2*a; }
 static giac::gen known_sum(const giac::gen & g,std::string & msg){
   using namespace giac;
   if (!isv(g,at_sum,4))
@@ -2327,7 +2329,7 @@ static giac::gen known_sum(const giac::gen & g,std::string & msg){
         break;
       z[k]=e._DOUBLE_val<0?-e._DOUBLE_val:e._DOUBLE_val;
     }
-    away=k==3 && z[0]>1e-3 && z[1]-z[0]<0.2*z[0] && z[0]-z[1]<0.2*z[0] && z[2]-z[1]<0.2*z[1] && z[1]-z[2]<0.2*z[1];
+    away=k==3 && z[0]>1e-3 && steady(z[0],z[1]) && steady(z[1],z[2]);
     if (!away && !(k==3 && z[2]<z[1] && z[1]<z[0])){ // (shrinking: they go to 0; giac's limit of
       // (n/(n+ln(n)))^n never ended on the calculator)
       const gen L=_limit(makesequence(isalt?R:f,n,plus_inf),contextptr),Le=evf(L);
