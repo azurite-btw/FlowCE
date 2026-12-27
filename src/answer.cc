@@ -1481,6 +1481,152 @@ static __attribute__((noinline)) giac::gen biquad(const giac::gen & f,const giac
   return bqf("bm+bL*ln(bx^2+bt*bx+bs)-bL*ln(bx^2-bt*bx+bs)+bW*atan(ba*bx+bb)+bW*atan(ba*bx-bb)",V,1);
 }
 
+// F'=f at a few x (where f is real)
+static __attribute__((noinline)) bool derives(const giac::gen & F,const giac::gen & f,const giac::gen & x){
+  const giac::gen d=dv(F,x);
+  int n=0;
+  for (int i=0;i<8 && n<4;++i){
+    double a,b;
+    if (!at(f,x,0.31+0.77*i,a) || !at(d,x,0.31+0.77*i,b) || fabs(a)>1e3) continue;
+    if (fabs(a-b)>1e-3*(1+fabs(a))) return false;
+    ++n;
+  }
+  return n>2;
+}
+// f a fraction in cos(u) alone, u=a x+b, its denominator's factors c-r different and one |r|>1: each part by itself, dx/(r-cos x) as
+// (x+2atan(sin x/(r+s-cos x)))/s, s=sqrt(r^2-1), without a jump. giac: 1/(cos(x)*(cos(x)-2)) 0..1 took 47 s on the calculator
+static __attribute__((noinline)) giac::gen cos_split(const giac::gen & f,const giac::gen & x,bool one=false){ // one: a single factor too (else 1/(2+cos(x)) by tan(x/2), as in books)
+  using namespace giac;
+  const vecteur cs=lop(f,at_cos);
+  if (cs.size()!=1 || !angle_radian(contextptr)) return 0;
+  const gen u=cs[0]._SYMBptr->feuille,a=dv(u,x),t(identificateur("t__"));
+  if (is_zero(a) || !free_of(a,x)) return 0;
+  const gen h=ratn(sbs(f,cs[0],t));
+  if (!free_of(h,x) || lvar(h).size()!=1) return 0;
+  const gen p=_partfrac(makesequence(h,t),contextptr);
+  const vecteur w=isv(p,at_plus,0)?*p._SYMBptr->feuille._VECTptr:vecteur(1,p);
+  if (w.size()<2 && !one) return 0;
+  gen F=0;
+  bool big=false;
+  for (const_iterateur it=w.begin();it!=w.end();++it){
+    if (free_of(*it,t)){ F=F+(*it)*u; continue; }
+    const gen q=ratn(inv(*it,contextptr)),k=dv(q,t);
+    double r0;
+    if (!free_of(k,t) || is_zero(k)) return 0;
+    const gen r=ratn(t-q/k);
+    if (!real_of(r,r0)) return 0;
+    if (is_zero(r)) F=F+table_integral(sym2(at_integrate,symb_inv(symb_cos(t)),t))/k;
+    else if (fabs(r0)<1.0001) return 0;
+    else {
+      const bool n=r0<0; // (dx/(cos x-r), r<-1: -dx/(-r-cos(x+pi)))
+      const gen R=n?-r:r,s=_simplify(symbolic(at_sqrt,ratn(r*r-1)),contextptr),co=n?symb_neg(symb_cos(t)):gen(symb_cos(t)),si=n?symb_neg(symb_sin(t)):gen(symb_sin(t));
+      F=F+(n?1:-1)*(t+2*symb_atan(si/(evl(R+s)-co)))/(k*s);
+      big=true;
+    }
+  }
+  if (!big) return 0;
+  F=evl(sbs(F,t,u)/a);
+  return derives(F,f,x)?F:gen(0);
+}
+// f a product of sin, cos, tan of several angles n X+b (X=w x, n whole), one below the bar at least, its zeros there all different:
+// f = the sum of r cot(X-p) (period pi) or r/sin(X-p), and what is left at infinity, a cos(d X+q). giac's fraction in tan(x/2)
+// has degree 8 and more: sec(4x+3)*tan(x-1) did not end
+struct angle_factor { giac::gen n,b; bool c; int e; };
+static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const giac::gen & x){
+  using namespace giac;
+  if (!angle_radian(contextptr) || !(contains(f,at_cos) || contains(f,at_sin) || contains(f,at_tan))) return 0;
+  std::vector<angle_factor> v;
+  vecteur todo(1,f),es(1,1);
+  gen k=1,w=0;
+  bool den=false,shift=false,two=false;
+  while (!todo.empty()){
+    const gen g=todo.back(),e=es.back();
+    todo.pop_back(); es.pop_back();
+    if (free_of(g,x)){ k=k*pow(g,e,contextptr); continue; }
+    if (g.type!=_SYMB) return 0;
+    const gen & a=g._SYMBptr->feuille;
+    if (g.is_symb_of_sommet(at_neg)){ k=-k; todo.push_back(a); es.push_back(e); }
+    else if (g.is_symb_of_sommet(at_inv)){ todo.push_back(a); es.push_back(-e); }
+    else if (isv(g,at_prod,0)) for (const_iterateur it=a._VECTptr->begin();it!=a._VECTptr->end();++it){ todo.push_back(*it); es.push_back(e); }
+    else if (isv(g,at_division,2)){ todo.push_back(a[0]); es.push_back(e); todo.push_back(a[1]); es.push_back(-e); }
+    else if (isv(g,at_pow,2) && a[1].type==_INT_){ todo.push_back(a[0]); es.push_back(e*a[1]); }
+    else if (g.is_symb_of_sommet(at_sin) || g.is_symb_of_sommet(at_cos) || g.is_symb_of_sommet(at_tan)){
+      if (e.type!=_INT_ || abs(e.val)>3 || v.size()>5) return 0;
+      const gen n=dv(a,x),b=ratn(a-n*x);
+      double y;
+      if ((n.type!=_INT_ && n.type!=_FRAC) || is_zero(n) || !free_of(b,x) || !real_of(b,y)) return 0;
+      w=_gcd(makesequence(w,n),contextptr);
+      shift=shift || !is_zero(b);
+      two=two || (!v.empty() && !(n==v[0].n && b==v[0].b));
+      angle_factor h={n,b,g.is_symb_of_sommet(at_cos),e.val};
+      if (!g.is_symb_of_sommet(at_tan)) v.push_back(h);
+      else { h.c=false; v.push_back(h); h.c=true; h.e=-e.val; v.push_back(h); }
+    }
+    else return 0;
+  }
+  if (!two || is_zero(w)) return 0;
+  int d=0,most=0,poles=0;
+  bool odd=false;
+  gen ph=0; // (at i infinity each sin is e^(-i u)/(-2i), each cos e^(-i u)/2)
+  for (unsigned i=0;i<v.size();++i){
+    angle_factor & h=v[i];
+    gen m=ratn(h.n/w);
+    if (is_strictly_positive(-m,contextptr)){ m=-m; h.b=-h.b; if (!h.c && (h.e&1)) k=-k; }
+    if (m.type!=_INT_ || m.val>12) return 0;
+    h.n=m; d+=m.val*h.e; ph=ph+h.e*(h.b-(h.c?gen(0):cst_pi/2)); odd=odd!=bool(m.val*h.e&1);
+    if (m.val>most) most=m.val;
+    if (h.e<-1) return 0;
+    if (h.e<0){ den=true; poles+=m.val; }
+  }
+  if (!den || (most<4 && !shift) || poles>12 || d>12) return 0;
+  const gen X=w*x;
+  gen F=0;
+  if (d>=0){ // (each factor over its first term is 1+-e^(-2i u): multiplied out down to the constant)
+    int s=0;
+    std::vector<int> fr(1,d),co(1,1);
+    vecteur q(1,ph);
+    for (unsigned i=0;i<v.size();++i){
+      s+=v[i].e;
+      const unsigned was=fr.size();
+      for (unsigned j=0;j<was;++j){
+        int c=co[j];
+        for (int m=1;fr[j]-2*m*v[i].n.val>=0;++m){
+          c=c*(v[i].e-m+1)/m*(v[i].c?1:-1); // (the binomial coefficients of (1+-z)^e)
+          if (!c || fr.size()>40) break;
+          fr.push_back(fr[j]-2*m*v[i].n.val); co.push_back(c); q.push_back(q[j]-2*m*v[i].b);
+        }
+      }
+    }
+    const gen A=k*pow(gen(2),1-s,contextptr);
+    for (unsigned j=0;j<fr.size();++j){ // (sin(4x-pi): -sin(4x); then the same angles together)
+      const gen T(identificateur("t__")),c=dv(sbs(ratn(q[j]),cst_pi,T),T);
+      const gen n=_floor(c+gen(1)/2,contextptr);
+      if (n.type==_INT_){ q[j]=ratn(q[j]-n*cst_pi); if (n.val&1) co[j]=-co[j]; }
+      for (unsigned l=0;l<j;++l) if (fr[l]==fr[j] && q[l]==q[j]){ co[l]+=co[j]; co[j]=0; }
+    }
+    for (unsigned j=0;j<fr.size();++j) if (co[j]) F=F+(fr[j]?A*co[j]*symb_sin(fr[j]*X+ratn(q[j]))/fr[j]:A*co[j]/2*evl(symb_cos(ratn(q[j])))*X);
+  }
+  for (unsigned i=0;i<v.size();++i) if (v[i].e<0) for (int j=0;j<v[i].n.val;++j){
+    const gen p=ratn(((v[i].c?cst_pi/2:gen(0))+j*cst_pi-v[i].b)/v[i].n);
+    gen r=k/v[i].n*((j&1)!=int(v[i].c)?-1:1);
+    for (unsigned l=0;l<v.size();++l) if (l!=i){
+      const gen u=ratn(v[l].n*p+v[l].b);
+      const bool tn=l+1<v.size() && l+1!=i && !v[l].c && v[l+1].c && v[l].e==-v[l+1].e && v[l].n==v[l+1].n && v[l].b==v[l+1].b; // (a tan as one)
+      const gen q=evl(v[l].c?symb_cos(u):tn?symb_tan(u):symb_sin(u));
+      double y;
+      if (!real_of(q,y)) return 0;
+      if (tn && fabs(y)>1e5){ if (v[l].e>0) return 0; r=0; break; }
+      if (fabs(y)<1e-5){ if (v[l].e<0) return 0; r=0; break; } // (a double pole; a zero above the bar)
+      r=r*pow(q,v[l].e,contextptr);
+      if (tn) ++l;
+    }
+    if (is_zero(r)) continue;
+    const gen u=ratn(X-p);
+    F=F+ratn(r)*symb_ln(symb_abs(odd?symb_tan(ratn(u/2)):is_one(v[i].n) && v[i].c?symb_cos(ratn(X+v[i].b)):symb_sin(u)));
+  }
+  F=F/w;
+  return derives(F,f,x)?F:gen(0);
+}
 // the table, then trig_powers, then usub: integrate(h,x) at once, 0 if none (tan(u): -ln|cos(u)|/a)
 static giac::gen table_integral(const giac::gen & g){
   using namespace giac;
@@ -1494,6 +1640,10 @@ static giac::gen table_integral(const giac::gen & g){
   if (!is_zero(r))
     return r;
   r=trig_powers(f,x);
+  if (is_zero(r))
+    r=cos_split(f,x);
+  if (is_zero(r))
+    r=many_angles(f,x);
   if (is_zero(r))
     r=linsub(f,x);
   return is_zero(r)?usub(f,x):r;
@@ -1516,7 +1666,8 @@ static __attribute__((noinline)) giac::gen table_definite(const giac::gen & g){
   if (x.type!=_IDNT || A.type!=_DOUBLE_ || B.type!=_DOUBLE_ || v[2].type==_DOUBLE_ || v[3].type==_DOUBLE_ || contains(f,at_integrate)
       || contains(f,at_diff))
     return 0;
-  const gen F=table_integral(sym2(at_integrate,f,x));
+  gen F=table_integral(sym2(at_integrate,f,x));
+  if (is_zero(F) && fabs(B._DOUBLE_val-A._DOUBLE_val)<6) F=cos_split(evl(f),x,true); // (1/(cos(x)-2) 0..1: 23 s by giac)
   if (is_zero(F))
     return 0;
   const gen r=evl(sbs(F,x,v[3])-sbs(F,x,v[2])),re=evf(r);
@@ -3885,7 +4036,11 @@ static giac::gen sec_back(const giac::gen & g,const giac::gen & f,const giac::ge
     vecteur w(*f._SYMBptr->feuille._VECTptr); // giac's 1/(5cos(x)^5): sec(x)^5/5
     for (iterateur it=w.begin();it!=w.end();++it)
       *it=sec_back(sym1(at_inv,*it),*it,0);
-    return seq(w,at_prod);
+    vecteur u,d; // (the secants first: printed 1/(2*csc(1)*ln(x)) for 1/2*csc(1)*ln(x))
+    for (iterateur it=w.begin();it!=w.end();++it) (it->is_symb_of_sommet(at_inv)?d:u).push_back(*it);
+    if (u.empty()) return sym1(at_inv,f);
+    u.insert(u.end(),d.begin(),d.end());
+    return seq(u,at_prod);
   }
   if (g._SYMBptr->sommet==at_inv){
     gen b=f,n=1;

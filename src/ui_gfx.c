@@ -152,12 +152,12 @@ static const ui_theme T_forest = {{
   {14, 22, 18}, {30, 60, 41}, {25, 54, 36}, {157, 182, 169}, {150, 209, 78},
   {14, 22, 18}, {254, 99, 112}, {188, 151, 254}, {253, 159, 103}, {118, 161, 255},
   {21, 47, 31}, {83, 212, 143}, {154, 179, 165}, {49, 85, 63}, {43, 77, 56}}};
-// Coal: near-black grays and a clay orange, after the first sketch of the steps (the same level in all three: others turn green)
+// Coal: near-black grays and Clawd's own orange (its greeting: focus_menu.cc) (the same level in all three: others turn green)
 static const ui_theme T_coal = {{
-  {25, 25, 25}, {244, 242, 236}, {168, 164, 154}, {58, 58, 58}, {232, 140, 92}, {62, 44, 34},
+  {25, 25, 25}, {244, 242, 236}, {168, 164, 154}, {58, 58, 58}, {215, 119, 87}, {62, 44, 34},
   {20, 16, 14}, {41, 41, 41}, {25, 25, 25}, {168, 164, 154}, {132, 194, 124},
   {20, 16, 14}, {255, 104, 152}, {188, 154, 236}, {250, 216, 88}, {124, 176, 236},
-  {25, 25, 25}, {232, 140, 92}, {168, 164, 154}, {58, 58, 58}, {46, 46, 42}}};
+  {25, 25, 25}, {215, 119, 87}, {168, 164, 154}, {58, 58, 58}, {46, 46, 42}}};
 // Clean, Clean dark: white or neutral gray, black or white text, one blue accent
 static const ui_theme T_clean = {{
   {255, 255, 255}, {25, 25, 25}, {102, 102, 102}, {222, 222, 222}, {24, 88, 176}, {224, 236, 250},

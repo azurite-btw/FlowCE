@@ -733,12 +733,46 @@ int focus_text(const char * t, const char * s, int fk) {
 // flicker. A key ends it at once, and is kept: the console takes it.
 static int ease_out(int u) { u = u < 0 ? 0 : u > 256 ? 256 : u; return u * (512 - u) / 256; }
 static long splash_until; // the start screen is held until then (0: not held)
+// The Coal theme's greeting: Clawd pops up behind the name, waves, says hi and blinks, all within the start screen's own
+// time (ms since its start; the session loading holds one pose). greet_t0 0: no greeting
+static long greet_t0;
+static void greet() {
+  enum { FL = 72, TOP = 32, X = 136, W = 3, H = 6 }; // (its feet's line, over the name; its left edge; a cell)
+  static short was;
+  if (!greet_t0) return;
+  const int t = (int)(((long)(clock)() - greet_t0) * 1000 / 32768), u = t < 330 ? (330 - t) * 256 / 180 : 0;
+  const int rise = t < 150 ? 0 : t < 390 ? 37 - 37 * u / 256 * u / 256 : 34; // (3 px too high, then down)
+  const int arm = t < 440 ? 0 : t < 1200 ? 1 + (t - 440) / 110 % 2 : 1;
+  const bool blink = t >= 680 && t < 760;
+  const short now = (short)(rise * 8 + arm * 2 + blink);
+  if (now == was) return;
+  was = now;
+  const bool band = ui_band_open(FL - TOP) >= FL - TOP;
+  if (band) ui_band_begin(TOP, FL);
+  else ui_clip(0, TOP, UI_W, FL);
+  ui_fill(0, TOP, UI_W, FL - TOP, ui_col(0, UC_BG));
+  // cells of the body, arms and feet: column, row, columns, px down, height
+  static const signed char body[][5] = {{3, 0, 12, 0, H}, {3, 1, 12, 0, H}, {1, 2, 14, 0, H}, {3, 3, 12, 0, H}, {4, 4, 1, 0, H},
+    {6, 4, 1, 0, H}, {11, 4, 1, 0, H}, {13, 4, 1, 0, H}}, arms[3][2][5] = {{{15, 2, 2, 0, H}, {15, 2, 2, 0, H}},
+    {{15, 1, 2, 0, H}, {16, 0, 2, -4, 10}}, {{15, 1, 2, 0, H}, {17, 1, 2, -3, H}}};
+  const int y = FL - rise + 4;
+  for (int k = 0; k < 10; ++k) {
+    const signed char * c = k < 8 ? body[k] : arms[arm][k - 8];
+    ui_fill(X + c[0] * W, y + c[1] * H + c[3], c[2] * W, c[4], ui_col(0, UC_ACC));
+  }
+  for (int k = 5; k < 13; k += 7) ui_fill(X + k * W, y + H + (blink ? 2 : 0), W, blink ? 2 : H, ui_col(0, UC_BG)); // (the eyes)
+  if (arm) ui_draw_text(&ui_tr12, "hi!", -1, X + 62, FL - 26, ui_ramp(0, UC_INK, UC_BG), 0);
+  if (band) ui_band_end();
+  ui_noclip();
+}
 void focus_splash_exit() {
-  enum { TOP = 64, BOT = 160, T = 340 }; // (the splash's rows: the name, its line, the wave; ms)
+  enum { BOT = 160, T = 340 }; // (the splash's rows: the name, its line, the wave; ms)
+  const int TOP = greet_t0 ? 32 : 64;
   if (splash_until) {
     focus_hist_load();
     bool menu = true; // (the first menu laid out meanwhile, 0.24 s; a second one would hold the screen longer)
     while ((long)(clock)() < splash_until && !key_waiting()) {
+      greet();
       if (!(menu && warm_menu()) && !focus_hist_warm()) os_wait_1ms(10);
       menu = false;
     }
@@ -862,6 +896,8 @@ void focus_splash(int first) {
     ui_fill(lx[i] + 2, cy, cw, ch, ui_col(0, UC_BG)); // (the cursor gone: + Flow flows in)
     for (int k = 0; k < NL; ++k) ui_draw_text(lf[k], name + k, 1, lx[k], y, k < NT ? ink : rp[k], 0); // (+ Flow still the background)
   }
+  greet_t0 = 0;
+  if (ui_theme_now() == ui_themes[9]) greet_t0 = (long)(clock)(); // (Coal)
   const long t0 = (long)(clock)(); // 32768 Hz ((clock): giac's first.h makes clock() 0)
   while (t < 900) {
     t = skip ? 900 : (int)(((long)(clock)() - t0) * 1000 / 32768);
@@ -874,6 +910,7 @@ void focus_splash(int first) {
       a = a < 0 ? 0 : a > 256 ? 256 : a;
       splash_shade(32 + 3 * i, th->rgb[i < NL ? lcol[i] : UC_SUB], bg, a);
     }
+    greet();
     if (!skip && key_waiting()) { skip = 1; key_discard(); }
   }
   // the same text in the theme's own shades (the same colors), the lent entries given back

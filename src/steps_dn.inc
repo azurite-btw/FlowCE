@@ -338,6 +338,18 @@ static NOINL bool d2_ok(const deq2 & e,const gen & Y){
   return n>1;
 }
 // y''=F without y (u=y', u'=F) or without x (u=y' as a function of y, y''=u du/dy): two equations of the first order
+// y'=U, U^2=n+m/y with a root left (y''=-1/y^2, y > 0): the integral of dy/U for y > 0, as x=F(y); C1 in n: C1 > 0
+static NOINL gen dn_fall(const gen & U,gen & y,const gen & K){
+  gen n,m;
+  const gen W=ratn(U*U);
+  if (!dep(W,y) || !is_linear_wrt(ratn(W*y),y,n,m,CTX) || is_zero(n) || is_zero(m) || dep(n,y) || dep(m,y)) return undef;
+  if (sub(n,K,gen(1)).type==_SYMB && evd(sub(n,K,gen(1))).type!=_DOUBLE_) return undef;
+  const bool neg=!dep(n,K) && !spos(n);
+  if (neg && !spos(m)) return undef;
+  const gen p=neg?rn(-n):n,q=ev(SYM(at_sqrt,p)),r=SYM(at_sqrt,ratn(y*(n*y+m)));
+  if (neg) return symb_plus(symb_neg(r/p),symb_prod(smp(m/(p*q)),SYM(at_asin,SYM(at_sqrt,ratn(p*y/m)))));
+  return symb_plus(r/p,symb_prod(rn(-m/(p*q)),SYM(at_ln,symb_plus(SYM(at_sqrt,p*y),SYM(at_sqrt,ratn(p*y+m))))));
+}
 static NOINL bool d2_red(deq2 & e,vecteur & out){
   const gen u0(idn("u")),u=e.x==u0 || e.y==u0?gen(idn("w")):u0,c0(idn("c_0")),c1(idn("c_1")),K(idn("C1"));
   const bool ny=!dep(e.F,e.y);
@@ -353,6 +365,17 @@ static NOINL bool d2_red(deq2 & e,vecteur & out){
     if (is(*it,at_equal)) return false;
     gen U=sub(*it,c0,K),A,B,C;
     const bool qu=is_quadratic_wrt(U,e.y,A,B,C,CTX);
+    const gen Fy=ny || qu || (e.n && !spos(e.val[1-d]))?gen(undef):dn_fall(U,e.y,K);
+    if (!is_undef(Fy)){
+      const gen Y=e.n?e.val[1-d]:gen(1),s=spos(ev(sub(sub(U,K,gen(1)),e.y,Y)))?gen(1):gen(-1),x=ev(s*e.x),dy=txt("d"+pr(e.y));
+      PL(R_DNBACK,"%0'=%1",e.y,U);
+      S(R_DESEP,symb_prod(symb_inv(ev(s*U)),dy),is_one(s)?txt("d"+pr(e.x)):symb_neg(txt("d"+pr(e.x))));
+      const gen c=e.n?smp(sub(Fy,e.y,Y)-s*e.at[0]):gen(c1);
+      if (!finv(c)) return false;
+      out.push_back(symb_equal(sub(Fy,K,c0),de_plus(x,c)));
+      strcpy(dn_why_,dep(U,K)?"for y > 0, C1 > 0":"for y > 0");
+      continue;
+    }
     if (!ny && dep(U,K) && !qu && dep(ratn(U/K),K)) return false; // (y'=y^3+C1: giac's integral of 1/(y^3+C1) does not end)
     const bool sq=!ny && !e.n && qu && !is_zero(A) && is_zero(B) && !is_zero(C) && !dep(A,K) && !dep(ratn(C/K),K);
     if (sq) U=A*(symb_pow(e.y,2)+symb_pow(K,2)); // (y'=y^2+C1^2: C1*tan(C1*x), no roots of C1)
@@ -382,7 +405,10 @@ static NOINL bool d2_red(deq2 & e,vecteur & out){
       out.push_back(Y);
     }
   }
-  EACH(it,out){ if (!d2_ok(e,*it)) return false; PL(R_DESOL,"%0=%1",e.y,sub(sub(*it,c0,txt("C1")),c1,txt("C2"))); }
+  EACH(it,out){
+    if (is(*it,at_equal)){ S(R_DECON,sub(sub(arg(*it,0),c0,txt("C1")),c1,txt("C2")),sub(sub(arg(*it,1),c0,txt("C1")),c1,txt("C2"))); continue; }
+    if (!d2_ok(e,*it)) return false;
+    PL(R_DESOL,"%0=%1",e.y,sub(sub(*it,c0,txt("C1")),c1,txt("C2"))); }
   return true;
 }
 // order 3 to 6 with numbers before y, y', y''...: the characteristic equation factored, each root's terms
