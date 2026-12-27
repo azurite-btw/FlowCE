@@ -656,17 +656,23 @@ static NOINL float pshape(int d, const float * q, float x) {
   if (d == PD_CHI) return x <= 0 ? 0 : expf((q[0] / 2 - 1) * logf(x) - x / 2);
   return p_pdf(d, q, floorf(x + 0.5f));
 }
+static float pcof[5]; // the curve PH holds: its distribution, parameters, range (another bound or region: the same curve)
 static NOINL void pcurve(int d, const float * q) {
+  const float now[5] = {(float)d, q[0], q[1], px0, px1};
+  if (!memcmp(now, pcof, sizeof now)) return;
+  memcpy(pcof, now, sizeof now);
   // every 4th column worked out, a cubic through them between, in integers (within 1/16 px or so; t's peak is
-  // narrow: every 2nd; chi's start may be infinite: all there). The 149 values took 0.5 s of the page's 1 s
+  // narrow: every 2nd; chi's start may be infinite: all there; normal and t: the right half is the left's). The 149 values took 0.5 s of the page's 1 s
   float h[PCOLS + 1], m = 0; // (floats: 4 bytes each, 600 on the stack)
-  const int st = d == PD_NORM || d == PD_CHI ? 4 : 2;
+  const int st = d == PD_NORM || d == PD_CHI ? 4 : 2, all = d == PD_CHI ? 4 * st : st;
+  const bool sym = d <= PD_T && NS; // (NS 0: values refused, any range)
   const float k = (px1 - px0) / PCOLS;
-  for (int c = 0; c <= PCOLS; c += c < 4 * st ? 1 : st) { h[c] = pshape(d, q, px0 + k * c); if (!fin_(h[c])) h[c] = 0; if (c > 1 && h[c] > m) m = h[c]; }
+  for (int c = 0; c <= (sym ? PCOLS / 2 : PCOLS); c += c < all ? 1 : st) { h[c] = pshape(d, q, px0 + k * c); if (!fin_(h[c])) h[c] = 0; if (c > 1 && h[c] > m) m = h[c]; }
+  if (sym) for (int c = 0; c < PCOLS / 2; ++c) h[PCOLS - c] = h[c]; // (not in the loop above: clang 22 lost the floats' high bytes)
   const int top = (PB_ - PT_ - 4) * 256;
   m = m > 0 ? top / m : 0;
-  for (int c = 0; c <= PCOLS; c += c < 4 * st ? 1 : st) { const float y = h[c] * m; PH[c] = (short)(y > top + top / 20 ? top + top / 20 : (int)y); }
-  for (int c = 4 * st; c < PCOLS; c += st) {
+  for (int c = 0; c <= PCOLS; c += c < all ? 1 : st) { const float y = h[c] * m; PH[c] = (short)(y > top + top / 20 ? top + top / 20 : (int)y); }
+  for (int c = all; c < PCOLS; c += st) {
     const int a = PH[c - st], b = PH[c], e = PH[c + st], f = c + st < PCOLS ? PH[c + 2 * st] : e;
     PH[c + st / 2] = (short)(((b + e) * 9 - a - f) / 16);
     if (st == 4) { PH[c + 1] = (short)((b * 105 + e * 35 - a * 7 - f * 5) / 128); PH[c + 3] = (short)((e * 105 + b * 35 - f * 7 - a * 5) / 128); }
@@ -691,6 +697,7 @@ static NOINL float pstep(float r) {
 // shaded ones flagged 0x4000; worked out when the values change, not per band of a repaint
 static int pk0, pk1;
 static NOINL void pbars() {
+  pcof[0] = -1; // (PH no curve now)
   pk0 = (int)ceilf(px0); pk1 = (int)floorf(px1);
   if (pk1 - pk0 > PCOLS) pk1 = pk0 + PCOLS;
   float m = 0;
@@ -711,21 +718,20 @@ static NOINL void paint_plot(int b, int e) {
       ui_fill(x, PB_ - h, bw > 2 ? bw - 1 : 1, h, col(PH[k - pk0] & 0x4000 ? UC_ACC : UC_LINE));
     }
   } else if (b < PB_ + 2 && e > PT_ - 6) {
-    // the area under the curve where shaded, column by column up to its middle: the shaded
-    // intervals as columns once (a float per column was 5% of a key)
-    int sl[2], sr[2];
+    // the area under the curve where shaded, up to its middle: the shaded intervals as columns once
+    // (a float per column was 5% of a key), then a run per row, from the axis up: the curve has one
+    // peak, so the run only gets shorter (column by column it took 50 ms)
     const float k = (PR_ - PL_) / (px1 - px0);
     for (int i = 0; i < NS && i < 2; ++i) {
       const float a = (SL[i] - 1e-6f - px0) * k + PL_ - 0.5f, z = (SR[i] + 1e-6f - px0) * k + PL_ - 0.5f;
-      sl[i] = a < PL_ ? PL_ : a > PR_ ? PR_ + 1 : (int)ceilf(a);
-      sr[i] = z > PR_ ? PR_ : z < PL_ ? PL_ - 1 : (int)floorf(z);
-    }
-    for (int x = PL_; x < PR_; ++x) {
-      bool sh = false;
-      for (int i = 0; i < NS && i < 2; ++i) sh = sh || (x >= sl[i] && x <= sr[i]);
-      if (!sh) continue;
-      const int h = ph_at(x) >> 4;
-      if (h > 0) ui_fill(x, PB_ - h, 1, h, col(UC_ACCSOFT));
+      int l = a < PL_ ? PL_ : a > PR_ ? PR_ + 1 : (int)ceilf(a), r = z >= PR_ ? PR_ - 1 : z < PL_ ? PL_ - 1 : (int)floorf(z);
+      for (int y = (e < PB_ ? e : PB_) - 1; y >= b; --y) {
+        const int h = (PB_ - y) * 16;
+        while (l <= r && ph_at(l) < h) ++l;
+        while (l <= r && ph_at(r) < h) --r;
+        if (l > r) break;
+        ui_fill(l, y, r - l + 1, 1, col(UC_ACCSOFT));
+      }
     }
     const unsigned char * r = ramp(UC_ACC, UC_BG);
     const int lo = (b - 2) * 16, hi = (e + 2) * 16;

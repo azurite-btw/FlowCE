@@ -64,6 +64,7 @@ void focus_bar_redraw();                // repaints the F-key bar
 void focus_bar_reset();                 // repaints the F-key bar, plain layer
 void focus_invalidate();                // the next focus_disp repaints everything (after a full-screen view)
 bool focus_forms_warm();                // idle: whether F4 has forms of the answer shown, its hint drawn
+bool focus_peek_warm();                 // idle: the hint of the history entry selected (its steps)
 int focus_hist_warm();                  // idle: one more history entry measured ahead (0: none left)
 void focus_layouts_free();              // memory is short
 extern const char * focus_msg_next;     // a message for the console's next key wait (it starts with a clean status bar)

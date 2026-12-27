@@ -992,6 +992,7 @@ static const item * line_of(int sec) {
   for (const item * p = P; p < P + NP; ++p) if (p->kind == K_LINE && p->sec == sec) return p;
   return P;
 }
+static bool unnamed(int sec) { return report_ && line_of(sec)[1].num == 2; } // (Intercepts, Extrema: on the long page their rows' labels stand for the name)
 enum { NX = 18 }; // the long page: a step's title and formula, after its number
 static void draw_item(const item & it, int y, bool lit) { // y: its top on the screen; lit: of the part selected
   const int bg = UC_BG;
@@ -1010,7 +1011,7 @@ static void draw_item(const item & it, int y, bool lit) { // y: its top on the s
     }
     return;
   case K_TITLE: ui_draw_text(&ui_tb12, it.s, -1, x, b, ui_ramp(0, UC_INK, bg), 0); return;
-  case K_TEXT: ui_draw_text(&ui_tr12, it.s, -1, x, b, ui_ramp(0, it.num ? UC_INK : UC_SUB, bg), 0); return;
+  case K_TEXT: ui_draw_text(&ui_tr12, it.s, -1, x, b, ui_ramp(0, it.num ? UC_INK : lit && it.x == X && unnamed(it.sec) ? UC_ACC : UC_SUB, bg), 0); return;
   case K_TABLE: draw_table(it, y, bg); return;
   case K_CHIP: ui_draw_text(&ui_tr12, it.s, -1, x, b, ui_ramp(0, UC_SUB, bg), 0); return;
   case K_WORK: // (a working line broken at its =: the = too)
@@ -1311,7 +1312,7 @@ static void light(int top, int cur, int part_, int v0, int v1) {
   if (a >= b) return;
   ui_noclip();
   if (part_ == cur) ui_mark(a, b - a, 0); else ui_fill(0, a, 3, b - a, ui_col(0, UC_BG));
-  const int l = VT + h0 + 28 - top; // (its label's rows)
+  const int l = unnamed(part_) ? b : VT + h0 + 28 - top; // (its label's rows)
   if (a < l) paint(top, cur, false, a, l < b ? l : b);
 }
 // the page on screen (its rows [v0, v1) are right: from row ptop, part pcur lit) turned to row top,

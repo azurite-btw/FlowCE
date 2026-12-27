@@ -120,6 +120,7 @@ static PNOINL float p_pdf(int d, const float * q, float x) {
 static PNOINL float p_inv(int d, const float * q, float a, float lo, float hi) {
   for (int i = 0; i < 48; ++i) {
     const float m = (lo + hi) / 2;
+    if (m == lo || m == hi) return m; // (no float between them: the same to the end)
     if (p_cdf(d, q, m) < a) lo = m; else hi = m;
   }
   return (lo + hi) / 2;

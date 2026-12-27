@@ -13,7 +13,11 @@ def go(a):
             e.key('enter'); c=e.peek(P,3); t=0
             while t<95000 and e.peek(P,3)==c: e.run(20); t+=20
             ok&=t<95000; T.append(t); e.run(1200)
-        e.key('graph'); e.run(1500) # (build 23: F5, the long page; nothing in older builds)
+        for g in 0,1: # (until nothing moves for 1.5 s: the dots of "Working out the steps" turn 4 times a second, a photo after a fixed time caught them)
+            if g: e.key('graph') # (build 23: F5, the long page; nothing in older builds)
+            h=e.hash(); q=t=0
+            while q<1500 and t<95000: e.run(100); t+=100; n=e.hash(); q=0 if n!=h else q+100; h=n
+            ok&=t<95000
         f=f'{D}ss-{st}-{s}-{i}.bmp'; e.cmd('screenshot '+f); R.append((x,ok,T[1],open(f,'rb').read()))
         e.key('clear'); e.run(1000)
     e.close(); return R

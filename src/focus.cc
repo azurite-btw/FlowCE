@@ -1096,6 +1096,7 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
 }
 
 static const char * peek_was; // what right does, as on screen
+static bool peek_due;         // to be found out when idle (focus_peek_warm)
 static const char * peek_right() { return !M.selout ? "answer" : M.sel >= 0 && M.sel < NE && steps_input(E[M.sel]) ? "steps" : 0; }
 static void hero_peek_paint(int y) { // history mode: the edit line, small, at the bottom
   ui_fill(0, y, UI_W, 1, col(UC_LINE));
@@ -1105,7 +1106,8 @@ static void hero_peek_paint(int y) { // history mode: the edit line, small, at t
   else { // how to reuse a calculation (B. Parisse looked for the way to paste an entry)
     int x = focus_key_hint(14, b, "enter", "paste", UC_ACC);
     x = focus_key_hint(x, b, "<", "entry");
-    if ((peek_was = peek_right())) focus_key_hint(x, b, ">", peek_was);
+    if (!peek_due) peek_was = peek_right();
+    if (peek_was) focus_key_hint(x, b, ">", peek_was);
   }
   focus_key_hint(UI_W - focus_key_hint(0, 0, "v", "back", 0, 0), b, "v", "back");
 }
@@ -1425,6 +1427,15 @@ bool focus_forms_warm() {
   return true;
 }
 
+// idle in the history: whether the entry selected has steps, its hint drawn; false: nothing to do
+bool focus_peek_warm() {
+  if (!peek_due || !M.hist || !screen_is_ours()) return false;
+  const char * const w = peek_right();
+  if (w != peek_was) { peek_was = w; stage_rows(HB, SBOT); ui_band_close(); focus_phase = 0; }
+  peek_due = false; // (after the drawing: it takes peek_was as it is)
+  return true;
+}
+
 // Calculating: enter on a long calculation left the prompt ("Type a calculation") on screen for
 // seconds, no sign of work (the user, 2026-10-07). While giac works, its control_c checks call
 // focus_busy_tick (main.cc sets giac::control_c_hook): after 0.4 s the prompt becomes
@@ -1557,7 +1568,7 @@ static void move_stage(int d) {
 bool focus_hold; // the start screen stays while the session loads (it painted half a console)
 void focus_disp(int mode) {
   if (focus_hold) return;
-  disp_wait = false;
+  disp_wait = peek_due = false;
   focus_phase = 1;
   const char * es = (const char *)Console_GetEditLine();
   int nonempty = es && *es;
@@ -1599,9 +1610,10 @@ void focus_disp(int mode) {
     // a move in the history: scroll if needed, then the entries whose selection changed
     // (in one go: the pixels moved as the new entry's rows are ready, then the old entry)
     focus_phase = 21;
+    peek_due = !nonempty && M.selout; // (whether it has steps: up to 0.13 s of giac's parser, each key waited for it)
     move_stage(M.scroll - PM.scroll);
     focus_phase = 23;
-    if (!nonempty && peek_right() != peek_was) stage_rows(HB, SBOT);
+    if (!nonempty && !peek_due && peek_right() != peek_was) stage_rows(HB, SBOT);
     ui_band_close();
     status_draw(0);
     bar_draw(bar_keyflag, 0); // (symbols on an input, forms on an answer)
