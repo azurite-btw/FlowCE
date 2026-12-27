@@ -59,8 +59,8 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 
 1. **Five test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They are rare and have no method in common: x⁴+5 below the bar, sign(x) without bounds, two integrals that are not real or diverge on their interval, a sum with (−x)ⁿ.
 2. **sin(xy)=1/2 and its kind still take 8 s to open** (emulator, build 72), 7 to move. Profiled on 2026-12-27, no worthwhile speedup left: about half is drawing the lines (`ui_seg16`, `ui_stroke`), a quarter finding them (`levels` in `src/focus_graph.cc`), a quarter the function's values; whole-number steps in place of the divisions in `corner` gave 1% and were left out. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
-3. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`) are done (`mixed_solve` in `src/answer.cc`, build 76); not when the answer has more than 9 pieces, or with a letter besides x. None of them has steps.
-4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`); not with a second term in x (`a*x^2+x>1`) or another power.
+3. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`) are done (`mixed_solve` in `src/answer.cc`, build 76); not when the answer has more than 9 pieces, or with a letter besides x. Steps since build 77 (`joined_steps` in `src/steps.cc`), when each condition has its own: not `0<sin(x)<x`.
+4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`), degree 2 with one letter too (`a*x^2+x>1`, `quad_cases`, build 77); not with two letters or another power. No steps.
 5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught), 8^x−3·2^(−x), a cube inside another cube, piecewise functions, x·|x| and √(x+1)−√x (`iv_solve` in `src/steps_inv.inc`).
 6. **`fsolve`, what is left** (`touching_root`, `bisection_solver` in `src/giac/ksolve.cc`): on the calculator, with 7 digits, a root where the curve is very flat is right to about 4: (sin(x)−1)²=0 gives 1.57075 and 7.85419.
 
@@ -96,7 +96,7 @@ Times on the emulator, build 74. "First screen": the first steps can be read, th
 
 | What | First screen | All ready | What is known |
 |---|---|---|---|
-| Steps of 1/(x⁴+1) | 42.9 s | 62.8 s | 39 steps. 11 s: factoring x⁴+1 over Q(√2), giac's, once for the fractions and once for their steps. 20 s: laying out the formulas |
+| Steps of 1/(x⁴+1) | 30.0 s | 49.4 s | (build 77.) 39 steps. 18 s: the two integrals, step by step. 19 s: laying out the formulas |
 | Steps of x²/(x²+x+1)² | 24.8 s | 36.6 s | two thirds search, spread over all of it, one third text and layout. Checking the substitutions' results again and again is only 5 to 10%: not worth the risk of leaving it out |
 | Steps of (x³+x)/(x²−2x+5)² | 22.8 s | 32.6 s | the same |
 | Steps of ∫cot⁵(2x) from π/8 to π/4 | 13.1 s | 17.4 s | no part over 3 s |

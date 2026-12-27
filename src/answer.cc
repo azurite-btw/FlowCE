@@ -2727,6 +2727,110 @@ static __attribute__((noinline)) bool power_cases(const giac::gen & g,const giac
   }
   return false;
 }
+static __attribute__((noinline)) giac::gen checked_solve(const giac::gen & g);
+static __attribute__((noinline)) void ineq_point(const giac::gen & p,double v,bool holds,giac::vecteur & q,std::vector<double> & vals,std::vector<char> & on,double e);
+static __attribute__((noinline)) giac::gen no_abs(const giac::gen & g,const giac::gen & t,double v){ // |u| as u or -u, by its sign at t=v
+  using namespace giac;
+  if (g.type==_VECT){ vecteur w=*g._VECTptr; for (iterateur it=w.begin();it!=w.end();++it) *it=no_abs(*it,t,v); return gen(w,g.subtype); }
+  if (g.type!=_SYMB) return g;
+  const gen f=no_abs(g._SYMBptr->feuille,t,v);
+  double y;
+  if (g.is_symb_of_sommet(at_abs) && at(f,t,v,y)) return y<0?gen(-f):f;
+  return symbolic(g._SYMBptr->sommet,f);
+}
+// a x^2+x>1, x^2>a: A x^2+B x+C with one letter t in A, B, C. The zeros of A and of the discriminant cut t's line: between them
+// x is outside the roots, between them, every x or none; at them the inequality has numbers only
+static __attribute__((noinline)) bool quad_cases(const giac::gen & g,const giac::gen & x,std::string & cases,giac::gen & one){ // one: the same for every t (x^2+a*x>3)
+  using namespace giac;
+  const unary_function_ptr & o=g._SYMBptr->sommet;
+  const bool gt=o==at_superieur_strict || o==at_superieur_egal,eq=o==at_superieur_egal || o==at_inferieur_egal;
+  const gen D=evl(g._SYMBptr->feuille[0]-g._SYMBptr->feuille[1]);
+  const gen C=ratn(sbs(D,x,0)),p=ratn(sbs(D,x,1)-C),m=ratn(sbs(D,x,-1)-C),A=ratn((p+m)/2),B=ratn((p-m)/2);
+  if (is_zero(A) || is_undef(A) || !is_zero(_simplify(D-(A*x*x+B*x+C),contextptr))) return false;
+  const vecteur ids=lidnt(makevecteur(A,B,C));
+  if (ids.size()!=1 || !free_name(ids[0])) return false;
+  const gen t=ids[0];
+  gen b=B,d=ratn(B*B-4*A*C),a2=2*A; // x = (-b+-sqrt(d))/a2, its 2 cancelled
+  if (is_one(_denom(ratn(B/2),contextptr)) && is_one(_denom(ratn(d/4),contextptr))){ b=ratn(B/2); d=ratn(d/4); a2=A; }
+  vecteur q;
+  std::vector<double> vals;
+  std::vector<char> on;
+  double y,l,h;
+  for (int k=0;k<2;++k){
+    const gen & u=k?d:A;
+    if (free_of(u,t)) continue;
+    const gen s=ap2(_solve,symb_equal(u,0),t);
+    if (s.type!=_VECT) return false;
+    for (const_iterateur it=s._VECTptr->begin();it!=s._VECTptr->end();++it) if (real_of(*it,y)) ineq_point(ratn(*it),y,true,q,vals,on,1e-5); else if (!lidnt(*it).empty()) return false;
+  }
+  const int n=vals.size();
+  if (n>3) return false;
+  const gen root=_simplify(symbolic(at_sqrt,d),contextptr);
+  std::vector<std::string> T(2*n+1); // the letter's intervals at even places, the zeros at odd ones
+  for (int i=0;i<=2*n;++i){
+    std::string & r=T[i];
+    if (i&1){
+      const gen s=eval(checked_solve(sym2(at_solve,symbolic(o,makesequence(ratn(sbs(D,t,q[i/2])),0)),x)),1,contextptr);
+      if (free_of(ratn(sbs(D,t,q[i/2])),x)){ if (!real_of(ratn(sbs(D,t,q[i/2])),y)) return false; r=(eq && y==0) || (gt?y>0:y<0)?"every x":"no solution"; continue; }
+      if (s.type!=_VECT) return false;
+      if (s._VECTptr->empty()) r="no solution";
+      if (!eq && real_of(ratn(sbs(d,t,q[i/2])),y) && y==0 && at(A,t,vals[i/2],l) && l!=0 && (l>0)==gt){ by_case(r,x); r+="!="; by_case(r,ratn(sbs(-b/a2,t,q[i/2]))); continue; }
+      for (const_iterateur it=s._VECTptr->begin();it!=s._VECTptr->end();++it){
+        if (*it==x){ r="every x"; break; }
+        if (!r.empty()) r+=" or ";
+        const vecteur w=it->is_symb_of_sommet(at_and)?gen2vecteur(it->_SYMBptr->feuille):vecteur();
+        if (w.size()==2){ by_case(r,w[0]._SYMBptr->feuille[1]); r+=eq?"<=":"<"; by_case(r,x); r+=eq?"<=":"<"; by_case(r,w[1]._SYMBptr->feuille[1]); }
+        else if (!inequality(*it)) by_case(r,symb_equal(x,*it));
+        else { const gen & u=it->_SYMBptr->feuille[0]; const bool sw=!(u==x),up=(it->is_symb_of_sommet(at_superieur_strict) || it->is_symb_of_sommet(at_superieur_egal))!=sw; by_case(r,rel_sym(up,eq,x,sw?u:it->_SYMBptr->feuille[1])); }
+      }
+      continue;
+    }
+    const int j=i/2;
+    const double v=!n?0.7:!j?vals[0]-0.7:j==n?vals[n-1]+0.7:(vals[j-1]+vals[j])/2;
+    double av;
+    if (!at(A,t,v,av) || !at(d,t,v,y)) return false;
+    const bool out=(av>0)==gt; // (outside the roots)
+    if (!n && y<0) return false;
+    if (y<0){ r=out?"every x":"no solution"; continue; }
+    const gen s=no_abs(root,t,v);
+    gen lo=ratn((-b-s)/a2),hi=ratn((-b+s)/a2);
+    if (!at(lo,t,v,l) || !at(hi,t,v,h)) return false;
+    if (l>h){ const gen w=lo; lo=hi; hi=w; }
+    if (!n){ const gen a=rel_sym(!out,eq,x,lo),b=rel_sym(out,eq,x,hi); one=out?gen(makesequence(a,b)):gen(symbolic(at_and,makesequence(a,b))); return true; }
+    if (out){ by_case(r,rel_sym(false,eq,x,lo)); r+=" or "; by_case(r,rel_sym(true,eq,x,hi)); }
+    else { by_case(r,lo); r+=eq?"<=":"<"; by_case(r,x); r+=eq?"<=":"<"; by_case(r,hi); }
+  }
+  std::string text;
+  int rows=0;
+  const std::string tn=t.print(contextptr);
+  for (int pass=0;pass<2;++pass) for (int i=2*n;i>=0;--i){ // intervals from the right, then single values
+    if (T[i].empty()) continue;
+    std::string c;
+    const std::string r=T[i];
+    bool single=true;
+    for (int e=i;e>=0;--e) if (T[e]==r) for (int s=e;;--s) if (!s || T[s-1]!=r){ single=single && s==e && (s&1); e=s; break; }
+    if (single!=bool(pass)) continue;
+    for (int e=i;e>=0;--e){
+      if (T[e]!=r) continue;
+      int s=e;
+      while (s && T[s-1]==r) --s;
+      std::string u;
+      if (s==e && (s&1)){ by_case(u,t); u+="="; by_case(u,q[s/2]); }
+      else if (!s && e==2*n) return false;
+      else if (!s) by_case(u,rel_sym(false,e&1,t,q[e/2]));
+      else if (e==2*n) by_case(u,rel_sym(true,s&1,t,q[(s-1)/2]));
+      else { by_case(u,q[(s-1)/2]); u+=s&1?"<=":"<"; u+=tn; u+=e&1?"<=":"<"; by_case(u,q[e/2]); }
+      c=c.empty()?u:u+" or "+c;
+      for (int j=s;j<=e;++j) T[j].clear();
+      e=s;
+    }
+    if (rows++) text+="; ";
+    text+=c; text+=": "; text+=r;
+  }
+  if (rows>6) return false;
+  cases=text;
+  return true;
+}
 // "a>0: x>1/a; a=0, b<0: no solution" as math, one row a case: cases(x>1/a,a>0,nosolution,a=0 and b<0) (the math
 // display has the words: dname in mathinput.cc)
 static __attribute__((noinline)) std::string cases_math(const std::string & t){
@@ -2762,7 +2866,8 @@ static __attribute__((noinline)) giac::gen letter_inequality(const giac::gen & g
     }
     else u=x0;
   }
-  if (power_cases(g0,x0,cases)) return as=g0;
+  gen one=0;
+  if (power_cases(g0,x0,cases) || quad_cases(g0,x0,cases,one)) return as=is_zero(one)?g0:one;
   const bool fn=!(u==x0);
   const unary_function_ptr & o=g._SYMBptr->sommet;
   const gen L=evl(g._SYMBptr->feuille[0]),R=evl(g._SYMBptr->feuille[1]),c=evl(dv(L-R,x));
@@ -6115,6 +6220,31 @@ static __attribute__((noinline)) giac::gen mixed_solve(const giac::gen & c,const
   steps_why=why;
   return gen(r,0);
 }
+static __attribute__((noinline)) giac::gen joined_of(const giac::gen & no,const giac::gen & c,const giac::gen & x){ // the pieces, a list; else no
+  using namespace giac;
+  const bool sines=contains(c,at_sin) || contains(c,at_cos) || contains(c,at_tan),mixed=sines && mx_plain(c);
+  gen r=no;
+  for (int k=0;k<2 && r.type!=_VECT;++k){ // (the likelier first: each solves them all)
+    if ((k==0)==mixed){ if (sines){ const gen m=mixed_solve(c,x); if (m.type==_VECT) r=m; } }
+    else if (c.is_symb_of_sommet(at_ou) || two_inequalities(c)){ const gen m=any_of(no,c,x); if (m.type==_VECT || !mixed) r=m; }
+  }
+  return r;
+}
+// the steps' (steps.cc): note is the turns' k, "k<=-1 or k>=1"
+bool joined_solve(const giac::gen & c,const giac::gen & x,giac::gen & r,std::string & note){
+  using namespace giac;
+  const char * const old=steps_why;
+  steps_why=0;
+  r=joined_of(0,c,x);
+  if (r.type!=_VECT && c.is_symb_of_sommet(at_and)) r=eval(checked_solve(sym2(at_solve,c,x)),1,contextptr);
+  if (r.type==_VECT && steps_why) for (const char * p=steps_why+4;*p;){ // "for k \xe2\x89\xa4 -1 and k ..."
+    if (!strncmp(p," and ",5)){ note+=" or "; p+=5; }
+    else if (*p=='\xe2'){ note+=p[2]=='\xa4'?"<=":">="; p+=3; }
+    else { if (*p!=' ') note+=*p; ++p; }
+  }
+  steps_why=old;
+  return r.type==_VECT;
+}
 // solve(a^u=c,x), u of degree 2 or more in x, a and c numbers: u = ln(c)/ln(a) solved (giac: 24 s on the calculator for
 // 3^(x^2-2)=4); g itself if it is not that, or if a solution is not real
 static __attribute__((noinline)) giac::gen power_equation(const giac::gen & g){
@@ -6780,12 +6910,7 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
     { const vecteur l=lidnt(c); for (const_iterateur it=l.begin();it!=l.end();++it) if (free_name(*it)) ids.push_back(*it); } // (not evaluated: t<1 or t=3 is "true")
     const gen x=so?g._SYMBptr->feuille[1]:ids.size()==1?ids[0]:gen(0);
     const gen no=(so || ids.size()) && contains(c,at_equal)?string2gen("?",false):g; // (giac: x=2 is "true")
-    const bool sines=contains(c,at_sin) || contains(c,at_cos) || contains(c,at_tan),mixed=sines && mx_plain(c);
-    gen r=no;
-    if (x.type==_IDNT) for (int k=0;k<2 && r.type!=_VECT;++k){ // (the likelier first: each solves them all)
-      if ((k==0)==mixed){ if (sines){ const gen m=mixed_solve(c,x); if (m.type==_VECT) r=m; } }
-      else if (c.is_symb_of_sommet(at_ou) || two_inequalities(c)){ const gen m=any_of(no,c,x); if (m.type==_VECT || !mixed) r=m; }
-    }
+    const gen r=x.type==_IDNT?joined_of(no,c,x):no;
     if (r.type==_VECT || r.type==_STRNG){
       g=r;
       a.var=r.type==_STRNG?gen(identificateur("x")):x; a.sol_eq=r.type==_STRNG?gen(0):c; a.vars=a.ivar=0;

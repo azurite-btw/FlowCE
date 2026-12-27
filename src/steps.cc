@@ -67,6 +67,7 @@ enum {
   R_DNBER, R_DNBDIV, R_DNLET, R_DNLIN, R_DNBACK, R_DNFORM, R_DNMU, R_DNMUL, R_DNTEST, R_DNPHI, R_DNK, R_DNHOM, R_DNZERO, R_DNTRY, R_DNTRYX, R_DNPUT, R_DNVARY, R_DNWRON, R_DNUV, R_DNPART, R_DNSUM,
   R_LPSUM, R_LPPOW, R_LPEXP, R_LPSIN, R_LPCOS, R_LPSINH, R_LPCOSH, R_LPSHIFT, R_LPT, R_ILPE, R_ILSQ, R_ILDEL, R_LPALL, R_LPGAM, R_LPHEAV, R_LPPW, R_LPABS,
   R_CETRY, R_CEREAL, R_CEONE, R_CECPX, R_HNFAC, R_HNROOT, R_SELFABS, R_SELFPOS,
+  R_JPART1, R_JPART2, R_JPART3, R_JOR, R_JAND, R_JTURN, R_JNONE,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -714,6 +715,13 @@ static const rule_t RULES[]={
   {ST("A power of e per root; times x if repeated"),0,T_A},
   {ST("The left side is |right side|"),0,T_A},
   {ST("Not negative: nor can the right side be"),0,T_A},
+  {ST("First condition"),0,T_A},
+  {ST("Second condition"),0,T_A},
+  {ST("Next condition"),0,T_A},
+  {ST("or: where at least one holds"),0,T_A},
+  {ST("and: where all of them hold"),0,T_A},
+  {ST("The same again a turn further"),0,T_A},
+  {ST("They never hold together: no solution"),0,T_A},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -1903,8 +1911,52 @@ static NOINL gen fracin(const gen & g){
   if (g.is_plus() && arg(g).type==_VECT) EACH(it,*arg(g)._VECTptr) if (it->type==_FRAC) return 1;
   return first_of(g,fracin);
 }
+static NOINL gen cof(const gen & g,int p); // (below)
+static NOINL bool ratl(const gen & g){ return g.type==_INT_ || g.type==_FRAC; }
+// d = c (x^2-r x+b)(x^2+r x+b), b a fraction and r = sqrt(2b-p) none, x^4+1 and its kind: giac's factoring over Q(r) took 6 s on
+// the calculator, twice. false: another kind
+static NOINL bool biquad(const gen & d,gen & c,gen & b,gen & r){
+  if (!polyf(d) || !dep(d) || !(degx(d)==4)) return false;
+  c=cof(d,4);
+  const gen c2=cof(d,2),c0=cof(d,0);
+  if (!ratl(c) || !ratl(c2) || !ratl(c0) || !is_zero(cof(d,3)) || !is_zero(cof(d,1))) return false;
+  const gen p=c2/c,q=c0/c;
+  if (!spos(q)) return false;
+  b=ev(SYM(at_sqrt,q));
+  if (!ratl(b) || !spos(2*b-p) || !spos(2*b+p)) return false; // (p^2 >= 4q: real roots, x^4-5x^2+4)
+  r=ev(SYM(at_sqrt,2*b-p));
+  return !ratl(r);
+}
+static NOINL gen biq(const gen & r,const gen & b){ return symb_plus(makevecteur(symb_pow(X,plus_two),is(r,at_neg)?symb_neg(symb_prod(X,arg(r))):symb_prod(X,r),b)); }
 // partial fractions, a term over x-1/2 as over 2x-1 (1/(4(x-1/2)): 1/(2(2x-1)))
 static NOINL gen pfrac(const gen & g){
+  gen c,b,r;
+  const gen n=nmr(g);
+  if (polyf(n) && biquad(dnm(g),c,b,r) && is_zero(cof(n,3)) && ratl(cof(n,0)) && ratl(cof(n,1)) && ratl(cof(n,2)) && !(is_zero(cof(n,0)) && is_zero(cof(n,2)))){
+    // n = n2 x^2+n1 x+n0: ((-+)(n2-s) x+(s r+-(-n1)))/(2 r c) over each, s = n0/b
+    gen s=cof(n,0)/b,e=cof(n,2)-s,n1=cof(n,1),k=0,l=1;
+    { const gen w[3]={s,e,n1}; for (int i=0;i<3;++i){ k=gcd(k,_numer(w[i],CTX)); l=lcm(l,_denom(w[i],CTX)); } }
+    k=k/l; s=s/k; e=e/k; n1=n1/k; // whole, nothing common: k/(2c) before them
+    k=k/(2*c);
+    const gen N=_numer(k,CTX),M=_denom(k,CTX);
+    const bool half=is_zero(e) && is_zero(n1); // (r over 2r)
+    vecteur t;
+    for (int j=1;j>=-1;j-=2){ // (over x^2+r x+b: 1)
+      const gen A=-j*e*N,B=-j*n1*N,C=s*N;
+      vecteur w,v;
+      if (half) w.push_back(C);
+      else {
+        if (!is_zero(A)) w.push_back(is_one(A)?X:is_minus_one(A)?symb_neg(X):symb_prod(A,X));
+        if (!is_zero(C)) w.push_back(is_one(C)?r:is_minus_one(C)?symb_neg(r):symb_prod(C,r));
+        if (!is_zero(B)) w.push_back(B);
+        v.push_back(r);
+      }
+      if (!is_one(M)) v.insert(v.begin(),M);
+      v.push_back(biq(j>0?r:symb_neg(r),b));
+      t.push_back(symb_prod(w.size()==1?w[0]:symb_plus(w),symb_inv(prodof(v))));
+    }
+    return symb_plus(t);
+  }
   gen p=_partfrac(makesequence(g,X),CTX);
   if (!p.is_plus() || arg(p).type!=_VECT) return p;
   vecteur t=*arg(p)._VECTptr;
@@ -7226,6 +7278,15 @@ static NOINL gen lin_root(const gen & e){ // e linear in x: where it is 0 (undef
 static NOINL void lin_part(int rule,const gen & a,const gen & b,int rl){ // a rl b solved, a part below its title
   rel_=rl; S(rule,a,b); ++depth_; eq_linear(a,b); --depth_; rel_=0;
 }
+static NOINL void three(const gen & A,gen lo,gen hi,int r1,int r2){ // lo r1 A r2 hi (< or <=), A linear: the same to all three parts
+  const gen a1=co(A,1),a0=co(A,0);
+  if (!is_zero(a0)){ lo=evs(lo,a0); hi=evs(hi,a0); PL(R_B3,"%1@3%0@4%2",evm(a1,X),lo,hi,gen(r1),gen(r2)); }
+  if (is_one(a1)) return;
+  lo=ratq(lo,a1); hi=ratq(hi,a1);
+  const bool neg=spos(-a1);
+  if (neg){ swapgen(lo,hi); const int w=r1; r1=r2; r2=w; }
+  PL(neg?R_B3FLIP:R_B3DIV,"%1@3%0@4%2",X,lo,hi,gen(r1),gen(r2));
+}
 static NOINL bool abs_steps(const gen & eq,int rl){
   if (!rl && !eq.is_symb_of_sommet(at_equal)) return false;
   const gen L=ev(arg(eq,0)),R=ev(arg(eq,1));
@@ -7289,15 +7350,8 @@ static NOINL bool abs_steps(const gen & eq,int rl){
   const gen a1=co(A,1),a0=co(A,0);
   const bool neg=spos(-a1);
   if (lt){ // -k < A < k: the same to all three parts, then divide
-    const char * const f=r==1?"%0<%1<%2":"%0<=%1<=%2";
-    gen lo=mk,hi=k;
-    PL(R_BBETW,f,lo,A,hi);
-    if (!is_zero(a0)){ lo=evs(lo,a0); hi=evs(hi,a0); PL(R_B3,f,lo,evm(a1,X),hi); }
-    if (!is_one(a1)){
-      lo=ratq(lo,a1); hi=ratq(hi,a1);
-      if (neg){ const gen w=lo; lo=hi; hi=w; }
-      PL(neg?R_B3FLIP:R_B3DIV,f,lo,X,hi);
-    }
+    PL(R_BBETW,"%1@3%0@4%2",A,mk,k,G,G);
+    three(A,mk,k,r,r);
     return true;
   }
   // A < -k or A > k: each solved
@@ -7310,6 +7364,62 @@ static NOINL bool abs_steps(const gen & eq,int rl){
   PL(R_BSOL,"%0@1%2,%0@3%4",X,F,s1,G,s2);
   return true;
 }
+bool joined_solve(const gen & c,const gen & x,gen & r,std::string & note); // answer.cc
+static NOINL bool eq_steps(const gen & input);
+// conditions joined by and, or: 1<2x+1<5 as one, else each solved, a part of its own, then where they hold together
+static NOINL bool plain(const gen & c){ // x>1, -2<x<2: solved as typed
+  if (is(c,at_and) && arg(c).type==_VECT){ EACH(it,*arg(c)._VECTptr) if (!plain(*it)) return false; return true; }
+  if (!rel_of(c) && !is(c,at_equal)) return false;
+  return (arg(c,0)==X && !dep(arg(c,1))) || (arg(c,1)==X && !dep(arg(c,0)));
+}
+static NOINL bool joined_steps(const gen & c){
+  const bool any=is(c,at_ou);
+  if (arg(c).type!=_VECT) return false;
+  vecteur v;
+  flat(any?at_ou:at_and,c,v);
+  int solved=0;
+  std::vector<int> rl;
+  EACHW(it,v){ // the side with x first
+    solved+=plain(*it);
+    if (is(*it,at_and) || is(*it,at_ou)){ rl.push_back(-1); continue; }
+    int r=rel_of(*it);
+    if (!r && !is(*it,at_equal)) return false;
+    gen L=arg(*it,0),R=arg(*it,1);
+    if (dep(R) && !dep(L)){ swapgen(L,R); r=flip(r); *it=symbolic(*relop(r),makesequence(L,R)); }
+    rl.push_back(r);
+  }
+  if (solved==int(v.size())) return false; // (x<-2 or x>5: the answer)
+  if (!any && v.size()==2 && rl[0]>0 && rl[1]>0 && (rl[0]>2)!=(rl[1]>2)){
+    const int lo=rl[0]>2?0:1;
+    const gen A=ev(arg(v[0],0)),a=ev(arg(v[lo],1)),b=ev(arg(v[1-lo],1));
+    if (!dep(a) && !dep(b) && polyf(A) && only_x(A) && is_one(degx(A)) && zr(A-ev(arg(v[1],0))) && num(a)<num(b)){
+      three(A,a,b,flip(rl[lo]),rl[1-lo]);
+      return true;
+    }
+  }
+  const size_t m=mark();
+  gen r; std::string note;
+  if (!joined_solve(c,X,r,note) || r.type!=_VECT) return false;
+  for (unsigned i=0;i<v.size();++i){
+    PL(i>1?R_JPART3:R_JPART1+i,"%0",v[i]);
+    if (plain(v[i])) continue;
+    ++depth_;
+    const bool ok=eq_steps(SYM2(at_solve,v[i],X));
+    --depth_;
+    if (!ok){ cut(m); return false; }
+  }
+  if (r._VECTptr->empty()){ S(R_JNONE,c); return true; }
+  std::string t,k;
+  EACH(it,*r._VECTptr){
+    if (*it==X){ PL(R_NALL,"-oo<%0<oo",X); return true; }
+    std::string & u=!note.empty() && dep(*it,idn("k"))?k:t;
+    if (!u.empty()) u+=",";
+    u+=is(*it,at_and)?pr(line("%1@3%0@4%2",X,arg(arg(*it,0),1),arg(arg(*it,1),1),gen(flip(rel_of(arg(*it,0)))),gen(rel_of(arg(*it,1))),0)):pr(rel_of(*it)?*it:gen(symb_equal(X,*it)));
+  }
+  if (!t.empty()) S(any?R_JOR:R_JAND,txt(t));
+  if (!k.empty()){ k+=","; k+=note; S(R_JTURN,txt(k)); }
+  return !ctrl_c && !interrupted;
+}
 static NOINL bool eq_steps(const gen & input){
   const gen & g=arg(input);
   if (g.type==_VECT && g._VECTptr->size()==2 && g[0].type==_VECT && g[1].type==_VECT) // (DeltaCE) a system
@@ -7318,6 +7428,7 @@ static NOINL bool eq_steps(const gen & input){
   if (g.type==_VECT && g._VECTptr->size()>1){ if (g[1].type!=_IDNT) return false; X=g[1]; }
   { // (DeltaCE) absolute values, inequalities
     const int rl=rel_of(eq);
+    if (is(eq,at_and) || is(eq,at_ou)) return joined_steps(eq);
     if (!lop(eq,at_abs).empty()) return abs_steps(eq,rl);
     if (rl) return ineq_steps(ev(arg(eq,0)),ev(arg(eq,1)),rl);
   }
@@ -7719,7 +7830,8 @@ static NOINL bool pf_steps(const gen & input){
     if (is_zero(n)) return false;
     S(R_PFDIV,SYM2(at_plus,Q,symb_prod(n,symb_inv(d))));
   }
-  const gen fd=fac(d);
+  gen kb,bb,rb;
+  const gen fd=biquad(d,kb,bb,rb)?prodof(is_one(kb)?makevecteur(biq(symb_neg(rb),bb),biq(rb,bb)):makevecteur(kb,biq(symb_neg(rb),bb),biq(rb,bb))):fac(d);
   vecteur fs,base,fp;
   std::vector<int> pw;
   gen k=1;
@@ -8653,7 +8765,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
       return true;
     }
   }
-  if ((input.is_symb_of_sommet(at_equal) || rel_of(input)) && one_var(input)) // (DeltaCE) typed alone: solved, as the console does
+  if ((input.is_symb_of_sommet(at_equal) || rel_of(input) || is(input,at_and) || is(input,at_ou)) && one_var(input)) // (DeltaCE) typed alone: solved, as the console does
     return eq_steps(SYM2(at_solve,input,X)) && !out.empty();
   if (input.is_symb_of_sommet(at_solve) && lop(input,at_derive).empty() && lop(input,at_integrate).empty() && lop(input,at_limit).empty() && lop(input,at_sum).empty())
     return eq_steps(input) && !out.empty(); // (an equation; solve(diff(f,x)=0,x): its derivative's steps first, below)

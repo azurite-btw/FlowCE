@@ -12,7 +12,7 @@ extern const unsigned char ui_math_sizes[UI_NSIZES]; // - 28 - 20 17 14 12 10 px
 const mi_metrics & ui_math_metrics(int lv, int flags);
 // lays out s[0,n) at the largest level <= maxlv that fits w x h (the smallest level otherwise);
 // returns the level
-int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int flags, mi_layout & L);
+int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int flags, mi_layout & L, int last = UI_NSIZES - 1);
 // the same starting from level lv0 (the previous one): one build when the size does not change;
 // grows only when the layout would clearly fit one size up
 int ui_math_refit(const char * s, int n, int caret, int maxlv, int lv0, int w, int h, int flags, mi_layout & L);

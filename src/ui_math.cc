@@ -114,19 +114,19 @@ const mi_metrics & ui_math_metrics(int lv, int flags) {
   return MET[(flags & MI_F_SYSTEM) ? ((flags & MI_F_HINTS) ? 5 : 6) : (flags & MI_F_IMPLDOT) ? ((flags & MI_F_TIDY) ? 7 : 1) : (flags & MI_F_HINTS) ? 4 : (flags & MI_F_CALLBOX) ? 2 : (flags & MI_F_TIDY) ? 3 : 0][lv];
 }
 
-int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int flags, mi_layout & L) {
+int ui_math_fit(const char * s, int n, int caret, int maxlv, int w, int h, int flags, mi_layout & L, int last) {
   int lv = level(maxlv);
   mi_measure(s, n, ui_math_metrics(lv, flags), false, L);
-  if (!((L.width <= w && L.asc + L.desc <= h) || lv == UI_NSIZES - 1)) {
+  if (!((L.width <= w && L.asc + L.desc <= h) || lv >= last)) {
     // jump close to the size that fits (widths scale about linearly with the size), then step
     int sz = ui_math_sizes[lv], tw = L.width > w ? sz * w / (L.width ? L.width : 1) : sz;
     int th = L.asc + L.desc > h ? sz * h / (L.asc + L.desc) : sz;
     int target = tw < th ? tw : th, nl = lv;
-    while (nl + 1 < UI_NSIZES && ui_math_sizes[nl] > target) ++nl;
+    while (nl < last && ui_math_sizes[nl] > target) ++nl;
     if (nl > lv + 1) nl = nl - 1 > lv ? nl - 1 : nl; // one size above the estimate first
     for (lv = level(nl); ; lv = level(lv + 1)) {
       mi_measure(s, n, ui_math_metrics(lv, flags), true, L);
-      if ((L.width <= w && L.asc + L.desc <= h) || lv == UI_NSIZES - 1) break;
+      if ((L.width <= w && L.asc + L.desc <= h) || lv >= last) break;
     }
   }
   if (!(flags & MI_F_SIZE)) mi_place(caret, L);

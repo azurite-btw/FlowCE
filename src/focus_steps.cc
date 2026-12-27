@@ -401,8 +401,6 @@ static __attribute__((noinline)) bool complex_equation(const char * s) {
 int focus_steps_able(const char * s, const char * ans) {
   if (*s == '\1') return one_name(s + 1) && !holds(s + 1); // (F4's completed square: main.cc)
   if (complex_equation(s)) return 0;
-  if (const char * r = strpbrk(s, "<>")) // 0<sin(x)<1/2, sin(x)>0 or ...: answered (answer.cc), no steps for two at once
-    if ((strstr(s, "sin(") || strstr(s, "cos(") || strstr(s, "tan(")) && (strpbrk(r + 1, "<>") || strstr(s, " or ") || strstr(s, " and "))) return 0;
   if (const char * c = strstr(s, "cases(")) { // a piecewise function: worked out, in one operation (steps_pw.inc)
     if (ans && starts(ans, "undefined") && !starts(s, "limit(")) return 0; // (no piece holds there)
     if (c > s && c[-1] == '=') { // f(2)=cases(...): its value (answer.cc)
@@ -448,12 +446,55 @@ static __attribute__((noinline)) bool list_call(const char * s) { // idivis(12),
   return true;
 }
 #endif
+// 1 relation, no letter but one alone on a side (x>1): solved as it is
+static bool plain_side(const char * a, const char * b, bool & letter) { // [a,b): x (letter) or a number
+  while (a < b && *a == ' ') ++a;
+  while (b > a && b[-1] == ' ') --b;
+  letter = b - a == 1 && isalpha((unsigned char)*a);
+  if (!letter) for (const char * p = a; p < b; ++p) {
+    if (!isalpha((unsigned char)*p)) continue;
+    if (starts(p, "pi")) ++p; else if (starts(p, "sqrt(")) p += 3; else return false;
+  }
+  return b > a;
+}
+// conditions joined by and, or, and 1<2x+1<5 (steps.cc joined_steps): each has steps or is solved, not all solved; -1: something else
+static int joined_able(const char * s, const char * ans) {
+  const bool so = starts(s, "solve(");
+  std::string t(so ? s + 6 : s);
+  if (strpbrk(t.c_str(), "[")) return -1;
+  if (so) { const size_t k = t.rfind(','); if (k == std::string::npos) return -1; t.resize(k); }
+  int n = 0, open = 0;
+  for (const char * p = t.c_str();; ++n) {
+    const char * a = p, * r[3]; // a condition [a,p): the places of its relations
+    int d = 0, k = 0;
+    for (; *p && !(!d && (starts(p, " or ") || starts(p, " and "))); ++p) {
+      if (*p == '(') ++d;
+      else if (*p == ')') --d;
+      else if (!d && (*p == '<' || *p == '>' || (*p == '=' && p > a && !strchr("<>:=", p[-1])))) { if (k == 2) return -1; r[k++] = p; }
+    }
+    if (!k || (!n && k == 1 && !*p)) return -1; // (one relation alone: steps_able's own, not asked again from here)
+    r[k] = p;
+    for (int i = 0; i < k; ++i) { // (lo<mid<hi: two)
+      const char * x = i ? r[0] + 1 : a, * y = r[i] + 1;
+      if (i && *x == '=') ++x;
+      if (*y == '=') ++y;
+      bool l1, l2;
+      if (plain_side(x, r[i], l1) && plain_side(y, r[i + 1], l2) && l1 != l2) continue;
+      ++open;
+      const std::string q(x, r[i + 1] - x);
+      if (!steps_able(q.c_str(), 0)) return 0;
+    }
+    if (!*p) break;
+    p += p[1] == 'o' ? 4 : 5;
+  }
+  return open && !(ans && strstr(ans, "could not"));
+}
 static int steps_able(const char * s, const char * ans) {
 #ifdef WITH_DESOLVE
   if (starts(s, "desolve(")) return !(ans && strstr(ans, "integrate(")) && steps_de_able(s, contextptr);
   if (starts(s, "laplace(") || starts(s, "ilaplace(")) return steps_lp_able(s, contextptr);
 #endif
-  if (strstr(s, " or ")) return 0; // (x<-2 or x>5: the answer only)
+  { const int k = joined_able(s, ans); if (k >= 0) return k; }
   if (strstr(s, "desolve(")) return 0; // (its diff(y,x) is the equation, not a derivative to work out)
 #ifdef FLOWCE_SERIES
   if (isalpha((unsigned char)*s) && (s[1] == '(' || s[1] == '_') && strchr(ti_seq_names, *s)) return 1; // (a_3 of a recurrence: its terms one by one)
@@ -649,7 +690,7 @@ static int wide(const char * s, int n, int lv, mi_layout & L) { // (its size onl
 // ones further in). Returns the height used.
 static int add_math(const char * s, int n, int x, int y, int w, int lv0, int kind, int lead = 0) {
   mi_layout L;
-  int lv = ui_math_fit(s, n, -1, lv0, w - (lead ? eqw(lv0) : 0), 200, MI_F_IMPLDOT | MI_F_SIZE, L), a = 0, h = -4;
+  int lv = ui_math_fit(s, n, -1, lv0, w - (lead ? eqw(lv0) : 0), 200, MI_F_IMPLDOT | MI_F_SIZE, L, LVMIN), a = 0, h = -4;
   if (L.width + (lead ? eqw(lv) : 0) <= w && lv <= LVMIN) {
     item * it = put(kind, dup(s, n), x, y, (lead ? eqw(lv) : 0) + L.width, L.asc + L.desc, L.asc, lv);
     if (it && lead) { it->num = 1; it->eqx = 0; }
@@ -666,10 +707,10 @@ static int add_math(const char * s, int n, int x, int y, int w, int lv0, int kin
     const int xi = x + (a ? (lead ? lr : 20) : 0), wi = w - (xi - x) - (a ? 0 : lr);
     int best = -1, k = 0;
     while (k < nc && at[k] <= a) ++k;
-    for (int j = k; j <= nc; ++j) { // the longest line that fits
+    for (int lo = k, hi = nc, j = nc; lo <= hi; j = (lo + hi) / 2) { // the longest line that fits: all that is left first
       const int e = j < nc ? at[j] : n;
-      if (wide(s + a, e - a, LVWRAP, L) <= wi) best = e;
-      else break;
+      if (wide(s + a, e - a, LVWRAP, L) <= wi) { best = e; lo = j + 1; }
+      else hi = j - 1;
     }
     if (best < 0) best = k < nc ? at[k] : n; // (too wide anyway: smaller, down to 10 px, then clipped)
     const int ln = best - a - (best - a > 1 && s[best - 1] == ','); // (a list's line: its comma dropped)
@@ -1395,7 +1436,13 @@ static __attribute__((noinline)) const char * build(const char * in, const char 
     if (square) g = giac::symbolic(giac::at_canonical_form, g);
     if (!giac::interrupted) {
       const steps_free fr(g, contextptr);
-      head = cases_text(steps_problem(g, contextptr));
+      const bool so = g.is_symb_of_sommet(giac::at_solve) && g._SYMBptr->feuille.type == giac::_VECT && !g._SYMBptr->feuille._VECTptr->empty();
+      const giac::gen & q = so ? g._SYMBptr->feuille._VECTptr->front() : g;
+      if (q.is_symb_of_sommet(giac::at_ou) || q.is_symb_of_sommet(giac::at_and)) { // as typed (giac's has parentheses around each)
+        head = so && starts(in, "solve(") ? in + 6 : in;
+        if (so) head.resize(head.rfind(','));
+      }
+      else head = cases_text(steps_problem(g, contextptr));
       if (char * h = dup(head.c_str(), head.size())) {
         unwrap(*h == '[' ? h + 1 : h); pi_top(h);
         for (char * p = h; *p; ++p) if (*p == '(' && isalpha((unsigned char)p[1]) && p[2] == '\'' && p[3] == ')') { p[0] = p[1]; p[1] = '\''; memmove(p + 2, p + 4, strlen(p + 3)); } // ((y')': y'')
