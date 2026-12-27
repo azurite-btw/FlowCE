@@ -235,7 +235,17 @@ static char dn_why_[40]; // "for k > 0", or empty
 static NOINL gen dn_root(const gen & D,int & sD){
   sD=de_sign(D);
   const gen q=dn_noabs(ev(SYM(at_sqrt,fac(sD<0?gen(-D):D))));
-  if (!sD){ sD=1; return pr(q).find("sqrt(")==std::string::npos && is_zero(smp(q*q-D))?q:gen(undef); } // ((a-b)^2)
+  if (!sD){
+    sD=1;
+    if (pr(q).find("sqrt(")==std::string::npos) return is_zero(smp(q*q-D))?q:gen(undef); // ((a-b)^2)
+    std::string w; // (b^2-4c: two real roots where it is positive)
+    const gen q4=ratn(D/4),d=is_one(_denom(q4,CTX))?q4:D; // (4-4c: 2 sqrt(1-c))
+    const std::string p=pr(positive_first(d));
+    for (unsigned i=0;i<p.size();++i) if (p[i]!='*' || (i && isdigit((unsigned char)p[i-1]) && i+1<p.size() && isdigit((unsigned char)p[i+1]))) w+=p[i];
+    if (w.size()>24) return undef;
+    strcpy(dn_why_,"for "); strcat(dn_why_,w.c_str()); strcat(dn_why_," > 0");
+    return ev((d==D?1:2)*SYM(at_sqrt,d));
+  }
   std::string w;
   const vecteur ids=lidnt(D);
   EACH(it,ids) if (evd(*it).type!=_DOUBLE_ && de_sign(ev(sub(D,*it,-*it)))!=sD){ if (!w.empty()) w+=", "; w+=pr(*it); }
@@ -289,7 +299,7 @@ static NOINL bool d2_run(deq2 & e,vecteur & out){
     PL(R_DNSUM,"%0=%1",e.y,subst(g,C,K,false,CTX));
   }
   const gen z=de_letters(sub(sub(dn_left(e,g)-e.g,C1,0.7),C2,-1.3),e.x); // (it solves the equation: at a few numbers)
-  for (int i=0;i<4;++i){ const gen v=evd(sub(z,e.x,gen(0.23+0.31*i))); if (v.type!=_DOUBLE_ || std::fabs(v._DOUBLE_val)>1e-5) return false; }
+  for (int i=0;i<4;++i){ const gen v=abs(evd(sub(z,e.x,gen(0.23+0.31*i))),CTX); if (v.type!=_DOUBLE_ || std::fabs(v._DOUBLE_val)>1e-5) return false; }
   if (e.n){
     vecteur q;
     bool shown=false;

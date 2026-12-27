@@ -2796,6 +2796,12 @@ static __attribute__((noinline)) bool quad_cases(const giac::gen & g,const giac:
     gen lo=ratn((-b-s)/a2),hi=ratn((-b+s)/a2);
     if (!at(lo,t,v,l) || !at(hi,t,v,h)) return false;
     if (l>h){ const gen w=lo; lo=hi; hi=w; }
+    if (is_zero(ratn(hi-lo)) && (n || out!=eq)){ // (one zero whatever t is: a*x^2>0, (x+a)^2>0)
+      if (!n){ one=symbolic(eq?at_equal:at_different,makesequence(x,lo)); return true; }
+      if (out==eq) r=out?"every x":"no solution";
+      else { by_case(r,x); r+=eq?"=":"!="; by_case(r,lo); }
+      continue;
+    }
     if (!n){ const gen a=rel_sym(!out,eq,x,lo),b=rel_sym(out,eq,x,hi); one=out?gen(makesequence(a,b)):gen(symbolic(at_and,makesequence(a,b))); return true; }
     if (out){ by_case(r,rel_sym(false,eq,x,lo)); r+=" or "; by_case(r,rel_sym(true,eq,x,hi)); }
     else { by_case(r,lo); r+=eq?"<=":"<"; by_case(r,x); r+=eq?"<=":"<"; by_case(r,hi); }
@@ -2848,6 +2854,16 @@ static __attribute__((noinline)) std::string cases_math(const std::string & t){
     if (!*e) return r+')';
     r+=','; p=e+2;
   }
+}
+// giac's value v (true, false) of the inequality g is wrong where its sides meet: (x+a)^2>0 is "true", (x+a)^2<=0 "false";
+static __attribute__((noinline)) bool edge_lost(const giac::gen & g,const giac::gen & v){
+  using namespace giac;
+  const unary_function_ptr & o=g._SYMBptr->sommet;
+  return v.type==_INT_ && is_one(v)!=(o==at_superieur_egal || o==at_inferieur_egal);
+}
+static __attribute__((noinline)) bool sides_meet(const giac::gen & g,const giac::gen & x){ // not (x+a)^2+1>0, true everywhere
+  const giac::gen s=ap2(giac::_solve,giac::symb_equal(evl(g._SYMBptr->feuille[0]-g._SYMBptr->feuille[1]),0),x);
+  return s.type==giac::_VECT && !s._VECTptr->empty() && !giac::has_i(s);
 }
 // The inequality g with letters besides x: x+a<3 is x<3-a, when x is in it as c x, c a number; with c linear in the
 // letters (a*x>1) by its sign, in cases: a>0: x>1/a; a<0: x<1/a, and a=0 where that can hold; else 0, and as (its sides
@@ -6924,14 +6940,15 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   const bool sv=isv(g,at_solve,2);
   if (focus && is_zero(unknown) && inequality(sv?g._SYMBptr->feuille[0]:g)){ // letters besides the unknown (a*x>1)
     const gen q=sv?g._SYMBptr->feuille[0]:g,x=sv?g._SYMBptr->feuille[1]:gen(identificateur("x")),e=evl(q);
-    const vecteur ids=lidnt(e);
+    const bool lost=!inequality(e) && edge_lost(q,e);
+    const vecteur ids=lidnt(lost?evl(q._SYMBptr->feuille):e);
     int n=0;
     for (const_iterateur it=ids.begin();it!=ids.end();++it) n+=!(*it==x) && free_name(*it);
-    if (n && inequality(e) && x.type==_IDNT){
+    if (n && (lost || inequality(e)) && x.type==_IDNT){
       gen as;
       const bool alone=!sv && q._SYMBptr->feuille[0].type==_IDNT; // (y<2x+1, x<a*b)
       const gen r=letter_inequality(q,x,as,a.cases);
-      if (!is_zero(r) || !sv || !free_of(as,x)){
+      if (!is_zero(r) || (lost?sides_meet(q,x):!sv || !free_of(as,x))){
         g=!is_zero(r) && !alone?r:sv?string2gen("?",false):as; // (solve: could not be solved; giac's said "no solution")
         a.var=x; a.sol_eq=a.vars=a.ivar=0;
         a.tabled=true; a.simp=a.autosimp=false;

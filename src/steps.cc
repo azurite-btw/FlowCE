@@ -68,6 +68,7 @@ enum {
   R_LPSUM, R_LPPOW, R_LPEXP, R_LPSIN, R_LPCOS, R_LPSINH, R_LPCOSH, R_LPSHIFT, R_LPT, R_ILPE, R_ILSQ, R_ILDEL, R_LPALL, R_LPGAM, R_LPHEAV, R_LPPW, R_LPABS,
   R_CETRY, R_CEREAL, R_CEONE, R_CECPX, R_HNFAC, R_HNROOT, R_SELFABS, R_SELFPOS,
   R_JPART1, R_JPART2, R_JPART3, R_JOR, R_JAND, R_JTURN, R_JNONE,
+  R_LTMOVE, R_LTPOS, R_LTNEG, R_LTZ, R_LTZT, R_LTZF, R_LTDISC, R_LTROOT, R_LTSQ, R_LTUP, R_LTDN, R_LTNO, R_LTLIN, R_LTDIV, R_LTFLIP,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -722,6 +723,21 @@ static const rule_t RULES[]={
   {ST("and: where all of them hold"),0,T_A},
   {ST("The same again a turn further"),0,T_A},
   {ST("They never hold together: no solution"),0,T_A},
+  {ST("Terms with it left, the others right"),0,T_A},
+  {ST("Where it is positive: divide by it"),0,T_A},
+  {ST("Where it is negative: the sign flips"),0,T_A},
+  {ST("Where it is 0: nothing to divide by"),0,T_A},
+  {ST("Where it is 0: true for every value"),0,T_A},
+  {ST("Where it is 0: never true"),0,T_A},
+  {ST("The discriminant"),ST("b^2-4*a*c"),T_A},
+  {ST("The zeros, where they are real"),0,T_A},
+  {ST("The square alone"),0,T_A},
+  {ST("Opens up: below 0 between the zeros"),0,T_A},
+  {ST("Opens down: above 0 between the zeros"),0,T_A},
+  {ST("No zeros there: one sign for every value"),0,T_A},
+  {ST("No square left: a linear inequality"),0,T_A},
+  {ST("Divide both sides"),0,T_A},
+  {ST("Divide by a negative: the sign flips"),0,T_A},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -3778,6 +3794,7 @@ static NOINL gen kval(const gen & op){
 static NOINL gen gsplit(const gen & op,const vecteur & v,const gen & x){
   const gen t=ev(v[0]);
   { const vecteur ids=lidnt(t); EACH(it,ids) if (*it!=x && evalf(*it,1,CTX).type!=_DOUBLE_) return undef; } // (numbers: a power series has x)
+  if (!has_op(t,*at_plus)) return undef; // (atan(1/n)/n: expand took 2 s on the calculator)
   const gen e=t.is_plus()?t:ev(expand(t,CTX));
   if (!e.is_plus() || arg(e).type!=_VECT) return undef;
   const vecteur & ts=*arg(e)._VECTptr;
@@ -7255,10 +7272,93 @@ static NOINL bool ineq_trig(const gen & L0,const gen & R0,int rl){
   else S(R_NKEEP1+rl-1,txt(t));
   return !ctrl_c && !interrupted;
 }
+gen positive_first(const gen & g); // answer.cc: a sum's positive term first (7-2x)
+// a piece of a solution as text: x>2, 1<x<2, x=3
+static NOINL std::string piece(const gen & s,const gen & x){
+  if (is(s,at_and)) return pr(line("%1@3%0@4%2",x,arg(arg(s,0),1),arg(arg(s,1),1),gen(flip(rel_of(arg(s,0)))),gen(rel_of(arg(s,1))),0));
+  return pr(rel_of(s)?s:gen(symb_equal(x,s)));
+}
+// a condition c on the one letter t, and what it says of t: 4a+1<0, a<-1/4; false: no t meets it
+static NOINL bool lt_cond(int rule,const gen & c,const vecteur & ts){
+  std::string t=pr(c);
+  if (ts.size()==1 && !(arg(c,0)==ts[0])){
+    const gen s=_solve(makesequence(c,ts[0]),CTX);
+    if (s.type==_VECT){
+      if (s._VECTptr->empty()) return false;
+      if (s[0]!=ts[0]) EACH(it,*s._VECTptr){ t+=","; t+=piece(*it,ts[0]); }
+    }
+  }
+  S(rule,txt(t));
+  return true;
+}
+// an inequality of degree 1 or 2 in x with letters: a*x>1 divided by a where it is positive, negative, 0; a*x^2+x>1 by its zeros
+// and the way it opens (the cases put together: the answer, letter_inequality and quad_cases in answer.cc)
+static NOINL bool letter_steps(const gen & L,const gen & R,int rl){
+  const gen f=evx(L-R);
+  if (!polyf(f)) return false;
+  const gen dg=_degree(makesequence(f,X),CTX);
+  if (dg!=1 && dg!=2) return false;
+  const gen A=ratn(co(f,dg.val)),B=ratn(co(f,1)),C=ratn(co(f,0)),G(rl),F(flip(rl));
+  vecteur ts;
+  { const vecteur ids=lidnt(makevecteur(A,B,C)); EACH(it,ids) if (evf(*it).type!=_DOUBLE_) ts.push_back(*it); }
+  const bool num=evd(A).type==_DOUBLE_;
+  if (dg==1){
+    const gen m=positive_first(ratn(-C)),e=positive_first(ratq(m,A)),P=positive_first(A);
+    if (!(ratn(L-A*X)==0) || !(R==m)) PL(R_LTMOVE,"%0@2%1",is_one(A)?X:gen(symb_prod(A,X)),m,G);
+    if (num){
+      if (!is_one(A)) PL(spos(A)?R_LTDIV:R_LTFLIP,"%0@2%1",X,e,spos(A)?G:F);
+      return true;
+    }
+    PL(R_LTPOS,"%0>0,%1@3%2",P,X,e,G);
+    PL(R_LTNEG,"%0<0,%1@3%2",P,X,e,F);
+    gen z=m;
+    if (ts.size()==1){ // (its value there: 2a-4=0, a=2)
+      gen p,q;
+      if (is_linear_wrt(A,ts[0],p,q,CTX) && !is_zero(p)) z=ratn(sub(m,ts[0],-q/p));
+    }
+    const gen v=evd(z);
+    int r=R_LTZ;
+    if (v.type==_DOUBLE_){ const double d=v._DOUBLE_val; r=(rl==1?0<d:rl==2?0<=d:rl==3?0>d:0>=d)?R_LTZT:R_LTZF; }
+    PL(r,"%0=0,0@2%1",P,z,G);
+    return true;
+  }
+  if (!is_zero(R)){ rel_=rl; S(R_QSTD,f); rel_=0; }
+  gen D,r1,r2;
+  if (is_zero(B)){ // x^2 alone
+    D=ratq(-C,A);
+    PL(R_LTSQ,"%0^2=%1",X,D);
+    gen s=ev(SYM(at_sqrt,D));
+    if (has_i(s)) s=SYM(at_sqrt,D); // (-2/a: positive for a < 0)
+    r1=symb_neg(s); r2=s;
+  }
+  else {
+    D=ratn(B*B-4*A*C);
+    PL(R_LTDISC,"$0^2-4*#1*#2=%3",B,A,C,D);
+    gen s=smp(ev(SYM(at_sqrt,D)));
+    if (has_i(s)) s=SYM(at_sqrt,D);
+    if (is(s,at_abs)) s=arg(s);
+    r1=ratn((-B-s)/(2*A)); r2=ratn((-B+s)/(2*A));
+  }
+  const gen Dv=evd(D);
+  if (Dv.type!=_DOUBLE_ || Dv._DOUBLE_val>=0) PL(R_LTROOT,"%0=%1,%0=%2",X,r1,r2);
+  if (num) S(spos(A)?R_LTUP:R_LTDN,f);
+  else {
+    lt_cond(R_LTUP,symbolic(at_superieur_strict,makesequence(A,0)),ts);
+    lt_cond(R_LTDN,symbolic(at_inferieur_strict,makesequence(A,0)),ts);
+  }
+  if (Dv.type!=_DOUBLE_ || Dv._DOUBLE_val<0) lt_cond(R_LTNO,symbolic(at_inferieur_strict,makesequence(D,0)),ts);
+  if (!num && ts.size()==1){
+    const vecteur z=gen2vecteur(_solve(makesequence(symb_equal(A,0),ts[0]),CTX));
+    EACH(it,z) if (evd(*it).type==_DOUBLE_) PL(R_LTLIN,"%0=%1,%2@3%4",ts[0],*it,ratn(sub(B*X+C,ts[0],*it)),G,zero);
+  }
+  else if (!num) PL(R_LTLIN,"%0=0,%1@2%3",A,ratn(B*X+C),G,zero);
+  return !ctrl_c && !interrupted;
+}
 // an inequality: linear as an equation (the sign flipping by a negative), else ineq_sign
 static NOINL bool ineq_steps(const gen & L,const gen & R,int rl){
   if (has_op(L,*at_sin) || has_op(L,*at_cos) || has_op(L,*at_tan) || has_op(R,*at_sin) || has_op(R,*at_cos) || has_op(R,*at_tan)) return ineq_trig(L,R,rl);
   const gen f=rats(L,R);
+  if (dep(f) && !only_x(f)) return letter_steps(L,R,rl);
   if (!dep(f) || !only_x(f) || !polyf(nmr(f)) || !polyf(dnm(f))) return false;
   const gen dg=degx(nmr(f));
   if (!dep(dnm(f)) && dg.type==_INT_ && dg.val<=1 && !dep(dnm(ratn(L))) && !dep(dnm(ratn(R)))){
@@ -7414,7 +7514,7 @@ static NOINL bool joined_steps(const gen & c){
     if (*it==X){ PL(R_NALL,"-oo<%0<oo",X); return true; }
     std::string & u=!note.empty() && dep(*it,idn("k"))?k:t;
     if (!u.empty()) u+=",";
-    u+=is(*it,at_and)?pr(line("%1@3%0@4%2",X,arg(arg(*it,0),1),arg(arg(*it,1),1),gen(flip(rel_of(arg(*it,0)))),gen(rel_of(arg(*it,1))),0)):pr(rel_of(*it)?*it:gen(symb_equal(X,*it)));
+    u+=piece(*it,X);
   }
   if (!t.empty()) S(any?R_JOR:R_JAND,txt(t));
   if (!k.empty()){ k+=","; k+=note; S(R_JTURN,txt(k)); }
@@ -8767,6 +8867,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   }
   if ((input.is_symb_of_sommet(at_equal) || rel_of(input) || is(input,at_and) || is(input,at_ou)) && one_var(input)) // (DeltaCE) typed alone: solved, as the console does
     return eq_steps(SYM2(at_solve,input,X)) && !out.empty();
+  if (rel_of(input) && arg(input,0).type!=_IDNT && dep(input)) return eq_steps(SYM2(at_solve,input,X)) && !out.empty(); // (a*x>1: for x)
   if (input.is_symb_of_sommet(at_solve) && lop(input,at_derive).empty() && lop(input,at_integrate).empty() && lop(input,at_limit).empty() && lop(input,at_sum).empty())
     return eq_steps(input) && !out.empty(); // (an equation; solve(diff(f,x)=0,x): its derivative's steps first, below)
   if (input.is_symb_of_sommet(at_csolve)){

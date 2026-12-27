@@ -261,12 +261,29 @@ static NOINL vecteur de_linear(const deq & e){
 // which giac leaves as an integral or, with a point, as nothing
 static NOINL vecteur de_sols(deq & e,const gen & s){
   vecteur v=s.type==_VECT?*s._VECTptr:vecteur(1,s),w;
-  gen p,q;
+  gen p,q,r2;
   if (!is_undef(e.h) && (v.empty() || has_op(s,*at_integrate)) && dep(e.h,e.y) && is_linear_wrt(e.h,e.y,p,q,CTX)){
     const gen G=ev(SYM2(at_integrate,rn(p*e.g),e.x));
     if (!finv(G) || has_op(G,*at_integrate)) return v;
     const gen r=rn(-q/p);
     return vecteur(1,symb_plus(r,e.ic?symb_prod(rn(e.y0-r),SYM(at_exp,rn(G-ev(sub(G,e.x,e.x0))))):symb_prod(gen(idn("c_0")),SYM(at_exp,G))));
+  }
+  if (v.empty() && !is_undef(e.h) && is_quadratic_wrt(e.h,e.y,p,q,r2,CTX) && !is_zero(p) && lidnt(makevecteur(p,q,r2)).empty()){ // y'=2-y^2, its zeros roots: (y-a)/(y-b)=C*e^(...), giac left it in ln
+    const gen D=ratn(q*q-4*p*r2),G=ev(SYM2(at_integrate,e.g,e.x));
+    if (spos(D) && !zr(D) && finv(G) && !has_op(G,*at_integrate)){
+      const gen s=ev(SYM(at_sqrt,D)),a=smp((-q-s)/(2*p)),b=smp((-q+s)/(2*p)),E=SYM(at_exp,rn(s*(e.ic?G-ev(sub(G,e.x,e.x0)):G)));
+      gen k=1,F=E;
+      if (!e.ic) F=symb_prod(gen(idn("c_0")),E);
+      else {
+        const gen w=smp(e.y0-b); // (y0 at a zero: y=y0, before)
+        k=zr(w)?gen(0):smp((e.y0-a)/w);
+      }
+      if (!zr(k)){ // (b k-a F)/(k-F), b=-a: one factor
+        const bool neg=!spos(k);
+        const gen K=neg?smp(-k):k,N=is_zero(q)?symb_prod(neg?a:b,neg?symb_plus(F,-K):symb_plus(F,K)):neg?symb_plus(symb_prod(a,F),smp(b*K)):symb_plus(symb_prod(smp(-a),F),smp(b*k));
+        return vecteur(1,symb_prod(N,symb_inv(neg?symb_plus(F,K):symb_plus(K,symb_neg(F)))));
+      }
+    }
   }
   if (!e.ic) de_pair(v,true);
   const gen C(idn("c_0")),eC=SYM(at_exp,C);

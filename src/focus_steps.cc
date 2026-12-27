@@ -291,7 +291,7 @@ static bool trig_ineq(const char * s) {
   if (le) return f[0] && !f[1] && end < le;
   return f[0] && (!f[1] || same_trig(f[0], fn[0], f[1], fn[1], sq));
 }
-static int ineq_able(const char * s) {
+static int ineq_able(const char * s, const char * ans) {
   if (!strchr(s, '<') && !strchr(s, '>') && !strstr(s, "abs(")) return -1;
   if (trig_ineq(s)) return strpbrk(s, "<>") != 0;
   if (refused(s, NI)) return 0;
@@ -299,15 +299,17 @@ static int ineq_able(const char * s) {
   if (const char * a = strstr(s, "abs(")) if (strstr(a + 4, "abs(") || strchr(s, '^')) return 0; // (one absolute value, linear)
   const char * v = 0; // one name besides solve( and abs(
   int vn = 0;
+  bool more = false;
   for (const char * p = s; *p;) {
     if (!isalpha((unsigned char)*p)) { ++p; continue; }
     const char * q = p;
     while (isalnum((unsigned char)*q) || *q == '_') ++q;
     if (*q == '(') { if (!(q - p == 5 && !strncmp(p, "solve", 5)) && !(q - p == 3 && !strncmp(p, "abs", 3))) return 0; }
     else if (!v) { v = p; vn = q - p; }
-    else if (q - p != vn || strncmp(v, p, vn)) return 0;
+    else if (q - p != vn || strncmp(v, p, vn)) more = true;
     p = q;
   }
+  if (more) return !strstr(s, "abs(") && ans && (starts(ans, "cases(") || (strpbrk(ans, "<>") && !strstr(s, ans))); // (a*x>1: solved by the letter's sign; y<2x+1: as typed)
   return v != 0;
 }
 // (DeltaCE) an equation or an inequality typed alone (the console solves it), = < > at the top
@@ -529,7 +531,7 @@ static int steps_able(const char * s, const char * ans) {
     return steps_able(b, ans);
   }
   if (starts(s, "solve(") && strpbrk(s, "<>") && strstr(s, "])")) return steps_iq_able(s, contextptr);
-  if (starts(s, "solve(")) { int k = ineq_able(s); if (k >= 0) return k; k = more_able(s); if (k >= 0) return k; }
+  if (starts(s, "solve(")) { int k = ineq_able(s, ans); if (k >= 0) return k; k = more_able(s); if (k >= 0) return k; }
   if (starts(s, "propfrac(") || starts(s, "partfrac(")) return one_name(s) && !holds(s);
   if (starts(s, "canonical_form(")) return ans && strstr(ans, ")^2") && one_name(s) && !holds(s); // (x^2+4: nothing to complete)
   // (an antiderivative giac left as an integral with a root in it, or in rootof: no method of the steps finds it)

@@ -33,7 +33,7 @@ def comp(s):
             if ok: return True
         return False
     return t
-X=[i*.0371-6.01 for i in range(325)]+[i/4 for i in range(-24,25)]; L=[i*.137-7.03 for i in range(103)]+[i/16 for i in range(-160,161)]
+X=[i*.0371-6.02 for i in range(325)]+[i/4 for i in range(-24,25)]; L=[i*.137-7.03 for i in range(103)]+[i/16 for i in range(-160,161)]
 bad=none=ok=0
 for l in out.split('\n'):
     if ' -> ' not in l: continue
@@ -52,4 +52,23 @@ for l in out.split('\n'):
         if err: break
     if err: bad+=1; print('WRONG',l,'at',err) if bad<9 else 0
     else: ok+=1
+# the steps: the zeros they name put into the inequality's two sides (its = there), at three values of the letter
+F=tempfile.mktemp(suffix=".txt"); f=open(F,"w"); f.write('\n'.join(Q)+'\n'); f.close(); st=nost=0
+for b in subprocess.run([os.path.expanduser('~/Projects/flowce-bench/host/bin/hostgiac-worktree'),'-S','-k','-f',F],capture_output=True,text=True).stdout.split('\n== ')[0:]:
+    q=b.replace('== ','',1).split('   [')[0]; m=re.search(r'The zeros, where they are real:  (.*)',b)
+    if not re.search(r'\[ok',b): nost+=1; print('no steps ',q) if nost<8 else 0; continue
+    st+=1
+    d=re.search(r'The discriminant:  (.*)',b)
+    if d:
+        u,v=[re.sub(r'(\d)(?=[a-z(])',r'\1*',s).replace('^','**') for s in d.group(1).split('=')]
+        if any(abs(eval(u)-eval(v))>1e-6 for a in (0.37,-2.3,5.1)): bad+=1; print('WRONG discriminant',q,d.group(1))
+    if not m: continue
+    P=lambda s: re.sub(r'(\d)(?=[a-z(])',r'\1*',s).replace('^','**')
+    l,r=[P(k) for k in re.split(r'[<>]=?',q)]
+    for a in (0.37,-2.3,5.1):
+        for z in split(m.group(1)):
+            try: x=eval(P(z[2:]),{'sqrt':sqrt,'a':a}); e=abs(eval(l)-eval(r))
+            except (ValueError,ZeroDivisionError): continue
+            if e>1e-6*(1+x*x*8): bad+=1; print('WRONG zero',q,z,'a=',a); break
+print(st,'with steps,',nost,'without')
 print(ok,'right,',none,'without cases,',bad,'wrong'); sys.exit(bad>0)

@@ -1,4 +1,4 @@
-# Left to fix after build 77
+# Left to fix after build 78
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -18,7 +18,7 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 Its five worst finds are fixed in build 67, the others in builds 68 and 69, except:
 
 1. **Slow integrals of two angles** (PC): `integrate(sec(4x+3)*tan(x-1),x)` over 20 s, `integrate(sin(x)/tan(5x),x)` 3 s with 34-digit numbers. giac's rational function of tan(x/2) has degree 8 and more; needs an integration of its own for sines of k·x, not a small fix.
-2. **Still slow** (calculator): `sum(atan(1/n)/n,n,1,inf)` 12 s (40 up to build 72, 20 in 73), in giac's series of the term for the tests.
+2. **Still slow** (calculator): `sum(atan(1/n)/n,n,1,inf)` 10.6 s (40 up to build 72, 20 in 73, 13 in 77), in giac's series of the term for the tests.
 3. **No formula found** for `integrate(sqrt(3-2*x-x^2)/(x^2+4),x)`: giac splits it and leaves a part (`intcheck` in the bench; between bounds it gives decimals).
 
 ## Requests of 2026-12-26
@@ -60,11 +60,13 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 1. **Five test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They are rare and have no method in common: x⁴+5 below the bar, sign(x) without bounds, two integrals that are not real or diverge on their interval, a sum with (−x)ⁿ.
 2. **sin(xy)=1/2 and its kind still take 8 s to open** (emulator, build 72), 7 to move. Profiled on 2026-12-27, no worthwhile speedup left: about half is drawing the lines (`ui_seg16`, `ui_stroke`), a quarter finding them (`levels` in `src/focus_graph.cc`), a quarter the function's values; whole-number steps in place of the divisions in `corner` gave 1% and were left out. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
 3. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`) are done (`mixed_solve` in `src/answer.cc`, build 76); not when the answer has more than 9 pieces, or with a letter besides x. Steps since build 77 (`joined_steps` in `src/steps.cc`), when each condition has its own: not `0<sin(x)<x`.
-4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`), degree 2 with one letter too (`a*x^2+x>1`, `quad_cases`, build 77); not with two letters or another power. No steps.
+4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`), degree 2 with one letter too (`a*x^2+x>1`, `quad_cases`, build 77); not with two letters or another power. Steps for degree 1 and 2 since build 78 (`letter_steps` in `src/steps.cc`); not for `a*sqrt(x)>1`, `a/x>1` and `a*sin(x)>1`.
 5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught), 8^x−3·2^(−x), a cube inside another cube, piecewise functions, x·|x| and √(x+1)−√x (`iv_solve` in `src/steps_inv.inc`).
 6. **`fsolve`, what is left** (`touching_root`, `bisection_solver` in `src/giac/ksolve.cc`): on the calculator, with 7 digits, a root where the curve is very flat is right to about 4: (sin(x)−1)²=0 gives 1.57075 and 7.85419.
 
 ## Interface
+
+- **Easter egg** (asked for on 2026-12-27, just for fun): a mini Clawd, Claude Code's little pixel mascot, pops up on the start screen when the Coal theme is chosen (`focus_splash` in `src/focus_menu.cc`; the theme: `theme_i` in `src/focus.cc`, `T_coal`). Small and cute, in the theme's orange; it must not make the start longer.
 
 The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: the words and formula themselves in every menu and in the tab of an open one, a line at the screen's left edge in the history, the search and the steps, a line under the text in a form, a tint behind the selected cell of the data table (the one fill, chosen by the user). Black is for names and values, gray for labels, hints and general rules, red for errors and a low battery. The main key (enter) is at the left of the bottom line in the accent color, the others gray after it, the way out at the right; the command search has it at the right, its example takes the left. Text, grids and lines start at 14 and end at 306. A heading strip is 24 rows high (`PT`, `HH`), a list's right-hand words are in the 10 px font.
 
@@ -76,7 +78,7 @@ All four (series, vectors, statistics, differential equations) are in the defaul
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
-1. **`desolve`, what is left:** of the second order, y''+by'+cy=0 with the sign of b²−4c open has an answer without steps, and y''=−2yy' with y(0)=0, y'(0)=2 (a tanh), y''=y³ and y''=−1/y² "could not be solved". No steps for an order above 2 with given values, or for systems. y'+xy=1 with a given point has no closed form.
+1. **`desolve`, what is left:** of the second order, y''+by'+cy=0 with the sign of b²−4c open is solved for b²−4c > 0 only (it says so), and y''=y³ and y''=−1/y² without values "could not be solved" (the first has no closed form in general). No steps for an order above 2 with given values, or for systems. y'+xy=1 with a given point has no closed form.
 2. **Sums by a test** take 2 to 5 s (build 73: `sum(ln(n)/n^2,n,1,inf)` 3.8 s, `sum(2^n/n!,n,0,inf)` 2.4 s), part of it the first 200 terms for the decimal value: `sum200` in `src/answer.cc`.
 
 ## Possible trims
@@ -104,14 +106,14 @@ Times on the emulator, build 74. "First screen": the first steps can be read, th
 | Steps of 1/(√(x²+1)+1) and its kind | 18.0 s | 18.5 s | half of it substitutions, a third Euler's |
 | Analyze ln(x)²−√x+1, then x·arcsin x | | 17.5 s, 15.3 s | the first: 7 s zeros, 5 s factoring over roots |
 | Answer of ∫tan x/√(9−cos²x) | | 13 s | giac's integral, 9 s, spread |
-| Answer of ∫1/(cos x(cos x−2)) from 0 to 1 and its kind | | 47 s | the antiderivative 23 s, the search for poles 5 s, the check in decimals 5 s. It has a value, so the early test for a pole does not help |
+| Answer of ∫1/(cos x(cos x−2)) from 0 to 1 and its kind | | 47 s | the antiderivative 23 s, the search for poles 5 s, the check in decimals 5 s. Not worth it: leaving out the search for the sign inside ln|tan(x/2)+1|, 5 s in the profile, gained nothing (build 78). It has a value, so the early test for a pole does not help |
 
 Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>'` on the PC, next to `steptime.py` on the emulator. `chainprof.py` shows which function called the slow one.
 
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 77 on a real calculator, but for a first look at 64.
+- Builds 47 to 78 on a real calculator, but for a first look at 64.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose
