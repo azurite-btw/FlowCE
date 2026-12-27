@@ -6,7 +6,7 @@ All times are from an emulated TI-84 Plus CE with parallel flash (hardware befor
 
 ## Results
 
-184 test problems take 416 s in build 49, about 1,443 s in the original and 520 s in build 5. Analyses, graphs, menus and first steps against the original: [fork.md](fork.md).
+184 test problems take 446 s in build 69, 416 s in build 49, about 1,443 s in the original and 520 s in build 5. Analyses, graphs, menus and first steps against the original: [fork.md](fork.md).
 
 ## What changed
 

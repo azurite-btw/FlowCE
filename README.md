@@ -18,9 +18,9 @@
 
 <table align="center">
   <tr>
-    <td align="center"><b>3.5×</b><br>faster answers</td>
-    <td align="center"><b>3.3×</b><br>faster analyses</td>
-    <td align="center"><b>+149</b><br>problems with steps</td>
+    <td align="center"><b>3.2×</b><br>faster answers</td>
+    <td align="center"><b>3.1×</b><br>faster analyses</td>
+    <td align="center"><b>+145</b><br>problems with steps</td>
     <td align="center"><b>4 of 4</b><br>math packs in one app</td>
   </tr>
 </table>
@@ -28,31 +28,32 @@
 FlowCE Speed is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) 3.0, itself built on
 KhiCAS and the Giac engine. It keeps what makes FlowCE good, and reworks the engine, the steps and
 the screens underneath. [**Download the latest release**](https://github.com/azurite-btw/FlowCE/releases/latest)
-or read [how to install it](#install). The source here is build 69; the numbers below are build 49's.
+or read [how to install it](#install). The numbers below are those of build 69, release 1.2.
 
 ## Against the original
 
 The same problems on the same emulated calculator (the older hardware with parallel flash):
 
-| | FlowCE 3.0 | Build 49 | |
+| | FlowCE 3.0 | Build 69 | |
 |---|--:|--:|--:|
-| 184 textbook problems, answers | 1,442.8 s | 415.7 s | **3.5×** |
+| 184 textbook problems, answers | 1,442.8 s | 445.7 s | **3.2×** |
 | of these, over 10 seconds | 38 | 2 | |
-| 60 functions analyzed | 882.2 s | 271.1 s | **3.3×** |
-| 15 graphs: open | 39.2 s | 19.5 s | **2.0×** |
-| 15 graphs: trace a step | 21.2 s | 6.3 s | **3.4×** |
+| 60 functions analyzed | 880.0 s | 284.8 s | **3.1×** |
+| 15 graphs: open | 39.2 s | 20.2 s | **1.9×** |
+| 15 graphs: move | 23.1 s | 7.8 s | **3.0×** |
+| 15 graphs: trace a step | 21.2 s | 5.2 s | **4.0×** |
 | Open the Calculus menu | 0.43 s | 0.15 s | **2.9×** |
 | Move the cursor left | 45–50 ms | 10 ms | **4.5×** |
 
 From `enter` to the first step on screen:
 
-| Problem | FlowCE 3.0 | Build 49 |
+| Problem | FlowCE 3.0 | Build 69 |
 |---|--:|--:|
-| ∫ x·eˣ dx | 3.0 s | 1.6 s |
-| ∫ 1/(x² − 4) dx | 8.7 s | 2.3 s |
+| ∫ x·eˣ dx | 3.0 s | 1.8 s |
+| ∫ 1/(x² − 4) dx | 8.7 s | 2.5 s |
 | x² − 5x + 6 = 0 | 2.4 s | 1.1 s |
-| (x²·sin x)′ | 2.2 s | 1.2 s |
-| lim sin(x)/x, x → 0 | 4.1 s | 2.2 s |
+| (x²·sin x)′ | 2.2 s | 1.4 s |
+| lim sin(x)/x, x → 0 | 4.1 s | 2.3 s |
 
 The original was stopped at 90 seconds on two answers, so its total is a little too low. Nothing in these
 tables was timed on a real calculator. The full comparison, with what the original does better:
@@ -83,9 +84,19 @@ side gets its own steps, and **F5** shows everything on one page.
 | ![A definite integral evaluated from π/6 to π/2](docs/screenshots/steps_eval.png) | ![A separable differential equation](docs/screenshots/steps_desolve.png) | ![A system by elimination](docs/screenshots/steps_system.png) |
 | a definite integral | a differential equation | a system, by elimination |
 
-**New here:** steps for piecewise functions, differential equations (separable, linear, exact, Bernoulli,
-second order), Laplace transforms, the inverse of a function, systems of inequalities,
-Euler's substitutions, reduction formulas for secⁿ and cscⁿ, telescoping sums, trig inequalities.
+**New here,** each with its steps:
+- **Functions:** piecewise ones, combined ones, and the inverse, also on a part (x² − 4x for x ≥ 2)
+- **Differential equations:** separable, linear, exact, Bernoulli, homogeneous, Cauchy-Euler, second order,
+  and orders 3 to 6 with constant coefficients
+- **Laplace transforms** and their inverses, of piecewise functions too
+- **Integrals and sums:** Euler's substitutions, reduction formulas for secⁿ and cscⁿ, telescoping sums
+- **Inequalities:** with sines, and systems of them
+
+### One answer, several forms
+
+**F4** under an answer shows it another way: factored, expanded, one fraction, a completed square, as one
+cosine, logarithms split. For an antiderivative it shows the derivative, as a check. The hint appears only
+when there is another form. A division gives quotient and remainder at once: (x³ − 1)/(x − 2) is x² + 2x + 4 + 7/(x − 2).
 
 ### Answers you can trust
 
@@ -103,11 +114,18 @@ Some of what the original gets wrong:
 | lim √(x⁴+x²)/x, x → 0 | 1 | does not exist: −1 and 1 |
 | sin(x)·cos(x) = 1/4 | 2 of 4 solutions | all 4 |
 | x^(2/3) = 4 | 8 | −8, 8 |
+| 4ˣ − 3·2ˣ < −2 | no solution | 0 < x < 1 |
+| ln(x) − ln(x − 1) < 1 | x < 0 too | x > e/(e − 1) |
+| `fsolve(cos(x)=1,x=0..20)` | 1 of 4 solutions | all 4 |
+| Laplace transform of \|sin t\| | 0 | the right one |
+
+An answer that holds only for some letters says so: ∫ e^(−st) dt from 0 to ∞ is 1/s, for s > 0.
 
 ### Analyze, with the work
 
-`analyze(f)` gives the domain, intercepts, asymptotes, extrema, concavity and inflection points. Pick a
-part and press `enter`: it shows how that part is found, a step at a time. Piecewise functions get a report too.
+`analyze(f)` gives the vertex form of a quadratic, the domain, intercepts, asymptotes, extrema, concavity and inflection points. Pick a
+part and press `enter`: it shows how that part is found, a step at a time. Piecewise functions get a report too,
+and Degrees work as well as Radians.
 
 | | | |
 |:-:|:-:|:-:|
@@ -117,7 +135,7 @@ part and press `enter`: it shows how that part is found, a step at a time. Piece
 ### All four packs in one app
 
 Series, vectors, statistics and differential equations, together. With this toolchain the original is
-274 KB too big for that: [how it fits](docs/how.md#room).
+274 KB too big for that. Here 89 KB is still free: [how it fits](docs/how.md#room).
 
 | | | |
 |:-:|:-:|:-:|
@@ -163,7 +181,10 @@ The whole story, with the measuring tools, the compiler's faults and what did no
 ## How it is checked
 
 - **908 problems with known answers,** each run on every full check.
-- **1,344 problems for steps:** 1,128 have them, 979 in the original (PC builds, counted at build 44).
+- **1,305 problems for steps:** 1,251 have them, 1,106 in the original (PC builds).
+- **1,436 textbook answers** compared with the build before: each one that changes is looked at.
+- **Random problems:** thousands of equations, inequalities, transforms and piecewise functions, each
+  answer checked against the problem itself with numbers.
 - **On the emulator:** the 184 timed problems, and sessions of 120 step problems and 120 analyses.
 - **Independent checks:** an analysis' points against a scan of the function, shaded regions pixel by pixel.
 
@@ -175,7 +196,7 @@ The checks and times are from the emulator, not from a real calculator. Found a 
 You need a **TI-84 Plus CE** (or TI-83 Premium CE), [arTIfiCE](https://yvantt.github.io/arTIfiCE/) and
 [the latest release's `.b84` file](https://github.com/azurite-btw/FlowCE/releases/latest).
 
-**Back up first.** FlowCE fills most of the memory (about 2.8 MB): installing it erases the
+**Back up first.** FlowCE fills most of the memory (about 2.7 MB): installing it erases the
 calculator's apps and archived files. It is a computer algebra system, so follow your class and
 test rules (some tests, like the ACT, don't allow one).
 
@@ -228,28 +249,38 @@ through your history and **▼** searches every command, by textbook words too.
 | `math` | templates: fraction, root, integrals, derivative, limit, sum; `0`: log with any base |
 | ▲ / ▼ | history / search every command |
 | `▶` on an answer in the history | its steps |
-| F4 on an answer | its other forms (on an antiderivative, its derivative as a check) |
+| F4 on an answer | its other forms, when the line below it says so (on an antiderivative, its derivative as a check) |
 | `(-)` | a minus sign; `2nd (-)` is the last answer (Ans) |
 | `+` `−` `×` `÷` `^` `x²` first | works on the last answer, as on a TI (`× 2` is Ans·2) |
 | `2nd enter` | the last input again (ENTRY); press again for the one before |
 | `sto→` | stores a value: `5 → b` |
 | `clear` | erases the line (`▲` right after it: undo); on an empty line, the answer |
 | `2nd clear` | removes the function named at the top right (Analyze, Factor...) and keeps the expression |
-| `2nd quit` | back to the calculation screen from anywhere; there, quits |
+| `2nd quit` | back to the calculation screen from anywhere; there, quits (your session is kept) |
 | ON or `clear` while computing | stops the calculation |
 | calculus menu, `0` | Applications: area, volumes, arc length, surface area, average value |
 | *more* → Graph | graphs the line or the answer (arrows pan, `+` `−` zoom, F1 trace, F2 zoom, F3 key points, F4 table) |
 | *more* → Themes | twelve themes, shown as you move |
 | *more* → Statistics, Probability | data and fitted curves, distributions and tests |
 | `mode` | settings (*Simplify answers* on or off), shortcuts, about |
-| `2nd quit` | quit (your session is kept) |
 
 </details>
 
 ## What was left out
 
-KhiCAS + Flow, French, the web installer, typed programs (loops and `if`) and some rare commands
-exist only in the original. The list, with reasons: [docs/pruning.md](docs/pruning.md).
+- **Only in the original:** KhiCAS + Flow, French, the web installer, units, the periodic table, the
+  spreadsheet, typed programs (loops and `if`) and some rare commands.
+- **Commands that repeated another one:**
+
+| Gone | Use |
+|---|---|
+| `texpand`, `tlin`, `tcollect`, `trigsin`, `trigcos`, `trigtan` | the expression alone, then **F4** |
+| `canonical_form` | `analyze`, or **F4** for the completed square |
+| `rem`, `quo` | the division itself; **F4** gives the remainder alone |
+| `iegcd`, `abcuv`, `iabcuv` | Bezout, `egcd(a,b)` or `egcd(a,b,c)` |
+| Remainder and Quotient in the menu | Divide: 17 = 5·3 + 2 (`irem` and `iquo` still work when typed) |
+
+The whole list, with reasons and the way back: [docs/pruning.md](docs/pruning.md).
 
 ## Read more
 
