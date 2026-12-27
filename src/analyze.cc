@@ -72,6 +72,7 @@ static NOINL double mag(double d){ return d<0?-d:d; }
 // g's value as a real number (false: undefined, complex, infinite)
 static NOINL bool real(const gen & g,double & d){
   gen z=evalf(g,1,CTX);
+  if (g.is_symb_of_sommet(at_piecewise) && (z.type==_FRAC || z.type==_SYMB)) z=evalf(z,1,CTX); // (giac leaves the piece as it is: 1/2, sqrt(2))
   if (z.type==_INT_){ d=z.val; return true; }
   if (z.type!=_DOUBLE_) return false;
   d=z._DOUBLE_val;
@@ -85,6 +86,7 @@ static NOINL bool dep(const gen & g){ return depend(g,*X._IDNTptr); }
 // With Degrees set, f is studied in radians all the same: sin(a) of degrees is sin(a pi/180), and with a
 // sin, cos or tan of x, x is counted in half turns of pi (x = 180 u/pi, u written x): the windows, the
 // periods and the zeros stay multiples of pi. What is shown is turned back: a point u is 180 u/pi.
+// (Not a piecewise function: x stays as it is, for its conditions, and the window is 360 wide each way.)
 // The same for sin(pi*x), whose period 2 is no multiple of pi: x = u/pi (unit_: pi).
 static bool deg_,turn_; // Degrees set; x is u
 static const gen * unit_; // u = unit_ x
@@ -1093,14 +1095,14 @@ static NOINL void pw_zeros(const gen & g,int o){
     std::string h="Piece "; h+=char('1'+i);
     if (i<9) line(AN_SECTION,0,h); else wstep("The next piece");
     line(AN_ROW,"Where",where(P_,i));
-    line(AN_ROW,"",P(linargs(e))+"=0");
+    line(AN_ROW,"",P(linargs(backv(e)))+"=0");
     if (!dep(e)){ wtext(is_zero(e)?o?o==1?"0 on all of it: f is flat there":"0 on all of it: no bend there":"0 on all of it: it lies on the x-axis":"A number that is not 0: never"); continue; }
     pts z;
     bool den=false,dec=false;
     gen fa;
     const gen N=numer_of(e,den);
     vecteur fs;
-    if (den) line(AN_ROW,"Its numerator",P(linargs(N))+"=0");
+    if (den) line(AN_ROW,"Its numerator",P(linargs(backv(N)))+"=0");
     if (plain && factored(N,fa)){ line(AN_ROW,"Factored",P(fa)+"=0"); numfactors(fa,fs); }
     if (plain){ if (win_) solve_trig(N,fs); else { const vecteur one=fs.size()>1?fs:vecteur(1,N); gen m,b; if (one.size()==1 && is_linear_wrt(N,X,m,b,CTX) && !is_zero(m)) line(AN_ROW,"",xop("=",ratnormal(-b/m,CTX))); else solve_factors(one); } }
     zeros(e,z);
@@ -1469,8 +1471,10 @@ static NOINL void work_symmetry(){
   else if (w.sym==3){ // a number that shows it
     double u=1,a,b;
     if (turn_) real(*unit_,u);
-    static const double ts[]={1,2,3,0.5,5,45,30,0.3};
-    for (int i=0;i<8;++i){
+    double ts[16]={1,2,3,0.5,5,45,30,0.3},c;
+    int n=8;
+    if (w.pw){ const pieces Q(*f_); for (unsigned i=0;i<Q.hi.size() && n<16;++i) if (real(Q.hi[i],c)) ts[n++]=int(mag(c))+1; } // (beyond a join)
+    for (int i=0;i<n;++i){
       const double t=ts[i];
       if (!realat(*f_,t*u,a) || !realat(*f_,-t*u,b) || mag(a-b)<=1e-2*(mag(a)+mag(b)) || mag(a+b)<=1e-2*(mag(a)+mag(b))) continue;
       line(AN_ROW,"","f("+P(short3(t))+")="+P(short3(a)));
@@ -1615,7 +1619,7 @@ static NOINL void work_joins(){
     for (int s=0;s<2;++s){
       const gen e=shown?S_.e[i+s]:Q.e[i+s];
       L[s]=lim(*f_,c,s?1:-1);
-      line(AN_ROW,s?"From the right":"From the left",P(linargs(e)));
+      line(AN_ROW,s?"From the right":"From the left",P(linargs(backv(e))));
       std::string t="limit(f("+P(X)+"),"+P(X)+","+P(c)+(s?",1)=":",-1)=");
       if (shown && dep(e) && defat(e,c) && taille(e,40)<40) t+=put_text(e,c)+"=";
       line(AN_EQ,"",t+side_text(L[s],evalf_double(c,1,CTX)._DOUBLE_val,s?1:-1));
@@ -1690,8 +1694,8 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT,b
   gen df=f; // (Degrees: f as typed, for the derivatives shown)
   gen un;
   turn_=!pw && unit(f,un); unit_=&un;
-  if (pw && (deg_ && hastrig(f) || pieces(f).e.empty())){ const bool g=deg_; back(en); return g?"Set Radians for this one":"These pieces cannot be read"; }
-  if (!pw && (deg_ || turn_)) f=turned(f,turn_?X/un:X);
+  if (pw && pieces(f).e.empty()){ back(en); return "These pieces cannot be read"; }
+  if (deg_ || turn_) f=turned(f,turn_?X/un:X);
   ends_=false;
   // the window
   bool trig;
@@ -1704,10 +1708,11 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT,b
     if (per_){ wlo=0; whi=per; }
     else {
       int k=2; // (2 pi, or less where it turns too fast: pi/2 for sin(x^3))
-      double w=6.28318530717959;
+      const bool dg=pw && deg_; // (a piecewise function's x stays in degrees: 360)
+      double w=dg?360:6.28318530717959;
       while (k>-3 && (bent(f,w)>0.6 || (turn_ && huge_at(f,w)))){ --k; w/=2; }
       if (k==-3){ back(en); return "Oscillates too fast"; } // (sin(1/x), sin(ln(x)))
-      whi=ev(k>0?k*cst_pi:cst_pi/(1<<(1-k))); wlo=ev(-whi);
+      whi=dg?ev(gen(k>0?k*180:180)/gen(k>0?1:1<<(1-k))):ev(k>0?k*cst_pi:cst_pi/(1<<(1-k))); wlo=ev(-whi);
     }
     real(wlo,lo_); real(whi,hi_);
   }
@@ -1804,9 +1809,11 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT,b
   }
   // symmetry
   if (!kp_){
-    static const double ts[]={0.37,1.29,2.13,0.61,3.7};
-    int ev_=1,od=1,both=0;
-    for (int i=0;i<5;++i){
+    double ts[21]={0.37,1.29,2.13,0.61,3.7},c;
+    int n=5,ev_=1,od=1,both=0;
+    if (pw && deg_) for (int i=0;i<5;++i) ts[i]*=29;
+    if (pw){ const pieces Q(f); for (unsigned i=0;i<Q.hi.size() && n<20;++i) if (real(Q.hi[i],c)){ ts[n++]=1.07*mag(c)+0.3; ts[n++]=1.6*mag(c)+0.3; } } // (beyond each join too)
+    for (int i=0;i<n;++i){
       double a,b;
       bool da=realat(f,ts[i],a),db=realat(f,-ts[i],b);
       if (da!=db){ ev_=od=0; both=-1; break; }
@@ -1932,8 +1939,8 @@ const char * analyze_of(const gen & f0,std::vector<an_line> & out,GIAC_CONTEXT,b
     if (!pw && taille(dn,100)<100){ gen fd=TIMED("factor",_factor(dn,CTX)); if (taille(fd,200)<=2*taille(dn,200)+4) dn=fd; } // (factored: its sign is read off)
     if (o==1) d1n=dn;
     lone(AN_SECTION,o==1?"Slope":"Concavity");
-    gen sh=dn;
-    if ((deg_ || turn_) && !kp_){ // (as Degrees has it: pi*cos(x)/180)
+    gen sh=pw?backv(dn):dn;
+    if (!pw && (deg_ || turn_) && !kp_){ // (as Degrees has it: pi*cos(x)/180)
       angle_radian(!deg_,CTX);
       df=ev(derive(df,X,CTX)); sh=nice(df,false);
       if (taille(sh,100)<100){ gen fd=_factor(sh,CTX); if (taille(fd,200)<(deg_?taille(sh,200):2*taille(sh,200)+5)) sh=fd; } // (cos(x)*pi/180 otherwise)

@@ -3,7 +3,7 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-26):** build 54 is released as `speed-1.1`, the latest release (build 44 was `speed-1.0`, the first). The builds between were 45 (first steps, graphs), 46 (answers in proper form, `or`), 47 (deeper Analyze, piecewise, systems), 48 (layout), 49 (colors), 50 (room, right powers of large numbers), 51 (dead code out), 52 (piecewise work) and 53 (room); all are pushed. What each build changed: [docs/speed.md](docs/speed.md). Builds 55 (functions merged, division, vertex form), 56 (more inverse functions), 57 (repeated commands out), 58 (2nd clear drops the function), 59 (142 KB of room), 60 (`fsolve`, roots in decimals) 61 (one Divide), 62 (`fsolve` between bounds, shorter answers of differential equations) 63 (trig commands as F4 forms) and 64 (Bezout with a third entry) 65 (typing after a comma, F4 hint, paste), 66 (F4 of matrices, `fsolve` at the edge of the domain), 67 (scan of build 66: Ans, inequalities, dy/dt) and 68 (the rest of that scan) are pushed, not released. Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
+- **Now (2026-12-26):** build 54 is released as `speed-1.1`, the latest release (build 44 was `speed-1.0`, the first). The builds between were 45 (first steps, graphs), 46 (answers in proper form, `or`), 47 (deeper Analyze, piecewise, systems), 48 (layout), 49 (colors), 50 (room, right powers of large numbers), 51 (dead code out), 52 (piecewise work) and 53 (room); all are pushed. What each build changed: [docs/speed.md](docs/speed.md). Builds 55 (functions merged, division, vertex form), 56 (more inverse functions), 57 (repeated commands out), 58 (2nd clear drops the function), 59 (142 KB of room), 60 (`fsolve`, roots in decimals) 61 (one Divide), 62 (`fsolve` between bounds, shorter answers of differential equations) 63 (trig commands as F4 forms) and 64 (Bezout with a third entry) 65 (typing after a comma, F4 hint, paste), 66 (F4 of matrices, `fsolve` at the edge of the domain), 67 (scan of build 66: Ans, inequalities, dy/dt), 68 (the rest of that scan) and 69 (integrals with letters, piecewise functions in Degrees, a cleanup) are pushed, not released. Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -16,8 +16,9 @@ A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make i
 | [docs/how.md](docs/how.md) | how it got fast and how the packs fit: the write-up for readers |
 | [docs/pruning.md](docs/pruning.md) | what was removed, and what was kept on purpose |
 | [docs/factoring.md](docs/factoring.md) | what the factoring steps explain, their tests |
+| [tools/bench/README.md](tools/bench/README.md) | the bench: setting it up on a new computer, less usual tools |
 
-- `~/Projects/flowce-bench` (outside the repo, not under git) holds the emulator, toolchain, benchmarks and test builds.
+- `~/Projects/flowce-bench` holds the emulator, toolchain, states and test builds, outside of git. Its scripts and lists are links to `tools/bench/` here: edit those (`sed -i` on a link needs `--follow-symlinks`), and after adding one run `tools/bench/setup.sh`. A new computer, and what to back up: [tools/bench/README.md](tools/bench/README.md).
 
 ## Build and test
 
@@ -28,10 +29,10 @@ Run from `~/Projects/flowce-bench`. One command builds, installs and compares wi
     python3 check.py ref <state>                                   # after a test build is accepted: compare with it from now on
 
 - **Two tiers.** Use `quick` while working and `full` once at the end. When only the interface changed (no change in giac, `answer.cc` or the steps), `full ui history` and `quick graph steps analyze math` are enough: the user asked for checks of what a change can affect. Group several changes into one build.
-- The reference is build 68 (`ref/STATE`). Move it on after each accepted build: every screen changed on purpose is drawn again, which doubled the time of `full`. Everything `full` reports is new since then: look at all of it.
+- The reference is build 69 (`ref/STATE`). Move it on after each accepted build: every screen changed on purpose is drawn again, which doubled the time of `full`. Everything `full` reports is new since then: look at all of it.
 - The PC build and the app both have all four packs, but `#ifdef FLOWCE_SERIES` without `HOSTGIAC` differs: try sums, series and limits on the emulator too.
 - Before `ref`, install the build under its own name: `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly <name> shots`. `dev` is overwritten by every check. `ref` also copies the PC build in `host/bin`, so run it while that matches the same sources (after `check.py full`).
-- The variant tested is `en-steps-p1111-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (95 KB).
+- The variant tested is `en-steps-p1111-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (89 KB).
 - Apps built with the plain v15 toolchain (`*-v15`) reset at the first key in this emulator: use them for size only.
 - The PC has 7 GB of RAM and no swap: one build at a time. An emulator takes only a few MB: `check.py` runs up to 22 at once (`EMUS`), its parts side by side; what the reference showed in the steps and analyses is kept in `ref/<state>/` (`refcache.py`).
 - Put temporary files in `flowce-bench/tmp`. Screenshots add up fast and `/tmp` has a small quota.
@@ -50,14 +51,14 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `known.py` | the known answers alone, in a second |
 | `slow.py <reference> <state>...` | answers, steps and analyses: how much slower each build is, medians (1 min for two) |
 | `anstime.py <a> <b> [problems]` | time of each answer, two builds, without the emulator's clock jumps (30 s): when `full` shows the answers 1 to 2% slower |
-| `reader/build.sh`, then `reader/cmp < reader/seen.txt`, `cmp all 3`, `cmp rand 400000 <seed>` | the line reader against the old one, token by token (each under 20 s); `reader/treediff.py <texts>`: the trees that differ, `reader/rhs.py`: what each grammar rule reads; `reader/session.py v39 dev`: stored values after leaving the app and opening it again |
+| `reader/build.sh`, then `reader/cmp < reader/seen.txt`, `cmp all 3`, `cmp rand 400000 <seed>` | the line reader against the old one, token by token (each under 20 s); `reader/treediff.py <texts>`: the trees that differ, `reader/rhs.py`: what each grammar rule reads; `reader/session.py <older state> dev`: stored values after leaving the app and opening it again |
 | `anacmp.py <older PC binary>`, `percmp.py` | analyze on 1,000 and 220 functions, its points checked by an independent scan |
 | `pccmp.sh <old binary> <new binary> 40` | the 1,448 answers of two PC builds (whole paths) |
 | `offered.py [out]` | problems that offer steps but have none |
 | `cmpsteps.py stepcorpus/*.txt` | step texts of the PC build against the reference (look at LOST STEPS and other) |
 | `stepfirst.py` | time from Enter to the first steps screen, and until all steps are ready |
 | `phasetime.py <state> <problem>...` | the time in each phase of a steps page, and when its screen changed |
-| `incprof.py <state> <problem> [least ms]` | time by function, callers included, while the steps are worked out (`IN=<symbol>`: inside one) |
+| `incprof.py <state> <problem> [least ms]` | time by function, callers included, while the steps are worked out (`IN=<symbol>`: inside one, `ANS=1`: the answer instead) |
 | `graphself.py <state> <keys> <ms> <function>...` | own time by function for each frame of a graph |
 | `graphpix.py <a> <b>` | 26 graphs opened, moved, zoomed and traced on two builds: the pixels that differ (2 min; a missed press shows as thousands: try other start times) |
 | `cardtest.py <state>` | the steps one at a time: to the answer and back, the same screens; time per step (`ANA=1`: the parts of analyses) |
@@ -66,7 +67,7 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `fntest.py <a> <b>` | left, right and delete in lines shown without their function's name, two builds (over 2 min) |
 | `fncomma.py <state>` | comma, `)`, DEL and 2nd clear in every function shown by name: the call must not come back (2 min), and functions in longer lines |
 | `formkeys.py <state>...` | keys pressed while the forms of an answer are looked for: none lost, the longest wait, when "F4 forms" comes (1 min): after a change to idle work |
-| `menus_cmp.py` | the 2nd and alpha menus and the File menu's pages, `v50` against `dev` (1 min) |
+| `menus_cmp.py [older state]` | the 2nd and alpha menus and the File menu's pages, an older state against `dev` (1 min) |
 | `reader/script.py <state>...` | a saved session with a script in it keeps the script (30 s): after a change in `file.cc` |
 | `keyways.py <state>` | 13 pairs of key presses that must end on the same screen: 2nd quit, undo, enter through the steps, a menu function inside the line (15 s) |
 | `hb.sh` | the PC build in one word, errors only |
@@ -75,7 +76,8 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `invtest.py [seed]` | the inverse (`invf`) of 300 random functions and of 120 on a part, its domain too, against the functions (PC, seconds) |
 | `detest.py [seed]`, `lptest.py [seed]` | 240 random differential equations, their solutions put back in; 200 Laplace transforms and back (PC, seconds) |
 | `panshots.py <a> <b> <graph>...` | time from a key to the last change of a graph's screen, and the pixels that differ, two builds |
-| `pwan.py [seed]` | Analyze on 150 random piecewise functions against a scan of them (PC, seconds) |
+| `pwan.py [seed]`, `pwdeg.py [seed]` | Analyze on 150 random piecewise functions, and on those with sines in Degrees, against a scan of them (PC, seconds) |
+| `intcheck/check.py <PC build> corpus.txt <out>` | giac's own integrals against the integrand, before FlowCE's corrections (from its folder, 20 s) |
 | `divtest.py [seed]` | the remainder F4 shows for 300 random divisions, "Divide" of 500 pairs of whole numbers and "Bezout" of 300, against exact division (PC, seconds) |
 | `vertextest.py [seed]` | the vertex form Analyze gives for 150 random quadratics, and its work, against the functions (PC, seconds) |
 | `nltest.py [seed]` | systems that are not linear: the steps' solutions against the answer and the equations (PC, seconds) |
@@ -99,7 +101,7 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `labels.py [old ui_fontdata.c]` | menu labels too wide for their cell: after a font change |
 | `flowprof.py`, `pcprof.py` | time by function after a key, then by address inside one function |
 
-The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. Older ones: `hostgiac-v13` to `-v33`, `-v44`, `-v46`, `ref/v37/hostgiac`, `ref/v38/hostgiac`, the original: `hostgiac-orig`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly dev shots`.
+The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. The reference: `ref/<state>/hostgiac`; the original: `hostgiac-orig`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly dev shots`.
 
 Function names in profiles can be wrong: the linker merges identical functions, so an unrelated giac name often stands for a UI one.
 

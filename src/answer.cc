@@ -1603,6 +1603,66 @@ static __attribute__((noinline)) giac::gen dirichlet(const giac::gen & g){
   return 0;
 }
 extern const char * steps_why;    // steps.cc: which test a series with a value converges by
+// f has a square root of something with x (letter: and with another letter)
+static __attribute__((noinline)) bool root_of_x(const giac::gen & f,const giac::gen & x,bool letter=false){
+  using namespace giac;
+  const vecteur l=lop(f,at_pow);
+  for (const_iterateur it=l.begin();it!=l.end();++it) if (it->_SYMBptr->feuille[1].type==_FRAC && it->_SYMBptr->feuille[1]._FRACptr->den==2 && !free_of(it->_SYMBptr->feuille[0],x) && (!letter || lidnt(evf(it->_SYMBptr->feuille[0])).size()>1)) return true;
+  return false;
+}
+// worth asking square_roots or letter_arcsine for f: two roots or two letters in it (looked at as it is: working f out again took seconds)
+static __attribute__((noinline)) bool root_kinds(const giac::gen & f){
+  using namespace giac;
+  if (contains(f,at_integrate) || contains(f,at_derive) || !(contains(f,at_sqrt) || contains(f,at_pow))) return false;
+  if (lidnt(f).size()>1) return true;
+  unsigned n=lop(f,at_sqrt).size();
+  const vecteur l=lop(f,at_pow);
+  for (const_iterateur it=l.begin();it!=l.end();++it) n+=it->_SYMBptr->feuille[1].type!=_INT_;
+  return n>1;
+}
+// sqrt(x^2+2*sqrt(2)*x+2): |x+sqrt(2)| (giac's x+sqrt(2)); a rational one is giac's own
+static __attribute__((noinline)) giac::gen square_roots(const giac::gen & f0,const giac::gen & x){
+  using namespace giac;
+  gen f=f0;
+  if (x.type!=_IDNT || !root_of_x(f,x)) return f;
+  const vecteur l=lop(f,at_pow);
+  for (const_iterateur it=l.begin();it!=l.end();++it){
+    const gen & q=it->_SYMBptr->feuille[0],& e=it->_SYMBptr->feuille[1];
+    if (e.type!=_FRAC || !(e._FRACptr->den==2) || free_of(q,x) || root_of_x(q,x) || contains(q,at_sin) || contains(q,at_cos) || contains(q,at_exp)) continue;
+    const gen b=dv(q,x),a=ratn(dv(b,x)/2);
+    if (!free_of(a,x) || !lidnt(evf(a)).empty() || !is_strictly_positive(a,contextptr)) continue;
+    const gen b0=ratn(evl(sbs(b,x,0))),c=ratn(evl(sbs(q,x,0)));
+    if ((is_rational(a) && is_rational(b0)) || !is_zero(nrm(b0*b0-4*a*c))) continue;
+    f=sbs(f,*it,pow(sym1(at_abs,evl(sym1(at_sqrt,a))*(x+ratn(b0/(2*a)))),e._FRACptr->num,contextptr));
+  }
+  return f;
+}
+// c*sqrt(k-a*x^2)^(1 or -1), a letter in a: the arcsine, for a > 0 (giac's logarithm of sqrt(-a) is not real there); 0: another kind
+static __attribute__((noinline)) giac::gen letter_arcsine(const giac::gen & g){
+  using namespace giac;
+  static char why[40];
+  const gen & x=g._SYMBptr->feuille[1],f=evl(g._SYMBptr->feuille[0]);
+  if (x.type!=_IDNT || !angle_radian(contextptr) || !root_of_x(f,x,true)) return 0;
+  const vecteur l=lop(f,at_pow);
+  unsigned n0=0;
+  while (n0<l.size() && !root_of_x(l[n0],x,true)) ++n0; // (not the x^2 in it)
+  if (n0==l.size()) return 0;
+  const gen q=l[n0]._SYMBptr->feuille[0],s=pow(q,plus_one_half,contextptr),a=ratn(-dv(dv(q,x),x)/2),k=evl(sbs(q,x,0));
+  const vecteur ids=lidnt(evf(a));
+  if (ids.size()!=1 || !free_of(a,x) || !(a==ids[0] || (is_strictly_positive(ratn(a/ids[0]),contextptr))) || !is_zero(ratn(q-k+a*x*x)) || is_zero(k)) return 0;
+  const gen up=ratn(f/s),down=ratn(f*s);
+  const bool root=free_of(up,x);
+  if (!root && !free_of(down,x)) return 0;
+  const std::string n=ids[0].print(contextptr);
+  if (n.size()>20) return 0;
+  strcpy(why,"for "); strcat(why,n.c_str()); strcat(why," > 0"); steps_why=why;
+  const bool num=is_strictly_positive(k,contextptr);
+  const gen c=evl(sym1(at_sqrt,ratn(a/ids[0]))),r=sym1(at_sqrt,num?ids[0]:ids[0]/k);
+  const gen A=sym1(at_asin,ratn(num?c/evl(sym1(at_sqrt,k)):c)*x*r)/sym1(at_sqrt,ids[0]);
+  const gen F=root?up*(x*s+ratn(k/c)*A)/2:ratn(down/c)*A;
+  const vecteur & v=*g._SYMBptr->feuille._VECTptr;
+  return v.size()==4?evl(sbs(F,x,evl(v[3]))-sbs(F,x,evl(v[2]))):F;
+}
 // integrate(e^(-s*t),t,0,inf) and its kind, letters besides t: worked out with each letter > 0 (then < 0, a lone one), why: "for s > 0".
 // The integrand must die away for several values of the letters, their order changed too; else 0, msg: it depends on them
 static __attribute__((noinline)) giac::gen letters_integral(const giac::gen & g,const char * & msg){
@@ -1610,7 +1670,9 @@ static __attribute__((noinline)) giac::gen letters_integral(const giac::gen & g,
   static char why[40];
   const vecteur & v=*g._SYMBptr->feuille._VECTptr;
   const gen & x=v[1],lo=evl(v[2]),hi=evl(v[3]),f=evl(v[0]);
-  if (x.type!=_IDNT || !(is_inf(lo) || is_inf(hi)) || contains(f,at_integrate)) return 0;
+  if (x.type!=_IDNT || contains(f,at_integrate)) return 0;
+  const bool ends=!is_inf(lo) && !is_inf(hi); // sqrt(a^2-x^2) from 0 to a (giac's with |a| took 90 s on the calculator)
+  if (ends && !(root_of_x(f,x,true) && (!lidnt(evf(lo)).empty() || !lidnt(evf(hi)).empty()))) return 0;
   vecteur w;
   { const vecteur ids=lidnt(makevecteur(f,lo,hi)); for (const_iterateur it=ids.begin();it!=ids.end();++it) if (!(*it==x) && free_name(*it)) w.push_back(*it); }
   if (w.empty() || w.size()>3) return 0;
@@ -1624,8 +1686,8 @@ static __attribute__((noinline)) giac::gen letters_integral(const giac::gen & g,
     return evl(_simplify(f*pow(x,p,contextptr),contextptr)*pow(lo,1-p,contextptr)/(p-1));
   }
   for (int sg=1;sg>=(w.size()==1?-1:1);sg-=2){
-    int ok=0,bad=0;
-    for (int k=0;k<2;++k){ // (a>b and a<b)
+    int ok=ends,bad=0;
+    for (int k=0;k<2 && !ends;++k){ // (a>b and a<b)
       gen h=f;
       for (unsigned i=0;i<w.size();++i) h=sbs(h,w[i],gen(sg*(0.7+0.9*(k?w.size()-1-i:i))));
       for (int e=0;e<2;++e){
@@ -6270,7 +6332,19 @@ static __attribute__((noinline)) giac::gen conj_solve(const giac::gen & g){
   vecteur q;
   if (!is_zero(r)) q.push_back(symb_equal(r,0));
   if (!is_zero(i)) q.push_back(symb_equal(i,0));
-  if (q.size()<2) return string2gen("?",false); // (re(z)=2: a line)
+  if (q.size()==1){ // z*conj(z)=4: the circle |z|=2 (re(z)=2, a line: "?")
+    const gen & p=is_zero(r)?i:r,a=ratn(dv(dv(p,u),u)/2);
+    if (free_of(a,u) && free_of(a,v) && !is_zero(a) && lidnt(evf(p)).size()==2){
+      const gen b=ratn(evl(sbs(sbs(dv(p,u),u,0),v,0))/(2*a)),c=ratn(evl(sbs(sbs(dv(p,v),u,0),v,0))/(2*a));
+      const gen k=ratn(evl(sbs(sbs(p,u,0),v,0))/a),R=ratn(b*b+c*c-k);
+      if (is_zero(ratn(p-a*(u*u+v*v+2*b*u+2*c*v+k)))){
+        if (is_zero(R)) return gen(vecteur(1,evl(-b-cst_i*c)),_LIST__VECT);
+        if (is_strictly_positive(-R,contextptr)) return gen(vecteur(0),_LIST__VECT);
+        return string2gen("every "+z.print(contextptr)+" with "+"|"+evl(z+b+cst_i*c).print(contextptr)+"|="+evl(sym1(at_sqrt,R)).print(contextptr),false);
+      }
+    }
+  }
+  if (q.size()<2) return string2gen("?",false);
   const gen s=_solve(makesequence(q,makevecteur(u,v)),contextptr);
   if (s.type!=_VECT) return string2gen("?",false);
   vecteur w;
@@ -6606,6 +6680,12 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
     tab=power_sum(g); // sum(1/sqrt(n),n,1,inf)
   if (is_zero(tab) && (contains(g,at_sec) || contains(g,at_csc)))
     tab=sum_table(g);
+  if (is_zero(tab) && isv(g,at_integrate,0) && g._SYMBptr->feuille._VECTptr->size()>=2 && root_kinds(g._SYMBptr->feuille[0])){
+    vecteur w=*g._SYMBptr->feuille._VECTptr;
+    const gen f=evl(w[0]),h=square_roots(f,w[1]);
+    if (!(h==f)){ w[0]=h; g=symbolic(at_integrate,gen(w,_SEQ__VECT)); }
+    else if (w.size()==2 || (w.size()==4 && lidnt(evf(evl(w[2]))).empty() && lidnt(evf(evl(w[3]))).empty() && !is_inf(evl(w[2])) && !is_inf(evl(w[3])))) tab=letter_arcsine(g);
+  }
   if (is_zero(tab) && a.ivar.type==_IDNT)
     tab=weierstrass(g._SYMBptr->feuille._VECTptr->front(),a.ivar); // 1/(3-5sin(x)) by tan(x/2)
   gen parts=is_zero(tab)?parts_table(g):zero; // x*sec(x)^2 by parts
@@ -7349,7 +7429,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
       g=gen(w,g.subtype);
     }
     if (g.type==_STRNG || (g.type==_VECT && !g._VECTptr->empty() && g._VECTptr->front().type==_STRNG))
-      msg="could not be solved"; // (giac's error text)
+      msg=g.type==_STRNG && !g._STRNGptr->compare(0,6,"every ")?*g._STRNGptr:"could not be solved"; // (giac's error text; conj_solve's circle)
     else if (g.type==_VECT && g._VECTptr->size()==1 && g._VECTptr->front()==a.var)
       msg="all x in the domain"; // sin(x)<2, (x-1)/(x-1)>0
     else if (g.type==_VECT && g._VECTptr->empty()){

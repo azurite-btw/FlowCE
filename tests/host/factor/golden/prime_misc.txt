@@ -21,10 +21,14 @@
 == factor(x^3-2)   [ok, 1 steps]
   Does not factor further:  x^3-2
    FlowCE answer: x^3-2
-== factor(x^4+x^2+1)   [NO STEPS, 1 steps]
+== factor(x^4+x^2+1)   [ok, 2 steps]
+  Complete a square, then a difference of squares:  x^4+x^2+1=(x^2+1)^2-x^2=(x^2+1-x)*(x^2+1+x)
+  Check: multiply the factors:  (x^2+1-x)*(x^2+1+x)=(x^4+x^2+1)
    FlowCE answer: (x^2-x+1)*(x^2+x+1)
-== factor(x^4+4)   [NO STEPS, 1 steps]
-   FlowCE answer: (x^2+2*x+2)*(x^2-2*x+2)
+== factor(x^4+4)   [ok, 2 steps]
+  Complete a square, then a difference of squares:  x^4+4=(x^2+2)^2-(2*x)^2=(x^2+2-2*x)*(x^2+2+2*x)
+  Check: multiply the factors:  (x^2+2-2*x)*(x^2+2+2*x)=(x^4+4)
+   FlowCE answer: (x^2-2*x+2)*(x^2+2*x+2)
 == factor(7x)   [ok, 1 steps]
   Does not factor further:  7*x
    FlowCE answer: 7*x

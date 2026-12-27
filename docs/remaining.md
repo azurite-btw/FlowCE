@@ -1,4 +1,4 @@
-# Left to fix after build 67
+# Left to fix after build 69
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -7,8 +7,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 ## Order (set 2026-12-26)
 
 1. **More speed or room** (looked at after build 59, 138 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
-2. **Next (2026-12-26):** release 1.2 when the user says so, then Analyze for piecewise functions with sines in Degrees (Requests on build 30, item 1).
-3. The other items, none of them urgent.
+2. The other items, none of them urgent. The list was gone through on 2026-12-26 before release 1.2: what is left is rare, needs a method of its own, or was not chosen.
 
 **The settings of `share.py`, measured on build 59** (room, answers slower than build 58): `SHARE=5` with the list of 556 functions (`git show c5dabaf:tools/dev/hot.txt`) 85 KB, 0.6%; `SHARE=3` with it 126 KB, 1.5%; as it is now 146 KB, 2.3%; without a list 289 KB, 37%. The user takes up to 10%.
 
@@ -16,11 +15,11 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 
 ## Left from the scan of build 66 (2026-12-26)
 
-Its five worst finds are fixed in build 67, the others in build 68, except:
+Its five worst finds are fixed in build 67, the others in builds 68 and 69, except:
 
 1. **Slow integrals of two angles** (PC): `integrate(sec(4x+3)*tan(x-1),x)` over 20 s, `integrate(sin(x)/tan(5x),x)` 3 s with 34-digit numbers. giac's rational function of tan(x/2) has degree 8 and more; needs an integration of its own for sines of k·x, not a small fix.
-2. **Slow with a letter** (calculator): `integrate(sqrt(a^2-x^2),x,0,a)` over 90 s and `integrate(1/sqrt(a^2-x^2),x,0,a)` 48 s, in giac's `integrate` (`tr_basic`, limits of asin); `sum(sin(1/n)/n,n,1,inf)` 57 s, in the steps' `pser`. All as slow in build 67.
-3. **`z*conj(z)=4`** says "could not be solved": every z with |z|=2, a circle. `conj_solve` in `src/answer.cc` gives single solutions only.
+2. **Still slow** (calculator): `integrate(sqrt(a^2-x^2),x,0,a)` 18 s and `integrate(1/sqrt(a^2-x^2),x,0,a)` 17 s (over 90 and 48 s up to build 68), in giac's limits of asin; `sum(sin(1/n)/n,n,1,inf)` 57 s, in the steps' `pser`.
+3. **No formula found** for `integrate(sqrt(3-2*x-x^2)/(x^2+4),x)`: giac splits it and leaves a part (`intcheck` in the bench; between bounds it gives decimals).
 
 ## Requests of 2026-12-26
 
@@ -56,7 +55,7 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 
 ## Requests on build 30
 
-1. **Piecewise functions, what is left:** Analyze does not take one with sines in Degrees ("Set Radians for this one"): x is studied in other units there (`turned` in `src/analyze.cc`), and the conditions would need it too. An equation with two piecewise functions in it has no steps (`cases_solve` in `src/answer.cc` takes one).
+1. **Piecewise functions, what is left:** an equation with two piecewise functions in it has no steps (`cases_solve` in `src/answer.cc` takes one).
 2. **Combining functions, what is left** (`fg_` in `src/steps.cc`): no domain is given when it needs tan, or a sine or cosine in a condition (x/sin(x)), or for a piecewise function; the answer stands without one.
 3. **Systems of inequalities, what is left** (`src/steps_iq.inc`): borders with sin, e^x, roots or |x| ("could not be solved"; Graph shades them), letters besides x and y.
 
@@ -117,8 +116,9 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 
 ## Not tested
 
+- The bench on Alpine Linux: it was set up from an empty home folder on Arch only ([tools/bench/README.md](../tools/bench/README.md)).
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 67 on a real calculator, but for a first look at 64.
+- Builds 47 to 69 on a real calculator, but for a first look at 64.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

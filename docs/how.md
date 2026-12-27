@@ -13,7 +13,7 @@ The two pull against each other: most ways to make code faster make it larger. S
 
 Nothing was changed on a guess. What had to exist before the work could start:
 
-- **An emulator driven by scripts** (`tools/emu/`, on CEmu): it types, waits, takes pictures of the screen and reads memory, up to 16 at once.
+- **An emulator driven by scripts** (`tools/emu/` and [tools/bench](../tools/bench/README.md), on CEmu): it types, waits, takes pictures of the screen and reads memory, up to 16 at once.
 - **Profiles from the running app:** time by function, by address inside a function, and by phase (search, text, layout, drawing). Typing, menus, graphs, steps and analyses each have their own.
 - **A PC build of the same engine** (`tools/hostgiac/`): thousands of answers in seconds, against minutes on the emulator.
 - **A reference build:** each full check compares answers, steps, analyses, graphs and screens with the last accepted build. A faster build that changes an answer shows at once.

@@ -360,7 +360,7 @@ static const rcase rcases[]={
   {"2f∘g∘h(x+1)-1","2f(g(h(x+1)))-1"},
   {"h(x)=(f∘g)(x)","h(x):=f(g(x))"},
   {"(f∘g)((g∘f)(2))","f(g(g(f(2))))"},
-  {"(f∘g)","(f∘g)"},                         // no argument: unchanged
+  {"(f∘g)","f(g(x))"},                       // no argument: of x
   {"(f∘)(x)","(f∘)(x)"},
   {"f(x) = x^2+1","f(x) := x^2+1"},
   {"g(x,y)=x*y","g(x,y):=x*y"},

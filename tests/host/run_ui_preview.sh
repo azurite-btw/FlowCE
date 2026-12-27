@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Render a Focus UI scene with the calculator's drawing code on the PC.
-#   wsl.exe -d Ubuntu-22.04 -- bash tests/host/run_ui_preview.sh out.png [hero|typing|sizes] [scale]
+#   bash tests/host/run_ui_preview.sh out.png [hero|typing|sizes] [scale]
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)

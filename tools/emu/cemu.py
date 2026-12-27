@@ -13,9 +13,9 @@ CLI (one checkpointed step per call, handy from a shell):
 """
 import os, struct, subprocess, sys, zlib
 
-KB = os.environ.get('KB', '/home/bell/khicas-review-build')
+KB = os.environ.get('KB', os.path.expanduser('~/Projects/flowce-bench'))
 HEADLESS = os.environ.get('CEMU_HEADLESS', KB + '/CEmu/tests/autotester/cemu-headless')
-ROM = os.environ.get('KHICAS_ROM', '/mnt/c/Users/tjb43/Downloads/Projects/khicas/rom.rom')
+ROM = os.environ.get('KHICAS_ROM', os.path.expanduser('~/Downloads/TI-84 Plus CE v5.4.0.rom'))
 KEY_GAP_MS = 60   # idle time after each key release so KhiCAS/OS can process it
 
 # KhiCAS EN key map (src/k_csdk.c getkey): text char -> key presses.
@@ -197,15 +197,6 @@ class Emu:
 
     def save(self, path):
         self.cmd(f'save-state {path}')
-
-    def stats(self):
-        """The CPU's counters since power-on (patch_cemu.py 5): cycles, halt (halted cycles), dma
-        (cycles lost to the LCD's DMA), flash (reads), misses (flash cache misses), delay."""
-        return {k: int(v) for k, v in (x.split('=') for x in self.cmd('stats').split()[2:])}
-
-    def lineprof(self, what, path=''):
-        """Flash line profile (patch_cemu.py 6): 'on' (zeroed), 'dump' <path>, 'off'."""
-        self.cmd(f'lineprof {what} {path}'.strip())
 
     def peek(self, addr, n=1):
         return bytes.fromhex(self.cmd(f'peek {addr:X} {n}').split()[-1])

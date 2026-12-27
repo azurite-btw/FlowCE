@@ -7,7 +7,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-CEDEV="${CEDEV:-/home/bell/khicas-review-build/CEdev}"
+CEDEV="${CEDEV:-$HOME/CEdev}"
 TMP="$(mktemp -d)"
 grep -v -E '^\s*(section|public)\b' "$HERE/ui_blit.asm" > "$TMP/body.asm"
 printf "include '%s/meta/commands.alm'\ninclude '%s/meta/ez80.alm'\nassume adl=1\norg 0\ninclude 'body.asm'\n" "$CEDEV" "$CEDEV" > "$TMP/top.asm"

@@ -28,7 +28,7 @@
 FlowCE Speed is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) 3.0, itself built on
 KhiCAS and the Giac engine. It keeps what makes FlowCE good, and reworks the engine, the steps and
 the screens underneath. [**Download the latest release**](https://github.com/azurite-btw/FlowCE/releases/latest)
-or read [how to install it](#install). The source here is build 64; the numbers below are build 49's.
+or read [how to install it](#install). The source here is build 69; the numbers below are build 49's.
 
 ## Against the original
 
@@ -162,7 +162,7 @@ The whole story, with the measuring tools, the compiler's faults and what did no
 
 ## How it is checked
 
-- **658 problems with known answers,** each run on every full check.
+- **908 problems with known answers,** each run on every full check.
 - **1,344 problems for steps:** 1,128 have them, 979 in the original (PC builds, counted at build 44).
 - **On the emulator:** the 184 timed problems, and sessions of 120 step problems and 120 analyses.
 - **Independent checks:** an analysis' points against a scan of the function, shaded regions pixel by pixel.
@@ -269,7 +269,8 @@ nightly release, plus `python3`. Clone with `--recursive` (the engine is the `sr
 folders it expects. `tools/dev/wsl_build_v15.sh`, which it calls, links the app and cuts it into the
 AppIns appvars that the INST program installs. The packs (series, vectors, statistics, differential
 equations) are part of the variant's name: `en-steps-p0011-v15-nightly` has the last two.
-`tools/emu/` drives the CEmu emulator for the regression tests, `tools/hostgiac/build.sh` builds the
+[tools/bench](tools/bench/README.md) sets up the whole workshop on a new computer: the compiler, the emulator, a reference build,
+and every script that compares and times builds. `tools/emu/` drives the CEmu emulator for the regression tests, `tools/hostgiac/build.sh` builds the
 PC version, and `tests/host/` holds PC tests of the editor and the 2D layout.
 
 The app must fit in 43 flash pages (at most 2,818,045 bytes); the build prints the room left.

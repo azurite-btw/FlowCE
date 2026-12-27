@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build and run the mathedit host tests (cases + property fuzz).
 #   bash tools/mathedit/run_mathedit_tests.sh [seed [fuzz-steps]]
-#   wsl.exe -d Ubuntu-22.04 -- bash tools/mathedit/run_mathedit_tests.sh
+#   bash tests/host/run_mathedit_tests.sh
 # Finds mathedit.cc next to this script, else in ../../src (tests/host layout).
 # Uses $CXX (default g++) with -fsanitize=address,undefined; a toolchain without the sanitizer
 # runtimes (MinGW) falls back to UBSan trap mode. Prints PASS/FAIL per case and a summary;

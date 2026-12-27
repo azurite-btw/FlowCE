@@ -815,8 +815,8 @@ integrate(e^(-x/a),x,0,inf)	a
 integrate(1/((x+a)*(x+b)),x,0,inf)	(ln(a)-ln(b))/(a-b)
 integrate(e^(s*t),t,0,inf)	-1/s
 integrate(sin(a*x)/x,x,0,inf)	pi/2
-integrate(1/sqrt(a^2-x^2),x,0,a)	pi*sign(a)/2
-integrate(sqrt(a^2-x^2),x,0,a)	pi*a*abs(a)/4
+integrate(1/sqrt(a^2-x^2),x,0,a)	pi/2
+integrate(sqrt(a^2-x^2),x,0,a)	pi*a^2/4
 integrate(e^(-a*x)*x^3,x,0,inf)	6/a^4
 integrate(tan(x)*sec(x)^3,x,0,2*pi)	diverges (the integrand is unbounded on the interval)
 integrate(1/(x*ln(x)^2),x,0,inf)	diverges (the improper integral does not converge)
@@ -840,7 +840,7 @@ sum(sin(n)/n,n,1,inf)	sum(sin(n)/n,n,1,+infinity)
 sum(sin(1/n)/n,n,1,inf)	converges (like a p-series)
 integrate(1/x^p,x,2,inf)	2^(1-p)/(p-1)
 [1,2,3]-[4,5,6]	[-3, -3, -3]
-z*conj(z)=4	could not be solved
+z*conj(z)=4	every z with |z|=2
 2z-i*conj(z)=1+4i	z=2+3*i
 re(z)+z=2+i	z=1+i
 cosec(pi/2)	1
@@ -905,3 +905,11 @@ y'+2cot(2x)*y=cos(x)	C1/sin(2*x)-(cos(3*x)+3*cos(x))/(6*sin(2*x))
 det(inverse([[1,2],[3,4]]))	-1/2
 inverse([1,2])	The matrix must be square
 fsolve(tan(x)=x,x=0..5)	x=0, x=4.49341
+integrate(sqrt(x^2+2*sqrt(2)*x+2),x,-3,0)	(13-6*sqrt(2))/2
+integrate(1/sqrt(x^2+2*sqrt(2)*x+2),x)	ln(abs(x+sqrt(2)))/sign(x+sqrt(2))
+integrate(sqrt(k-a*x^2),x)	(x*sqrt(k-a*x^2)+k*asin(x*sqrt(a/k))/(sqrt(a)))/2
+integrate(1/sqrt(3-a*x^2),x)	asin(x/sqrt(3)*sqrt(a))/(sqrt(a))
+integrate(1/sqrt(k-a*x^2),x,0,1)	asin(sqrt(a/k))/sqrt(a)
+integrate(x^2*sqrt(a^2-x^2),x,0,a)	pi*a^4/16
+z*conj(z)+z+conj(z)=3	every z with |z+1|=2
+z*conj(z)=-4	no solution

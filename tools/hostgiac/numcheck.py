@@ -21,7 +21,7 @@ Output lines: WRONG, FAIL, WEIRD, SLOW, CRASH, HANG, ?? (no numeric verdict), th
 """
 import os, random, re, subprocess, sys
 
-B = '/home/bell/hostgiac/bin/hostgiac-worktree'
+B = os.path.expanduser("~/Projects/flowce-bench/host/bin/hostgiac-worktree")
 TMP = '/tmp/numcheck_%d' % os.getpid()
 args = sys.argv[1:]
 files, out, quiet = [], None, False

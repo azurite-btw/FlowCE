@@ -11,7 +11,7 @@ This fork keeps FlowCE only. The original repository, [tommyb3ll/FlowCE](https:/
 
 ## Cut features, and how to bring them back
 
-Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 138 KB is free now. None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
+Everything a user could notice, newest first. "Room" is what the feature gave back when it went, and about what it costs to have again. 89 KB is free now (build 69). None of the ways back was tried since the cut, except where it says so: expect to fix a line or two.
 
 | Cut | With | What is gone | Room | The way back |
 |---|---|---|---|---|
@@ -19,7 +19,7 @@ Everything a user could notice, newest first. "Room" is what the feature gave ba
 | `tlin`, `tcollect`, `texpand`, `trigsin`, `trigcos`, `trigtan` (menu, catalog, typed) | 63 | the user, 2026-12-26: F4 of the expression gives them. Not inside a longer line, not tan(x)² in terms of sin, nor e^(x+y) as e^x·e^y | none: F4 uses them | their lines in `src/menufr.cc`, `FNS` in `src/focus.cc`, the `RELEASE` lines in `static_lexer.h` and `static_lexer_.h`, and out of `gone` in `src/tiinput_glue.cc` |
 | Remainder and Quotient (menu, catalog) | 61 | the user, 2026-12-26: "Divide" (`iquorem`) gives both, 17=5·3+2. `irem` and `iquo` still work when typed | none | their lines in `src/menufr.cc`, `FNS` in `src/focus.cc`, `menus` in `src/console.cc` and `fm_lab` in `src/focus_menu.cc` |
 | Eight names that repeat another command (menus, catalog, typed) | 57 | the user, 2026-12-26: `iegcd` (`egcd`), `float` (`approx`), `sorted` (`sort`), `map` (`apply`, the function first), `proot` (`csolve`, not a list of coefficients), `matpow` (`^`, not a letter as the power), `eval` and `quote` (type the expression). Scripts of older sessions that use them no longer run them | 1.6 KB | as the ten below, and their lines in `src/menufr.cc`, `src/console.cc`, `src/focus.cc`, `src/focus_menu.cc`, `src/answer.cc` (proot) |
-| Ten commands that repeat another one | 55 | `ifactors` (`ifactor`), `inverse` (`inv`), `combine` (`lncollect`, F4, `simplify`), `trigexpand`, `expexpand`, `lnexpand` (F4), `expm1` (e^x-1), `simp2` (type the fraction), `preval` (f(b)-f(a)), `fmod` (`irem`): in no menu | 3 KB | take a command's line out of `#ifdef RELEASE` in both `static_lexer.h` and `static_lexer_.h` (giac) |
+| Ten commands that repeat another one | 55 | `ifactors` (`ifactor`), `inverse` (`inv`; read as that when typed since build 68), `combine` (`lncollect`, F4, `simplify`), `trigexpand`, `expexpand`, `lnexpand` (F4), `expm1` (e^x-1), `simp2` (type the fraction), `preval` (f(b)-f(a)), `fmod` (`irem`): in no menu | 3 KB | take a command's line out of `#ifdef RELEASE` in both `static_lexer.h` and `static_lexer_.h` (giac) |
 | `canonical_form` (catalog, typed) | 55 | Analyze gives the vertex form with its work, F4 the completed square with its steps (also inside a root or a fraction). Not of a quadratic with letters, a·x²+b·x+c | none: both use it | its line in `src/menufr.cc`, and out of `#ifdef RELEASE` in both lexer tables (giac) |
 | `rem`, `quo` (menu, catalog, typed) | 55 | the user, 2026-12-26: a division typed gives both, F4 the remainder alone. Not where a factor cancels, (x^2-1)/(x^2-3x+2), nor with a second letter: `quorem(p,q)`, typed only, gives quotient and remainder there | 0.3 KB | their lines in `src/console.cc`, `src/focus.cc`, `src/focus_menu.cc`, `src/menufr.cc`, and out of `#ifdef RELEASE` in both lexer tables (giac) |
 | Factoring modulo a prime | 50 | `factor((x^2+1) % 5)` says "Bad Argument Type". gcd modulo a prime, `mod`, `powmod` stay | 2.9 KB | delete `NO_MOD_FACTOR` in `src/giac/config.h` |
@@ -62,6 +62,9 @@ Everything a user could notice, newest first. "Room" is what the feature gave ba
 - **With build 50:** 24.7 KB. The five of the table above that name it, and what nobody sees:
   - **The old text screens,** 5.3 KB: two bitmap fonts, KhiCAS's menu box, its prompt and its question. The pages of the interface always open now; `draw_string` writes in the interface's font. A session that cannot be loaded says so.
   - **Each glyph's code** in the font tables, 1.5 KB (`tools/fonts/slim.py`): the index tables find a glyph without it.
+- **With build 69,** before a move to a new computer. Tools and tests only, nothing in the app:
+  - **From the repository,** what nothing used: five emulator scripts of the interface's first weeks (`catalog.py`, `catalog_fuzz.py`, `edit2d.py`, `keytime.py`, and `patch_cemu.py`, for an older CEmu), two of the PC build (`mkhostpatch.sh`, `setup_work.sh`), `ui_preview_all.sh`, and the C++ test of which problems offer steps, now a comparison with the PC build (`run_able_tests.sh`). Four of the tests in `tests/host` no longer ran or passed: they were behind the app and are repaired.
+  - **From the bench,** 28 of its 29 GB: old builds, states, references, profiles and pictures, and 34 scripts nothing used. The rest of its scripts are in `tools/bench` now.
 - **Big-number shortcuts** (`mp_toom_*`, `mp_karatsuba_*`): from about 360 digits on only, the plain product gives the same.
 - The shortcut `randbinomial` took above 1,000 trials: 11 KB, and it gave wrong values (`randbinomial(5000,0.5)` was 1537610289). All trials are now counted one by one, which is slower but right.
 
@@ -75,7 +78,7 @@ Everything a user could notice, newest first. "Room" is what the feature gave ba
 - **The old text screens** still used for a few things: some name prompts, menus of over 40 entries, Load session. They need a replacement first.
 - **Saved sessions' script part**, so sessions saved by older builds still open.
 - **Dead branches inside giac:** they take no flash, and removing them would make merges from upstream hard.
-- `tests/`, the PC version, the fonts' sources and licenses, `INST.md` and the script that made `INST.8xp`.
+- `tests/`, the PC version, the fonts' sources and licenses (with the scripts that made the fonts, `add_upright_caps.py` too), `INST.md` and the script that made `INST.8xp`.
 
 ## How it was checked
 

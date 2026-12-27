@@ -1,17 +1,17 @@
 #!/bin/bash
 # Builds the app with the CE toolchain v15 or the nightly (NIGHTLY=1), called by build.sh.
 # Args: <repo> <variant> <repo-commit> <giac-commit>
-# Toolchain: $CEDEV15 (default /home/bell/cedev15/x/CEdev); own source tree $KB/src15. The app is linked twice with GNU ld (the toolchain's application linker
+# Toolchain: $CEDEV15 (default $HOME/CEdev); own source tree $KB/src15. The app is linked twice with GNU ld (the toolchain's application linker
 # script and crt0), the second time at its final flash address, then app_tools/pack_app.py adds
 # the headers INST expects and make_segments.py cuts the AppIns.
 set -uo pipefail
 WIN="$1"; VARIANT="$2"; SUPER="$3"; GIAC="$4"
-KB="${KB:-/home/bell/khicas-review-build}"
-CEDEV15="${CEDEV15:-/home/bell/cedev15/x/CEdev}"
+KB="${KB:-$HOME/Projects/flowce-bench}"
+CEDEV15="${CEDEV15:-$HOME/CEdev}"
 SRC="$KB/src15"
 OUT="$KB/out/$VARIANT"; LOG="$KB/logs"
 if [ -n "${NIGHTLY:-}" ]; then # (variant-nightly: the nightly toolchain, its own objects and outputs)
-  CEDEV15="${CEDEVN:-/home/bell/cedev-nightly-20261014/CEdev}"; SRC="${SRC}n"; OUT="$OUT-nightly"
+  CEDEV15="${CEDEVN:-$KB/nightly/CEdev-v15headers}"; SRC="${SRC}n"; OUT="$OUT-nightly"
 fi
 BU="$CEDEV15/binutils/bin"
 export PATH="$CEDEV15/bin:$PATH"

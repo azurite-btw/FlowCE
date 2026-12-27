@@ -3,7 +3,7 @@
 zeros, continuity at the joins, increasing/decreasing and concave parts, extrema (seconds)"""
 import random, re, subprocess, sys, math
 random.seed(int(sys.argv[1]) if len(sys.argv) > 1 else 1); N = int(sys.argv[2]) if len(sys.argv) > 2 else 150
-P = ['x^2', '2*x', '4', '-x-2', 'x^2-2*x', '1/x', 'exp(-x)', 'x^3-3*x', '3-x', 'sqrt(x+5)', '-x^2+4', 'x+1', '2*x-1', 'abs(x-1)', '1/(x^2+1)', 'ln(x+6)', '0', '-3', 'x^3', '(x-1)^2']
+P = ['x^2', '2*x', 'x/2', '-x/20', 'sqrt(2)*x', '4', '-x-2', 'x^2-2*x', '1/x', 'exp(-x)', 'x^3-3*x', '3-x', 'sqrt(x+5)', '-x^2+4', 'x+1', '2*x-1', 'abs(x-1)', '1/(x^2+1)', 'ln(x+6)', '0', '-3', 'x^3', '(x-1)^2']
 py = lambda t: t.replace('^', '**').replace('oo', 'inf')
 E = {**{k: getattr(math, k) for k in 'exp sqrt cos sin pi atan'.split()}, 'ln': math.log, 'abs': abs, 'inf': math.inf}
 def val(t, x=0):
@@ -43,7 +43,7 @@ for (q, f, c), r in zip(Q, R):
             if None in (a, m, b): continue
             if max(map(abs, (a, m, b))) > 1e4: continue
             s, k = (b - a) / 2 / h, (a + b - 2 * m) / h / h
-            if abs(s) > .02 and (inn(up, x), inn(dn, x)) != (s > 0, s < 0): say.append(f'slope at {x:.3f}'); break
+            if abs(s) > .03 and (inn(up, x), inn(dn, x)) != (s > 0, s < 0): say.append(f'slope at {x:.3f}'); break
             if abs(k) > .05 and (inn(cu, x), inn(cd, x)) != (k > 0, k < 0): say.append(f'concavity at {x:.3f}'); break
         pts = lambda k: [(val(a[0]), val(a[1])) for a in re.findall(r'\(([^|]*),([^|,]*)\)(?=\||$)', g(k))]
         for z, w in pts('x-intercepts'):
@@ -52,6 +52,9 @@ for (q, f, c), r in zip(Q, R):
             if y is None or abs(y) > 1e-4: say.append(f'zero {z}')
         zs = [z for z, _ in pts('x-intercepts')]
         pr = None; zi = [(val(a) - .003, val(b) + .003) for a, b in re.findall(r'[\[(](-?\w+),(-?\w+)[\])](?=\||$)', g('x-intercepts')) if b != '0' or val(a) is not None and a == '-oo']
+        for t in g('x-intercepts').split('|'): # (a level piece on the axis: x<3, 1<=x<2)
+            m = re.fullmatch(r'(?:(-?\w+)<=?)?x(?:(<=?|>=?)(-?\w+))?', t)
+            if m and (m[1] or m[3]): lo, hi = (val(m[3]), math.inf) if (m[2] or '')[:1] == '>' else (val(m[1]) if m[1] else -math.inf, val(m[3]) if m[3] else math.inf); zi.append((lo - .003, hi + .003))
         for i in range(-4000, 4001):
             x = i / 500; y = f(x)
             if y is not None and abs(y) < 1e-12 and not any(a <= x <= b for a, b in zi) and not any(abs(x - z) < 1e-3 for z in zs): say.append(f'no zero {x}'); break

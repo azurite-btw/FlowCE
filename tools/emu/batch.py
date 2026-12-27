@@ -13,7 +13,7 @@ Usage (WSL): batch.py <state> <out> problems.txt [more ...] [-t S] [-n N] [-r R]
   -t S   ON interrupts a problem after S emulated seconds (default 90)
   -n N   only the first N problems;  -s K  skip the first K
   -r R   a fresh emulator (the state's console) every R problems (default 20)
-  -b BIN the PC build (default /home/bell/hostgiac/bin/hostgiac-worktree)
+  -b BIN the PC build (default ~/Projects/flowce-bench/host/bin/hostgiac-worktree)
 Writes <out> ("input -> calculator answer  @@emulated ms") and <out>.diff: the problems whose
 answers differ from the PC's (DIFF), took over 20 s (SLOW), were interrupted (TIMEOUT) or
 stopped the calculator (HANG: no answer, keypad not polled after ON).
@@ -24,7 +24,7 @@ from cemu import Emu, KB, map_symbol, line_record
 
 args = sys.argv[1:]
 state, out, files = args.pop(0), args.pop(0), []
-T, N, R, SKIP, HOST = 90, 10 ** 9, 20, 0, '/home/bell/hostgiac/bin/hostgiac-worktree'
+T, N, R, SKIP, HOST = 90, 10 ** 9, 20, 0, os.path.expanduser("~/Projects/flowce-bench/host/bin/hostgiac-worktree")
 while args:
     a = args.pop(0)
     if a == '-t': T = int(args.pop(0))

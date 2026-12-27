@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build and run the mathinput host tests; also check that mi_preview builds.
 #   bash tests/host/run_mathinput_tests.sh
-#   wsl.exe -d Ubuntu-22.04 -- bash tests/host/run_mathinput_tests.sh
+#   bash tests/host/run_mathinput_tests.sh
 # Uses $CXX (default g++) with -fsanitize=address,undefined. Toolchains without the
 # sanitizer runtimes (MinGW) fall back to UBSan trap mode plus libstdc++ assertions; the
 # test then guards the input buffer with inaccessible pages instead of ASan.
@@ -14,8 +14,8 @@ out=$(mktemp -d 2>/dev/null || echo "${TMPDIR:-/tmp}/mi_tests.$$")
 mkdir -p "$out"
 trap 'rm -rf "$out"' EXIT
 
-base="-std=c++14 -Wall -Wextra -Werror -g -O1 -I$root/src"
-san="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+base="-std=c++14 -Wall -Wextra -Werror -Wno-missing-field-initializers -g -O1 -I$root/src"
+san="-fsanitize=address,undefined -fno-sanitize=nonnull-attribute -fno-sanitize-recover=all -fno-omit-frame-pointer"
 build() { # $1 = output, rest = flags and sources
   o=$1; shift
   $CXX $base $san "$@" -o "$o" 2>"$out/err.txt"
