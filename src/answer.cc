@@ -1532,7 +1532,7 @@ static __attribute__((noinline)) giac::gen cos_split(const giac::gen & f,const g
 // f = the sum of r cot(X-p) (period pi) or r/sin(X-p), and what is left at infinity, a cos(d X+q). giac's fraction in tan(x/2)
 // has degree 8 and more: sec(4x+3)*tan(x-1) did not end
 struct angle_factor { giac::gen n,b; bool c; int e; };
-static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const giac::gen & x){
+static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const giac::gen & x,giac::gen * sum=0){ // *sum: f as that sum (the steps)
   using namespace giac;
   if (!angle_radian(contextptr) || !(contains(f,at_cos) || contains(f,at_sin) || contains(f,at_tan))) return 0;
   std::vector<angle_factor> v;
@@ -1580,7 +1580,7 @@ static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const
   }
   if (!den || (most<4 && !shift) || poles>12 || d>12) return 0;
   const gen X=w*x;
-  gen F=0;
+  gen F=0,P=0;
   if (d>=0){ // (each factor over its first term is 1+-e^(-2i u): multiplied out down to the constant)
     int s=0;
     std::vector<int> fr(1,d),co(1,1);
@@ -1604,7 +1604,11 @@ static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const
       if (n.type==_INT_){ q[j]=ratn(q[j]-n*cst_pi); if (n.val&1) co[j]=-co[j]; }
       for (unsigned l=0;l<j;++l) if (fr[l]==fr[j] && q[l]==q[j]){ co[l]+=co[j]; co[j]=0; }
     }
-    for (unsigned j=0;j<fr.size();++j) if (co[j]) F=F+(fr[j]?A*co[j]*symb_sin(fr[j]*X+ratn(q[j]))/fr[j]:A*co[j]/2*evl(symb_cos(ratn(q[j])))*X);
+    for (unsigned j=0;j<fr.size();++j) if (co[j]){
+      const gen u=fr[j]*X+ratn(q[j]),c=ratn(fr[j]?A*co[j]:A*co[j]/2*evl(symb_cos(u-fr[j]*X)));
+      F=F+(fr[j]?ratn(c/fr[j])*symb_sin(u):c*X);
+      if (sum) P=P+(fr[j]?c*symb_cos(u):c);
+    }
   }
   for (unsigned i=0;i<v.size();++i) if (v[i].e<0) for (int j=0;j<v[i].n.val;++j){
     const gen p=ratn(((v[i].c?cst_pi/2:gen(0))+j*cst_pi-v[i].b)/v[i].n);
@@ -1622,11 +1626,14 @@ static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const
     }
     if (is_zero(r)) continue;
     const gen u=ratn(X-p);
+    if (sum) P=P+(odd?ratn(r)*symbolic(at_csc,u):is_one(v[i].n) && v[i].c?-ratn(r)*symb_tan(ratn(X+v[i].b)):ratn(r)*symbolic(at_cot,u));
     F=F+ratn(r)*symb_ln(symb_abs(odd?symb_tan(ratn(u/2)):is_one(v[i].n) && v[i].c?symb_cos(ratn(X+v[i].b)):symb_sin(u)));
   }
   F=F/w;
+  if (sum) *sum=P;
   return derives(F,f,x)?F:gen(0);
 }
+giac::gen angle_split(const giac::gen & f,const giac::gen & x,giac::gen & sum){ return many_angles(f,x,&sum); } // steps.cc
 // the table, then trig_powers, then usub: integrate(h,x) at once, 0 if none (tan(u): -ln|cos(u)|/a)
 static giac::gen table_integral(const giac::gen & g){
   using namespace giac;

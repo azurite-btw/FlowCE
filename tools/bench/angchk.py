@@ -1,4 +1,4 @@
-# random products of sin, cos, tan of two or three angles: the antiderivative's slope against the integrand
+# random products of sin, cos, tan of two or three angles: the antiderivative's slope against the integrand, and the steps' split against it
 import random,subprocess,math,re,os,sys
 random.seed(int(sys.argv[1])); B=os.path.expanduser('~/Projects/flowce-bench/'); Q=[]
 ang=lambda: (lambda n,b: f"{'' if n==1 else n}x{b}")(random.choice([1,1,2,3,4,5]),random.choice(['','','+1','-2','+pi/3']))
@@ -29,4 +29,24 @@ for q,o in zip(Q,R):
     if n<4: no+=1; print('unread',q,a[:120])
     elif e: bad+=1; print('WRONG',q,a[:200])
     else: ok+=1
+# the sum shown by the first step ("Split into single angles: f=(sum)")
+def steps(q):
+    try: return subprocess.run([B+'host/bin/hostgiac-worktree','-S','-k','-e',f'integrate({q},x)'],capture_output=True,text=True,timeout=8).stdout
+    except subprocess.TimeoutExpired: return ''
+with ThreadPoolExecutor(3) as p: T=list(p.map(steps,Q))
+sp=sw=ns=0
+for q,o in zip(Q,T):
+    ns+='NO STEPS' in o
+    m=re.search(r'Split into single angles:  .*?=\((.*)\)$',o,re.M)
+    if not m: continue
+    n=e=0
+    for i in range(12):
+        x=.123+.417*i
+        try: F=eval(P(q),{**S,'x':x}); d=eval(P(m[1]),{**S,'x':x})
+        except Exception: continue
+        if abs(F)>50: continue
+        n+=1; e+=abs(F-d)>1e-3*(1+abs(F))
+    if e or n<4: sw+=1; print('SPLIT WRONG',q,m[1][:200])
+    else: sp+=1
+print(sp,'splits right',sw,'wrong;',ns,'without steps')
 print(ok,'right',bad,'wrong',no,'none',slow,'slow')

@@ -68,7 +68,7 @@ enum {
   R_LPSUM, R_LPPOW, R_LPEXP, R_LPSIN, R_LPCOS, R_LPSINH, R_LPCOSH, R_LPSHIFT, R_LPT, R_ILPE, R_ILSQ, R_ILDEL, R_LPALL, R_LPGAM, R_LPHEAV, R_LPPW, R_LPABS,
   R_CETRY, R_CEREAL, R_CEONE, R_CECPX, R_HNFAC, R_HNROOT, R_SELFABS, R_SELFPOS,
   R_JPART1, R_JPART2, R_JPART3, R_JOR, R_JAND, R_JTURN, R_JNONE,
-  R_LTMOVE, R_LTPOS, R_LTNEG, R_LTZ, R_LTZT, R_LTZF, R_LTDISC, R_LTROOT, R_LTSQ, R_LTUP, R_LTDN, R_LTNO, R_LTLIN, R_LTDIV, R_LTFLIP,
+  R_LTMOVE, R_LTPOS, R_LTNEG, R_LTZ, R_LTZT, R_LTZF, R_LTDISC, R_LTROOT, R_LTSQ, R_LTUP, R_LTDN, R_LTNO, R_LTLIN, R_LTDIV, R_LTFLIP, R_ANGS, R_ANGI,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -738,6 +738,8 @@ static const rule_t RULES[]={
   {ST("No square left: a linear inequality"),0,T_A},
   {ST("Divide both sides"),0,T_A},
   {ST("Divide by a negative: the sign flips"),0,T_A},
+  {ST("Split into single angles"),0,T_A_is_B},
+  {ST("Integrate each term"),ST("integrate(cot(u),u)=ln(abs(sin(u)))"),T_integrate_A_and_V_is_B},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -2273,6 +2275,21 @@ static NOINL gen qpow(const gen & g){
   return q;
 }
 static NOINL std::string pr(const gen & g); // (below)
+// (A x^2+C)^-2, A C > 0: always x = a tan t, k cos(t)^2 (found by the search, and worked out in full, it took 7 s)
+static NOINL bool sqtwo(const gen & f){
+  gen A,B,C;
+  const bool i=f.is_inv();
+  const gen fe=i?arg(f):f;
+  return fe.is_pow() && arg(fe,1)==gen(i?2:-2) && is_quadratic_wrt(arg(fe,0),X,A,B,C,CTX) && is_zero(B) && isnum(A) && isnum(C) && npos(A) && npos(C);
+}
+giac::gen angle_split(const giac::gen & f,const giac::gen & x,giac::gen & sum); // answer.cc
+static NOINL gen angles(const gen & f){ // sec(4x+3) tan(x-1): as the answer found it
+  gen P,F=angle_split(ev(f),X,P);
+  if (is_zero(F)) return undef;
+  S(R_ANGS,f,P);
+  S(R_ANGI,f,F);
+  return F;
+}
 static NOINL gen trigsub(const gen & f,int lev){
   if (nsub_>3) return undef;
   gen fe=ev(f),q=radicand(fe),A,B,C;
@@ -2287,9 +2304,16 @@ static NOINL gen trigsub(const gen & f,int lev){
   gen W=fill(TSUB[k],makevecteur(sqrt(ev(k==1?C/A:-C/A),CTX),A,C,0,q,0,t));
   if (W.type!=_VECT || W._VECTptr->size()<5) return undef;
   const vecteur & w=*W._VECTptr;
-  gen fr=radsub(fe,q,w[1]); if (r) fr=sub(fr,q,w[1]*w[1]); // (x^2/(25-x^2)^(3/2))
-  gen dx=D(w[0],t),g=sc(evm(sub(fr,X,w[0]),dx)),g2=_trigcos(g,CTX);
-  if (taille(g2,200)<taille(g,200)) g=g2; // sin^2 + cos^2 = 1
+  const bool two=sqtwo(fe);
+  const gen dx=D(w[0],t),c2=two?ev(sqrt(ev(C/A),CTX)/(C*C)):gen(0);
+  gen g;
+  if (two) g=ev(c2*symb_pow(symb_cos(t),plus_two));
+  else {
+    gen fr=radsub(fe,q,w[1]); if (r) fr=sub(fr,q,w[1]*w[1]); // (x^2/(25-x^2)^(3/2))
+    g=sc(evm(sub(fr,X,w[0]),dx));
+    const gen g2=_trigcos(g,CTX);
+    if (taille(g2,200)<taille(g,200)) g=g2; // sin^2 + cos^2 = 1
+  }
   if (dep(g)) return undef;
   size_t m=mark();
   S(R_TSUB,t,w[0],dx);
@@ -2299,8 +2323,8 @@ static NOINL gen trigsub(const gen & f,int lev){
   gen G=in_var(g,t,w[4],lev);
   trigv_=otv;
   if (is_undef(G)){ cut(m); return G; }
-  const gen Gt=evx(_texpand(G,CTX)); // sin(2t) = 2 sin t cos t...
-  { gen * old=var_; var_=&t; if (!is_undef(Gt) && pr(Gt)!=pr(evx(G))) S(R_TDBL,mergek(evx(G)),Gt); S(R_TRI,w[2],w[3]); S(R_LINE,symb_equal(t,w[4])); var_=old; }
+  const gen h2=two?ratn(c2/2):gen(0),Gx=two?ev(h2*t+h2/2*symb_sin(2*t)):evx(G),Gt=two?ev(h2*t+h2*symb_sin(t)*symb_cos(t)):evx(_texpand(G,CTX)); // sin(2t) = 2 sin t cos t...
+  { gen * old=var_; var_=&t; if (!is_undef(Gt) && pr(Gt)!=pr(Gx)) S(R_TDBL,mergek(Gx),Gt); S(R_TRI,w[2],w[3]); S(R_LINE,symb_equal(t,w[4])); var_=old; }
   // sec t, tan t... straight from the triangle: (x sqrt(x^2+1)+ln(x+sqrt(x^2+1)))/2, not one fraction
   gen F=ev(sub(sub(sub(sub(Gt,symb_tan(t),rn(w[2]/w[3])),symb_sin(t),w[2]),symb_cos(t),w[3]),t,w[4])),F2=rn(F);
   if (taille(F2,200)<taille(F,200)) F=F2;
@@ -2451,6 +2475,8 @@ static gen isteps_(const gen & f0,int lev){
   if (!is_undef(F=secred(f,fe,lev))) return F;
   if (!is_undef(F=sqtan(f,fe,lev))) return F;
   if (leaf){ cutlev_=true; return undef; }
+  if (sqtwo(fe) && !is_undef(F=trigsub(f,lev))) return F;
+  if (!lev && !is_undef(F=angles(f))) return F;
   if (even_trig(fe) && !is_undef(F=trigid(f,lev))) return F;
   if (powers_only(fe)){ // expanded, unless that makes it long: x^2 (x^3+1)^5 is u = x^3+1, x (2x+1)^5
     // is u = 2x+1 (a power >= 3 of a linear sum, rooted); giac's degree expands the powers: not

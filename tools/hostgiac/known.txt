@@ -961,3 +961,6 @@ integrate(tan(x)*sin(4x),x)	-x-sin(4*x)/4+sin(2*x)
 integrate(1/(cos(x)*cos(x+1)),x)	1/sin(1)*ln(abs(cos(x)))-1/sin(1)*ln(abs(cos(x+1)))
 integrate(1/(cos(x)*(cos(x)-2)),x,0,1)	-(2*sqrt(3)*atan(sin(1)/(2+sqrt(3)-cos(1)))+sqrt(3)+3*ln(1/cos(1)+tan(1)))/6
 integrate(cos(4x)*sec(x-2),x)	2*sin(3*x+2)/3-2*sin(x+6)-cos(8)*ln(abs(tan((2*x-pi-4)/4)))
+desolve(y''=1/y^3,x,y)	sqrt(C1*C2^2+C1*x^2+2*C1*C2*x+1/C1)
+desolve([y''=1/y^3,y(0)=1,y'(0)=0],x,y)	sqrt(x^2+1)
+desolve([y''=-1/y^3,y(0)=1,y'(0)=2],x,y)	sqrt(3*(x+2/3)^2-1/3)

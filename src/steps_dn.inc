@@ -376,6 +376,22 @@ static NOINL bool d2_red(deq2 & e,vecteur & out){
       strcpy(dn_why_,dep(U,K)?"for y > 0, C1 > 0":"for y > 0");
       continue;
     }
+    if (!ny && !qu){ // y''=k/y^3: y'^2=n+m/y^2, y^2=n (x+c)^2-m/n
+      gen n,l,m;
+      if (is_quadratic_wrt(smp(U*U*symb_pow(e.y,2)),e.y,n,l,m,CTX) && is_zero(l) && !is_zero(n) && !is_zero(m)){
+        const gen Y0=e.n?e.val[1-d]:gen(1);
+        const bool up=spos(Y0),same=!e.n || !spos(ev(-sub(U,e.y,Y0)*Y0)); // (y y'=+-sqrt(n y^2+m))
+        const gen r=SYM(at_sqrt,ratn(n*symb_pow(e.y,2)+m)),s=same?gen(1):gen(-1),
+          c=e.n?smp(s*ev(sub(r,e.y,Y0))/n-e.at[0]):gen(c1);
+        if (!finv(c)) return false;
+        PL(R_DNBACK,"%0'=%1",e.y,U);
+        { const gen q=symb_prod(r,symb_inv(n)); S(R_DECON,same?q:gen(symb_neg(q)),de_plus(e.x,e.n?c:txt("C2"))); }
+        const gen Y=SYM(at_sqrt,sub(ratn(n)*symb_pow(e.x+c,2)-ratn(m/n),K,c0));
+        out.push_back(up?Y:gen(symb_neg(Y)));
+        if (dep(n,K)) strcpy(dn_why_,"also with a minus sign");
+        break;
+      }
+    }
     if (!ny && dep(U,K) && !qu && dep(ratn(U/K),K)) return false; // (y'=y^3+C1: giac's integral of 1/(y^3+C1) does not end)
     const bool sq=!ny && !e.n && qu && !is_zero(A) && is_zero(B) && !is_zero(C) && !dep(A,K) && !dep(ratn(C/K),K);
     if (sq) U=A*(symb_pow(e.y,2)+symb_pow(K,2)); // (y'=y^2+C1^2: C1*tan(C1*x), no roots of C1)

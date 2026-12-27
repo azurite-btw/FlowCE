@@ -1,4 +1,4 @@
-# Left to fix after build 79
+# Left to fix after build 80
 
 The only list of open work. When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
@@ -17,7 +17,7 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 
 Its five worst finds are fixed in build 67, the others in builds 68 and 69, except:
 
-1. **Integrals of two angles** are done for simple poles (`many_angles` in `src/answer.cc`, build 79); not with a squared one (sec(x)²·tan(3x)) or two that meet (csc(x)·csc(4x), giac's way), and no steps. Longer answers show "Done" on the PC build's one line.
+1. **Integrals of two angles** are done for simple poles (`many_angles` in `src/answer.cc`, build 79); not with a squared one (sec(x)²·tan(3x)) or two that meet (csc(x)·csc(4x), giac's way). Steps since build 80 (`angles` in `src/steps.cc`). Longer answers show "Done" on the PC build's one line.
 2. **Still slow** (calculator): `sum(atan(1/n)/n,n,1,inf)` 10.6 s (40 up to build 72, 20 in 73, 13 in 77), in giac's series of the term for the tests.
 3. **No formula found** for `integrate(sqrt(3-2*x-x^2)/(x^2+4),x)`: giac splits it and leaves a part (`intcheck` in the bench; between bounds it gives decimals).
 
@@ -77,7 +77,7 @@ All four (series, vectors, statistics, differential equations) are in the defaul
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
-1. **`desolve`, what is left:** of the second order, y''+by'+cy=0 with the sign of b²−4c open is solved for b²−4c > 0 only (it says so), and y''=y³ without values "could not be solved" (no closed form in general), nor is y''=1/y³. y''=−1/y² is a relation between x and y since build 79 (`dn_fall`), for C1 > 0 without values. No steps for an order above 2 with given values, or for systems. y'+xy=1 with a given point has no closed form.
+1. **`desolve`, what is left:** of the second order, y''+by'+cy=0 with the sign of b²−4c open is solved for b²−4c > 0 only (it says so), and y''=y³ without values "could not be solved" (its solutions are elliptic functions, no ordinary formula). y''=k/y³ is solved since build 80. y''=−1/y² is a relation between x and y since build 79 (`dn_fall`), for C1 > 0 without values. No steps for an order above 2 with given values, or for systems. y'+xy=1 with a given point has no closed form.
 2. **Sums by a test** take 2 to 5 s (build 73: `sum(ln(n)/n^2,n,1,inf)` 3.8 s, `sum(2^n/n!,n,0,inf)` 2.4 s), part of it the first 200 terms for the decimal value: `sum200` in `src/answer.cc`.
 
 ## Possible trims
@@ -97,9 +97,9 @@ Times on the emulator, build 74. "First screen": the first steps can be read, th
 
 | What | First screen | All ready | What is known |
 |---|---|---|---|
-| Steps of 1/(x⁴+1) | 30.0 s | 49.4 s | (build 77.) 39 steps. 18 s: the two integrals, step by step. 19 s: laying out the formulas |
-| Steps of x²/(x²+x+1)² | 24.8 s | 36.6 s | two thirds search, spread over all of it, one third text and layout. Checking the substitutions' results again and again is only 5 to 10%: not worth the risk of leaving it out |
-| Steps of (x³+x)/(x²−2x+5)² | 22.8 s | 32.6 s | the same |
+| Steps of 1/(x⁴+1) | 31.4 s | 49.1 s | (build 80.) 39 steps. 18 s: the two integrals, step by step. 19 s: laying out the formulas |
+| Steps of x²/(x²+x+1)² | 21.3 s | 33.1 s | (build 80.) Two thirds search, spread over all of it, one third text and layout. Checking the substitutions' results again and again is only 5 to 10%: not worth the risk of leaving it out |
+| Steps of (x³+x)/(x²−2x+5)² | 22.7 s | 32.7 s | the same |
 | Steps of ∫cot⁵(2x) from π/8 to π/4 | 13.1 s | 17.4 s | no part over 3 s |
 | Steps of ∫√(tan x) from 0 to 1 | 11.3 s | 16.1 s | |
 | Steps of 1/(√(x²+1)+1) and its kind | 18.0 s | 18.5 s | half of it substitutions, a third Euler's |
@@ -111,7 +111,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 47 to 79 on a real calculator, but for a first look at 64.
+- Builds 47 to 80 on a real calculator, but for a first look at 64.
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose
