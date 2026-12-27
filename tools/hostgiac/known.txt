@@ -660,7 +660,12 @@ x^4+4=0	x=1+i, x=1-i, x=-1+i, x=-1-i
 csolve(x^2=k,x)	x=sqrt(k), x=-sqrt(k)
 -1<=sin(x)<=1	all x in the domain
 sin(x)<0 or sin(x)=1	x=pi/2, pi<x<2*pi
-sin(x)>0 or x=2	could not be solved
+sin(x)>0 or x=2	0<x<pi
+sin(x)>0 or x>1	x>0, 2*k*pi<x<2*k*pi+pi
+sin(x)=0 and x>1	x=k*pi
+x>1 and cos(x)<1	1<x<2*pi, 2*k*pi<x<2*k*pi+2*pi
+sin(x)>0 and x^2<100	-10<x<-3*pi, -2*pi<x<-pi, 0<x<pi, 2*pi<x<3*pi
+sin(2x)<0 or x=2	pi/2<x<pi, 3*pi/2<x<2*pi
 sin(x)>0 and cos(x)>=0	0<x<=pi/2
 integrate(e^(2x)cos(e^x),x)	cos(exp(x))+exp(x)*sin(exp(x))
 integrate(e^(2x)*sin(e^x),x,0,1)	cos(1)-e*cos(e)-sin(1)+sin(e)

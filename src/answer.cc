@@ -5910,6 +5910,211 @@ static __attribute__((noinline)) giac::gen trig_inequality(const giac::gen & g){
   if (r.empty() && (far&1)) return g; // (its solutions past 2pi: giac's)
   return gen(r,0);
 }
+// sin(x)>0 or x>1, sin(x)=0 and x^2<100: conditions joined by and, or; those in sines repeat, the others have a last bound. The line
+// is cut at all their bounds, a few turns past the outermost, and each piece and point is in by the conditions' own solutions
+static bool mx_plain(const giac::gen & c){ // one of them without sines
+  using namespace giac;
+  if (!c.is_symb_of_sommet(at_ou) && !c.is_symb_of_sommet(at_and)) return !contains(c,at_sin) && !contains(c,at_cos) && !contains(c,at_tan);
+  const vecteur v=gen2vecteur(c._SYMBptr->feuille);
+  for (const_iterateur it=v.begin();it!=v.end();++it) if (mx_plain(*it)) return true;
+  return false;
+}
+struct mx_leaf { giac::vecteur s; double T; }; // T: its period; 0: none
+static __attribute__((noinline)) bool mx_read(const giac::gen & c,const giac::gen & x,std::vector<mx_leaf> & L,giac::vecteur & turns){
+  using namespace giac;
+  if (c.is_symb_of_sommet(at_ou) || c.is_symb_of_sommet(at_and)){
+    const vecteur v=gen2vecteur(c._SYMBptr->feuille);
+    for (const_iterateur it=v.begin();it!=v.end();++it) if (!mx_read(*it,x,L,turns)) return false;
+    return true;
+  }
+  if (!inequality(c) && !isv(c,at_equal,2)) return false;
+  mx_leaf l;
+  vecteur t;
+  trig_of(c,x,t);
+  gen r=c,s;
+  for (const_iterateur it=t.begin();it!=t.end();++it) r=sbs(r,*it,0);
+  l.T=0;
+  if (t.size() && free_of(r,x)){
+    for (const_iterateur it=t.begin();it!=t.end();++it){ const gen m=exact(ratn(dv(evl(it->_SYMBptr->feuille),x)),contextptr); if (m.type!=_INT_ && m.type!=_FRAC) return false; } // (sin(pi*x): no turn in common)
+    const gen p=long_period(evl(c._SYMBptr->feuille[0]-c._SYMBptr->feuille[1]),t,x);
+    if (!real_of(p,l.T)) return false;
+    turns.push_back(ratn(p/half_turn()));
+    s=inequality(c)?trig_inequality(sym2(at_solve,c,x)):ratn(trig_interval(sym2(at_solve,c,x),0));
+  }
+  else s=eval(checked_solve(sym2(at_solve,c,x)),1,contextptr);
+  if (s.type!=_VECT) return false;
+  l.s=*s._VECTptr;
+  L.push_back(l);
+  return true;
+}
+static __attribute__((noinline)) bool mx_at(const giac::gen & c,const giac::gen & x,const std::vector<mx_leaf> & L,unsigned & k,double v,double e){
+  using namespace giac;
+  const bool any=c.is_symb_of_sommet(at_ou);
+  if (any || c.is_symb_of_sommet(at_and)){
+    const vecteur w=gen2vecteur(c._SYMBptr->feuille);
+    bool r=!any;
+    for (const_iterateur it=w.begin();it!=w.end();++it){ const bool b=mx_at(*it,x,L,k,v,e); r=any?r || b:r && b; }
+    return r;
+  }
+  const mx_leaf & l=L[k++];
+  if (l.T>0){ v-=l.T*std::floor(v/l.T); if (v>l.T-e) v=0; }
+  for (const_iterateur it=l.s.begin();it!=l.s.end();++it) if (in_piece(*it,x,v,e)) return true;
+  return false;
+}
+// the pieces from the point j to the point o (a gap at both), by taken off each bound and Kt put on
+static __attribute__((noinline)) giac::gen mx_run(const std::vector<char> & in,const std::vector<char> & on,const giac::vecteur & q,int j,int o,const giac::gen & by,const giac::gen & Kt,const giac::gen & x){
+  using namespace giac;
+  std::vector<char> I(in.begin()+j,in.begin()+o+1),O(on.begin()+j,on.begin()+o);
+  if (I.back()){ O.push_back(false); I.push_back(false); } // (cos(x)<1: up to the next point)
+  I[0]=false;
+  vecteur Q;
+  for (unsigned i=0;i<O.size();++i){ const gen b=ratn(q[j+i]-by); Q.push_back(is_zero(b)?Kt:is_zero(Kt)?b:gen(symb_plus(Kt,b))); }
+  return pieces_out(I,O,Q,x);
+}
+static __attribute__((noinline)) giac::gen mixed_solve(const giac::gen & c,const giac::gen & x){ // 0: another kind
+  using namespace giac;
+  static char why[40];
+  std::vector<mx_leaf> L;
+  vecteur turns,q;
+  std::vector<double> vals;
+  std::vector<char> on,in;
+  if (!mx_read(c,x,L,turns) || turns.empty()) return 0;
+  gen a=1,b=0;
+  for (const_iterateur it=turns.begin();it!=turns.end();++it){ if (it->type!=_INT_ && it->type!=_FRAC) return 0; a=lcm(a,_numer(*it,contextptr)); b=gcd(b,_denom(*it,contextptr)); }
+  const gen turn=ratn(a/b*half_turn());
+  double T,y,lo=0,hi=0;
+  if (!real_of(turn,T)) return 0;
+  bool ends=false;
+  double m=T;
+  for (unsigned i=0;i<L.size();++i) if (L[i].T==0){
+    vecteur w;
+    for (const_iterateur it=L[i].s.begin();it!=L[i].s.end();++it) bounds_of(*it,x,w);
+    for (const_iterateur it=w.begin();it!=w.end();++it){
+      if (is_inf(*it)) continue;
+      if (!real_of(*it,y)) return 0;
+      if (!ends || y<lo) lo=y;
+      if (!ends || y>hi) hi=y;
+      ends=true;
+      ineq_point(*it,y,true,q,vals,on,1e-5*T);
+    }
+  }
+  if (fabs(lo)>m) m=fabs(lo);
+  if (fabs(hi)>m) m=fabs(hi);
+  const double e=m*2e-5;
+  const int k0=ends?int(std::floor(lo/T+1e-5))-2:0,k1=ends?int(std::ceil(hi/T-1e-5))+2:0;
+  if (k1-k0>16) return 0; // shortcut: 12 turns between the outer bounds, more would be a page of pieces
+  for (unsigned i=0;i<L.size();++i) if (L[i].T>0){
+    vecteur w;
+    for (const_iterateur it=L[i].s.begin();it!=L[i].s.end();++it) bounds_of(*it,x,w);
+    const int per=int(T/L[i].T+0.5);
+    for (const_iterateur it=w.begin();it!=w.end();++it){
+      if (!real_of(*it,y)) return 0;
+      for (int k=k0*per;k<=k1*per+per-1;++k){
+        const double v=y+k*L[i].T;
+        if (!ends && v>T-e) continue;
+        ineq_point(ratn(*it+turn*gen(k)/gen(per)),v,true,q,vals,on,e);
+        if (vals.size()>160) return 0;
+      }
+    }
+  }
+  if (!ends) ineq_point(0,0,true,q,vals,on,e);
+  int n=vals.size();
+  if (!n) return 0;
+  for (int i=0;i<=n;++i){
+    unsigned k=0;
+    in.push_back(!ends && !i?false:mx_at(c,x,L,k,!i?vals[0]-0.01*T:i==n?!ends?(vals[n-1]+T)/2:vals[n-1]+0.01*T:(vals[i-1]+vals[i])/2,e/4));
+    k=0;
+    if (i<n) on[i]=mx_at(c,x,L,k,vals[i],e/2);
+  }
+  if (!ends){ // (one turn, as sin(x)>0 alone)
+    if (!in[n]) return pieces_out(in,on,q,x);
+    ineq_point(turn,T,false,q,vals,on,e); in.push_back(false);
+    if (n==1 && on[0]) return gen(vecteur(1,x),0);
+    return pieces_out(in,on,q,x);
+  }
+  for (int i=n-1;i>=0;--i) if (in[i]==in[i+1] && bool(on[i])==bool(in[i])){ // (nothing changes there)
+    vals.erase(vals.begin()+i); on.erase(on.begin()+i); q.erase(q.begin()+i); in.erase(in.begin()+i);
+  }
+  n=vals.size();
+  // the ends of the line: nothing, all of it, or the same pieces each turn
+  bool rep[2];
+  for (int s=0;s<2;++s){
+    bool all=true,none=true;
+    for (int i=0;i<n;++i) if (s?vals[i]>hi+e:vals[i]<lo-e){ const bool p=in[s?i+1:i]; all=all && p && on[i]; none=none && !p && !on[i]; }
+    rep[s]=!all && !none;
+  }
+  gen tn=turn;
+  int per=1;
+  for (int half=0;half<2 && (rep[0] || rep[1]);++half){ // (tan(x)=1: every pi)
+    bool same=true;
+    for (int i=0;same && i<n;++i) for (int s=0;s<2;++s){
+      if (!rep[s] || (s?vals[i]<hi+e || vals[i]>vals[n-1]-T:vals[i]>lo-e || vals[i]<vals[0]+T)) continue;
+      int o=0;
+      while (o<n && fabs(vals[o]-vals[i]-(s?T/2:-T/2))>e) ++o;
+      if (o==n || on[o]!=on[i] || in[o]!=in[i] || in[o+1]!=in[i+1]) same=false;
+    }
+    if (!same) break;
+    T/=2; tn=ratn(tn/2); per*=2;
+  }
+  // where a turn begins: after a gap (one point: cos(x)<1), the first such place past a multiple of T
+  double from=T;
+  for (int i=0;i<n;++i) for (int s=0;s<2;++s)
+    if (rep[s] && (s?vals[i]>hi+e:vals[i]<lo-e) && !(in[i] && on[i]) && (on[i] || in[i+1])){ double v=vals[i]-T*std::floor(vals[i]/T); if (v>T-e) v=0; if (v<from) from=v; }
+  const gen K(identificateur("k"));
+  if (K==x) return 0;
+  const gen Kt=angle_radian(contextptr)?gen(ratn(tn/cst_pi)*K)*cst_pi:tn*K;
+  gen shown=0;
+  int cut[2]={0,n},first[2]={0,0},j0=0,m0=-1,k0r=0;
+  for (int s=1;s>=0;--s) if (rep[s]){
+    bool any=false;
+    for (int k=int(std::floor((s?vals[n-1]:vals[0]-T)/T));;k+=s?-1:1){ // from the far end in, as long as the pieces are the same
+      int j=0,o;
+      while (j<n && vals[j]<from+k*T-e) ++j;
+      for (o=j;o<n && vals[o]<from+(k+1)*T-e;) ++o;
+      if (!any && (o==n || j==n || fabs(vals[j]-from-k*T)>e || fabs(vals[o]-from-(k+1)*T)>e)){ if (k<-99 || k>99) return 0; continue; }
+      if (o==j || (in[j] && on[j]) || (in[o] && (o==n || on[o]))){ if (any) break; return 0; }
+      const int w=vals[o-1]-k*T>T+e; // (-pi/2 to pi/2, not 3pi/2 to 5pi/2)
+      if (m0<0){
+        shown=mx_run(in,on,q,j,o,gen(k+w)*tn,Kt,x);
+        if (shown.type!=_VECT || shown._VECTptr->empty()) return 0;
+        j0=j; m0=o-j; k0r=k;
+      }
+      else { // (by their values: asin(...) is not written alike each turn)
+        bool same=o-j==m0 && in[o]==in[j0+m0];
+        for (int i=0;same && i<=m0;++i) if (i<m0 || in[o])
+          same=fabs(vals[j+i]-vals[j0+i]-(k-k0r)*T)<e && (i==m0 || (on[j+i]==on[j0+i] && (!i || in[j+i]==in[j0+i])));
+        if (!same){ if (any) break; return 0; }
+      }
+      any=true; first[s]=k+w; cut[s]=s?j:o;
+    }
+    if (!any) return 0;
+  }
+  vecteur r;
+  std::vector<char> I,O;
+  if (rep[0] && rep[1] && first[0]+1>=first[1]){ // (sin(x)>0 or x=2: one turn from 0, as sin(x)>0 alone)
+    int j=0,o;
+    while (j<n && vals[j]<-e) ++j;
+    for (o=j;o<n && vals[o]<T*per-e;) ++o;
+    I.assign(in.begin()+j,in.begin()+o+1); O.assign(on.begin()+j,on.begin()+o);
+    vecteur Q(q.begin()+j,q.begin()+o);
+    if (I[0] && (O.empty() || vals[j]>e)){ I.insert(I.begin(),false); O.insert(O.begin(),true); Q.insert(Q.begin(),0); }
+    I[0]=false;
+    if (I.back()){ I.push_back(false); O.push_back(false); Q.push_back(turn); }
+    return pieces_out(I,O,Q,x);
+  }
+  I.assign(in.begin()+cut[0],in.begin()+cut[1]+1); O.assign(on.begin()+cut[0],on.begin()+cut[1]);
+  vecteur Q(q.begin()+cut[0],q.begin()+cut[1]);
+  if (rep[0]) I[0]=false;
+  if (rep[1] && I.back()){ I.push_back(false); O.push_back(false); Q.push_back(q[cut[1]]); }
+  if (O.size() || !(rep[0] || rep[1])){ const gen g=pieces_out(I,O,Q,x); if (g.type!=_VECT) return 0; r=*g._VECTptr; }
+  if (!rep[0] && !rep[1]) return gen(r,0);
+  if (r.size()+shown._VECTptr->size()>9) return 0;
+  r.insert(r.end(),shown._VECTptr->begin(),shown._VECTptr->end());
+  if (rep[0] && rep[1]) sprintf(why,"for k \xe2\x89\xa4 %d and k \xe2\x89\xa5 %d",first[0],first[1]);
+  else sprintf(why,rep[0]?"for k \xe2\x89\xa4 %d":"for k \xe2\x89\xa5 %d",first[rep[1]]);
+  steps_why=why;
+  return gen(r,0);
+}
 // solve(a^u=c,x), u of degree 2 or more in x, a and c numbers: u = ln(c)/ln(a) solved (giac: 24 s on the calculator for
 // 3^(x^2-2)=4); g itself if it is not that, or if a solution is not real
 static __attribute__((noinline)) giac::gen power_equation(const giac::gen & g){
@@ -6567,14 +6772,20 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
   const bool selfref=isv(g,at_equal,2) && g._SYMBptr->feuille._VECTptr->front().type==_IDNT && !free_of(g._SYMBptr->feuille._VECTptr->back(),g._SYMBptr->feuille._VECTptr->front());
   if (!selfref)
     g=equaltosto(g,contextptr);
-  if (focus && (g.is_symb_of_sommet(at_ou) || (isv(g,at_solve,2) && g._SYMBptr->feuille[0].is_symb_of_sommet(at_ou)))){ // x<-2 or x>5
+  const gen joined=isv(g,at_solve,2)?g._SYMBptr->feuille[0]:g;
+  if (focus && (joined.is_symb_of_sommet(at_ou) || (joined.is_symb_of_sommet(at_and) && (contains(joined,at_sin) || contains(joined,at_cos) || contains(joined,at_tan))))){ // x<-2 or x>5
     const bool so=g.is_symb_of_sommet(at_solve);
     const gen c=so?g._SYMBptr->feuille[0]:g;
     vecteur ids;
     { const vecteur l=lidnt(c); for (const_iterateur it=l.begin();it!=l.end();++it) if (free_name(*it)) ids.push_back(*it); } // (not evaluated: t<1 or t=3 is "true")
     const gen x=so?g._SYMBptr->feuille[1]:ids.size()==1?ids[0]:gen(0);
     const gen no=(so || ids.size()) && contains(c,at_equal)?string2gen("?",false):g; // (giac: x=2 is "true")
-    const gen r=x.type==_IDNT?any_of(no,c,x):no;
+    const bool sines=contains(c,at_sin) || contains(c,at_cos) || contains(c,at_tan),mixed=sines && mx_plain(c);
+    gen r=no;
+    if (x.type==_IDNT) for (int k=0;k<2 && r.type!=_VECT;++k){ // (the likelier first: each solves them all)
+      if ((k==0)==mixed){ if (sines){ const gen m=mixed_solve(c,x); if (m.type==_VECT) r=m; } }
+      else if (c.is_symb_of_sommet(at_ou) || two_inequalities(c)){ const gen m=any_of(no,c,x); if (m.type==_VECT || !mixed) r=m; }
+    }
     if (r.type==_VECT || r.type==_STRNG){
       g=r;
       a.var=r.type==_STRNG?gen(identificateur("x")):x; a.sol_eq=r.type==_STRNG?gen(0):c; a.vars=a.ivar=0;
