@@ -3,7 +3,7 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-27):** build 74 is packed and pushed, not released. Build 69 is `speed-1.2`, the latest release (44 was `speed-1.0`, 54 `speed-1.1`). What each build changed: [docs/speed.md](docs/speed.md). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
+- **Now (2026-12-27):** build 75 is packed, not pushed and not released; 74 is pushed. Build 69 is `speed-1.2`, the latest release (44 was `speed-1.0`, 54 `speed-1.1`). What each build changed: [docs/speed.md](docs/speed.md). Next: the Order in [docs/remaining.md](docs/remaining.md). The user goes by the emulator checks and does not try each build on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -57,6 +57,7 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `offered.py [out]` | problems that offer steps but have none |
 | `cmpsteps.py stepcorpus/*.txt` | step texts of the PC build against the reference (look at LOST STEPS and other) |
 | `chainprof.py <state> <problem> [min %]` | a slow problem as a call tree, each function with the time under it (`STEPS=1`: its steps; `analyze(f)` too; 1 min) |
+| `de2chk.py [older PC binary]` | second order differential equations: about 400 answers put back into their equations (25 s) |
 | `stepfirst.py` | time from Enter to the first steps screen, and until all steps are ready |
 | `phasetime.py <state> <problem>...` | the time in each phase of a steps page, and when its screen changed |
 | `incprof.py <state> <problem> [least ms]` | time by function, callers included, while the steps are worked out (`IN=<symbol>`: inside one, `ANS=1`: the answer instead) |

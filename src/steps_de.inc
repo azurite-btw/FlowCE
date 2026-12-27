@@ -88,7 +88,7 @@ static NOINL bool de_base(const gen & typed,deq & e){ // first order: read
 }
 static NOINL bool de_read(const gen & typed,deq & e){ return de_base(typed,e) && (!is_undef(e.h) || !is_undef(e.P)); } // separable or linear
 // second order, a*y''+b*y'+c*y=g(x) with numbers a, b, c, with or without two values (y(0)=1, y'(0)=0)
-struct deq2 { gen x,y,a,b,c,g,eq; int n; gen at[2],val[2]; bool der[2],ce; vecteur k; }; // k: the numbers before y, y', y''...; ce: a x^2 y''+b x y'+c y
+struct deq2 { gen x,y,a,b,c,g,eq,F; int n; gen at[2],val[2]; bool der[2],ce,lin; vecteur k; }; // k: the numbers before y, y', y''...; ce: a x^2 y''+b x y'+c y; lin: such an equation, else y''=F with D__ for y'
 static NOINL int d2_order(const gen & g,const gen & y){ // y, y', y'': 0, 1, 2; -1: something else
   if (g==y) return 0;
   if (!is(g,at_derive)) return -1;
@@ -105,6 +105,47 @@ static NOINL gen d2_put(const gen & g,const gen & y,const vecteur & D){ // y', y
   if (k>0) return k<int(D.size())?D[k]:gen(undef);
   if (is(g,at_of) && arg(g).type==_VECT){ const int j=d2_order(arg(g,0),y); if (j>=0) return j<int(D.size())?D[j]:gen(undef); }
   return symbolic(g._SYMBptr->sommet,d2_put(arg(g),y,D));
+}
+// g's sign with its letters > 0: 1, -1; 0: either (b^2-4c)
+static NOINL int de_sign(const gen & g){
+  gen v=evd(g);
+  if (v.type==_DOUBLE_) return spos(g)?1:-1;
+  const vecteur ids=lidnt(g);
+  int s=1;
+  for (int k=0;k<2;++k){
+    vecteur t; flat(at_plus,evx(k?dnm(g):nmr(g)),t);
+    int r=0;
+    EACH(it,t){
+      v=*it;
+      EACH(jt,ids) if (evd(*jt).type!=_DOUBLE_) v=sub(v,*jt,1);
+      const int q=spos(ev(v))?1:-1;
+      if (r && q!=r) return 0;
+      r=q;
+    }
+    s*=r;
+  }
+  return s;
+}
+static NOINL bool d2_lin(deq2 & e,gen t,const gen & D1,const gen & D2){ // numbers or letters before y, y', y''
+  gen r;
+  if (!is_linear_wrt(t,D2,e.a,r,CTX) || is_zero(e.a)) return false;
+  e.F=-r/e.a;
+  t=r;
+  if (!is_linear_wrt(t,D1,e.b,r,CTX)) return false;
+  t=r;
+  if (!is_linear_wrt(t,e.y,e.c,r,CTX) || dep(r,e.y) || dep(r,D1) || dep(r,D2)) return false;
+  gen a=rn(e.a),b=rn(e.b),c=rn(e.c),g=rn(-r);
+  if (dep(makevecteur(a,b,c),e.y) || dep(makevecteur(a,b,c),D1)) return false;
+  if (dep(a,e.x) || dep(b,e.x) || dep(c,e.x)){ // x^2 y''+x y'-y=0 (Cauchy, Euler)
+    const gen A=ratn(a/pow(e.x,2)),a0=dep(A,e.x)?gen(1):A,f=ratn(a0*pow(e.x,2)/a);
+    e.ce=true;
+    a=a0; b=ratn(b*f/e.x); c=ratn(c*f); g=ratn(g*f);
+    if (dep(b,e.x) || dep(c,e.x)) return false;
+  }
+  if (de_sign(a)<0){ a=rn(-a); b=rn(-b); c=rn(-c); g=rn(-g); }
+  e.a=a; e.b=b; e.c=c; e.g=g;
+  e.k=makevecteur(c,b,a);
+  return true;
 }
 static NOINL bool d2_read(const gen & typed,deq2 & e,bool more){ // more: of order 3 to 6, without values
   const gen input=typed.type==_SYMB && has_num_coeff(arg(typed))?symbolic(typed._SYMBptr->sommet,exact(arg(typed),CTX)):typed;
@@ -140,21 +181,10 @@ static NOINL bool d2_read(const gen & typed,deq2 & e,bool more){ // more: of ord
     if (spos(-e.k.back())){ e.g=rn(-e.g); for (unsigned i=0;i<e.k.size();++i) e.k[i]=rn(-e.k[i]); }
     return true;
   }
-  if (has_op(t,*at_derive) || !is_linear_wrt(t,D2,e.a,r,CTX) || is_zero(e.a)) return false;
-  t=r;
-  if (!is_linear_wrt(t,D1,e.b,r,CTX)) return false;
-  t=r;
-  if (!is_linear_wrt(t,e.y,e.c,r,CTX) || dep(r,e.y) || dep(r,D1) || dep(r,D2) || has_op(r,*at_of)) return false;
-  e.g=rn(-r);
-  e.a=rn(e.a); e.b=rn(e.b); e.c=rn(e.c);
-  if (!isnum(e.a) || !isnum(e.b) || !isnum(e.c)){ // x^2 y''+x y'-y=0 (Cauchy, Euler)
-    const gen A=ratn(e.a/pow(e.x,2)),a0=isnum(A)?A:gen(1),f=ratn(a0*pow(e.x,2)/e.a);
-    e.ce=true;
-    e.a=a0; e.b=ratn(e.b*f/e.x); e.c=ratn(e.c*f); e.g=ratn(e.g*f);
-    if (!isnum(e.b) || !isnum(e.c)) return false;
-  }
-  if (spos(-e.a)){ e.a=rn(-e.a); e.b=rn(-e.b); e.c=rn(-e.c); e.g=rn(-e.g); }
-  e.k=makevecteur(e.c,e.b,e.a);
+  if (has_op(t,*at_derive) || has_op(t,*at_of) || is_undef(t)) return false;
+  e.F=undef;
+  e.lin=d2_lin(e,t,D1,D2);
+  if (!e.lin && (is_undef(e.F) || dep(e.F,D2))) return false;
   e.n=q.size()-1;
   for (int i=0;i<e.n;++i){
     const gen & w=q[i+1];
@@ -305,8 +335,9 @@ static NOINL gen de_int(const gen & f,gen & x){ // the integral as a part of the
   return has_op(r,*at_integrate)?gen(undef):r;
 }
 static NOINL gen de_plus(const gen & r,const gen & c){ return is_zero(r)?c:is_zero(c)?r:symb_plus(r,c); }
+static const char * de_K_="C1"; // the constant's name (C2 in the second half of a second order's)
 static NOINL bool de_run(deq & e,const gen & input){
-  const gen yp=txt(pr(e.y)+"'"),K=txt("C"),K1=txt("C1");
+  const gen yp=txt(pr(e.y)+"'"),K=txt("C"),K1=txt(de_K_);
   if (e.ic && is_zero(smp(ev(sub(e.F,e.y,e.y0))))){ // (y(1)=1 of y'=x(1-y^2))
     S(R_DEZERO,yp,line3("%0=0",sub(e.F,e.y,txt("("+pr(e.y0)+")")))); S(R_DESOL,symb_equal(e.y,e.y0));
     return true;
@@ -376,7 +407,7 @@ static NOINL bool de_run(deq & e,const gen & input){
     if (dep(t,C) && !is(t,at_plus)){ const gen x=expand(t,CTX); if (finv(x) && is(x,at_plus)) t=x; }
     out.push_back(symb_equal(e.y,sub(t,C,K1)));
   }
-  if (!(L==e.y) || e.ic) S(!sep?R_DEDIV:e.ic || sg?R_DESOL:R_DESOLC,out.size()==1?out[0]:gen(out,_SEQ__VECT));
+  if (!(L==e.y) || e.ic) S(!sep?R_DEDIV:e.ic || sg || de_K_[1]=='2'?R_DESOL:R_DESOLC,out.size()==1?out[0]:gen(out,_SEQ__VECT));
   if (sep && !e.ic && dep(e.h,e.y)){ // y=0 of y'=y^2: divided by, and in none of the others
     const gen z=solv(symb_equal(nmr(e.h),0),e.y);
     if (z.type==_VECT && z._VECTptr->size()<4) EACH(it,*z._VECTptr){

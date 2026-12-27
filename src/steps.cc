@@ -7642,6 +7642,7 @@ static NOINL std::string lin(const gen & e){
     if (is_zero(k)) continue;
     if (is_one(k)) s+="+";
     else if (is_minus_one(k)) s+="-";
+    else if (k.is_plus()){ s+="+("; s+=pr(k); s+=")*"; }
     else { s+=sg(k); s+="*"; }
     s+=pr((*PD_)[i]);
   }

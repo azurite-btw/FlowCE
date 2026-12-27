@@ -76,7 +76,7 @@ All four (series, vectors, statistics, differential equations) are in the defaul
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
-1. **`desolve`, what has no steps:** equations without a closed form (y'+xy=1 with a given point says "could not be solved"), of a higher order, systems.
+1. **`desolve`, what is left:** of the second order, y''+by'+cy=0 with the sign of b²−4c open has an answer without steps, and y''=−2yy' with y(0)=0, y'(0)=2 (a tanh), y''=y³ and y''=−1/y² "could not be solved". No steps for an order above 2 with given values, or for systems. y'+xy=1 with a given point has no closed form.
 2. **Sums by a test** take 2 to 5 s (build 73: `sum(ln(n)/n^2,n,1,inf)` 3.8 s, `sum(2^n/n!,n,0,inf)` 2.4 s), part of it the first 200 terms for the decimal value: `sum200` in `src/answer.cc`.
 
 ## Possible trims

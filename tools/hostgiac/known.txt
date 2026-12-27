@@ -813,6 +813,18 @@ abs(x)+abs(x-2)>=2	all x in the domain
 y'=-k*(y-20)	C1*exp(-k*x)+20
 y'=-k*(y-20),y(0)=90	70*exp(-k*x)+20
 dP/dt=k*P*(1-P/M)	M*exp(k*t)/(exp(k*t)-C1)
+desolve(y''+w^2*y=0,t,y)	C1*cos(w*t)+C2*sin(w*t)
+desolve([y''+k*y=0,y(0)=1,y'(0)=0],t,y)	cos(sqrt(k)*t)
+desolve(m*y''+k*y=0,t,y)	C1*cos(t*sqrt(m*k)/m)+C2*sin(t*sqrt(m*k)/m)
+desolve(y''-(a+b)*y'+a*b*y=0,x,y)	C1*exp(a*x)+C2*exp(b*x)
+desolve(y''+w^2*y=sin(x),x,y)	C1*cos(w*x)+C2*sin(w*x)+sin(x)/(w^2-1)
+desolve([y''=-g,y(0)=h,y'(0)=v],t,y)	h+t*v-g*t^2/2
+desolve([y''=y'^2,y(0)=0,y'(0)=1],x,y)	-ln(1-x)
+desolve([y''=2y*y',y(0)=0,y'(0)=1],x,y)	tan(x)
+desolve([y''=2y^3,y(0)=1,y'(0)=1],x,y)	1/(1-x)
+desolve(y''=2y*y',x,y)	C1*tan(C1*x-C1*C2)
+desolve(y*y''=2y'^2,x,y)	1/(C2-C1*x)
+desolve(y''=-2y^2*y',x,y)	could not be solved
 desolve(T'=-k*(T-20),t,T)	C1*exp(-k*t)+20
 integrate(e^(-s*t),t,0,inf)	1/s
 integrate(1/(x^2+a^2),x,0,inf)	pi/(2*a)
