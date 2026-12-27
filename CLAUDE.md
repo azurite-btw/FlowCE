@@ -58,6 +58,7 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `cmpsteps.py stepcorpus/*.txt` | step texts of the PC build against the reference (look at LOST STEPS and other) |
 | `chainprof.py <state> <problem> [min %]` | a slow problem as a call tree, each function with the time under it (`STEPS=1`: its steps; `analyze(f)` too; 1 min) |
 | `de2chk.py [older PC binary]` | second order differential equations: about 400 answers put back into their equations (25 s) |
+| `titles.py` | step titles too wide for the page with all steps (1 s): after adding or changing one |
 | `stepfirst.py` | time from Enter to the first steps screen, and until all steps are ready |
 | `phasetime.py <state> <problem>...` | the time in each phase of a steps page, and when its screen changed |
 | `incprof.py <state> <problem> [least ms]` | time by function, callers included, while the steps are worked out (`IN=<symbol>`: inside one, `ANS=1`: the answer instead) |
