@@ -5,13 +5,14 @@ from concurrent.futures import ThreadPoolExecutor
 from refcache import cached
 D=f'{KB}/tmp/kl/'
 L=[l.strip() for l in open('problems/ana.txt') if l.strip() and l[0]!='#']; L=[x for x in L if 'sin^4' not in x and '9+x^2)/x^2' not in x]*2
+polls=lambda e,P:int.from_bytes(e.peek(P,3),'little')
 def go(a):
     st,s=a; e=Emu(image=f'{KB}/emu/states/{st}.ce'); P=map_symbol('_getkey_polls',mapfile=e.mapfile); e.run(800+int(os.environ.get('SHIFT','0'))); e.wait_idle(timeout=5000); R=[]
     for i,x in enumerate(L[s::4]):
         e.paste('analyze('+x+')'); ok=1; T=[]
         for _ in (0,):
-            e.key('enter'); c=e.peek(P,3); t=0
-            while t<95000 and e.peek(P,3)==c: e.run(20); t+=20
+            e.key('enter'); c=polls(e,P)+10; t=0 # (10: FlowCE waits for keys again; the first poll may be the one that reads this enter, late after work done ahead)
+            while t<95000 and polls(e,P)<c: e.run(20); t+=20
             ok&=t<95000; T.append(t); e.run(1200)
         e.key('graph'); e.run(1500) # (after build 23: F5, the whole report; nothing in older builds)
         f=f'{D}as-{st}-{s}-{i}.bmp'; e.cmd('screenshot '+f); R.append((x,ok,T[0],open(f,'rb').read()))

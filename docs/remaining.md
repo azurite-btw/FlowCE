@@ -74,6 +74,13 @@ The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blo
 
 1. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
 2. **More applications for the Algebra menu:** offered and not chosen: completing the square, the line through two points.
+3. **Tidy the ALPHA menus** (asked 2026-12-27; menu table in `src/console.cc`). Only the menus change; every command must still work when typed.
+   1. colors (`alpha` `graph`): remove the menu.
+   2. misc (`alpha` `y=`): rename it "probability". Keep `!`, `rand()`, `randint(` and `binomial(`. Remove `()/()`, which is already in Symbols, and move `and` and `or` to the program menu.
+   3. program (`alpha` `zoom`): rename it "define", with `f(x):=`, `and` and `or`. Remove `:`, `hex(` and `bin(`.
+   4. lists (`alpha` `window`): leave as is.
+
+   Before removing anything, check that `:`, `hex(`, `bin(` and the color names can still be found in All commands. Looked up in the list's source (`src/menufr.cc`) on 2026-12-27, not on the screen: red, green, blue, magenta, cyan, yellow and `filled` are there; `white`, `:`, `hex(` and `bin(` are not.
 
 ## Math packs
 

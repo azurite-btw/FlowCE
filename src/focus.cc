@@ -512,7 +512,7 @@ static __attribute__((noinline)) void in_view(const fent & e, fnview & v, int & 
   if (fn_view(s, v)) { char b[FNW]; fn_words(v, b); tw = ui_text_width(&ui_tr10, b, -1) + 10; }
   else { v.s = s; v.off = 0; v.n = strlen(s); v.fl = 0; }
 }
-static __attribute__((noinline)) void entry_size(fent & e) {
+static __attribute__((noinline)) void entry_size(fent & e, bool idle = false) {
     const int h0 = e.h, est = e.est;
     e.est = 0;
     e.inh = 0; e.outh = 0; e.msgs = 0;
@@ -520,6 +520,7 @@ static __attribute__((noinline)) void entry_size(fent & e) {
     else if (e.in >= 0) { fnview v; int tw; in_view(e, v, tw); fitc c = fitted(v.s + v.off, IN_LV, W_IN - tw, IN_MAXH, MI_F_TIDY | v.fl, v.n); e.inh = c.a + c.d; if (tw && e.inh < 13) e.inh = 13; }
     for (int l = e.m0; l >= 0 && l < e.out; ++l)
       if (Line[l].type != LINE_TYPE_CONT && e.msgs < NMSG) ++e.msgs;
+    if (idle) key_latch(); // (between two formulas: together they take longer than a quick press)
     if (e.out >= 0) {
       const char * s = shown(Line[e.out].str);
       int mh = 0;
@@ -551,7 +552,7 @@ int focus_hist_warm() { // one more entry measured ahead; 0: none left
   for (int k = NE - 1; k >= 0; --k)
     if (E[k].est) {
       const int n = lcn;
-      entry_size(E[k]);
+      entry_size(E[k], true);
       if (k < NE - 4) lcn = n; // (its layout: in the next slot, the screen's kept)
       key_latch(); // (a key pressed meanwhile is kept)
       return 1;

@@ -5,13 +5,14 @@ from concurrent.futures import ThreadPoolExecutor
 from refcache import cached
 D=f'{KB}/tmp/kl/'
 L=[l.strip() for l in open('problems/steps_all.txt') if l.strip() and l[0]!='#']; L=[x for x in L if 'sin^4' not in x and '9+x^2)/x^2' not in x][:120]
+polls=lambda e,P:int.from_bytes(e.peek(P,3),'little')
 def go(a):
     st,s=a; e=Emu(image=f'{KB}/emu/states/{st}.ce'); P=map_symbol('_getkey_polls',mapfile=e.mapfile); e.run(800+int(os.environ.get('SHIFT','0'))); e.wait_idle(timeout=5000); R=[]
     for i,x in enumerate(L[s::4]):
         e.paste(x); ok=1; T=[]
         for _ in 0,1:
-            e.key('enter'); c=e.peek(P,3); t=0
-            while t<95000 and e.peek(P,3)==c: e.run(20); t+=20
+            e.key('enter'); c=polls(e,P)+10; t=0 # (10: FlowCE waits for keys again; the first poll may be the one that reads this enter, late after work done ahead)
+            while t<95000 and polls(e,P)<c: e.run(20); t+=20
             ok&=t<95000; T.append(t); e.run(1200)
         for g in 0,1: # (until nothing moves for 1.5 s: the dots of "Working out the steps" turn 4 times a second, a photo after a fixed time caught them)
             if g: e.key('graph') # (build 23: F5, the long page; nothing in older builds)

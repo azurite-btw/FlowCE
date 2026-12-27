@@ -305,18 +305,23 @@ static void warm_shapes(int nw) {
 // getkey at the console, idle (no card open): the next fixed menu's previews laid out and kept, so
 // even its first opening is quick (laying them out was a third of the calculus card's 0.46 s); a key
 // pressed meanwhile is kept (prepare latches keys) and read right after
-extern "C" void focus_warm(void) {
+enum { NW = 7 };
+static bool warm_menu() { // false: all done, or the heap short (the screen's strip would go)
   static signed char next;
-  if (focus_peek_warm() || focus_forms_warm() || focus_hist_warm()) return;
-  enum { NW = 7 };
   while (next < NW && KP[next]) ++next;
-  if (next >= NW) { warm_shapes(NW); return; }
-  if (next >= NW || (int)(size_t)malloc(0xffffff) < 40 * 1024) return; // (the heap short: the screen's strip would go)
+  if (next >= NW || (int)(size_t)malloc(0xffffff) < 40 * 1024) return false;
   const int c = next++;
   const fm_menu & m = c < 6 ? MENUS[c] : M_APPS;
   geometry(m);
   prepare_kept(m, c);
   drop_pl();
+  return true;
+}
+extern "C" void focus_warm(void) { // (the menus before the history's older entries: opened first, right after the start)
+  static unsigned char calls;
+  if (focus_peek_warm() || focus_forms_warm() || warm_menu()) return;
+  if ((++calls & 7) || focus_hist_warm()) return; // (every 0.32 s: an entry takes up to 0.13 s, every 40 ms quick presses were lost)
+  if (KP[NW - 1]) warm_shapes(NW);
 }
 // item k's preview, centered vertically at ymid; centered in w if center, else from x
 static void preview(int k, const char * t, int x, int ymid, int w, int ink, int bg, int center) {
@@ -730,8 +735,11 @@ void focus_splash_exit() {
   enum { TOP = 64, BOT = 160, T = 340 }; // (the splash's rows: the name, its line, the wave; ms)
   if (splash_until) {
     focus_hist_load();
-    while ((long)(clock)() < splash_until && !key_waiting())
-      if (!focus_hist_warm()) os_wait_1ms(10);
+    bool menu = true; // (the first menu laid out meanwhile, 0.24 s; a second one would hold the screen longer)
+    while ((long)(clock)() < splash_until && !key_waiting()) {
+      if (!(menu && warm_menu()) && !focus_hist_warm()) os_wait_1ms(10);
+      menu = false;
+    }
     key_discard();
     splash_until = 0;
   }

@@ -201,6 +201,7 @@ int sdk_ti83(void){
   }
   return m;
 }
+static char typed; // a key was pressed since the start
 int getkey(int allow_suspend){
   sync_screen();
   display_time();//statusline(0);
@@ -237,10 +238,11 @@ int getkey(int allow_suspend){
           display_time();
         if ((j&0x1ff)==0x1ff)
           focus_idle();
-        else if ((j&0x1f)==0x1f && getkey_console)
+        else if ((j>=0x1f || !typed) && (j&3)==3 && getkey_console) // (0.3 s after a key, then every 40 ms: a menu opened before it is laid out takes 0.4 s, not 0.15)
           focus_warm();
         i=key_n?key_pop():os_GetCSC();
         if (arrow || i) i=arrow_hold(i);
+        if (i) typed=1;
         ++getkey_polls;
       }
       os_wait_1ms(10);      
