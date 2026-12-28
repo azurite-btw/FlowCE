@@ -834,15 +834,13 @@ void focus_splash(int first) {
                                     "version " FLOWCE_VERSION " \xc2\xb7 free software, GNU GPL v3"};
   for (int k = 0; k < 2; ++k)
     ui_draw_text(&ui_tr10, cr[k], -1, (UI_W - ui_text_width(&ui_tr10, cr[k], -1)) / 2, UI_H - 24 + 16 * k, ui_ramp(0, UC_SUB, UC_BG), 0);
-  // the name's letters: their face and color (the upright math faces have no capitals; the italic
-  // ones no +)
+  // the name's letters and their color
   static const char name[] = "FlowCE";
   enum { NL = 6 };
   static const unsigned char lcol[NL] = {UC_INK, UC_INK, UC_INK, UC_INK, UC_ACC, UC_ACC};
   const char * tag = "calculus on your TI-84 Plus CE";
-  const ui_face * lf[NL];
   int w = 0;
-  for (int i = 0; i < NL; ++i) { lf[i] = name[i] == '+' ? &ui_mu28 : &ui_mi28; w += ui_text_width(lf[i], name + i, 1) + (name[i] == ' ' ? 9 : 0); }
+  for (int i = 0; i < NL; ++i) w += ui_text_width(&ui_mi28, name + i, 1);
   const int x0 = (UI_W - w) / 2;
   const int tx = (UI_W - ui_text_width(&ui_tr12, tag, -1)) / 2;
   static const signed char wave[16] = {0, 43, 79, 103, 112, 103, 79, 43, 0, -43, -79, -103, -112, -103, -79, -43}; // 7 sin, 1/16 px
@@ -858,9 +856,9 @@ void focus_splash(int first) {
   }
   for (int i = 0, x = x0; i < NL; ++i) {
     lx[i] = x;
-    const int a = ui_text_width(lf[i], name + i, 1);
-    ui_draw_text(lf[i], name + i, 1, x, y, rp[i], 0);
-    x += a + (name[i] == ' ' ? 9 : 0);
+    const int a = ui_text_width(&ui_mi28, name + i, 1);
+    ui_draw_text(&ui_mi28, name + i, 1, x, y, rp[i], 0);
+    x += a;
   }
   ui_draw_text(&ui_tr12, tag, -1, tx, y + 26, rp[NL], 0);
   // the curve 0-700 ms (smoothstep from 0.12: moving at once, fast, slow); a letter from 12 px
@@ -885,7 +883,7 @@ void focus_splash(int first) {
     if (!skip && key_waiting()) { skip = 1; key_discard(); }
   }
   // the same text in the theme's own shades (the same colors), the lent entries given back
-  for (int i = 0; i < NL; ++i) ui_draw_text(lf[i], name + i, 1, lx[i], y, ui_ramp(0, lcol[i], UC_BG), 0);
+  for (int i = 0; i < NL; ++i) ui_draw_text(&ui_mi28, name + i, 1, lx[i], y, ui_ramp(0, lcol[i], UC_BG), 0);
   ui_draw_text(&ui_tr12, tag, -1, tx, y + 26, ui_ramp(0, UC_SUB, UC_BG), 0);
   ui_borrow_end();
   if (first == 1) { // (the console shows its keys once past this screen)

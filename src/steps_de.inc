@@ -45,11 +45,15 @@ static NOINL bool de_zero(const gen & g,const gen & x,const gen & y){
   }
   return (num && (has_op(g,*at_sin) || has_op(g,*at_cos) || has_op(g,*at_tan))) || is_zero(smp(g));
 }
-static NOINL bool de_base(const gen & typed,deq & e){ // first order: read
+static NOINL bool de_args(const gen & typed,vecteur & a){ // desolve's one to three arguments
   const gen input=typed.type==_SYMB && has_num_coeff(arg(typed))?symbolic(typed._SYMBptr->sommet,exact(arg(typed),CTX)):typed; // (0.1y: y/10)
   if (!is(input,at_desolve)) return false;
-  const vecteur a=arg(input).type==_VECT && arg(input).subtype==_SEQ__VECT?*arg(input)._VECTptr:vecteur(1,arg(input));
-  if (a.empty() || a.size()>3) return false;
+  a=arg(input).type==_VECT && arg(input).subtype==_SEQ__VECT?*arg(input)._VECTptr:vecteur(1,arg(input));
+  return !a.empty() && a.size()<=3;
+}
+static NOINL bool de_base(const gen & typed,deq & e){ // first order: read
+  vecteur a;
+  if (!de_args(typed,a)) return false;
   vecteur q;
   if (a[0].type==_VECT) q=*a[0]._VECTptr; else if (is(a[0],at_and)) q=*arg(a[0])._VECTptr; else q.push_back(a[0]);
   if (q.empty() || q.size()>2 || !is(q[0],at_equal)) return false;
@@ -148,10 +152,8 @@ static NOINL bool d2_lin(deq2 & e,gen t,const gen & D1,const gen & D2){ // numbe
   return true;
 }
 static NOINL bool d2_read(const gen & typed,deq2 & e,bool more){ // more: of order 3 to 6, without values
-  const gen input=typed.type==_SYMB && has_num_coeff(arg(typed))?symbolic(typed._SYMBptr->sommet,exact(arg(typed),CTX)):typed;
-  if (!is(input,at_desolve)) return false;
-  const vecteur a=arg(input).type==_VECT && arg(input).subtype==_SEQ__VECT?*arg(input)._VECTptr:vecteur(1,arg(input));
-  if (a.empty() || a.size()>3) return false;
+  vecteur a;
+  if (!de_args(typed,a)) return false;
   vecteur q;
   if (a[0].type==_VECT) q=*a[0]._VECTptr; else q.push_back(a[0]);
   if (q.empty() || (q.size()!=1 && (more || q.size()!=3)) || !is(q[0],at_equal)) return false;

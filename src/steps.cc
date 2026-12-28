@@ -4722,6 +4722,15 @@ static NOINL gen kterms(const kser_t & s,const gen & h,int n,vecteur & w){
   }
   return P;
 }
+// the terms found, pn, against giac's series G: its polynomial, shown (undef, the steps since m taken back, if they differ)
+static NOINL gen kpoly_end(const vecteur & pn,const gen & G,const gen & x,int n,size_t m){
+  vecteur gt,kp; flat(at_plus,G,gt);
+  EACH(it,gt) if (!has_op(*it,*at_order_size)) kp.push_back(*it);
+  const gen Q=kp.empty()?gen(0):kp.size()==1?kp[0]:symb_plus(kp); // (giac's: from the lowest power up)
+  if (interrupted || !same(Q,ev(pn.empty()?gen(0):symb_plus(pn)))){ cut(m); return undef; }
+  S(R_KWP,line3("p_%0(%1)=%2",gen(n),x,txt(wsum(pn,false))),0);
+  return Q;
+}
 // taylor(f,x=0,n) of a product of two known series (cos(x)/(1-x), the course's "write both out and
 // multiply them"): each written out, the product up to x^n; undef if not that shape
 static NOINL gen kpoly2(const gen & f0,const gen & x,int n,const gen & G){
@@ -4738,13 +4747,7 @@ static NOINL gen kpoly2(const gen & f0,const gen & x,int n,const gen & G){
   const vecteur pn=wpoly(ev(P1*P2),x,x,n);
   S(R_KPMUL,line3("%0=(%1)*(%2)",f0,txt(wsum(w1,true)),txt(wsum(w2,true))),0);
   S(R_LINE,line3("%0=%1",f0,txt(wsum(pn,true))),0);
-  const gen P=pn.empty()?gen(0):symb_plus(pn);
-  vecteur gt,kp; flat(at_plus,G,gt);
-  EACH(it,gt) if (!has_op(*it,*at_order_size)) kp.push_back(*it);
-  const gen Q=kp.empty()?gen(0):kp.size()==1?kp[0]:symb_plus(kp);
-  if (interrupted || !same(Q,ev(P))){ cut(m); return undef; }
-  S(R_KWP,line3("p_%0(%1)=%2",gen(n),x,txt(wsum(pn,false))),0);
-  return Q;
+  return kpoly_end(pn,G,x,n,m);
 }
 // f's Taylor polynomial about 0 up to x^D when its terms are the known series' shapes or powers of x
 // (e^(x^2)+2cos(x)-3, 4x^2/(1-3x)-4x^2); undef if not
@@ -4828,7 +4831,7 @@ static NOINL gen kpoly(const gen & f0,const gen & x,const gen & a,int n,const ge
   flat(at_plus,f,ft); flat(at_plus,f1,fx);
   if (fx.size()!=ft.size()) fx=ft; // (the terms shown as typed)
   const size_t m=mark();
-  gen P=0,PA=0; // (P: up to h^n; PA: every term shown)
+  gen PA=0; // (every term shown)
   int top=n;
   const bool many=ks.size()>1 || !is_zero(poly);
   for (unsigned i=0;i<ks.size();++i){
@@ -4882,13 +4885,7 @@ static NOINL gen kpoly(const gen & f0,const gen & x,const gen & a,int n,const ge
   PA=PA+poly;
   const vecteur pn=wpoly(PA,h,hx,n);
   if (many) kln(R_KWADD,"%0=%2",f0,0,wpoly(PA,h,hx,top));
-  P=pn.empty()?gen(0):symb_plus(pn);
-  vecteur gt,kp; flat(at_plus,G,gt);
-  EACH(it,gt) if (!has_op(*it,*at_order_size)) kp.push_back(*it);
-  const gen Q=kp.empty()?gen(0):kp.size()==1?kp[0]:symb_plus(kp); // (giac's: from the lowest power up)
-  if (interrupted || !same(Q,ev(P))){ cut(m); return undef; }
-  S(R_KWP,line3("p_%0(%1)=%2",gen(n),x,txt(wsum(pn,false))),0);
-  return Q;
+  return kpoly_end(pn,G,x,n,m);
 }
 // One calculus operation, with none inside: its value (undef: no steps)
 #ifndef FLOWCE_SERIES // (no series pack: 2.4's steps for sums and Taylor polynomials)
@@ -8523,16 +8520,24 @@ bool steps_seqdef(const gen & g,GIAC_CONTEXT){
   strcpy(sqd_[i][j],t.c_str());
   return true;
 }
+// sequence i's name, its variable and a(n)'s recurrence; false: it has none
+static NOINL bool sqrec(int i,gen & Xs,gen & v,gen & rhs){
+  if (!sqd_[i][3][0]) return false;
+  Xs=gen(identificateur(std::string(1,ti_seq_names[i])));
+  const gen eq(sqd_[i][3],CTX);
+  if (!is(eq,at_equal) || !is(arg(eq,0),at_of)) return false;
+  const gen A=arg(arg(eq,0),1);
+  const vecteur ids=lidnt(A);
+  if (ids.size()!=1) return false;
+  v=ids[0];
+  rhs=ev(subst(arg(eq,1),v,v-ev(A-v),false,CTX)); // (typed for a(n+1): at n-1)
+  return true;
+}
 // term N of sequence i (undef if it has no recurrence or first term before N, or too far: 5000);
 // stp: each term's line, a(m) = its recurrence with the last terms in = its value
 static NOINL gen sqterm(int i,const gen & N,bool stp){
-  if (N.type!=_INT_ || !sqd_[i][3][0]) return undef;
-  const gen Xs(identificateur(std::string(1,ti_seq_names[i]))),eq(sqd_[i][3],CTX);
-  if (!is(eq,at_equal) || !is(arg(eq,0),at_of)) return undef;
-  const gen A=arg(arg(eq,0),1);
-  const vecteur ids=lidnt(A);
-  if (ids.size()!=1) return undef;
-  const gen v=ids[0],c=ev(A-v),rhs=ev(subst(arg(eq,1),v,v-c,false,CTX)); // (a(n) = its recurrence at n-c)
+  gen Xs,v,rhs;
+  if (N.type!=_INT_ || !sqrec(i,Xs,v,rhs)) return undef;
   vecteur t; // (the terms from k0)
   int k0=1<<20;
   for (int j=0;j<3;++j) if (sqd_[i][j][0] && atoi(sqd_[i][j])<k0) k0=atoi(sqd_[i][j]);
@@ -8558,13 +8563,8 @@ static NOINL gen sqterm(int i,const gen & N,bool stp){
 // recurrence at L, the root they approach (a(n) = sqrt(2a(n-1)) from 3: 2); undef if they do not
 // settle, or n is in the recurrence, or it has two terms before
 static NOINL gen sqlim(int i,bool stp){
-  if (!sqd_[i][3][0]) return undef;
-  const gen Xs(identificateur(std::string(1,ti_seq_names[i]))),eq(sqd_[i][3],CTX);
-  if (!is(eq,at_equal) || !is(arg(eq,0),at_of)) return undef;
-  const gen A=arg(arg(eq,0),1);
-  const vecteur ids=lidnt(A);
-  if (ids.size()!=1) return undef;
-  const gen v=ids[0],c=ev(A-v),rhs=ev(subst(arg(eq,1),v,v-c,false,CTX)),L(idn("L"));
+  gen Xs,v,rhs; const gen L(idn("L"));
+  if (!sqrec(i,Xs,v,rhs)) return undef;
   vecteur ps=lop(rhs,at_of);
   gen F=rhs;
   EACH(it,ps) F=subst(F,*it,L,false,CTX);

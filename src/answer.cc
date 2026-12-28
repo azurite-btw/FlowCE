@@ -5002,6 +5002,14 @@ static __attribute__((noinline)) void app_empties(char * buf){
 // editor writes both power keys' powers as f^(n); sin^(2)(x) (no user function) stays a power
 void deriv_notation(char * buf,int cap){
   using namespace giac;
+  const auto put=[&](char * s,const char * e,const std::string & name,const std::string & n,const std::string & a)->char *{ // written over s..e: its end (0: no room)
+    const std::string r="subst(diff("+name+"(x),x,"+n+"),x="+a+")";
+    const int tail=strlen(e+1);
+    if ((s-buf)+(int)r.size()+tail+1>cap) return 0;
+    memmove(s+r.size(),e+1,tail+1);
+    memcpy(s,r.c_str(),r.size());
+    return s+r.size()-1;
+  };
   for (char * p=buf;*p;++p){
     if (p[0]!='^' || p[1]!='(' || !isdigit((unsigned char)p[2])) continue;
     char * q=p+2;
@@ -5015,12 +5023,7 @@ void deriv_notation(char * buf,int cap){
     char * e=q+1; // its argument, the parentheses balanced
     for (int d=0;*e;++e) if (*e=='(') ++d; else if (*e==')' && !--d) break;
     if (!*e) continue;
-    const std::string r="subst(diff("+name+"(x),x,"+std::string(p+2,q-p-2)+"),x="+std::string(q+2,e-q-2)+")";
-    const int tail=strlen(e+1);
-    if ((s-buf)+(int)r.size()+tail+1>cap) return;
-    memmove(s+r.size(),e+1,tail+1);
-    memcpy(s,r.c_str(),r.size());
-    p=s+r.size()-1;
+    if (!(p=put(s,e,name,std::string(p+2,q-p-2),std::string(q+2,e-q-2)))) return;
   }
   // f'(a), f''(a) of f defined as a series (f(x)=sum(...)): the same, its derivative from the series
   for (char * p=buf;*p;++p){
@@ -5040,12 +5043,7 @@ void deriv_notation(char * buf,int cap){
     char * e=q; // its argument, the parentheses balanced
     for (int d=0;*e;++e) if (*e=='(') ++d; else if (*e==')' && !--d) break;
     if (!*e) continue;
-    const std::string r="subst(diff("+name+"(x),x,"+(nd==1?"1":"2")+"),x="+std::string(q+1,e-q-1)+")";
-    const int tail=strlen(e+1);
-    if ((s-buf)+(int)r.size()+tail+1>cap) return;
-    memmove(s+r.size(),e+1,tail+1);
-    memcpy(s,r.c_str(),r.size());
-    p=s+r.size()-1;
+    if (!(p=put(s,e,name,nd==1?"1":"2",std::string(q+1,e-q-1)))) return;
   }
   // a one-sided limit typed as on paper, limit(f,x,0+): limit(f,x,0,1) (0- the left: -1)
   for (char * p=strstr(buf,"limit(");p;p=strstr(p+1,"limit(")){

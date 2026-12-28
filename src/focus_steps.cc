@@ -1516,6 +1516,15 @@ static int row(const an_line & l, int y) {
   if (lab) { // the label: the first line's first item
     e[ne].s = l.text; e[ne].n = strlen(l.text); e[ne].x = X; e[ne].w = lw; e[ne].asc = 11; e[ne].desc = 3; e[ne].lv = 0; e[ne].text = 2; ++ne;
   }
+  const auto place = [&] { // the line's items on one baseline: the row after them
+    int a = 0, d = 0;
+    for (int i = 0; i < ne; ++i) { if (e[i].asc > a) a = e[i].asc; if (e[i].desc > d) d = e[i].desc; }
+    for (int i = 0; i < ne; ++i) {
+      const int k = NP;
+      if (put(e[i].text ? K_TEXT : K_MATH, dup(e[i].s, e[i].n), e[i].x, top + a - e[i].asc, e[i].w, e[i].asc + e[i].desc, e[i].asc, e[i].lv)) P[k].num = e[i].text == 1;
+    }
+    return top + a + d;
+  };
   const char * m = l.math.c_str();
   for (int first = 1;; first = 0) {
     const char * nl = strchr(m, '\n');
@@ -1530,16 +1539,7 @@ static int row(const an_line & l, int y) {
       if (!first && l.sep == AN_COMMA) { // ends it, a union sign starts the next one)
         e[ne].s = ","; e[ne].n = 1; e[ne].x = x + 2; e[ne].w = ui_text_width(&ui_tr12, ",", 1); e[ne].asc = 11; e[ne].desc = 3; e[ne].lv = 0; e[ne].text = 2; ++ne;
       }
-      int a = 0, d = 0;
-      for (int i = 0; i < ne; ++i) { if (e[i].asc > a) a = e[i].asc; if (e[i].desc > d) d = e[i].desc; }
-      for (int i = 0; i < ne; ++i) {
-        const int k = NP;
-        const bool t = e[i].text;
-        if (put(t ? K_TEXT : K_MATH, dup(e[i].s, e[i].n), e[i].x, top + a - e[i].asc, e[i].w, e[i].asc + e[i].desc, e[i].asc, e[i].lv)) {
-          P[k].num = e[i].text == 1;
-        }
-      }
-      top += a + d + 6; ne = 0; x = x0;
+      top = place() + 6; ne = 0; x = x0;
       if (l.sep == AN_COMMA) first = 1;
     }
     if (!first) { e[ne].s = sep; e[ne].n = strlen(sep); e[ne].x = l.sep == AN_SPACE || !ne ? x : l.sep == AN_CUP ? x : x + 2; // (a comma apart from a bracket)
@@ -1551,16 +1551,7 @@ static int row(const an_line & l, int y) {
     if (!nl) break;
     m = nl + 1;
   }
-  int a = 0, d = 0;
-  for (int i = 0; i < ne; ++i) { if (e[i].asc > a) a = e[i].asc; if (e[i].desc > d) d = e[i].desc; }
-  for (int i = 0; i < ne; ++i) {
-    const int k = NP;
-    const bool t = e[i].text;
-    if (put(t ? K_TEXT : K_MATH, dup(e[i].s, e[i].n), e[i].x, top + a - e[i].asc, e[i].w, e[i].asc + e[i].desc, e[i].asc, e[i].lv)) {
-      P[k].num = e[i].text == 1;
-    }
-  }
-  return top + a + d;
+  return place();
 }
 // the rows of a table (AN_CELLS) from line i on, their cells in columns, thin lines between: the row after them
 static __attribute__((noinline)) unsigned cells(const std::vector<an_line> & v, unsigned i, int & y) {
