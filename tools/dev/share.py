@@ -17,11 +17,23 @@ Before both, the first instructions of functions with a stack frame are shared b
 become the short ones (see frames and jumps).
 Self-check at each run: every shared run and end is expanded back and must give the input.
 """
-import collections, heapq, os, re, subprocess, sys, tempfile
+import collections, functools, gc, heapq, os, re, subprocess, sys, tempfile
+gc.disable() # (millions of tuples, no cycles: half the time)
 SRC, LL, AS, OUT = sys.argv[1:5]; opt = dict(a.split('=', 1) for a in sys.argv[5:])
-MIN = int(opt.get('min', 5)); TAIL = int(opt.get('tail', 7)); MAX = 24
+MIN = int(opt.get('min', 5)); TAIL = int(opt.get('tail', 7)); MAX = 24; ROUNDS = int(opt.get('rounds', 2))
 base = lambda n: re.sub(r'(\.\d+|\.llvm\.\d+)+$', '', n) # (the numbers of static functions change with each build)
 HOT = {base(n) for n in open(opt['hot']).read().split()} if opt.get('hot') else set()
+
+@functools.cache # (the same few lines, over and over)
+def clean(l): return re.sub(r'\s+', ' ', l.split(';')[0]).strip()
+@functools.cache
+def data(t): return bool(re.match(r'd[bwl]\b|d24\b|d32\b|"', t) or '"' in t or "'" in t or '$' in t)
+@functools.cache
+def iy(t): # what an instruction does to iy: 'jump', 'ret', 'call' (and its match), False: writes it, True: reads it, None: neither
+    for k, x in ('jump', r'(?:jp|jr|djnz) (?:(\w+), )?(\S+)$'), ('ret', r'ret\b ?(\w*)'), ('call', r'call (?:\w+, )?(\S+)$'):
+        if m := re.match(x, t): return k, m
+    if re.match(r'(ld iy, [^i]*$|ld iy, \(ix|lea iy, ix|pop iy$)', t): return False
+    return True if re.search(r'\biy', t) or re.match(r'(rst|ex|exx|jp)\b(?! de, hl)', t) else None
 
 def signatures():
     size = [(r'(ptr|i24|i16|i8|i1)\b', 3), (r'(i32|float|double|i48)\b', 6), (r'i64\b', 9)]; res = {}
@@ -45,10 +57,42 @@ ARGS.update((f'__{n}', 0) for n in ('idivs idivu irems iremu imulu ineg inot ian
     'ladd ladd_1 lsub lsub_1 lmulu land lor lneg lshl lshru lshrs lcmpu lcmps lcmpzero ldivu ldivs lremu fadd fsub fmul fdiv fneg ltof ultof ftol '
     'sand sor snot sneg sshl sshru sshrs smulu sdivs sdivu bshl bshru bremu').split())
 
+def far(lines): # a local beyond ix's reach: lea iy, ix+n; ld de, m; add iy, de; ld hl, (iy+0) (12 bytes), by hl itself (10), where iy is not read after
+    keep = lambda f: 'OUTLINED' in f or re.match(r'_(?!_Z)_', f) # (what may read iy: the compiler's own shared runs, the runtime's helpers)
+    S = []; code = False
+    for i, l in enumerate(lines):
+        t = clean(l)
+        if not t: continue
+        if t.startswith('.section') or t in ('.text', '.data', '.bss'):
+            code = t.startswith('.section .text') or t == '.text'
+            if code: S.append([])
+        elif code and (t.endswith(':') or t[0] != '.'): S[-1].append((i, t))
+    n = 0
+    for s in S:
+        if not any(t == 'add iy, de' for _, t in s): continue
+        out = any(t.endswith(':') and 'OUTLINED' in t for _, t in s); at = {}; old = None; here = {t[:-1] for _, t in s if t.endswith(':')}
+        while at != old: # iy's use, backwards, until the loops settle
+            old = dict(at); live = True; after = [True] * len(s)
+            for k in range(len(s) - 1, -1, -1):
+                t = s[k][1]; after[k] = live
+                if t.endswith(':'): at[t[:-1]] = live
+                elif type(u := iy(t)) is not tuple: live = live if u is None else u
+                elif u[0] == 'jump':
+                    to = old.get(u[1][2], False) if u[1][2] in here else True
+                    live = to or live if u[1][1] or t.startswith('djnz') else to
+                elif u[0] == 'ret': live = out or bool(u[1][1]) and live
+                else: live = live or bool(keep(u[1][1]))
+        for k in range(len(s) - 3):
+            (a, x), (b, y), (c, z), (d, w) = s[k:k + 4]
+            if z == 'add iy, de' and w == 'ld hl, (iy + 0)' and not after[k + 3] and re.match(r'ld de, -?\d+$', y) and (m := re.match(r'lea iy, (ix [+-] \d+)$', x)):
+                lines[a] = f'\tlea\thl, {m[1]}'; lines[c] = '\tadd\thl, de'; lines[d] = '\tld\thl, (hl)'; n += 1
+    print(f'share.py: {n} locals far down the stack read by hl alone, {2 * n} bytes less')
+    return lines
+
 def frames(lines): # ld hl, -9; call __frameset (8 bytes): a call of a function that does the two (4), one for each size used often enough
     code = skip = False; last = None; at = []
     for i, l in enumerate(lines):
-        t = re.sub(r'\s+', ' ', l.split(';')[0]).strip()
+        t = clean(l)
         if not t: continue
         if t.startswith('.section') or t in ('.text', '.data', '.bss'): code = t.startswith('.section .text') or t == '.text'
         elif t.endswith(':') and t[0] != '.': skip = base(t[:-1]) in HOT
@@ -63,14 +107,14 @@ def frames(lines): # ld hl, -9; call __frameset (8 bytes): a call of a function 
 def share(lines, first): # repeated runs, numbered from first
     KEY = [-1] * len(lines); ids = {}; text = []; code = skip = False # -1: ends a run, -2: a comment or .loc-like line inside one
     for i, l in enumerate(lines):
-        t = re.sub(r'\s+', ' ', l.split(';')[0]).strip()
+        t = clean(l)
         if not t: KEY[i] = -2; continue
         if t.startswith('.section'): code = t.startswith('.section .text'); continue
         if t in ('.text', '.data', '.bss'): code = t == '.text'; continue
         if t.endswith(':'):
             if not t.startswith('.'): skip = base(t[:-1]) in HOT
             continue
-        if t[0] == '.' or not code or skip or re.match(r'd[bwl]\b|d24\b|d32\b|"', t) or '"' in t or "'" in t or '$' in t: continue
+        if t[0] == '.' or not code or skip or data(t): continue
         if t not in ids: ids[t] = len(ids); text.append(t)
         KEY[i] = ids[t]
     kind = []; plain = []
@@ -89,9 +133,15 @@ def share(lines, first): # repeated runs, numbered from first
         LEN = dict((i, at[n + 1] - at[n]) for n, i in enumerate(ok))
     P = [i for i, k in enumerate(KEY) if k != -2]; K = [KEY[i] for i in P] # (comments dropped)
 
+    reach = [MAX] * len(K) # how long a run from i can be and still be found elsewhere
+    for n in 2, 4, 8, 12, 16:
+        g = [tuple(K[i:i + n]) for i in range(len(K))]; c = collections.Counter(g)
+        for i, w in enumerate(g):
+            if c[w] < 2 and reach[i] >= n: reach[i] = n - 1
+    del g, c
     def runs(i): # (end, bytes) of each run from i that can be shared
         d = b = 0
-        for j in range(i, min(i + MAX, len(K))):
+        for j in range(i, min(i + reach[i], len(K))):
             if K[j] < 0: return
             k, n = kind[K[j]]
             if k == 'x': return
@@ -108,7 +158,8 @@ def share(lines, first): # repeated runs, numbered from first
     for i in range(len(K)):
         for j, b in runs(i):
             w = tuple(K[i:j])
-            if cnt[w] > 1: occ[w].append(i); size[w] = b
+            if cnt[w] < 2: break # (nor any longer one)
+            occ[w].append(i); size[w] = b
     gain = lambda n, b: n * (b - 4) - (b + 1)
     heap = [(-gain(len(o), size[w]), w) for w, o in occ.items() if gain(len(o), size[w]) > 0]; heapq.heapify(heap)
     used = bytearray(len(K)); at = {}; shared = []; saved = 0
@@ -152,14 +203,14 @@ def tails(lines):
     sys.setrecursionlimit(9999)
     ids = {}; text = []; I = []; code = skip = False # I: (line, instruction), -1: a label or anything else that ends a run
     for i, l in enumerate(lines):
-        t = re.sub(r'\s+', ' ', l.split(';')[0]).strip()
+        t = clean(l)
         if not t: continue
         k = -1
         if t.startswith('.section'): code = t.startswith('.section .text')
         elif t in ('.text', '.data', '.bss'): code = t == '.text'
         elif t.endswith(':'):
             if not t.startswith('.'): skip = base(t[:-1]) in HOT
-        elif not (t[0] == '.' or not code or skip or re.match(r'd[bwl]\b|d24\b|d32\b|"', t) or '"' in t or "'" in t or '$' in t):
+        elif not (t[0] == '.' or not code or skip or data(t)):
             if t not in ids: ids[t] = len(text); text.append(t)
             k = ids[t]
         I.append((i, k))
@@ -212,7 +263,7 @@ def tails(lines):
 def jumps(lines): # last: call f; ret is jp f, and a jump within reach is the short one (the compiler chose before all this)
     ids = {}; text = []; F = []; f = None # F: the sections; an item: (line, label or None, instruction or None)
     for i, l in enumerate(lines):
-        t = re.sub(r'\s+', ' ', l.split(';')[0]).strip()
+        t = clean(l)
         if not t: continue
         if t.startswith('.section') or t in ('.text', '.data', '.bss'):
             f = [] if t.startswith('.section .text') else None
@@ -246,8 +297,8 @@ def jumps(lines): # last: call f; ret is jp f, and a jump within reach is the sh
     print(f'share.py: {calls} calls before a return are jumps, {short} jumps are short ones, {calls + 2 * short} bytes less')
     return lines
 
-out = frames(lines); n = 0
-for _ in range(2): out, n = share(out, n) # (again: runs with calls of the first round's functions in them)
+out = frames(far(lines)); n = 0
+for _ in range(ROUNDS): out, n = share(out, n) # (again: runs with calls of the first round's functions in them)
 if TAIL: out = tails(out)
 out = jumps(out)
 open(OUT, 'w', errors='surrogateescape').write('\n'.join(out) + '\n')

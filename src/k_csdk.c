@@ -15,8 +15,6 @@ int exam_duration=0;
 static const int exam_bg1=0x4321,exam_bg2=0x1234;
 
 
-#define LONG_MAX ((long)(~0UL>>1))
-#define LONG_MIN (~LONG_MAX)
 
 extern int clip_ymin;
 int clip_ymin=0;
@@ -79,7 +77,6 @@ static const int STATUS_AREA_PX=18;
 #include <time.h>
 #define FILENAME_MAXRECORDS 32
 #define FILENAME_MAXSIZE 9
-#define FILE_MAXSIZE 16384
 static char os_filenames[FILENAME_MAXRECORDS][FILENAME_MAXSIZE];
 
 static inline int sdk_rgb(int a, int b, int c) {
@@ -111,8 +108,6 @@ int handle_f5(){
 }
 
 #define kb_On (*(volatile uint8_t*)0xF00020 & 1)
-#define kb_EnableOnLatch() ((*(volatile uint8_t*)0xF0002C) |= 1)
-#define kb_DisableOnLatch() ((*(volatile uint8_t*)0xF0002C) &= ~1)
 #define kb_ClearOnLatch() ((*(volatile uint8_t*)0xF00028) = 1)
 
 // getkey polls (test harness: tools/emu waits for this counter to move = ready for the next key)
@@ -441,13 +436,11 @@ int file_exists(const char * filename){
 
 int read_file_size; // the last read_file's bytes
 const char * read_file(const char * filename){
-  const char * ext=0;
   int l=strlen(filename);
   char var[9]={0};
   strncpy(var,filename,8);
   for (--l;l>0;--l){
     if (filename[l]=='.'){
-      ext=filename+l+1;
       if (l<9)
         var[l]=0;
       break;
@@ -580,7 +573,7 @@ int os_file_browser(const char ** filenames,int maxrecords,const char * extensio
     maxrecords=FILENAME_MAXRECORDS;
   void * ptr=os_GetSymTablePtr();
   int cur=0;
-  for (int count=0;cur<maxrecords && ptr;count++){
+  while (cur<maxrecords && ptr){
     uint24_t type, l;
     char s[16]={0};
     char * dataptr = NULL;

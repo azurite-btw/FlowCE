@@ -158,8 +158,6 @@ enum { RH = 29, CH2 = 60, BH = 34, ST = FOCUS_SB, SBOT = UI_H - FOCUS_MB, // BH:
        PT = ST + 24, X0 = 14, X1 = UI_W - 14 }; // the page under its strip; its lines' and texts' ends
 static int cw, ch;             // a grid's cells
 static int part, pw;           // the items of its last row when that is not full, each so wide: they fill it (0: full)
-// a list with formulas (the algebra menu, the fits, the graph's points): its rows taller (a fraction, d/dx)
-static int formulas(const fm_menu & m) { for (int k = 0; k < m.n; ++k) if (m.items[k].text) return 1; return 0; }
 static const char * title;     // the page's name
 static int top, vis = 99, rh = RH; // a list: the first row shown, the rows shown, their height
 static int named(const fm_item & it) { return it.text && it.label && it.pv && it.pv != it.text; } // (its words first, pv an example)
@@ -597,7 +595,6 @@ static int list_card(const char * t, const char * const * labels, int n, int sel
 
 // a question before something is erased: the last choice, Cancel, is selected (clear, clear, enter erased the history)
 int focus_choose(const char * t, const char * const * labels, int n) { return focus_list(t, labels, n, n - 1, 0); }
-static int choose_yk;
 
 // a page to read or to type on: the name t in the strip, s centered under it (note) or s over the line
 // typed (focus_prompt), the keys at the bottom. The F-key bar stays; the caller repaints the rest
@@ -842,7 +839,6 @@ void focus_splash(int first) {
   static const char name[] = "FlowCE";
   enum { NL = 6 };
   static const unsigned char lcol[NL] = {UC_INK, UC_INK, UC_INK, UC_INK, UC_ACC, UC_ACC};
-  enum { NT = 0 };
   const char * tag = "calculus on your TI-84 Plus CE";
   const ui_face * lf[NL];
   int w = 0;
@@ -863,7 +859,7 @@ void focus_splash(int first) {
   for (int i = 0, x = x0; i < NL; ++i) {
     lx[i] = x;
     const int a = ui_text_width(lf[i], name + i, 1);
-    if (i >= NT) ui_draw_text(lf[i], name + i, 1, x, y, rp[i], 0); // (KhiCAS's letters: drawn as typed)
+    ui_draw_text(lf[i], name + i, 1, x, y, rp[i], 0);
     x += a + (name[i] == ' ' ? 9 : 0);
   }
   ui_draw_text(&ui_tr12, tag, -1, tx, y + 26, rp[NL], 0);
@@ -871,28 +867,6 @@ void focus_splash(int first) {
   // before the curve's end reaches it to 36 px after; the tag line 600-900 ms
   int skip = animated && first != 2, drawn = 0, t = 0;
   animated = true;
-  if (NT > 0 && !skip) { // KhiCAS typed on an old computer's terminal: a letter every 80 ms behind a block
-    // cursor, the cursor held after it a moment (each step: the cursor's box cleared, the letter
-    // before it drawn again for its italic overhang, the new letter, the cursor after it)
-    const unsigned char * ink = ui_ramp(0, UC_INK, UC_BG);
-    const int cy = y - 25, ch = 29, cw = 13;
-    const long c0 = (long)(clock)();
-    int i = 0;
-    for (;; ++i) {
-      if (i) {
-        ui_fill(lx[i - 1] + 2, cy, cw, ch, ui_col(0, UC_BG));
-        if (i > 1) ui_draw_text(lf[i - 2], name + i - 2, 1, lx[i - 2], y, ink, 0);
-        ui_draw_text(lf[i - 1], name + i - 1, 1, lx[i - 1], y, ink, 0);
-      }
-      ui_fill(lx[i] + 2, cy, cw, ch, ui_col(0, UC_INK));
-      const long due = c0 + (long)(i + 2) * 2621 + (i == NT ? 6554 : 0); // (the cursor alone 160 ms; 80 ms a letter; 200 ms after the last)
-      while (!skip && (long)(clock)() < due)
-        if (key_waiting()) { skip = 1; key_discard(); }
-      if (skip || i == NT) break;
-    }
-    ui_fill(lx[i] + 2, cy, cw, ch, ui_col(0, UC_BG)); // (the cursor gone: + Flow flows in)
-    for (int k = 0; k < NL; ++k) ui_draw_text(lf[k], name + k, 1, lx[k], y, k < NT ? ink : rp[k], 0); // (+ Flow still the background)
-  }
   greet_t0 = greet_j = 0;
   if (ui_theme_now() == ui_themes[9]) greet_t0 = (long)(clock)(); // (Coal)
   const long t0 = (long)(clock)(); // 32768 Hz ((clock): giac's first.h makes clock() 0)

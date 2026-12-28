@@ -53,8 +53,7 @@ const char * console_fkey_label(int layer, int k); // console.cc: F-key label (l
 extern "C" { volatile unsigned char focus_phase; }
 static int theme_i; // the theme, of ui_themes (more > Themes: focus_set_theme)
 static int matrix_grid(const char * r, int top, int maxh, int maxw, int lv0, int right, int draw);
-enum { TOP_KH = 0, GT = 0, NMSG = 2 };
-#define HIST2D 1
+enum { NMSG = 2 };
 
 enum { SB = 16, MB = 22, ST = SB, SBOT = UI_H - MB, SH = SBOT - ST, PEEK = 20, HB = SBOT - PEEK, MAXE = 64, // (HB: the history's entries end there, its keys under them)
       
@@ -525,17 +524,13 @@ static __attribute__((noinline)) void entry_size(fent & e, bool idle = false) {
     const int h0 = e.h, est = e.est;
     e.est = 0;
     e.inh = 0; e.outh = 0; e.msgs = 0;
-    if (e.in >= 0 && !HIST2D) e.inh = 16; // (a text line)
-    else if (e.in >= 0) { fnview v; int tw; in_view(e, v, tw); fitc c = fitted(v.s + v.off, IN_LV, W_IN - tw, IN_MAXH, MI_F_TIDY | v.fl, v.n); e.inh = c.a + c.d; if (tw && e.inh < 13) e.inh = 13; }
+    if (e.in >= 0) { fnview v; int tw; in_view(e, v, tw); fitc c = fitted(v.s + v.off, IN_LV, W_IN - tw, IN_MAXH, MI_F_TIDY | v.fl, v.n); e.inh = c.a + c.d; if (tw && e.inh < 13) e.inh = 13; }
     for (int l = e.m0; l >= 0 && l < e.out; ++l)
       if (Line[l].type != LINE_TYPE_CONT && e.msgs < NMSG) ++e.msgs;
     if (idle) key_latch(); // (between two formulas: together they take longer than a quick press)
     if (e.out >= 0) {
       const char * s = shown(Line[e.out].str);
-      int mh = 0;
-      if (!HIST2D) e.outh = 16;
-      else if (TOP_KH && (mh = matrix_grid(s, 0, 120, W_OUT, OUT_LV, 0, 0))) e.outh = mh; // (KhiCAS: a matrix as a grid)
-      else if (is_text(s)) e.outh = SB == 30 ? 16 : 13; // (TI look: the large font)
+      if (is_text(s)) e.outh = SB == 30 ? 16 : 13; // (TI look: the large font)
       else {
         fitc c = fitted(s, OUT_LV, W_OUT, 64, MI_F_IMPLDOT);
         e.outh = c.a + c.d;
@@ -593,7 +588,7 @@ static __attribute__((noinline)) void draw_result(const fent & e, int right, int
   }
   fitc c = fitted(s, OUT_LV, W_OUT, 64, MI_F_IMPLDOT);
   int cw = 0;
-  if (!TOP_KH && e.in >= 0 && is_antideriv(Line[e.in].str) && !console_form_check((const char *)Line[e.out].str)) { // "+ C" in the secondary color (KhiCAS: none)
+  if (e.in >= 0 && is_antideriv(Line[e.in].str) && !console_form_check((const char *)Line[e.out].str)) { // "+ C" in the secondary color (KhiCAS: none)
     const ui_face * f = &ui_mu17;
     cw = ui_text_width(f, "+ ", -1) + ui_text_width(&ui_mi17, "C", -1) + 4;
     int x = right - cw + 4;
@@ -616,10 +611,7 @@ static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel,
   const int bg = UC_BG, ibg = bg, obg = bg, ic = sel && !selout ? UC_ACC : UC_SUB, oc = sel && selout ? UC_ACC : UC_INK;
   if (sel) ui_mark(y, e.h - 1, 0);
   int b = y + 7;
-  if (e.in >= 0 && !HIST2D) { // KhiCAS's text history: the line as typed, in its colors
-    ui_text(&ui_tr12, Line[e.in].str, 14, b + 12, ic, ibg, 0);
-    b += e.inh;
-  } else if (e.in >= 0) {
+  if (e.in >= 0) {
     fnview v;
     int tw;
     in_view(e, v, tw);
@@ -638,15 +630,12 @@ static __attribute__((noinline)) void draw_entry(const fent & e, int y, int sel,
   for (int l = e.m0, n = 0; l >= 0 && l < e.out && n < NMSG; ++l)
     if (Line[l].type != LINE_TYPE_CONT) {
       b += 11;
-      if (TOP_KH) ui_text(&ui_tr9, Line[l].str, 14, b - 2, UC_SUB, bg, 0); // (KhiCAS: notes from the left, all of them)
-      else ui_text(&ui_tr9, Line[l].str, UI_W - 14, b - 2, UC_SUB, bg, 2);
+      ui_text(&ui_tr9, Line[l].str, UI_W - 14, b - 2, UC_SUB, bg, 2);
       ++n;
     }
   if (e.out >= 0) {
     const char * s = shown(Line[e.out].str);
-    if (!HIST2D) ui_text(&ui_tr12, s, UI_W - 14, b + 12, oc, obg, 2); // (as giac prints it)
-    else if (TOP_KH && matrix_grid(s, b, 120, W_OUT, OUT_LV, UI_W - 14, 1)) ;
-    else {
+    {
       int a = is_text(s) ? 11 : fitted(s, OUT_LV, W_OUT, 64, MI_F_IMPLDOT).a;
       draw_result(e, UI_W - 14, b + a, oc, obg);
     }
@@ -943,10 +932,6 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     focus_phase = 5;
     if (fn_empty) ui_text(&ui_tr12, FN.want, UI_W / 2, hb_y1 - 4, UC_SUB, UC_BG, 1);
     if (hcaret >= 0) ui_math_caret(*HL, hx, hbase, 0, UC_ACC);
-    if (GT) { // as KhiCAS's 2D editor: the line's giac text under it, small (its end when too long)
-      const int n = strlen(s), w = ui_text_width(&ui_tr9, s, n);
-      ui_draw_text(&ui_tr9, s, n, w > UI_W - 2 * HX ? UI_W - HX - w : HX, hbase + HL->desc + GT - 2, ramp(UC_SUB, UC_BG), 0);
-    }
     if (help_e >= 0) { // the command's description (it names the arguments as the boxes do), an example
       char d[128], ex[72];
       focus_entry_help(help_e, d, sizeof(d), ex, sizeof(ex));

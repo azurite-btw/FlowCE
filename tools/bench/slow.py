@@ -1,4 +1,4 @@
-"""slow.py <reference> <state>...: slowdown of answers, steps and analyses (median and sum over problems, least of 3 start moments)"""
+"""slow.py <reference> <state>...: slowdown of answers, steps and analyses (median and sum over problems, longest of 3 start moments: the emulator's clock jumps only make a run look shorter)"""
 import sys,os; sys.path.insert(0,os.path.expanduser('~/Projects/flowce/tools/emu'))
 from cemu import Emu,KB,map_symbol
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +17,7 @@ def go(a):
     finally: e.close()
 J=[(s,w,h) for w in W for h in (0,270,610) for s in sys.argv[1:]]
 with ThreadPoolExecutor(14) as p: R=dict(zip(J,p.map(go,J)))
-m=lambda s,w:min(R[s,w,h] for h in (0,270,610))
+m=lambda s,w:max(R[s,w,h] for h in (0,270,610))
 for s in sys.argv[2:]:
     o=[]
     for k in ('answer','steps','analyze'):

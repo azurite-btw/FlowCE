@@ -70,14 +70,11 @@ pack_all() { # the link at the app's final address (from the size linked at 0), 
   segs=$(( (size + 3 + 65231) / 65232 )); last=$(( size + 3 - (segs - 1) * 65232 ))
 }
 link 0
-# v15's frame bias miscompiles functions with variable-length arrays: refuse such a build
-python3 tools/dev/v15_biascheck.py obj/lto_c.s || { echo "[build] REFUSED (tools/dev/v15_biascheck.py)"; exit 1; }
-# and drops the carry clear before some subtractions (a stale borrow): refuse those too
-python3 tools/dev/v15_carrycheck.py obj/lto_c.s || { echo "[build] REFUSED (tools/dev/v15_carrycheck.py)"; exit 1; }
-# and tests flags it has just replaced (a call never made)
-python3 tools/dev/v15_flagcheck.py obj/lto_c.s || { echo "[build] REFUSED (tools/dev/v15_flagcheck.py)"; exit 1; }
-# and loses the copy of a float's high byte (the number goes on with another one)
-python3 tools/dev/v15_loadcheck.py obj/lto_c.s || { echo "[build] REFUSED (tools/dev/v15_loadcheck.py)"; exit 1; }
+# What the compiler gets wrong is looked for, and such a build refused: v15's frame bias in functions with variable-length arrays (bias), a carry
+# not cleared before a subtraction (carry), flags tested after they were replaced, a call never made (flag), a float's high byte lost (load)
+declare -A CHK
+for c in bias carry flag load; do python3 tools/dev/v15_${c}check.py obj/lto_c.s & CHK[$!]=$c; done
+for p in "${!CHK[@]}"; do wait "$p" || { echo "[build] REFUSED (tools/dev/v15_${CHK[$p]}check.py)"; exit 1; }; done
 pack_all
 if [ "$last" -lt 1024 ]; then
   # INST stops on a last AppIns under 1 KB, whatever their number (DeltaCE: a 42-piece build with 86

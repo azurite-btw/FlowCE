@@ -22,9 +22,6 @@
 #endif
 using namespace std;
 
-#define EXPR_BUF_SIZE 256
-#define GIAC_HISTORY_SIZE 2
-#define GIAC_HISTORY_MAX_TAILLE 32
 
 bool freeze=false;
 extern giac::context * contextptr;
@@ -132,133 +129,6 @@ const char * select_var(){
 }  
 
 
-  constexpr char const * const python_keywords[] = {   // List of known giac keywords...
-    "False",
-    "None",
-    "True",
-    "and",
-    "break",
-    "continue",
-    "def",
-    "default",
-    "elif",
-    "else",
-    "except",
-    "for",
-    "from",
-    "global",
-    "if",
-    "import",
-    "not",
-    "or",
-    "return",
-    "throw",
-    "try",
-    "while",
-    "xor",
-    "yield",
-  };
-  constexpr char const * const python_builtins[]={
-    "NoneType",
-    "__call__",
-    "__class__",
-    "__delitem__",
-    "__dir__", 
-    "__enter__",
-    "__exit__",
-    "__getattr__",
-    "__getitem__",
-    "__hash__",
-    "__init__",
-    "__int__",
-    "__iter__",
-    "__len__",
-    "__main__",
-    "__module__",
-    "__name__",
-    "__new__",
-    "__next__",
-    "__qualname__",
-    "__repr__",
-    "__setitem__",
-    "__str__",
-    "abs",
-    "all",
-    "any",
-    "append",
-    "args",
-    "bool",
-    "builtins",
-    "bytearray",
-    "bytecode",
-    "bytes",
-    "callable",
-    "chr",
-    "classmethod",
-    "complex",
-    "dict",
-    "dir",
-    "divmod",
-    "eval",
-    "exec",
-    "float",
-    "format",
-    "getattr",
-    "globals",
-    "hasattr",
-    "hash",
-    "hex",
-    "id",
-    "index",
-    "input",
-    "int",
-    "iter",
-    "len",
-    "list",
-    "locals",
-    "map",
-    "max",
-    "min",
-    "next",
-    "object",
-    "oct",
-    "pow",
-    "print",
-    "range",
-    "repr",
-    "reversed",
-    "round",
-    "self",
-    "set",
-    "setattr",
-    "sorted",
-    "split",
-    "str",
-    "sum",
-    "super",
-    "tuple",
-    "type",
-    "zip",
-  };
-
-  int dichotomic_search(const char * const * tab,unsigned tab_size,const char * s){
-    int beg=0,end=tab_size;
-    // string index is always >= begin and < end
-    for (;;){
-      int cur = (beg + end) / 2;
-      int test = strcmp(s, tab[cur]);
-      if (!test)
-	return cur;
-      if (cur==beg)
-	return -1;
-      if (test>0)
-	beg=cur;
-      else
-	end=cur;
-    }
-    return -1;
-  }
-
 // Out of memory (allocator_custom.c): giac is asked to stop, as if ON was pressed, and unwinds;
 // oom_stop also stops its expansion and simplification loops at once (they would go on and run
 // out of memory again)
@@ -362,16 +232,6 @@ bool console_python_mode(){
 }
 
 extern "C" { volatile int heap_free_probe, heap_list_probe, heap_big_probe; } // heap after the last evaluation (tools/emu)
-
-// R3: results drawn in 2D in the console history. A result of k rows is its output line (the 1D
-// text: copy, history recall and saved sessions use it) followed by k-1 LINE_TYPE_CONT lines.
-// The layouts of the last drawn results are cached (parsing + layout take ~50-100 ms).
-static const int H2D_CACHE=8,H2D_W=LCD_WIDTH_PX-8; // 8: the results a screen shows
-static const char * h2d_key[H2D_CACHE];
-static unsigned h2d_hash[H2D_CACHE];
-static giac::gen * h2d_layout; // allocated on first use: a static array of gens needs a static
-                               // constructor, which the app's relocation scheme cannot link
-static int h2d_next;
 
 // F4 on a result selected in the history: its next form in place, with the form's name in the
 // status line (Focus: the forms chip). The forms, their order and when one is offered:
@@ -793,7 +653,7 @@ void do_run(const char * s){
     if (v.size()>2){
       char equation_buf[3] = {0x5e, 0, 0};
       equation_buf[1] = yn;
-      int res = os_CreateEquation(equation_buf,(equ_t *)&v.front());
+      os_CreateEquation(equation_buf,(equ_t *)&v.front());
     }
   }
   }
@@ -892,8 +752,6 @@ int main1(){
   giac::epsilon(contextptr)=1e-5;
 
   // main starts after malloc init
-  int i = 0, j = 0;
-  
   Console_Init();
   // FlowCE runs on every OS version (KhiCAS refused OS 5.8.2 and later on the TI-84 Plus CE)
   focus_init(); // the palette, for the start screen

@@ -894,7 +894,7 @@ bool dfc(real_t d,double eps,vector<int> &v){
   //real_t d=os_RealCopy(&d_);
   if (eps<1e-12)
     eps=1e-12;
-  real_t i,f;
+  real_t i;
   for (;;){
     double df=os_RealToFloat(&d);
     int di=int(df);

@@ -100,11 +100,14 @@ include app_tools/makefile
 # time goes (HOT): without that list 143 KB less, and everything 35% slower. SHARE=5: 41 KB more and 1% faster; 1: larger and slower.
 SHARE ?= 3
 HOT ?= tools/dev/hot.txt
-# The link step's code generation, with the float comparisons as calls (tools/dev/fcmp_ir.py) and the inlining set by function (cold_ir.py) first. It
-# replaces the toolchain's rule for this file: make's "overriding recipe" warnings are expected.
-$(LTO_SRC): $(LTO_BC) tools/dev/fcmp_ir.py tools/dev/cold_ir.py tools/dev/share.py $(HOT)
+# The link step's code generation, with the float comparisons as calls (tools/dev/fcmp_ir.py), the inlining set by function (cold_ir.py) and
+# everything private to the program (intern_ir.py) first. Optimized and turned into assembly in two steps: share.py reads each function's
+# parameters from the optimized program. It replaces the toolchain's rule for this file: make's "overriding recipe" warnings are expected.
+$(LTO_SRC): $(LTO_BC) tools/dev/fcmp_ir.py tools/dev/cold_ir.py tools/dev/intern_ir.py tools/dev/share.py $(HOT)
 	$(Q)$(CC) -S -emit-llvm -Xclang -disable-llvm-passes $< -o $(OBJDIR)/lto.ll
 	$(Q)python3 tools/dev/fcmp_ir.py $(OBJDIR)/lto.ll $(OBJDIR)/lto_f.ll
 	$(Q)python3 tools/dev/cold_ir.py $(OBJDIR)/lto_f.ll $(HOT) $(LTOCOLD) $(OBJDIR)/lto_i.ll
-	$(Q)$(CC) -S $(EZLTOFLAGS) $(OBJDIR)/lto_i.ll -o $(OBJDIR)/lto_c.s
-	$(Q)python3 tools/dev/share.py $(OBJDIR)/lto_c.s $(OBJDIR)/lto_f.ll $(AS) $@ min=$(SHARE) hot=$(HOT)
+	$(Q)python3 tools/dev/intern_ir.py $(OBJDIR)/lto_i.ll $(OBJDIR)/lto_p.ll
+	$(Q)$(CC) -S -emit-llvm $(EZLTOFLAGS) $(OBJDIR)/lto_p.ll -o $(OBJDIR)/lto_o.ll
+	$(Q)$(CC) -S -Xclang -disable-llvm-passes $(EZLTOFLAGS) $(OBJDIR)/lto_o.ll -o $(OBJDIR)/lto_c.s
+	$(Q)python3 tools/dev/share.py $(OBJDIR)/lto_c.s $(OBJDIR)/lto_o.ll $(AS) $@ min=$(SHARE) hot=$(HOT) rounds=3 tail=5

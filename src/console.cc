@@ -42,7 +42,6 @@ static bool console_input2d();
 static const mi_metrics & edit_metrics();
 static void console_set_caret(int p);
 int console_caret();
-static int input2d_rows=1; // rows of the 2D edit line at the last full redraw
 
 int xthetat;
 
@@ -932,19 +931,6 @@ bool inputdouble(const char * msg1,double & d){
   return !s1.empty() && stringtodouble(s1,d); // (nothing typed: no value. Enter alone set the clock to 00:00)
 }
 
-  static string print_INT_(int i) {
-    char c[sizeof("-8388608")];
-    boot_sprintf(c, "%d", i);
-    return c;
-  }
-
-  static string hexa_print_INT_(int i){
-    char c[sizeof("0xffffff")];
-    boot_sprintf(c, "0x%x", i);
-    return c;
-  }
-
-
   // the keys that type text (the keys that open a screen are the console's: a form or a value prompt ignores them)
   const char * keytostring(int key,int keyflag,bool py){
     switch (key){
@@ -1638,13 +1624,12 @@ static __attribute__((noinline)) bool drop_fn(){ // 2nd clear: analyze(x^2-4x) i
   return true;
 }
 int Console_GetKey(){
-  unsigned int key, move_line, move_col;
+  unsigned int key, move_line;
   Char tmp_str[3];
   Char *tmp;
   int oldkeyflag=-1;
   for (;;){
     int keyflag = (Char)Setup_GetEntry(0x14);
-    bool alph=keyflag==4||keyflag==0x84||keyflag==8||keyflag==0x88;
     if (oldkeyflag!=keyflag){
       console_disp_status(keyflag);
       if (focus_msg_next)
@@ -2418,8 +2403,6 @@ int Console_Init()
 // centered): fractions, powers, roots, integrals with bounds fit, so typing them does not
 // change its height. A height change redraws the whole history, which is slow enough to lose
 // keys typed meanwhile (os_GetCSC keeps no key typed during a redraw).
-static const int INPUT2D_MIN_ROWS=3;
-
 static bool console_input2d(){
   return Edit_Line && Current_Line==Last_Line && !Line[Last_Line].readonly && !console_python_mode();
 }
