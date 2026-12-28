@@ -319,7 +319,7 @@ static bool warm_menu() { // false: all done, or the heap short (the screen's st
 }
 extern "C" void focus_warm(void) { // (the menus before the history's older entries: opened first, right after the start)
   static unsigned char calls;
-  if (focus_peek_warm() || focus_forms_warm() || warm_menu()) return;
+  if (focus_hint_warm() || focus_peek_warm() || focus_forms_warm() || warm_menu()) return;
   if ((++calls & 7) || focus_hist_warm()) return; // (every 0.32 s: an entry takes up to 0.13 s, every 40 ms quick presses were lost)
   if (KP[NW - 1]) warm_shapes(NW);
 }

@@ -6,11 +6,10 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-28)
 
-1. **Still slow:** the steps of x²/(x²+x+1)² and (x³+x)/(x²−2x+5)² (about 33 s each; looked at again for build 85: no try is wasted, each becomes a step), and analyze of one antiderivative with a square root (37 s, 49 up to build 84). "Slow" below.
-2. **Rare math gaps, what is left:** integrals of angle products with a zero below the bar of order 5, or of order 4 when the product changes sign after half a turn (sec(x)⁴·tan(3x), 42 s); √x>a with the letter alone; steps for a/x>1.
-3. **Two interface ideas, not decided by the user:** key hints on the home page whenever the line is empty, and the expression instead of "Ans" in the top strip ("Interface" below).
-4. **More speed or room** (looked at after build 59, 138 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
-5. The other items, none of them urgent. The list was gone through on 2026-12-26 before release 1.2: what is left is rare, needs a method of its own, or was not chosen.
+1. **Still slow:** the steps of x²/(x²+x+1)² and (x³+x)/(x²−2x+5)² (26 and 27 s to the last one, the first shows sooner; 33 up to build 85), and analyze of one antiderivative with a square root (33 s; 49 up to build 84). "Slow" below.
+2. **Rare math gaps, what is left:** integrals of angle products with a zero below the bar of order 4 and more when the product changes sign after half a turn; inequalities with two letters (a·√x+b>1), √x>a²; ∫√(3−2x−x²)/(x²+4).
+3. **Room is short: 10.6 KB** (build 86); before a larger addition, take functions out of `hot.txt` that are called once a key and not in loops, timed (`hero_paint` gave 3.2 KB). The other way, looked at after build 59 with 138 KB free: 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
+4. The other items, none of them urgent. The list was gone through on 2026-12-26 before release 1.2: what is left is rare, needs a method of its own, or was not chosen.
 
 **The settings of `share.py`, measured on build 59** (room, answers slower than build 58): `SHARE=5` with the list of 556 functions (`git show c5dabaf:tools/dev/hot.txt`) 85 KB, 0.6%; `SHARE=3` with it 126 KB, 1.5%; as it is now 146 KB, 2.3%; without a list 289 KB, 37%. The user takes up to 10%.
 
@@ -20,8 +19,8 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 
 Its five worst finds are fixed in build 67, the others in builds 68 and 69, except:
 
-1. **Integrals of several angles** are done for zeros below the bar of order 1 to 3, and of order 4 when the product has period π (`many_angles` in `src/answer.cc`, builds 81 and 85; steps: `angles` in `src/steps.cc`); not beyond (sec(x)⁴·tan(3x)) or with more than 12 zeros. Some of those do not end. Longer answers show "Done" on the PC build's one line.
-2. **Still slow** (calculator): `sum(atan(1/n)/n,n,1,inf)` 10.6 s (40 up to build 72, 20 in 73, 13 in 77), in giac's series of the term for the tests.
+1. **Integrals of several angles** are done for zeros below the bar of order 1 to 3, and of order 4 and 5 when the product has period π (`many_angles` in `src/answer.cc`, builds 81, 85 and 86; steps: `angles` in `src/steps.cc`); not beyond or with more than 12 zeros. Some of those do not end. Longer answers show "Done" on the PC build's one line.
+2. **Still slow** (calculator): `sum(atan(1/n)/n,n,1,inf)` 5.4 s (40 up to build 72, 10.7 in 85; `alike` in `src/steps.cc`: atan(1/n) is like 1/n in a product).
 3. **No formula found** for `integrate(sqrt(3-2*x-x^2)/(x^2+4),x)`: giac splits it and leaves a part (`intcheck` in the bench; between bounds it gives decimals).
 
 ## Requests of 2026-12-26
@@ -43,7 +42,7 @@ Looked at and not the same, so kept: `evalc` (typing 1/(1+i√3) does not split 
 
 The proposals of the scan of build 35 are all built (A and B: build 36, D: 37, C and E: 39).
 
-1. **Analyze of an antiderivative with a square root in it** takes 37 s since build 85 (48 since 74, over two minutes before): `analyze(integrate((2x-3)/((2x^2+3)*(x-2)),x))`. Left: 10 s of looking for zeros in decimals, the rest spread.
+1. **Analyze of an antiderivative with a square root in it** takes 33 s since build 86 (37 in 85, 48 since 74, over two minutes before): `analyze(integrate((2x-3)/((2x^2+3)*(x-2)),x))`. Left: 7 s of zeros, the rest spread.
 
 ## Left from the check of build 34 (2026-12-25)
 
@@ -62,7 +61,7 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 1. **Five test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They are rare and have no method in common: x⁴+5 below the bar, sign(x) without bounds, two integrals that are not real or diverge on their interval, a sum with (−x)ⁿ.
 2. **sin(xy)=1/2 and its kind still take 8 s to open** (emulator, build 72), 7 to move. Profiled on 2026-12-27, no worthwhile speedup left: about half is drawing the lines (`ui_seg16`, `ui_stroke`), a quarter finding them (`levels` in `src/focus_graph.cc`), a quarter the function's values; whole-number steps in place of the divisions in `corner` gave 1% and were left out. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
 3. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`) are done (`mixed_solve` in `src/answer.cc`, build 76); not when the answer has more than 9 pieces, or with a letter besides x. Steps since build 77 (`joined_steps` in `src/steps.cc`), when each condition has its own: not `0<sin(x)<x`.
-4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`), degree 2 with one letter too (`a*x^2+x>1`, `quad_cases`, build 77); not with two letters or another power. Steps for degree 1 and 2 since build 78 (`letter_steps` in `src/steps.cc`); for `a*sqrt(x)>1` and √ of a line in x since build 85 (`root_ineq`); not for `a/x>1` and `a*sin(x)>1`.
+4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`), degree 2 with one letter too (`a*x^2+x>1`, `quad_cases`, build 77); not with two letters or another power. Steps for degree 1 and 2 since build 78 (`letter_steps` in `src/steps.cc`); for `a*sqrt(x)>1` and √ of a line in x since build 85 (`root_ineq`), √x>a (`root_cases`) and `a/x>1` since build 86; not for `a*sin(x)>1`.
 5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught), 8^x−3·2^(−x), a cube inside another cube, piecewise functions, x·|x| and √(x+1)−√x (`iv_solve` in `src/steps_inv.inc`).
 6. **`fsolve`, what is left** (`touching_root`, `bisection_solver` in `src/giac/ksolve.cc`): on the calculator, with 7 digits, a root where the curve is very flat is right to about 4: (sin(x)−1)²=0 gives 1.57075 and 7.85419.
 
@@ -71,7 +70,7 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 
 The look (builds 24, 27 and 28): one thing on a screen, no filled or rounded blocks, the subject in a strip at the top in the page's own color with a line under it (`ui_strip`), the keys in one line at the bottom, thin lines between the cells of a grid. The accent color marks only what is selected or comes next: the words and formula themselves in every menu and in the tab of an open one, a line at the screen's left edge in the history, the search and the steps, a line under the text in a form, a tint behind the selected cell of the data table (the one fill, chosen by the user). Black is for names and values, gray for labels, hints and general rules, red for errors and a low battery. The main key (enter) is at the left of the bottom line in the accent color, the others gray after it, the way out at the right; the command search has it at the right, its example takes the left. Text, grids and lines start at 14 and end at 306. A heading strip is 24 rows high (`PT`, `HH`), a list's right-hand words are in the 10 px font.
 
-1. **Offered, not chosen yet:** the home page's key hints back whenever the line is empty (drawn when idle: 70 ms a calculation otherwise); the expression instead of "Ans" in the strip (`focus_steps_input` in `src/focus.cc` does it for the steps).
+Chosen by the user and done in build 86: the home page's key hints in the bottom line whenever the line is empty (`focus_hint_warm`, drawn when idle), and the expression instead of "Ans" in the strip over an answer, where it fits (`ans_out` in `src/focus.cc`).
 
 ## Math packs
 

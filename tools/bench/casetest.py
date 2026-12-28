@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""casetest.py: a*x^2>1, a*sqrt(x)>1, a/x>1 and their kind: the cases given against the inequality's own values (PC, a second)"""
+"""casetest.py: a*x^2>1, a*sqrt(x)>1, a/x>1, sqrt(x)>a and their kind: the cases given against the inequality's own values (PC, a second)"""
 import math, re, subprocess
-Q = [f'{l}{o}{k}' for l in ('a*x^2', 'a*sqrt(x)', 'a/x', '-2a*x^2', '3a/x', '-a*sqrt(x)') for o in ('<', '>', '<=', '>=') for k in (-3, 2, '1/4')]
+Q = [f'{l}{o}{k}' for l in ('a*x^2', 'a*sqrt(x)', 'a/x', '-2a*x^2', '3a/x', '-a*sqrt(x)') for o in ('<', '>', '<=', '>=') for k in (-3, 2, '1/4')] + [
+     f'{l}{o}{k}' for l in ('sqrt(x)', '3*sqrt(2*x+1)', '-2*sqrt(3-x)') for o in ('<', '>', '<=', '>=') for k in ('a', '2a-1', '-a+1/2')]
 out = subprocess.run(['host/bin/hostgiac-worktree', '-p', '-k'] + [a for q in Q for a in ('-e', q)], capture_output=True, text=True).stdout.split('\n')
 S = {'sqrt': math.sqrt}; fix = lambda t: re.sub(r'(\d)a', r'\1*a', t).replace('^', '**'); bad = 0
 def ev(t, **v):

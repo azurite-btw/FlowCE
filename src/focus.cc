@@ -514,8 +514,8 @@ static void scan_lines() { // the entries' lines; their heights: scan
   }
 }
 // an entry's input: the part drawn as math, tw the width of the function's name before it (0: none)
-static __attribute__((noinline)) void in_view(const fent & e, fnview & v, int & tw) {
-  const char * s = (const char *)Line[e.in].str;
+static __attribute__((noinline)) void in_view(const fent & e, fnview & v, int & tw, const char * s = 0) { // (s: shown instead of its line)
+  if (!s) s = (const char *)Line[e.in].str;
   tw = 0;
   if (fn_view(s, v)) { char b[FNW]; fn_words(v, b); tw = ui_text_width(&ui_tr10, b, -1) + 10; }
   else { v.s = s; v.off = 0; v.n = strlen(s); v.fl = 0; }
@@ -922,6 +922,29 @@ static __attribute__((noinline)) int matrix_grid(const char * r, int top, int ma
 }
 static int hero_matrix(const char * r, int top, int bot, int maxw) { return matrix_grid(r, top, bot - top - 6, maxw, 2, -1, 1) != 0; }
 
+// s with ans() written out as a, in parentheses where it needs them; in sub (the caller's); 0: no memory
+static __attribute__((noinline)) const char * ans_out(const char * s, const char * a, char *& sub) {
+  int na = 1, d = 0;
+  bool sum = *a == '-'; // (its top level: a sum, 1 - (x+2); a relation)
+  const bool rel = strpbrk(a, "=<>") != 0;
+  for (const char * r = a; *r; ++r) { d += *r == '(' || *r == '[' ? 1 : *r == ')' || *r == ']' ? -1 : 0; sum = sum || (!d && r > a && (*r == '+' || *r == '-')); }
+  for (const char * r = s; (r = strstr(r, "ans()")); r += 5) ++na;
+  free(sub);
+  if (!(sub = (char *)malloc(strlen(s) + (strlen(a) + 2) * na + 1))) return 0;
+  char * q = sub;
+  for (const char * r = s; *r;) {
+    if (strncmp(r, "ans()", 5)) { *q++ = *r++; continue; }
+    const bool par = (r > s && !strchr("(,=<>", r[-1]) && (rel || !(r[-1] == '+' ? *a != '-' : r[-1] == '-' && !sum))) || (r[5] && !strchr(rel ? ")," : "),=<>+-", r[5]));
+    if (par) *q++ = '(';
+    strcpy(q, a); q += strlen(a);
+    if (par) *q++ = ')';
+    r += 5;
+  }
+  *q = 0;
+  return sub;
+}
+static const char * const HINTS[3][2] = {{"math", "templates"}, {"^", "history"}, {"v", "search"}};
+static bool hint_on; // the empty line's keys are on screen, under a history (drawn when idle: focus_hint_warm)
 __attribute__((noinline)) static void hero_paint() { // in the current clip
   const char * s = (const char *)Console_GetEditLine();
   int y0 = hy0, h = hh;
@@ -964,7 +987,19 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       if (tw) fn_words(v, tag); else strcpy(tag, "Problem");
       tw = ui_text_width(&ui_tr12, tag, -1) + 10;
       const int sx = x0 + tw, sw = RW - tw, fl = MI_F_TIDY | (v.fl ? v.fl : MI_F_IMPLDOT); // (as over the steps)
-      const fitc c = fitted(v.s + v.off, 5, sw, 34, fl, v.n);
+      fitc c = fitted(v.s + v.off, 5, sw, 34, fl, v.n);
+      // Ans as the expression it was, where that fits
+      const char * const in = (const char *)Line[e.in].str, * const a = NE > 1 && E[NE - 2].out >= 0 && strstr(in, "ans()") ? shown((const char *)Line[E[NE - 2].out].str) : 0;
+      if (a && !is_text(a) && strcmp(a, "Graph") && !console_error_text(a) && (*a == '[' || !strchr(a, ','))) {
+        static char * sub;
+        fnview w;
+        int t2;
+        if (const char * const s2 = ans_out(in, a, sub)) {
+          in_view(e, w, t2, s2);
+          const fitc d = fitted(w.s + w.off, 5, sw, 34, fl, w.n);
+          if (d.w <= sw && d.a + d.d <= 34 && !t2 == (v.s == in && !v.off)) { v = w; c = d; }
+        }
+      }
       const int sh = c.a + c.d + 8 > 20 ? c.a + c.d + 8 : 20, sb = top + (sh + c.a - c.d) / 2;
       if (in_band(top, top + sh)) {
         ui_strip(top, sh, 0);
@@ -1079,14 +1114,19 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
     // the prompt on the empty console only: not under the history, nor when a calculation starts
     // (its entry is in the history: painting it there cost 70 ms a calculation). (DeltaCE's tip
     // under it is gone: "2nd then down, on the steps: jump to the answer" puzzled the user.)
-    if (NE) return;
-    if (in_band(m - 16, m + 8)) ui_text(&ui_tr12, "Type a calculation", UI_W / 2, m, UC_SUB, UC_BG, 1);
-    if (!in_band(b - 12, b + 8)) return;
-    static const char * const H[3][2] = {{"math", "templates"}, {"^", "history"}, {"v", "search"}};
-    int w = -14;
-    for (int k = 0; k < 3; ++k) w += focus_key_hint(0, 0, H[k][0], H[k][1], 0, 0);
-    int x = (UI_W - w) / 2;
-    for (int k = 0; k < 3; ++k) x = focus_key_hint(x, b, H[k][0], H[k][1]);
+    int x = 14;
+    if (NE) { // (under the history: the keys alone, in the line where an answer has its own)
+      b = y0 + h - 6;
+      if (!hint_on || !in_band(b - 14, b + 6)) return;
+      ui_fill(0, b - 14, UI_W, 1, col(UC_LINE));
+    } else {
+      if (in_band(m - 16, m + 8)) ui_text(&ui_tr12, "Type a calculation", UI_W / 2, m, UC_SUB, UC_BG, 1);
+      if (!in_band(b - 12, b + 8)) return;
+      int w = -14;
+      for (int k = 0; k < 3; ++k) w += focus_key_hint(0, 0, HINTS[k][0], HINTS[k][1], 0, 0);
+      x = (UI_W - w) / 2;
+    }
+    for (int k = 0; k < 3; ++k) x = focus_key_hint(x, b, HINTS[k][0], HINTS[k][1]);
   }
 }
 
@@ -1422,6 +1462,14 @@ bool focus_forms_warm() {
   return true;
 }
 
+// idle, the line empty under a history: its keys drawn (with the repaint they cost each calculation 70 ms); false: nothing to do
+bool focus_hint_warm() {
+  if (hint_on || hm != HM_HINT || !NE || M.hist || hh < 40 || !screen_is_ours()) return false;
+  hint_on = true;
+  stage_rows(hy0 + hh - 21, hy0 + hh); ui_band_close(); focus_phase = 0;
+  return true;
+}
+
 // idle in the history: whether the entry selected has steps, its hint drawn; false: nothing to do
 bool focus_peek_warm() {
   if (!peek_due || !M.hist || !screen_is_ours()) return false;
@@ -1563,7 +1611,7 @@ static void move_stage(int d) {
 bool focus_hold; // the start screen stays while the session loads (it painted half a console)
 void focus_disp(int mode) {
   if (focus_hold) return;
-  disp_wait = peek_due = false;
+  disp_wait = peek_due = hint_on = false;
   focus_phase = 1;
   const char * es = (const char *)Console_GetEditLine();
   int nonempty = es && *es;
@@ -1651,20 +1699,7 @@ static __attribute__((noinline)) const char * entry_steps(int k, const char ** a
   // (DeltaCE) Ans in it (solve(Ans=0,x) from the answer actions): the answer before, in parentheses
   static char * sub;
   const char * p = s ? strstr(s, "ans()") : 0;
-  if (p && k > 0 && E[k - 1].out >= 0 && Line[E[k - 1].out].str) {
-    const char * a = (const char *)Line[E[k - 1].out].str;
-    free(sub);
-    int na = 0;
-    for (const char * r = p; r; r = strstr(r + 5, "ans()")) ++na;
-    if (!(sub = (char *)malloc(strlen(s) + (strlen(a) + 2) * na + 1))) return 0;
-    char * q = sub;
-    for (const char * r = s; *r;) {
-      if (!strncmp(r, "ans()", 5)) { *q++ = '('; strcpy(q, a); q += strlen(a); *q++ = ')'; r += 5; }
-      else *q++ = *r++;
-    }
-    *q = 0;
-    return sub;
-  }
+  if (p && k > 0 && E[k - 1].out >= 0 && Line[E[k - 1].out].str) return ans_out(s, (const char *)Line[E[k - 1].out].str, sub);
   return p ? 0 : s; // (Ans and no answer before: no steps)
 }
 const char * focus_steps_input(const char ** ans) { return fresh() && NE ? entry_steps(NE - 1, ans) : 0; }

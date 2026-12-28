@@ -78,7 +78,60 @@ static NOINL bool real(const gen & g,double & d){
   d=z._DOUBLE_val;
   return d-d==0;
 }
-static NOINL bool realat(const gen & g,double t,double & d){ return real(subst(g,X,gen(t),false,CTX),d); }
+// g at x = t worked out here: sums, products, whole powers, roots, exp, ln, abs and, in radians, sin, cos and atan of numbers;
+// false: something else, or no value (giac's to say). A curve's zeros take hundreds of values, 10 ms and more each by giac
+static bool quickat(const gen & g,double t,double & d){
+  if (g.type==_INT_){ d=g.val; return true; }
+  if (g.type==_DOUBLE_){ d=g._DOUBLE_val; return true; }
+  double y,z;
+  if (g.type==_FRAC){
+    if (!quickat(g._FRACptr->num,t,y) || !quickat(g._FRACptr->den,t,z) || z==0) return false;
+    d=y/z;
+    return true;
+  }
+  if (g.type==_IDNT){
+    if (g==X) d=t;
+    else if (g==cst_pi) d=M_PI;
+    else return false;
+    return true;
+  }
+  if (g.type!=_SYMB) return false;
+  const gen & a=g._SYMBptr->feuille;
+  const unary_function_ptr & o=g._SYMBptr->sommet;
+  const bool sum=o==at_plus;
+  if ((sum || o==at_prod) && a.type==_VECT){
+    z=!sum;
+    EACH(it,*a._VECTptr){ if (!quickat(*it,t,y)) return false; if (sum) z+=y; else z*=y; }
+    d=z;
+    return z-z==0;
+  }
+  if (o==at_pow && a.type==_VECT && a._VECTptr->size()==2){
+    const gen & e=a[1];
+    if (!quickat(a[0],t,y)) return false;
+    if (e.type==_FRAC && e==gen(1)/2){ if (y<0) return false; d=sqrt(y); return true; }
+    if (e.type!=_INT_ || e.val>20 || e.val<-20 || (e.val<=0 && y==0)) return false;
+    z=1;
+    for (int n=e.val<0?-e.val:e.val;n;--n) z*=y;
+    if (e.val<0){ if (z==0) return false; z=1/z; }
+    d=z;
+    return z-z==0;
+  }
+  if (a.type==_VECT || !quickat(a,t,y)) return false;
+  if (o==at_neg) z=-y;
+  else if (o==at_inv){ if (y==0) return false; z=1/y; }
+  else if (o==at_sqrt){ if (y<0) return false; z=sqrt(y); }
+  else if (o==at_ln){ if (y<=0) return false; z=log(y); }
+  else if (o==at_exp) z=exp(y);
+  else if (o==at_abs) z=mag(y);
+  else if (!angle_radian(CTX)) return false;
+  else if (o==at_sin) z=sin(y);
+  else if (o==at_cos) z=cos(y);
+  else if (o==at_atan) z=atan(y);
+  else return false; // (tan: undefined at a pole)
+  d=z;
+  return z-z==0;
+}
+static NOINL bool realat(const gen & g,double t,double & d){ return quickat(g,t,d) || real(subst(g,X,gen(t),false,CTX),d); }
 // g depends on x
 static NOINL bool dep(const gen & g){ return depend(g,*X._IDNTptr); }
 

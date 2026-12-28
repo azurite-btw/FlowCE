@@ -69,7 +69,7 @@ enum {
   R_CETRY, R_CEREAL, R_CEONE, R_CECPX, R_HNFAC, R_HNROOT, R_SELFABS, R_SELFPOS,
   R_JPART1, R_JPART2, R_JPART3, R_JOR, R_JAND, R_JTURN, R_JNONE,
   R_LTMOVE, R_LTPOS, R_LTNEG, R_LTZ, R_LTZT, R_LTZF, R_LTDISC, R_LTROOT, R_LTSQ, R_LTUP, R_LTDN, R_LTNO, R_LTLIN, R_LTDIV, R_LTFLIP, R_ANGS, R_ANGI,
-  R_RTNEG, R_RTDOM,
+  R_RTNEG, R_RTDOM, R_RTPOS, R_RTBEL, R_LTX2,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -743,6 +743,9 @@ static const rule_t RULES[]={
   {ST("Integrate each term"),ST("integrate(cot(u),u)=ln(abs(sin(u)))"),T_integrate_A_and_V_is_B},
   {ST("A square root is never negative"),0,T_A},
   {ST("Where the root is defined"),0,T_A},
+  {ST("Where the right side is not below 0"),0,T_A},
+  {ST("Where the right side is below 0"),0,T_A},
+  {ST("Multiply by x^2: never negative"),0,T_A},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -1368,6 +1371,7 @@ static const char * const UNAMES[]={"u","w","z","s"};
 static int nsub_,maxlev_;
 static bool cutlev_; // a search stopped at maxlev_
 static bool linu_; // inside a linear substitution
+static int pf_; // inside partial fractions: 1/(u^2+k)^n by its reduction formula there
 static gen * okf_; // the whole problem's antiderivative, checked by subs
 static gen * trigv_; // the t of the trig substitution being integrated
 static gen * lo_, * hi_; // the variable's interval in a definite integral (0: none)
@@ -1994,7 +1998,9 @@ static NOINL gen ratfrac(const gen & fe,int lev){
   vecteur t; flat(at_plus,p,t); // a polynomial and one fraction (x^2/(x^2+1)): long division
   int k=0; EACH(it,t) if (dep(dnm(*it))) ++k;
   const size_t m=mark();
+  pf_+=k>1;
   const gen F=via(k>1?R_PFRAC:R_LDIVQ,fe,p,lev);
+  pf_-=k>1;
   if (k>1 && !is_undef(F)){ // (A and B worked out: only for a way that ends, then moved up to their place)
     const size_t e=mark();
     if (pfshow(fe,X)){ turn(m+1,e); turn(e,mark()); turn(m+1,mark()); }
@@ -2085,6 +2091,21 @@ static NOINL gen secred(const gen & f,const gen & fe,int lev){
   ++depth_; const gen G=isteps(g,lev); --depth_;
   if (is_undef(G)){ cut(h); return G; }
   const gen F=ev(A+K*G);
+  S(R_EQI,f,F);
+  return F;
+}
+// k/(A x^2+C)^n, a part of partial fractions: x/(2C(n-1)(A x^2+C)^(n-1)) and (2n-3)/(2C(n-1)) times the power below
+// (by x = tan t it is a dozen steps and 10 s more; alone it is that)
+static NOINL gen quadred(const gen & f,const gen & fe,int lev){
+  gen k,q,e,A,B,C;
+  if (!quad(fe,k,q,e,A,B,C) || !is_zero(B) || e.type!=_INT_ || e.val>-2 || !spos(A) || !spos(C)) return undef;
+  const int n=-e.val;
+  const gen p=n==2?q:gen(symb_pow(q,n-1)),d=2*C*gen(n-1),T=ev(k/d)*X/p,K=ev(k*gen(2*n-3)/d),g=symb_inv(p);
+  const size_t h=mark();
+  S(R_REDUC,f,symb_plus(T,symb_prod(K,Ix(g))));
+  ++depth_; const gen G=isteps(g,lev); --depth_;
+  if (is_undef(G)){ cut(h); return G; }
+  const gen F=ev(T+K*G);
   S(R_EQI,f,F);
   return F;
 }
@@ -2495,6 +2516,7 @@ static gen isteps_(const gen & f0,int lev){
   gen fe=ev(f);
   if (basic(fe,F,r)){ S(r,f,F); return F; }
   if (!is_undef(F=secred(f,fe,lev))) return F;
+  if (pf_ && !is_undef(F=quadred(f,fe,lev))) return F;
   if (!is_undef(F=sqtan(f,fe,lev))) return F;
   if (leaf){ cutlev_=true; return undef; }
   if (sqtwo(fe) && !is_undef(F=trigsub(f,lev))) return F;
@@ -4028,6 +4050,16 @@ static NOINL bool nosum(const gen & t,const gen & x){
   }
   return big==1;
 }
+// a product with atan(v), sin(v), tan(v) or asin(v) in it, v a power of n going to 0: v itself there, its first term at infinity
+// is the same (giac's series of atan(1/n)/n took 5 s)
+static NOINL gen alike(const gen & g){
+  if (is(g,at_prod) && arg(g).type==_VECT){ vecteur w=*arg(g)._VECTptr; EACHW(it,w) *it=alike(*it); return SYM(at_prod,gen(w,_SEQ__VECT)); }
+  if (is(g,at_neg) || is(g,at_inv)) return symbolic(g._SYMBptr->sommet,alike(arg(g)));
+  if (is(g,at_division)) return SYM2(at_division,alike(arg(g,0)),alike(arg(g,1)));
+  if (is(g,at_pow) && arg(g,1).type==_INT_) return SYM2(at_pow,alike(arg(g,0)),arg(g,1));
+  double c[5];
+  return (is(g,at_atan) || is(g,at_sin) || is(g,at_tan) || is(g,at_asin)) && gcls(arg(g),c) && !c[0] && !c[1] && !c[2] && !c[4] && c[3]<0?arg(g):g;
+}
 static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   tt("ssteps");
   if (v.size()!=4 || ev(v[3])!=plus_inf) return undef;
@@ -4228,7 +4260,7 @@ static NOINL gen ssteps(const gen & op,const vecteur & v,const gen & x){
   // (sqrt(n+1)-sqrt(n))/n: h^(3/2)/2): giac's limit of ln|t|/ln(n) took 5 s and gave undef, or ran out
   gen es=undef,lc=undef;
   if (!gk){
-    const gen h(idn("h__")),sr=_series(makesequence(subst(t,x,symb_inv(h),false,CTX),h,0,6),CTX);
+    const gen h(idn("h__")),sr=_series(makesequence(subst(alike(t),x,symb_inv(h),false,CTX),h,0,6),CTX);
     vecteur w; flat(at_plus,sr,w);
     EACH(it,w){ // (each term c h^q: c and q at h = 1, no ratnormal over sqrt(h); checked at h = 1/4: ln(h) in it is no power)
       if (has_op(*it,*at_order_size) || is_zero(*it)) continue;
@@ -7340,7 +7372,15 @@ static NOINL bool lt_cond(int rule,const gen & c,const vecteur & ts){
 // and the way it opens (the cases put together: the answer, letter_inequality and quad_cases in answer.cc)
 static NOINL bool letter_steps(const gen & L,const gen & R,int rl){
   const gen f=evx(L-R);
-  if (!polyf(f)) return false;
+  if (!polyf(f)){ // a/x>1: times x^2, its sign known
+    const gen p=evx(ratn(X*(L-R)));
+    if (!polyf(p) || !is_one(degx(p))) return false;
+    const gen c=ratn(co(p,0)),k=ratn(-co(p,1));
+    if (evd(k).type!=_DOUBLE_ || evd(c).type==_DOUBLE_) return false;
+    const gen l=symb_prod(c,X),s=symb_pow(X,plus_two),r=is_one(k)?s:symb_prod(k,s);
+    PL(R_LTX2,"%0@3%1,%2!=0",l,r,X,gen(rl));
+    return letter_steps(l,r,rl);
+  }
   const gen dg=_degree(makesequence(f,X),CTX);
   if (dg!=1 && dg!=2) return false;
   const gen A=ratn(co(f,dg.val)),B=ratn(co(f,1)),C=ratn(co(f,0)),G(rl),F(flip(rl));
@@ -7381,7 +7421,8 @@ static NOINL bool letter_steps(const gen & L,const gen & R,int rl){
     PL(R_LTDISC,"$0^2-4*#1*#2=%3",B,A,C,D);
     gen s=smp(ev(SYM(at_sqrt,D)));
     if (has_i(s)) s=SYM(at_sqrt,D);
-    if (is(s,at_abs)) s=arg(s);
+    { const vecteur w=lop(s,at_abs); // (+-2|a|: +-2a)
+      if (w.size()==1){ const gen q=ev(sub(s,w[0],arg(w[0]))); if (is_zero(ratn(q*q-D))) s=q; } }
     r1=ratn((-B-s)/(2*A)); r2=ratn((-B+s)/(2*A));
   }
   const gen Dv=evd(D);
@@ -7432,7 +7473,19 @@ static NOINL bool root_ineq(const gen & L,const gen & R,int rl){
   gen a,b;
   if (!is_linear_wrt(f,u,a,b,CTX) || is_zero(a) || dep(b,u)) return false;
   const gen r=SYM(at_sqrt,P),m=ratn(-b),G(rl),F(flip(rl));
-  if (evd(m).type!=_DOUBLE_) return false;
+  if (evd(m).type!=_DOUBLE_){ // sqrt(x)>a: where a is not below 0, and where it is
+    const vecteur ts=lidnt(m);
+    if (evd(a).type!=_DOUBLE_ || ts.size()!=1 || dep(m) || !is_zero(co(evx(sub(m,ts[0],X)),2)) || !polyf(sub(m,ts[0],X))) return false;
+    const bool pos=spos(a);
+    const gen k=ratn(m/a);
+    const int rk=pos?rl:flip(rl);
+    if (!(L==(is_one(a)?B:ev(a*B))) || !(R==m)) PL(R_LTMOVE,"%0@2%1",is_one(a)?r:gen(symb_prod(a,r)),m,G);
+    if (!is_one(a)) PL(pos?R_LTDIV:R_LTFLIP,"%0@2%1",r,k,pos?G:F);
+    const bool st=rk==1; // (sqrt(x)<0: never)
+    lt_cond(R_RTPOS,symbolic(st?at_superieur_strict:at_superieur_egal,makesequence(k,0)),ts); ++depth_; root_part(r,P,k,1,rk); --depth_;
+    lt_cond(R_RTBEL,symbolic(st?at_inferieur_egal:at_inferieur_strict,makesequence(k,0)),ts); ++depth_; root_part(r,P,k,-1,rk); --depth_;
+    return true;
+  }
   const int sg=is_zero(m)?0:spos(m)?1:-1;
   if (!(L==(is_one(a)?B:ev(a*B))) || !(R==m)) PL(R_LTMOVE,"%0@2%1",is_one(a)?r:gen(symb_prod(a,r)),m,G);
   if (evd(a).type==_DOUBLE_){
