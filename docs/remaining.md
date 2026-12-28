@@ -8,13 +8,21 @@ Nothing that a class commonly asks for, after build 90.
 
 A comparison with what algebra, calculus 1 to 3, linear algebra and differential equations courses ask for (2026-12-28, about 55 problems) found these, all done in build 90: steps for rref, determinants, inverses, eigenvalues and eigenvectors; curl, divergence, critical points of f(x,y) and limits in two letters; steps for equations with two absolute values; `taylor(f,x,0,n)`, which expanded around n.
 
+## Low priority
+
+Limits of build 90, put here by the user. After anything under Open.
+
+- **Critical points with a sine or cosine of both letters** (`la_crit`, `src/steps_la.inc`): `crit(sin(x)*sin(y))` says "could not be solved".
+- **Critical points are slow** (`la_crit`): `crit(x^3-3x*y+y^3)` takes 7.6 s, its steps 16 s (emulator).
+- **Eigenvalues without a short formula** (`la_eigen`): decimals or `rootof`, as for [[1,2,3],[4,5,6],[7,8,10]], have no steps.
+- **Statistics distributions:** t, chi-square, Poisson are not in the app; the calculator's own DISTR menu has them.
+
 ## Dropped, not worth it
 
 Rare, not taught, or tried without gain. Taken up again only if the user asks.
 
-- **Statistics distributions** (t, chi-square, Poisson): the calculator's own DISTR menu has them.
-- **Matrices** (`src/steps_la.inc`): no steps for eigenvalues without a short formula (decimals, `rootof`), eigenvectors that are not real or too few, eigenvalues above 3×3, inverses above 4×4.
-- **Two letters:** critical points where the derivatives have a sine or cosine of both (sin(x)·sin(y): "could not be solved") or are zero along a line; a limit that none of the paths and none of the bounds decide says "could not be worked out".
+- **Matrices** (`src/steps_la.inc`): no steps for eigenvectors that are not real or too few, eigenvalues above 3×3, inverses above 4×4.
+- **Two letters:** critical points where the derivatives are zero along a line; a limit that none of the paths and none of the bounds decide says "could not be worked out".
 - **Integrals:** products of several angles with a zero below the bar of order 4 and more when the product changes sign after half a turn, of order 6 and more, or with more than 12 zeros (`many_angles`); ∫√(3−2x−x²)/(x²+4), decimals between bounds only.
 - **Inequalities:** two letters (a·√x+b>1), √x>a², more than 9 pieces, 0<sin(x)<x.
 - **Differential equations:** y''+by'+cy=0 with the sign of b²−4c open is solved for b²−4c > 0 only (it says so); steps for an order above 2 with given values; y''=y³ stays an integral (elliptic functions).
