@@ -52,7 +52,7 @@ static NOINL vecteur dn_first(const gen & F,const gen & x,const gen & u,bool ic,
   const size_t m=mark();
   ++depth_;
   bool ok=de_run(e,in);
-  if (ok) v=de_sols(e,ev(in));
+  if (ok) v=de_sols(e,de_giac(e,in));
   else { cut(m); ok=dn_sep(e,v); }
   --depth_;
   var_=old;
@@ -512,6 +512,7 @@ static NOINL bool d2_quad(deq2 & e,vecteur & out,bool hard){
   strcpy(dn_why_,"left as an integral");
   return true;
 }
+static NOINL bool ds_solve(const gen & input,vecteur & out,bool & ok); // (steps_ds.inc)
 static bool dn_other_; // not what giac solves: separable, linear
 // input solved here: its solutions in out, its steps written; false: not one of these
 static NOINL bool dn_run(const gen & input,vecteur & out){
@@ -521,7 +522,8 @@ static NOINL bool dn_run(const gen & input,vecteur & out){
   const size_t m=mark();
   bool ok=false;
   dn_in_=&input; *dn_why_=0;
-  if (de_base(input,e)){
+  if (ds_solve(input,out,ok)) ;
+  else if (de_base(input,e)){
     if (dn_other_ && !(is_undef(e.h) && is_undef(e.P))) return false;
     var_=&e.x;
     static bool (* const kinds[])(deq &,vecteur &)={dn_bernoulli,dn_sep,dn_exact,dn_homog};

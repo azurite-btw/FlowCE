@@ -294,6 +294,7 @@ static bool trig_ineq(const char * s) {
 static int ineq_able(const char * s, const char * ans) {
   if (!strchr(s, '<') && !strchr(s, '>') && !strstr(s, "abs(")) return -1;
   if (trig_ineq(s)) return strpbrk(s, "<>") != 0;
+  if (ans && starts(ans, "cases(") && (strstr(s, "sin(") || strstr(s, "cos(") || strstr(s, "tan(") || strstr(s, "exp(") || strstr(s, "ln("))) return steps_root_able(s, contextptr); // (a*sin(x)>1)
   if (starts(s, "solve(") && strstr(s, "sqrt(") && !strstr(s, "abs(") && !strstr(s, " and ")) return steps_root_able(s, contextptr) && !(ans && strstr(ans, "could not"));
   if (refused(s, NI)) return 0;
   if (const char * r = strpbrk(s, "<>")) if (strstr(s, " and ") || strpbrk(r + 1, "<>")) return 0; // (-2<2x<5: an answer only)

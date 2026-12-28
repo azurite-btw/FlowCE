@@ -2903,6 +2903,8 @@ static __attribute__((noinline)) bool power_cases(const giac::gen & g,const giac
   const unary_function_ptr & o=g._SYMBptr->sommet;
   const bool gt0=o==at_superieur_strict || o==at_superieur_egal,eq=o==at_superieur_egal || o==at_inferieur_egal;
   const gen D=evl(g._SYMBptr->feuille[0]-g._SYMBptr->feuille[1]);
+  { static const unary_function_ptr * const fs[]={at_sin,at_cos,at_tan,at_exp,at_ln}; // (x in one of these: none of the three; simplify took 36 s for a*sin(x)>1 on the calculator)
+    for (int i=0;i<5;++i) if (!free_of(gen(lop(D,fs[i])),x)) return false; }
   for (int i=0;i<3;++i){
     const gen u=i==0?gen(symbolic(at_pow,makesequence(x,2))):i==1?gen(symbolic(at_sqrt,x)):gen(symbolic(at_inv,x));
     const gen d4=evl(sbs(D,x,4)),d1=evl(sbs(D,x,1)),c=ratn((d4-d1)/evl(sbs(u,x,4)-1)),k=ratn(c-d1);
@@ -5492,11 +5494,44 @@ static __attribute__((noinline)) void de_variable(char * buf,int cap,char f){
   const char e[6]={',',t?'t':'x',',',f,')',0};
   strcpy(buf+n-1,e);
 }
+// x'=y,y'=-x: a system, desolve([x'=y,y'=-x],t,[x,y]), x(t) in it as x (t0: dx/dt's letter; x: none seen)
+static __attribute__((noinline)) bool typed_des(char * buf,int cap,char t0){
+  char f[4]={0,0,0,0},t=t0;
+  int n=0;
+  bool letter=false;
+  for (const char * p=buf;*p;++p){
+    if (!isalpha((unsigned char)*p) || (p>buf && isalpha((unsigned char)p[-1]))) continue;
+    if (*p=='t' && !isalpha((unsigned char)p[1])) letter=true;
+    if (p[1]!='\'' || p[2]=='\'' || strchr(f,*p)) continue;
+    if (n==3) return false;
+    f[n++]=*p;
+    if (p[2]=='(' && isalpha((unsigned char)p[3]) && p[4]==')') t=p[3];
+  }
+  if (n<2 && *f!='x') return false; // (x'=2x alone too: in t)
+  if (t=='x' && (letter || strchr(f,'x'))) t='t';
+  if (strchr(f,t)) return false;
+  for (char * p=buf;*p;++p){ // x(t), x'(t): x, x'
+    if (!strchr(f,*p) || (p>buf && isalpha((unsigned char)p[-1]))) continue;
+    char * q=p+1;
+    if (*q=='\'') ++q;
+    if (q[0]=='(' && q[1]==t && q[2]==')') memmove(q,q+3,strlen(q+3)+1);
+  }
+  if (!strncmp(buf,"desolve(",8)) return true;
+  std::string s=*buf=='['?std::string(buf):"["+std::string(buf)+"]";
+  for (size_t i;(i=s.find(" and "))!=std::string::npos;) s.replace(i,5,",");
+  if (n<2) s="desolve("+s+",t,x)"; else {
+  s="desolve("+s+","+t+",["+f[0]+","+f[1];
+  if (n==3){ s+=','; s+=f[2]; }
+  s+="])"; }
+  if (int(s.size())<cap) strcpy(buf,s.c_str());
+  return true;
+}
 // y'=2y, y''+y=0, dy/dt=2y typed alone, y(0)=1 after it: desolve(...) (y' alone was the derivative of a constant, 0)
 static __attribute__((noinline)) void typed_de(char * buf,int cap){
   if (!strchr(buf,'=') || strstr(buf,":=") || strchr(buf,'\n')) return;
   char f='y',t='x';
   leibniz(buf,cap,f,t);
+  if (typed_des(buf,cap,t)) return;
   if (strstr(buf,"desolve(")){ de_variable(buf,cap,f); return; }
   const char y1[3]={f,'\'',0};
   char * p=strstr(buf,y1);
@@ -7837,7 +7872,7 @@ void answer_after(giac::gen & g,const answer_ctx & a,std::string & msg,giac::gen
     vecteur v=*g._VECTptr;
     if (v.empty()){ msg="could not be solved"; return; }
     if (v.size()==1) g=v[0];
-    else if (y.type==_IDNT && !v.empty()){
+    else if (y.type==_IDNT || is_equal(v[0])){ // (a system: x=..., y=...)
       for (iterateur it=v.begin();it!=v.end();++it) if (!is_equal(*it)) *it=symb_equal(y,*it);
       g=gen(v,_SEQ__VECT);
     }

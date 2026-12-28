@@ -475,7 +475,7 @@ static NOINL void cdomc(const gen & g,const gen & t,vecteur & in,vecteur & ne){
   if (is(g,at_ln) || is(g,at_log10)) in.push_back(SYM2(at_superieur_strict,ev(a),0));
   else if (is(g,at_sqrt)) in.push_back(SYM2(at_superieur_egal,ev(a),0));
   else if (is(g,at_inv)) ne.push_back(ev(a));
-  else if (nm[0]=='/' && !nm[1] && a.type==_VECT && a._VECTptr->size()==2) ne.push_back(ev(a[1]));
+  else if (nm[0]=='/' && !nm[1] && a.type==_VECT && a._VECTptr->size()==2){ if (dep(a[1],t)) ne.push_back(ev(a[1])); }
   else if (is(g,at_pow) && a.type==_VECT && a._VECTptr->size()==2){
     const gen b=ev(a[0]),e=ev(a[1]);
     const bool neg=spos(-e);
@@ -544,16 +544,25 @@ static NOINL gen cdom(const gen & r,bool show){
   cm_=m; return undef;
 }
 // f and g combined, as typed: the domain in interval notation, kept in fgdom_. Not for what cdom does not solve
-// (tan, a condition with sin or cos in it, another letter): nothing said
+// nor fg_trig (another letter, a piecewise function): nothing said
 static NOINL void fg_domain(const gen & r,bool show){
   const gen t=cpar(r);
   const vecteur ids=lidnt(r);
   EACH(it,ids) if (*it!=t && evalf(*it,1,CTX).type!=_DOUBLE_) return;
-  if (!lop(r,at_tan).empty() || !lop(r,at_piecewise).empty() || !lop(r,at_floor).empty()) return;
+  if (!lop(r,at_piecewise).empty() || !lop(r,at_floor).empty()) return;
   vecteur in,ne;
   cdomc(r,t,in,ne);
+  { const vecteur w=lop(r,at_tan); EACH(it,w) if (dep(*it,t)) ne.push_back(SYM(at_cos,arg(*it))); }
   const gen c=makevecteur(gen(in),gen(ne));
-  if (!lop(c,at_sin).empty() || !lop(c,at_cos).empty()) return;
+  if (has_op(c,*at_sin) || has_op(c,*at_cos) || has_op(c,*at_tan)){
+    const size_t m=show?mark():0;
+    std::string s;
+    if (show){ vecteur v(in); EACH(it,ne) v.push_back(SYM2(at_different,*it,0)); S(R_DCOND,v.size()==1?v[0]:gen(v,_SEQ__VECT),0); }
+    if (!fg_trig(in,ne,s,show) || s.size()+9>sizeof fgdom_){ if (show) cut(m); return; }
+    strcpy(fgdom_,("domain: "+s).c_str());
+    if (show) VL(R_FGDOM,s.c_str());
+    return;
+  }
   cm_=0;
   if (in.empty() && ne.empty()) strcpy(fgdom_,"domain: all real numbers");
   else {

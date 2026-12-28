@@ -1,16 +1,10 @@
 # Left to do
 
-The only list of open work, gone through on 2026-12-28 after build 87: what is rare or has no good way was moved to "Dropped". When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
+The only list of open work, gone through on 2026-12-28 after build 88: what is rare or has no good way was moved to "Dropped". When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
 ## Open
 
-Each is something a class asks for.
-
-1. **A wrong answer: a system of differential equations typed as separate equations.** `desolve([x'=y,y'=-x],[x,y])` gives 1 (PC build, 2026-12-28), with the variable (`t,[x,y]`) "could not be solved". The matrix form is right: `desolve(y'=[[0,1],[-1,0]]*y,x,y)`. Turn the one into the other, or at least say "could not be solved".
-2. **Steps for `a*sin(x)>1`** and its kind: the answer is there, by cases, as sin(x)>1/a. The other inequalities with a letter have steps (`letter_steps`, `root_ineq` in `src/steps.cc`).
-3. **Steps for systems of differential equations**: none, in the matrix form too.
-4. **The domain of combined functions** when a sine, cosine or tan is in a condition, like x/sin(x) (`fg_` in `src/steps.cc`): the answer stands without one.
-5. **Systems of inequalities with |x| or a root in a border** (`src/steps_iq.inc`): "could not be solved", though Graph shades them.
+Nothing that a class commonly asks for, after build 88.
 
 ## Dropped, not worth it
 
@@ -19,6 +13,8 @@ Rare, not taught, or tried without gain. Taken up again only if the user asks.
 - **Integrals:** products of several angles with a zero below the bar of order 4 and more when the product changes sign after half a turn, of order 6 and more, or with more than 12 zeros (`many_angles`); ∫√(3−2x−x²)/(x²+4), decimals between bounds only.
 - **Inequalities:** two letters (a·√x+b>1), √x>a², more than 9 pieces, 0<sin(x)<x.
 - **Differential equations:** y''+by'+cy=0 with the sign of b²−4c open is solved for b²−4c > 0 only (it says so); steps for an order above 2 with given values; y''=y³ stays an integral (elliptic functions).
+- **Systems of differential equations** (`src/steps_ds.inc`): not when not linear (x'=xy) or with given values for only one of the functions; three functions: the answer without steps, 32 s.
+- **Systems of inequalities:** |y|, a root of y, a letter besides x and y.
 - **Systems of equations:** no steps when the values are roots within roots, or above 16 solutions or 120 lines (`src/steps_nl.inc`).
 - **Inverses (`invf`):** x³+x, e^(3x)+e^x, 8^x−3·2^(−x), piecewise functions, x·|x|, √(x+1)−√x.
 - **Five test problems offer steps and show none** ([nosteps.txt](../tools/hostgiac/nosteps.txt)): the offer is decided before the search, and they have no method in common.

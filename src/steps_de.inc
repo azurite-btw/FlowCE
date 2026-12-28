@@ -45,11 +45,11 @@ static NOINL bool de_zero(const gen & g,const gen & x,const gen & y){
   }
   return (num && (has_op(g,*at_sin) || has_op(g,*at_cos) || has_op(g,*at_tan))) || is_zero(smp(g));
 }
-static NOINL bool de_args(const gen & typed,vecteur & a){ // desolve's one to three arguments
+static NOINL bool de_args(const gen & typed,vecteur & a,unsigned most=3){ // desolve's one to three arguments
   const gen input=typed.type==_SYMB && has_num_coeff(arg(typed))?symbolic(typed._SYMBptr->sommet,exact(arg(typed),CTX)):typed; // (0.1y: y/10)
   if (!is(input,at_desolve)) return false;
   a=arg(input).type==_VECT && arg(input).subtype==_SEQ__VECT?*arg(input)._VECTptr:vecteur(1,arg(input));
-  return !a.empty() && a.size()<=3;
+  return !a.empty() && a.size()<=most;
 }
 static NOINL bool de_base(const gen & typed,deq & e){ // first order: read
   vecteur a;
@@ -199,6 +199,7 @@ static NOINL bool d2_read(const gen & typed,deq2 & e,bool more){ // more: of ord
   return true;
 }
 static NOINL gen dn_value(const gen & input,bool other=false); // (steps_dn.inc)
+static NOINL int ds_kind(const gen & typed,int & n); // (steps_ds.inc)
 static NOINL bool dn_run(const gen & input,vecteur & out);
 static unsigned de_seen_; // the last equation dn_value solved, by its text's sum
 static NOINL unsigned de_sum(const gen & g){ const std::string t=pr(g); unsigned r=1; for (unsigned i=0;i<t.size();++i) r=r*31+(unsigned char)t[i]; return r; }
@@ -206,6 +207,8 @@ int steps_de_able(const char * s,GIAC_CONTEXT){ // offered: read and of a kind k
   ctx_=contextptr;
   const gen g(s,contextptr);
   deq e;
+  int n;
+  if (const int k=ds_kind(g,n)) return k>0 && n==2 && (de_sum(g)==de_seen_ || !is_zero(dn_value(g)));
   return de_sum(g)==de_seen_ || de_read(g,e) || !is_zero(dn_value(g));
 }
 // two solutions r and -r as roots of their square, newc: with another constant (C1/2, -1/C1...) where that is shorter:
@@ -303,12 +306,14 @@ static NOINL vecteur de_sols(deq & e,const gen & s){
 }
 gen steps_de_first(const gen & input,GIAC_CONTEXT){ // answer.cc, before giac: the solutions of the kinds solved in steps_dn.inc; 0: another
   ctx_=contextptr;
+  { int n; if (ds_kind(input,n)){ const gen d=dn_value(input); return is_zero(d)?gen(vecteur(),_LIST__VECT):d; } } // (never giac's: 1)
   { deq e; if (de_base(input,e)){ steps_quiet q; q.in(input); const vecteur v=de_linear(e); if (!v.empty()) return gen(v,_LIST__VECT); } }
   return dn_value(input,true);
 }
 gen steps_de_value(const gen & input,const gen & s,GIAC_CONTEXT){ // answer.cc: the solutions s of input, a first order's, as above
   ctx_=contextptr;
   deq e;
+  { int n; if (ds_kind(input,n)) return s; }
   if (!de_read(input,e)) return s;
   const bool no=s.type==_VECT?s._VECTptr->empty():is_zero(s); // (giac gave up, s=0 or empty: maybe as an exact one)
   const vecteur v=no && is_undef(e.h)?vecteur():de_sols(e,no?gen(vecteur()):s);
@@ -355,6 +360,9 @@ static NOINL gen de_int(const gen & f,gen & x){ // the integral as a part of the
 }
 static NOINL gen de_plus(const gen & r,const gen & c){ return is_zero(r)?c:is_zero(c)?r:symb_plus(r,c); }
 static const char * de_K_="C1"; // the constant's name (C2 in the second half of a second order's)
+static NOINL gen de_giac(const deq & e,const gen & in){ // giac's solutions (a function named x: under another name, it found none)
+  return ev(e.y==idn("x")?subst(in,e.y,idn("Y__"),true,CTX):in);
+}
 static NOINL bool de_run(deq & e,const gen & input){
   const gen yp=txt(pr(e.y)+"'"),K=txt("C"),K1=txt(de_K_);
   if (e.ic && is_zero(smp(ev(sub(e.F,e.y,e.y0))))){ // (y(1)=1 of y'=x(1-y^2))
@@ -362,7 +370,7 @@ static NOINL bool de_run(deq & e,const gen & input){
     return true;
   }
   vecteur v=de_linear(e);
-  if (v.empty()) v=de_sols(e,ev(input));
+  if (v.empty()) v=de_sols(e,de_giac(e,input));
   if (v.empty() || v.size()>2) return false;
   gen L,R,u=undef; // L=R+C; u: L is k*ln|u|
   const bool sep=!is_undef(e.h);
@@ -439,7 +447,8 @@ static NOINL bool de_run(deq & e,const gen & input){
 }
 static NOINL bool de_steps(const gen & input){
   deq e;
-  if (de_read(input,e)){
+  int n;
+  if (!ds_kind(input,n) && de_read(input,e)){
     gen * const old=var_;
     const size_t m=mark();
     var_=&e.x;

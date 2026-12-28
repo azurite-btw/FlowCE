@@ -89,7 +89,7 @@ side gets its own steps, and **F5** shows everything on one page.
 **New here,** each with its steps:
 - **Functions:** piecewise ones, combined ones, and the inverse, also on a part (x² − 4x for x ≥ 2)
 - **Differential equations:** separable, linear, exact, Bernoulli, homogeneous, Cauchy-Euler, second order,
-  and orders 3 to 6 with constant coefficients
+  orders 3 to 6 with constant coefficients, and linear systems of two or three
 - **Laplace transforms** and their inverses, of piecewise functions too
 - **Integrals and sums:** Euler's substitutions, reduction formulas for secⁿ and cscⁿ, telescoping sums
 - **Inequalities:** with sines, and systems of them

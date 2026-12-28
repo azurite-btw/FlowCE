@@ -1,10 +1,11 @@
 // steps_iq.inc - included by steps.cc: systems of inequalities in two letters, solve([y<-2,x^2-y>=0],[x,y]). Each side is
-// a*y^2+b*y+c, a b c rational in x. The plane is cut at every x where the borders' order can change; between two cuts one
+// a*y^2+b*y+c, a b c rational in x, |P(x)| and sqrt(P(x)). The plane is cut at every x where the borders' order can change; between two cuts one
 // column tells all: a point between and on every two borders, and which inequalities hold there. From that: no solution,
 // the inequalities not needed, the corners.
 struct iqe { gen L,R,a,b,c; int rel; }; // L rel R (relop; 0: =), L-R=a*y^2+b*y+c
 enum { IQN=6 };
-struct iqs { gen x,y; std::vector<iqe> q; std::vector<unsigned char> pts; unsigned keep; bool any; vecteur corners; }; // pts: the inequalities that hold at each point tried; any: one of them holds somewhere
+struct iqs { gen x,y; std::vector<iqe> q; std::vector<unsigned char> pts; unsigned keep,typed; bool any; vecteur corners,tip; }; // typed: that many of q, after them P>=0 of each root; tip: P of each |P|
+// pts: the inequalities that hold at each point tried; any: one of them holds somewhere
 static NOINL bool iq_lin(const iqe & e){ return is_zero(e.a) && !is_zero(e.b); }
 static NOINL bool iq_xonly(const iqe & e){ return is_zero(e.a) && is_zero(e.b); }
 // 0: no system of inequalities, 1: read, -1: not of a kind solved here
@@ -19,18 +20,30 @@ static NOINL int iq_read(const gen & input,iqs & s,bool eqs=false){ // (eqs: equ
   if (!any) return 0;
   if (v.size()>IQN || u._VECTptr->size()>2) return -1;
   s.x=u[0]; s.y=u[1];
+  vecteur rad;
   EACH(it,v){
     iqe e;
     e.rel=rel_of(*it); e.L=ev(arg(*it,0)); e.R=ev(arg(*it,1));
     const gen g=rats(e.L,e.R);
     const vecteur w=lvar(g);
-    EACH(k,w) if (!(*k==s.x) && !(*k==s.y)) return -1; // (rational in x and y alone)
+    EACH(k,w) if (!(*k==s.x) && !(*k==s.y)){ // (rational in x and y but for |P(x)| and roots)
+      const bool ab=is(*k,at_abs);
+      const gen P=ab?arg(*k):is(*k,at_sqrt) || (is(*k,at_pow) && arg(*k,1)==plus_one_half)?(is(*k,at_pow)?arg(*k,0):arg(*k)):gen(undef);
+      if (is_undef(P) || dep(P,s.y)) return -1;
+      const vecteur l=lvar(P);
+      if (l.size()!=1 || !(l[0]==s.x) || dep(dnm(P),s.x)) return -1;
+      vecteur & t=ab?s.tip:rad;
+      if (!equalposcomp(t,P)) t.push_back(P);
+    }
     const gen d=ratn(D(g,s.y));
     e.a=ratn(D(d,s.y)/2);
     if (dep(e.a,s.y)) return -1;
     e.b=ratn(sub(d,s.y,zero)); e.c=ratn(sub(g,s.y,zero));
     s.q.push_back(e);
   }
+  s.typed=s.q.size();
+  EACH(it,rad){ iqe e; e.rel=4; e.L=*it; e.R=e.a=e.b=0; e.c=*it; s.q.push_back(e); }
+  if (s.q.size()>IQN) return -1;
   return 1;
 }
 static NOINL gen iq_f(const iqe & e){ const gen f=ratq(-e.c,e.b); return positive_first(dep(dnm(f),X)?f:expand(f,CTX)); } // the border y=f(x)
@@ -58,6 +71,12 @@ static NOINL vecteur iq_roots(const gen & h,const gen & x){
   gen X1=x,* const old=var_;
   var_=&X1;
   r=meet(n,zero);
+  if (has_op(n,*at_abs) || has_op(n,*at_sqrt) || has_op(n,*at_pow) && !polyf(n)){ // (squared on the way: only those that fit)
+    vecteur w;
+    EACH(it,r) if (std::fabs(num(ev(sub(n,x,*it))))<1e-3) w.push_back(*it);
+    var_=old;
+    return w;
+  }
   const gen d=degx(n);
   if (d.type==_INT_ && d.val>2){ // (those giac has no formula for: decimals)
     const gen p=_proot(makesequence(n,x),CTX);
@@ -197,6 +216,13 @@ static NOINL void iq_solve(iqs & s){
       EACH(it,p){ pt.push_back(*it); at.push_back((unsigned char)(1u<<i|1u<<j)); c.push_back(num((*it)[0])); }
     }
   }
+  EACH(it,s.tip) for (unsigned i=0;i<s.typed;++i) if (iq_lin(s.q[i])){ // the tip of y=|x|
+    const gen f=iq_f(s.q[i]);
+    const vecteur ab=lop(f,at_abs),z=iq_roots(*it,s.x);
+    bool in=false;
+    EACH(k,ab) in=in || is_zero(rn(arg(*k)-*it)) || is_zero(rn(arg(*k)+*it));
+    EACH(k,z){ c.push_back(num(*k)); if (in){ vecteur p; iq_add(p,*k,rn(ev(sub(f,s.x,*k)))); if (!p.empty()){ pt.push_back(p[0]); at.push_back((unsigned char)(1u<<i)); } } }
+  }
   iq_sort(c);
   s.any=false;
   for (unsigned k=0;k<=2*c.size();++k){
@@ -219,13 +245,15 @@ static NOINL void iq_solve(iqs & s){
     for (unsigned k=0;k<s.pts.size() && !need;++k) need=(s.pts[k]&(r|b))==r;
     if (!need) s.keep=r;
   }
-  for (unsigned k=0;k<at.size();++k) if ((s.keep&at[k])==at[k] && iq_corner(s,pt[k],at[k]) && !equalposcomp(s.corners,pt[k])) s.corners.push_back(pt[k]);
+  const unsigned kp=s.keep|(all&~((1u<<s.typed)-1)); // (a root's end counts for a corner)
+  s.keep&=(1u<<s.typed)-1;
+  for (unsigned k=0;k<at.size();++k) if ((kp&at[k])==at[k] && iq_corner(s,pt[k],at[k]) && !equalposcomp(s.corners,pt[k])) s.corners.push_back(pt[k]);
 }
 // the inequalities in keep, one after the other: as typed, or for y
 static NOINL gen iq_list(const iqs & s,unsigned keep,bool typed){
   gen t;
   bool any=false;
-  for (unsigned i=0;i<s.q.size();++i) if (keep>>i&1){
+  for (unsigned i=0;i<s.typed;++i) if (keep>>i&1){
     const iqe & e=s.q[i];
     const gen l=typed?iq_line(e.L,e.rel,e.R):iq_text(s,e,e.rel);
     t=any?line3("%0,%1",t,l):l;
@@ -251,7 +279,7 @@ static NOINL gen iq_point(const gen & x,const gen & y){ return line3("(%0,%1)",x
 gen steps_iq_points(const gen & g,GIAC_CONTEXT){
   ctx_=contextptr;
   iqs s;
-  if (iq_read(g,s,true)!=1 || s.q.size()!=2 || s.q[0].rel || s.q[1].rel) return 0;
+  if (iq_read(g,s,true)!=1 || s.q.size()!=2 || !s.tip.empty() || s.q[0].rel || s.q[1].rel) return 0;
   gen * const old=var_,eq;
   var_=&s.x;
   const vecteur p=iq_cross(s,s.q[0],s.q[1],eq);
@@ -308,6 +336,7 @@ static NOINL bool iq_steps(const gen & input){
   gen * const old=var_;
   var_=&s.x;
   iq_solve(s);
+  vecteur shown;
   const unsigned n=s.q.size();
   for (unsigned i=0;i<n;++i){
     const iqe & e=s.q[i];
@@ -330,11 +359,13 @@ static NOINL bool iq_steps(const gen & input){
       if (!eq_steps(SYM2(at_solve,eq,s.x))) cut(m);
       --depth_; var_=&s.x; rel_=0;
     }
+    EACH(it,p) shown.push_back(*it);
     EACH(it,p) S(iq_corner(s,*it,1u<<i|1u<<j)?R_IQC:R_IQNC,iq_point((*it)[0],(*it)[1]));
   }
   var_=old;
+  EACH(it,s.corners) if (!equalposcomp(shown,*it)) S(R_IQC,iq_point((*it)[0],(*it)[1])); // (the tip of y=|x|)
   if (!s.keep){ S(R_IQNONE,txt("none")); return true; }
-  for (unsigned i=0;i<n;++i) if (!(s.keep>>i&1)) S(R_IQRED,iq_text(s,s.q[i],s.q[i].rel));
+  for (unsigned i=0;i<s.typed;++i) if (!(s.keep>>i&1)) S(R_IQRED,iq_text(s,s.q[i],s.q[i].rel));
   S(R_IQRES,iq_list(s,s.keep,false));
   return true;
 }

@@ -69,7 +69,7 @@ enum {
   R_CETRY, R_CEREAL, R_CEONE, R_CECPX, R_HNFAC, R_HNROOT, R_SELFABS, R_SELFPOS,
   R_JPART1, R_JPART2, R_JPART3, R_JOR, R_JAND, R_JTURN, R_JNONE,
   R_LTMOVE, R_LTPOS, R_LTNEG, R_LTZ, R_LTZT, R_LTZF, R_LTDISC, R_LTROOT, R_LTSQ, R_LTUP, R_LTDN, R_LTNO, R_LTLIN, R_LTDIV, R_LTFLIP, R_ANGS, R_ANGI,
-  R_RTNEG, R_RTDOM, R_RTPOS, R_RTBEL, R_LTX2,
+  R_RTNEG, R_RTDOM, R_RTPOS, R_RTBEL, R_LTX2, R_DSFOR, R_DSPUT, R_DSAT, R_DSBACK, R_DSONE,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -746,6 +746,11 @@ static const rule_t RULES[]={
   {ST("Where the right side is not below 0"),0,T_A},
   {ST("Where the right side is below 0"),0,T_A},
   {ST("Multiply by x^2: never negative"),0,T_A},
+  {ST("Solve one equation for the other function"),0,T_A},
+  {ST("Its derivative, all put in: one function left"),0,T_A},
+  {ST("The derivative there, from the equation"),0,T_A},
+  {ST("Put it back: the other function"),0,T_A},
+  {ST("Two separate equations: each one alone"),0,T_A},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -5539,6 +5544,7 @@ static const gen * fgw_;   // f=..., g=...
 static bool fgbad_,fgnum_; // a letter that is neither; a number put in, not x
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
 static NOINL void fg_domain(const gen & r,bool show); // (steps_m3c.inc)
+static NOINL bool fg_trig(const vecteur & in,const vecteur & ne,std::string & s,bool show); // (steps_fg.inc)
 #endif
 // e with its f(u) and g(u) worked out: q as written, raw as typed (for the domain); the value (inner ones first)
 static NOINL gen fg_put(const gen & e,gen & q,gen & raw,bool show){
@@ -5669,7 +5675,9 @@ gen steps_problem(const gen & input0,GIAC_CONTEXT){
     const vecteur w=q.type==_VECT?*q._VECTptr:vecteur(1,q);
     std::string s;
     EACH(it,w) s+=(s.empty()?"":",")+(is(*it,at_equal)?pr(arg(*it,0))+"="+pr(arg(*it,1)):pr(*it));
-    return txt(s);
+    std::string u; // (a matrix: no spaces between its rows)
+    for (unsigned i=0;i<s.size();++i) if (s[i]!=' ') u+=s[i];
+    return txt(u);
   }
 #endif
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
@@ -7370,8 +7378,24 @@ static NOINL bool lt_cond(int rule,const gen & c,const vecteur & ts){
 }
 // an inequality of degree 1 or 2 in x with letters: a*x>1 divided by a where it is positive, negative, 0; a*x^2+x>1 by its zeros
 // and the way it opens (the cases put together: the answer, letter_inequality and quad_cases in answer.cc)
+static NOINL bool letter_steps(const gen & L,const gen & R,int rl);
+static NOINL bool letter_fn(const gen & L,const gen & R,int rl){ // a*sin(x)>1: the same for sin(x), a letter for the time
+  const vecteur l=lvar(ev(L-R));
+  gen u=0;
+  int n=0;
+  EACH(it,l) if (dep(*it)){ ++n; u=*it; }
+  if (n!=1 || u.type!=_SYMB || is(u,at_pow) || is(u,at_sqrt) || is(u,at_abs)) return false;
+  gen Y(identificateur(pr(u))),* const old=var_;
+  const gen l1=ev(sub(L,u,Y)),r1=ev(sub(R,u,Y));
+  var_=&Y;
+  const gen f=evx(l1-r1);
+  const bool ok=polyf(f) && is_one(degx(f)) && letter_steps(l1,r1,rl);
+  var_=old;
+  return ok;
+}
 static NOINL bool letter_steps(const gen & L,const gen & R,int rl){
   const gen f=evx(L-R);
+  if (letter_fn(L,R,rl)) return true;
   if (!polyf(f)){ // a/x>1: times x^2, its sign known
     const gen p=evx(ratn(X*(L-R)));
     if (!polyf(p) || !is_one(degx(p))) return false;
@@ -7506,7 +7530,7 @@ static NOINL bool root_ineq(const gen & L,const gen & R,int rl){
 }
 // an inequality: linear as an equation (the sign flipping by a negative), else ineq_sign
 static NOINL bool ineq_steps(const gen & L,const gen & R,int rl){
-  if (has_op(L,*at_sin) || has_op(L,*at_cos) || has_op(L,*at_tan) || has_op(R,*at_sin) || has_op(R,*at_cos) || has_op(R,*at_tan)) return ineq_trig(L,R,rl);
+  if (only_x(L) && only_x(R) && (has_op(L,*at_sin) || has_op(L,*at_cos) || has_op(L,*at_tan) || has_op(R,*at_sin) || has_op(R,*at_cos) || has_op(R,*at_tan))) return ineq_trig(L,R,rl);
   if (root_ineq(L,R,rl)) return true;
   const gen f=rats(L,R);
   if (dep(f) && !only_x(f)) return letter_steps(L,R,rl);
@@ -8838,7 +8862,7 @@ struct steps_quiet {
   NOINL ~steps_quiet(){ out_=o; var_=v; la_=l; }
   void in(const gen & g){ in_=&g; }
 };
-// solve(3*sqrt(x)-1>1,x): offered where root_ineq takes it
+// solve(3*sqrt(x)-1>1,x), solve(a*sin(x)>1,x): offered where root_ineq or letter_fn takes it
 int steps_root_able(const char * s,GIAC_CONTEXT){
   const gen g(s,contextptr);
   if (!is(g,at_solve)) return 0;
@@ -8849,7 +8873,7 @@ int steps_root_able(const char * s,GIAC_CONTEXT){
   ctx_=contextptr;
   steps_quiet q;
   q.in(g); q.x=x;
-  return root_ineq(ev(arg(e,0)),ev(arg(e,1)),r);
+  return root_ineq(ev(arg(e,0)),ev(arg(e,1)),r) || letter_fn(ev(arg(e,0)),ev(arg(e,1)),r);
 }
 // answer.cc: the integral g by its steps, where giac found no formula (e^(6x) e^(e^(2x))); undef: they have none
 gen steps_int_value(const gen & g,GIAC_CONTEXT){
@@ -8866,9 +8890,11 @@ gen steps_int_value(const gen & g,GIAC_CONTEXT){
 #ifdef WITH_DESOLVE
 #include "steps_de.inc"
 #include "steps_dn.inc"
+#include "steps_ds.inc"
 #include "steps_lp.inc"
 #endif
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
+#include "steps_fg.inc"
 const int steps_m3_rule0=R_VGIVEN,steps_m3_noalign=R_VLN;
 #endif
 // g's letters: vs the ones it works in (diff's x, sum's k, the equation's unknown), o the ones that stand

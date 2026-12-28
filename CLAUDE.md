@@ -3,7 +3,7 @@
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-28):** build 87 is the latest; 77 is `speed-1.3`, the latest release (44 was `speed-1.0`, 54 `speed-1.1`, 69 `speed-1.2`). What each build changed: [docs/speed.md](docs/speed.md). Next: Open in [docs/remaining.md](docs/remaining.md). The user tries the builds on the calculator.
+- **Now (2026-12-28):** build 88 is the latest; 77 is `speed-1.3`, the latest release (44 was `speed-1.0`, 54 `speed-1.1`, 69 `speed-1.2`). What each build changed: [docs/speed.md](docs/speed.md). Next: Open in [docs/remaining.md](docs/remaining.md). The user tries the builds on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -81,6 +81,7 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `pwwork.py [seed]` | the work behind an analysis of 60 random piecewise functions, sums and products of them, and their steps, against the functions (PC, seconds) |
 | `invtest.py [seed]` | the inverse (`invf`) of 300 random functions and of 120 on a part, its domain too, against the functions (PC, seconds) |
 | `detest.py [seed]`, `lptest.py [seed]` | 240 random differential equations, their solutions put back in; 200 Laplace transforms and back (PC, seconds) |
+| `dschk.py [n] [seed]` | random systems of differential equations, domains with a sine, cosine or tan, systems of inequalities with |x| or a root, by numbers (PC, seconds) |
 | `panshots.py <a> <b> <graph>...` | time from a key to the last change of a graph's screen, and the pixels that differ, two builds |
 | `pwan.py [seed]`, `pwdeg.py [seed]` | Analyze on 150 random piecewise functions, and on those with sines in Degrees, against a scan of them (PC, seconds) |
 | `intcheck/check.py <PC build> corpus.txt <out>` | giac's own integrals against the integrand, before FlowCE's corrections (from its folder, 20 s) |

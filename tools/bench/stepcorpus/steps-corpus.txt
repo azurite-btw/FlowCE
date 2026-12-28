@@ -671,3 +671,8 @@ solve(sqrt(x)>a,x)
 solve(-2*sqrt(3-x)>=a+4,x)
 solve(a/x>1,x)
 sum(sin(1/n)/n^2,n,1,inf)
+x'=y,y'=-x
+x'=x+2y,y'=2x+y,x(0)=1,y(0)=0
+a*sin(x)>1
+y>abs(x),y<2
+y<=sqrt(x),y>=x/2
