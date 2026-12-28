@@ -6,7 +6,7 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-27)
 
-1. **Needs the user: the start screen of build 82 on a real calculator** (Clawd's leap, the fade). Build 81 was tried on one: the user's only note was the old greeting.
+1. **Needs the user: the start screen of build 83 on a real calculator** (Clawd's peek, the fade). Build 81 was tried on one: the user's only note was the old greeting.
 2. **Still slow:** the steps of x²/(x²+x+1)² and (x³+x)/(x²−2x+5)² (about 33 s each), and analyze of one antiderivative with a square root (48 s). "Slow" below.
 3. **Rare math gaps:** for example y''=y³ with starting values, fourth-order angle products like tan(x)³·tan(3x), steps for a·√x>1, and equations with two piecewise functions.
 4. **Two interface ideas, not decided by the user:** key hints on the home page whenever the line is empty, and the expression instead of "Ans" in the top strip ("Interface" below).
@@ -115,7 +115,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Build 82 on a real calculator (81 was tried by the user, 64 looked at).
+- Builds 82 and 83 on a real calculator (81 was tried by the user, 64 looked at).
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

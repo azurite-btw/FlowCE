@@ -732,47 +732,39 @@ int focus_text(const char * t, const char * s, int fk) {
 // (focus_fade_in). A key ends it at once, and is kept: the console takes it.
 static int ease_out(int u) { u = u < 0 ? 0 : u > 256 ? 256 : u; return u * (512 - u) / 256; }
 static long splash_until; // the start screen is held until then (0: not held)
-// The Coal theme's greeting: Clawd peeks out behind the name and looks left, then right (held while the session loads), ducks
-// and leaps out with Euler's e over its head, in the name's font. greet_t0 0: no greeting; greet_j: when it ducks (0: not yet)
+// The Coal theme's greeting: Clawd peeks out behind the name, looks left, then right (held while the session loads), then
+// sits up, blinks and ducks behind it again. greet_t0 0: no greeting; greet_j: when it sits up (0: not yet)
 static long greet_t0, greet_j;
+static int glide(int a, int b, int t, int ms) { return a + (b - a) * ease_out(t * 256 / ms) / 256; } // (from a to b, t of ms)
 static void greet() {
-  enum { FL = 72, TOP = 8, X = 133, W = 3 }; // (the line over the name, its feet's; its left edge; a cell's width)
+  enum { FL = 72, TOP = 50, W = 3 }; // (the line over the name; a cell's width)
   static int was;
   if (!greet_t0) return;
   const long c = (long)(clock)();
   const int t = (int)((c - greet_t0) * 1000 / 32768), j = greet_j ? (int)((c - greet_j) * 1000 / 32768) : -1; // (ms)
-  int feet, look = 0, sq = 0, up = 0; // (its feet's row; its eyes' cells aside; px pressed down; the e's px over its head)
-  bool shut = false;
-  const bool out = j >= 80;
-  if (!out) {
-    const int u = t < 300 ? 300 - t : 0, r = j >= 70 || t < 140 ? 0 : j >= 0 ? 14 * (70 - j) / 70 : 14 - 14 * u * u / 25600;
-    feet = FL + 30 - r;
-    look = t < 340 ? 0 : t < 620 ? -1 : 1;
+  // r: its rows over the line; x: its left edge; look: its eyes' cells aside
+  int r = t < 140 ? 0 : t < 280 ? glide(0, 17, t - 140, 140) : glide(17, 14, t - 280, 120);
+  int x = t < 740 ? glide(142, 139, t - 420, 120) : glide(139, 145, t - 740, 160), look = t < 420 ? 0 : t < 740 ? -1 : 1;
+  bool shut = t >= 720 && t < 790;
+  if (j >= 0) {
+    r = j < 460 ? glide(14, 17, j, 120) : j < 520 ? glide(17, 19, j - 460, 60) : j < 620 ? 19 - 19 * (j - 520) / 100 * (j - 520) / 100 : 0;
+    x = glide(145, 142, j, 120);
+    look = 0;
+    shut = j >= 150 && j < 220;
   }
-  else {
-    const int s = j < 320 ? j - 80 : 240, v = j - 320;
-    feet = FL + 30 * (240 - s) / 240 - 116 * s * (240 - s) / 57600; // (16 px off the name at most)
-    if (v >= 0 && v < 60) sq = 3;
-    if (v > 0 && v < 150) up = 28 * v * (150 - v) / 22500;
-    shut = v >= 170 && v < 280;
-  }
-  const int now = (feet * 8 + up) * 16 + (look + 1) * 4 + (sq ? 2 : 0) + shut;
+  const int now = ((r * 8 + x - 138) * 4 + look + 1) * 2 + shut;
   if (now == was) return;
   was = now;
   const bool band = ui_band_open(FL - TOP) >= FL - TOP;
   if (band) ui_band_begin(TOP, FL);
   else ui_clip(0, TOP, UI_W, FL);
   ui_fill(0, TOP, UI_W, FL - TOP, ui_col(0, UC_BG));
-  const int top = feet - 30 + sq, acc = ui_col(0, UC_ACC);
-  ui_fill(X + 3 * W, top, 12 * W, feet - 6 - top, acc);
-  static const unsigned char legs[4] = {4, 6, 11, 13};
-  for (int k = 0; k < 4; ++k) ui_fill(X + legs[k] * W, feet - 6, W, 6, acc);
-  if (out) for (int k = 0; k < 2; ++k) { // (its arms up: an elbow and a hand)
-    ui_fill(X + (k ? 15 : 1) * W, top + 6, 2 * W, 6, acc);
-    ui_fill(X + (k ? 16 : 1) * W, top - 2, W, 8, acc);
+  const int top = FL - r;
+  if (r > 0) ui_fill(x, top, 12 * W, r, ui_col(0, UC_ACC));
+  for (int k = 2; k < 10; k += 7) { // (the eyes, as far as they are over the line)
+    const int y = top + (shut ? 9 : 6), h = shut ? 2 : 6;
+    if (y < FL) ui_fill(x + (k + look) * W, y, W, h < FL - y ? h : FL - y, ui_col(0, UC_BG));
   }
-  for (int k = 5; k < 13; k += 7) ui_fill(X + (k + look) * W, top + (shut ? 9 : 6), W, shut ? 2 : 6, ui_col(0, UC_BG)); // (the eyes)
-  if (out) ui_draw_text(&ui_mi28, "e", 1, (UI_W - ui_text_width(&ui_mi28, "e", 1)) / 2, top - up, ui_ramp(0, UC_INK, UC_BG), 0);
   ui_scan_clear(2 * TOP - FL, FL); // (no tear)
   if (band) ui_band_end();
   ui_noclip();
@@ -782,7 +774,7 @@ void focus_splash_exit() {
   if (splash_until) {
     focus_hist_load();
     bool menu = true; // (the first menu laid out meanwhile, 0.24 s; a second one would hold the screen longer)
-    if (greet_t0 && !key_waiting()) { // (nothing may hold it in the air: that menu first, then the leap)
+    if (greet_t0 && !key_waiting()) { // (nothing may hold it on its way down: that menu first)
       warm_menu();
       menu = false;
       greet_j = (long)(clock)();
