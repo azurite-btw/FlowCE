@@ -926,7 +926,7 @@ void focus_splash(int first) {
     const char * go = "press any key";
     ui_draw_text(&ui_tb12, go, -1, (UI_W - ui_text_width(&ui_tb12, go, -1)) / 2, y + 82, ui_ramp(0, UC_ACC, UC_BG), 0);
   }
-  else if (!skip) splash_until = (long)(clock)() + 18022; // held 550 ms (it flashed by), the session loading meanwhile
+  else if (!skip) splash_until = (long)(clock)() + 21300; // held 650 ms (it flashed by; as long as Coal's greeting takes), the session loading meanwhile
   focus_invalidate();
 }
 
