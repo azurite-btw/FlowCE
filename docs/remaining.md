@@ -23,7 +23,16 @@ Rare, not taught, or tried without gain. Taken up again only if the user asks.
 
 ## Room
 
-**Measured on build 86** (free; answers, steps, analyses slower than build 86, whose list has 459 functions and left 10.6 KB): 43 of them off `hot.txt` 73 KB, 0.9%, 0.6%, 0.7% (**done in build 87**); 63 off 94 KB, 2.7%, 1.6%, 1.9%; 87 off 113 KB, 3.9%, 3.3%, 2.7%; the list all but empty 153 KB, 31%, 29%, 29%, graphs 9%. So the last 40 KB cost ten times what the first 100 do: take the next functions `hotsize.py` names first. Splitting the app's largest functions would give a few KB each at best.
+**88 KB free in build 89**, whose `hot.txt` has 367 functions. Free, and how much slower than build 88 (54 KB free, 416 functions) at the median for answers, steps, analyses:
+
+| Off the list | Free | Slower | |
+|---|---|---|---|
+| 46 | 87 KB | 2.8%, 2.2%, 2.2% | |
+| **49** | **88 KB** | **2.6%, 2.8%, 2.7%**, graphs 0.3% | build 89; the slowest single answer of 0.1 s and more 5% |
+| 50 | 91 KB | 2.8%, 2.5%, 2.4% | with `steps_able`: answers under 0.5 s 4 to 7% slower |
+| 51 | 98 KB | 3.4%, 3.1%, 2.7% | with giac's parser `giac_yyparse` too: single answers up to 10% |
+
+So the next ones cost short answers most. Measured on build 86, the list all but empty gave 40 KB more than the 113 KB setting there and cost ten times as much: 31%, 29%, 29%, graphs 9%. Splitting the app's largest functions would give a few KB each at best.
 
 Drop nothing from `hot.txt` without timing it. The user takes up to 10% of speed for room. If that is not enough: list and row tools (13 KB), special functions like the incomplete gamma (10 KB), eigenvalues with decimals (7.5 KB), 80 commands named nowhere in the app (15 KB); the user wants to keep what a class might use. What was cut, and how to bring it back: [pruning.md](pruning.md).
 
