@@ -1,4 +1,4 @@
-"""hotlist.py <state> <problems> [problems...] > ../flowce/tools/dev/hot.txt: the 460 functions where the time goes, for tools/dev/share.py (made from problems.txt and steps-hot.txt, each file weighing the same, and the graphs of GR, which weigh as much as a file)"""
+"""hotlist.py <state> <problems> [problems...] > ../flowce/tools/dev/hot.txt: the 460 functions where the time goes, for tools/dev/share.py (made from problems.txt and steps-hot.txt, each file weighing the same, and the graphs of GR, which weigh as much as a file). W=1: every function with its weight, for hotsize.py"""
 import bisect,collections,glob,os,re,subprocess,sys; sys.path.insert(0,os.path.expanduser('~/Projects/flowce/tools/emu'))
 from cemu import Emu,KB,map_symbol
 from concurrent.futures import ThreadPoolExecutor
@@ -54,4 +54,5 @@ for k,v in c.items(): T[k]+=v/sum(c.values())
 print('graphs:',sum(c.values()),'samples;',', '.join(k for k,_ in c.most_common(12)),file=sys.stderr)
 for k in list(T): # (made by the link step: other code under the same name in the next build)
     if re.match('_*(share|tail|OUTLINED_FUNCTION)_',k): del T[k]
+if os.environ.get('W'): print('\n'.join(f'{v:.7f} {k}' for k,v in T.most_common())); sys.exit() # (for hotsize.py)
 print('\n'.join(dict.fromkeys(re.sub(r'(\.\d+|\.llvm\.\d+)+$','',k) for k,_ in T.most_common(460))))
