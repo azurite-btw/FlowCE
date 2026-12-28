@@ -727,50 +727,67 @@ int focus_text(const char * t, const char * s, int fk) {
   return key;
 }
 
-// The start screen's way out into the app: the name, its line and the wave rise, faster and faster, while
-// every color fades into the background. Then the console is drawn at the background's color and fades in
-// (focus_fade_in). The block moves through the screen's rows (memmove), the colors through the palette: no
-// flicker. A key ends it at once, and is kept: the console takes it.
+// The start screen's way out into the app: every color fades into the background
+// (through the palette: no flicker). Then the console is drawn at the background's color and fades in
+// (focus_fade_in). A key ends it at once, and is kept: the console takes it.
 static int ease_out(int u) { u = u < 0 ? 0 : u > 256 ? 256 : u; return u * (512 - u) / 256; }
 static long splash_until; // the start screen is held until then (0: not held)
-// The Coal theme's greeting: Clawd pops up behind the name, hops, waves and blinks, all within the start screen's own
-// time (ms since its start; the session loading holds one pose). greet_t0 0: no greeting
-static long greet_t0;
+// The Coal theme's greeting: Clawd peeks out behind the name and looks left, then right (held while the session loads), ducks
+// and leaps out with Euler's e over its head, in the name's font. greet_t0 0: no greeting; greet_j: when it ducks (0: not yet)
+static long greet_t0, greet_j;
 static void greet() {
-  enum { FL = 72, TOP = 32, X = 136, W = 3, H = 6 }; // (its feet's line, over the name; its left edge; a cell)
-  static short was;
+  enum { FL = 72, TOP = 8, X = 133, W = 3 }; // (the line over the name, its feet's; its left edge; a cell's width)
+  static int was;
   if (!greet_t0) return;
-  const int t = (int)(((long)(clock)() - greet_t0) * 1000 / 32768), u = t < 330 ? (330 - t) * 256 / 180 : 0;
-  const int v = t - 430, hop = v > 0 && v < 240 ? 36 * v / 240 * (240 - v) / 240 : 0; // (9 px at most: TOP is 10 above its head)
-  const int rise = t < 150 ? 0 : t < 390 ? 37 - 37 * u / 256 * u / 256 : 34 + hop; // (3 px too high, then down)
-  const int arm = t < 690 ? 0 : t < 1450 ? 1 + (t - 690) / 110 % 2 : 1;
-  const bool blink = t >= 930 && t < 1010;
-  const short now = (short)(rise * 8 + arm * 2 + blink);
+  const long c = (long)(clock)();
+  const int t = (int)((c - greet_t0) * 1000 / 32768), j = greet_j ? (int)((c - greet_j) * 1000 / 32768) : -1; // (ms)
+  int feet, look = 0, sq = 0, up = 0; // (its feet's row; its eyes' cells aside; px pressed down; the e's px over its head)
+  bool shut = false;
+  const bool out = j >= 80;
+  if (!out) {
+    const int u = t < 300 ? 300 - t : 0, r = j >= 70 || t < 140 ? 0 : j >= 0 ? 14 * (70 - j) / 70 : 14 - 14 * u * u / 25600;
+    feet = FL + 30 - r;
+    look = t < 340 ? 0 : t < 620 ? -1 : 1;
+  }
+  else {
+    const int s = j < 320 ? j - 80 : 240, v = j - 320;
+    feet = FL + 30 * (240 - s) / 240 - 116 * s * (240 - s) / 57600; // (16 px off the name at most)
+    if (v >= 0 && v < 60) sq = 3;
+    if (v > 0 && v < 150) up = 28 * v * (150 - v) / 22500;
+    shut = v >= 170 && v < 280;
+  }
+  const int now = (feet * 8 + up) * 16 + (look + 1) * 4 + (sq ? 2 : 0) + shut;
   if (now == was) return;
   was = now;
   const bool band = ui_band_open(FL - TOP) >= FL - TOP;
   if (band) ui_band_begin(TOP, FL);
   else ui_clip(0, TOP, UI_W, FL);
   ui_fill(0, TOP, UI_W, FL - TOP, ui_col(0, UC_BG));
-  // cells of the body, arms and feet: column, row, columns, px down, height
-  static const signed char body[][5] = {{3, 0, 12, 0, H}, {3, 1, 12, 0, H}, {1, 2, 14, 0, H}, {3, 3, 12, 0, H}, {4, 4, 1, 0, H},
-    {6, 4, 1, 0, H}, {11, 4, 1, 0, H}, {13, 4, 1, 0, H}}, arms[3][2][5] = {{{15, 2, 2, 0, H}, {15, 2, 2, 0, H}},
-    {{15, 1, 2, 0, H}, {16, 0, 2, -4, 10}}, {{15, 1, 2, 0, H}, {17, 1, 2, -3, H}}};
-  const int y = FL - rise + 4;
-  for (int k = 0; k < 10; ++k) {
-    const signed char * c = k < 8 ? body[k] : arms[arm][k - 8];
-    ui_fill(X + c[0] * W, y + c[1] * H + c[3], c[2] * W, c[4], ui_col(0, UC_ACC));
+  const int top = feet - 30 + sq, acc = ui_col(0, UC_ACC);
+  ui_fill(X + 3 * W, top, 12 * W, feet - 6 - top, acc);
+  static const unsigned char legs[4] = {4, 6, 11, 13};
+  for (int k = 0; k < 4; ++k) ui_fill(X + legs[k] * W, feet - 6, W, 6, acc);
+  if (out) for (int k = 0; k < 2; ++k) { // (its arms up: an elbow and a hand)
+    ui_fill(X + (k ? 15 : 1) * W, top + 6, 2 * W, 6, acc);
+    ui_fill(X + (k ? 16 : 1) * W, top - 2, W, 8, acc);
   }
-  for (int k = 5; k < 13; k += 7) ui_fill(X + k * W, y + H + (blink ? 2 : 0), W, blink ? 2 : H, ui_col(0, UC_BG)); // (the eyes)
+  for (int k = 5; k < 13; k += 7) ui_fill(X + (k + look) * W, top + (shut ? 9 : 6), W, shut ? 2 : 6, ui_col(0, UC_BG)); // (the eyes)
+  if (out) ui_draw_text(&ui_mi28, "e", 1, (UI_W - ui_text_width(&ui_mi28, "e", 1)) / 2, top - up, ui_ramp(0, UC_INK, UC_BG), 0);
+  ui_scan_clear(2 * TOP - FL, FL); // (no tear)
   if (band) ui_band_end();
   ui_noclip();
 }
 void focus_splash_exit() {
-  enum { BOT = 160, T = 340 }; // (the splash's rows: the name, its line, the wave; ms)
-  const int TOP = greet_t0 ? 32 : 64;
+  enum { T = 340 }; // (ms)
   if (splash_until) {
     focus_hist_load();
     bool menu = true; // (the first menu laid out meanwhile, 0.24 s; a second one would hold the screen longer)
+    if (greet_t0 && !key_waiting()) { // (nothing may hold it in the air: that menu first, then the leap)
+      warm_menu();
+      menu = false;
+      greet_j = (long)(clock)();
+      splash_until = greet_j + 21300; // (650 ms)
+    }
     while ((long)(clock)() < splash_until && !key_waiting()) {
       greet();
       if (!(menu && warm_menu()) && !focus_hist_warm()) os_wait_1ms(10);
@@ -781,22 +798,10 @@ void focus_splash_exit() {
   }
   ui_noclip();
   const long t0 = (long)(clock)();
-  int moved = 0;
-  for (bool last = false; !last;) {
-    int t = (int)(((long)(clock)() - t0) * 1000 / 32768);
-    if (t >= T || key_waiting()) t = T, last = true;
-    // risen u^2 of 110 px (faster and faster), faded into the background
-    const int u = t * 256 / T, d = 110 * u / 256 * u / 256, dy = d - moved;
-    if (dy > 0) {
-      const int top = TOP - moved, src = top < dy ? dy : top, dst = src - dy, n = BOT - moved - src;
-      ui_scan_clear(dst - (BOT - TOP), BOT - moved);
-      if (n > 0) memmove(ui_fb + dst * UI_W, ui_fb + src * UI_W, n * UI_W);
-      int fy = BOT - moved - dy, fh = dy; // (where the block's bottom was)
-      if (fy < 0) { fh += fy; fy = 0; }
-      if (fh > 0) ui_fill(0, fy, UI_W, fh, ui_col(0, UC_BG));
-      moved = d;
-    }
-    ui_fade(256 - u);
+  for (int t = 0; t < T;) { // (faded out where it stands)
+    t = (int)(((long)(clock)() - t0) * 1000 / 32768);
+    if (t > T || key_waiting()) t = T;
+    ui_fade(256 - t * 256 / T);
   }
   ui_fill(0, 0, UI_W, UI_H, ui_col(0, UC_BG)); // (unseen)
 }
@@ -896,7 +901,7 @@ void focus_splash(int first) {
     ui_fill(lx[i] + 2, cy, cw, ch, ui_col(0, UC_BG)); // (the cursor gone: + Flow flows in)
     for (int k = 0; k < NL; ++k) ui_draw_text(lf[k], name + k, 1, lx[k], y, k < NT ? ink : rp[k], 0); // (+ Flow still the background)
   }
-  greet_t0 = 0;
+  greet_t0 = greet_j = 0;
   if (ui_theme_now() == ui_themes[9]) greet_t0 = (long)(clock)(); // (Coal)
   const long t0 = (long)(clock)(); // 32768 Hz ((clock): giac's first.h makes clock() 0)
   while (t < 900) {
@@ -921,7 +926,7 @@ void focus_splash(int first) {
     const char * go = "press any key";
     ui_draw_text(&ui_tb12, go, -1, (UI_W - ui_text_width(&ui_tb12, go, -1)) / 2, y + 82, ui_ramp(0, UC_ACC, UC_BG), 0);
   }
-  else if (!skip) splash_until = (long)(clock)() + 18022; // held 550 ms (it flashed by; the greeting's wave ends in it), the session loading meanwhile
+  else if (!skip) splash_until = (long)(clock)() + 18022; // held 550 ms (it flashed by), the session loading meanwhile
   focus_invalidate();
 }
 
