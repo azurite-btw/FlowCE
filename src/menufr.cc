@@ -147,8 +147,10 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
 #endif
   {"cpartfrac(p,[x])", nullptr, D("Partial fraction decomposition over C."), "1/(x^4-1)", nullptr, CAT_CATEGORY_ALGEBRA | (CAT_CATEGORY_COMPLEXNUM << 8)},
   {"csc(x)", nullptr, D("Cosecant 1/sin(x)."), "pi/6", nullptr, CAT_CATEGORY_TRIG},
+  {"crit(f)", nullptr, D("The critical points of f(x,y): minimum, maximum or saddle. Steps: enter after the answer."), "x^3-3x*y+y^3", "x*y-x^2-y^2", CAT_CATEGORY_CALCULUS},
   {"cross(u,v)", nullptr, D("Cross product of two vectors."), "[1,2,3],[3,4,5]", nullptr, CAT_CATEGORY_MATRIX},
   {"csolve(equation,[x])", nullptr, D("Solve equation (or polynomial system) in exact mode over the complex numbers."),"x^2+x+1=0", nullptr, CAT_CATEGORY_SOLVE| (CAT_CATEGORY_COMPLEXNUM << 8)},
+  {"curl(F)", nullptr, D("The curl of a vector field in x, y and z."), "[x*y,y*z,x*z]", "[-y,x]", CAT_CATEGORY_CALCULUS},
   {"cyan", "cyan", D("Display option"), "#display=cyan", nullptr, CAT_CATEGORY_OPTIONS},
   {"degree(p,[x])", nullptr, D("Degree of polynomial p in x."), "x^4-1", nullptr, CAT_CATEGORY_POLYNOMIAL},
 #ifdef WITH_DESOLVE
@@ -157,6 +159,7 @@ const catalogFunc completeCaten[] = { // list of all functions (including some n
   {"det(A)", nullptr, D("Determinant of matrix A."), "[[1,2],[3,4]]", nullptr, CAT_CATEGORY_MATRIX},
   {"diff(f,var,[n])", nullptr, D("Derivative of f in x, of order n (1 if left out): diff(sin(x),x), diff(x^3,x,2). f' works too. For the gradient, give a list of variables."), "sin(x),x", "sin(x^2),x,3", CAT_CATEGORY_CALCULUS},
   {"diffquot(f)", nullptr, D("The difference quotient (f(x+h)-f(x))/h, simplified. Steps: enter after the answer."), "x^2+3x", "1/x", CAT_CATEGORY_ALGEBRA | (CAT_CATEGORY_CALCULUS << 8)},
+  {"div(F)", nullptr, D("The divergence of a vector field in x, y and z."), "[x*y,y*z,x*z]", "[x^2,y^2]", CAT_CATEGORY_CALCULUS},
   {"draw_arc(x1,y1,rx,ry,theta1,theta2,c)", nullptr, D("Pixelised arc of ellipse."), "100,100,60,80,0,pi,magenta", nullptr, CAT_CATEGORY_PROGCMD},
   {"draw_circle(x1,y1,r,c)", nullptr, D("Pixelised circle. Option: filled"), "100,100,60,cyan+filled", nullptr, CAT_CATEGORY_PROGCMD},
   {"draw_line(x1,y1,x2,y2,c)", nullptr, D("Pixelised line."), "100,50,300,200,blue", nullptr, CAT_CATEGORY_PROGCMD},

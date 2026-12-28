@@ -54,7 +54,7 @@ namespace {
       return TI_NAME_USERFN;
 #endif
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
-    { static const char * const m3[]={"proj","scal","angle","pn","lines","tanline","arclen","arcparam","posvel","meets","oncurve","line2p","param","domr"};
+    { static const char * const m3[]={"proj","scal","angle","pn","lines","tanline","arclen","arcparam","posvel","meets","oncurve","line2p","param","domr","curl","div","divergence","crit","extrema"};
       for (unsigned k=0;k<sizeof(m3)/sizeof(*m3);++k) if (!strcmp(s,m3[k])) return TI_NAME_USERFN; } // (M3: the steps' own calls, not products)
 #endif
     if (!strcmp(s,"combfg") || !strcmp(s,"tangent") || !strcmp(s,"lineeq")) return TI_NAME_USERFN; // (the algebra menu's)

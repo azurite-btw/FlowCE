@@ -298,7 +298,7 @@ static int ineq_able(const char * s, const char * ans) {
   if (starts(s, "solve(") && strstr(s, "sqrt(") && !strstr(s, "abs(") && !strstr(s, " and ")) return steps_root_able(s, contextptr) && !(ans && strstr(ans, "could not"));
   if (refused(s, NI)) return 0;
   if (const char * r = strpbrk(s, "<>")) if (strstr(s, " and ") || strpbrk(r + 1, "<>")) return 0; // (-2<2x<5: an answer only)
-  if (const char * a = strstr(s, "abs(")) if (strstr(a + 4, "abs(") || strchr(s, '^')) return 0; // (one absolute value, linear)
+  if (const char * a = strstr(s, "abs(")) if ((strpbrk(s, "<>") && strstr(a + 4, "abs(")) || strchr(s, '^')) return 0; // (linear; several: in an equation, steps_pw.inc)
   const char * v = 0; // one name besides solve( and abs(
   int vn = 0;
   bool more = false;
@@ -509,6 +509,10 @@ static int steps_able(const char * s, const char * ans) {
   if (starts(s, "csolve(")) return !strpbrk(s, "<>[") && !strstr(s, "sqrt(") && alg_able(s + 1) && !by_number(s, ans); // (a polynomial's, as solve(...)'s, its complex solutions too)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   static const char * const lists[] = {"mean(", "median(", "stddev(", "variance(", "covariance(", "correlation(", "linear_regression(", "quartile", "sum([", "max(", "min(", "len(", "sort(", "append(", "apply(", "charpoly(", "pcoeff("}; // (lists, no vectors: no steps)
+  if ((strstr(s, "[") && starts(s, "limit(")) || starts(s, "rref(") || starts(s, "det(") || starts(s, "inv(") || starts(s, "eigenv") || starts(s, "egv") || strstr(s, "^-1") || strstr(s, "^(-1)")) {
+    const int k = steps_la_able(s, ans, contextptr);
+    if (k >= 0) return k;
+  }
   bool list = false;
   for (unsigned k = 0; k < sizeof(lists) / sizeof(*lists); ++k) list = list || starts(s, lists[k]);
   if (strstr(s, "[[") || starts(s, "range(") || starts(s, "makelist(") || starts(s, "seq(") || (starts(s, "solve(") && !starts(s, "solve([") && ans && strstr(ans, "],"))) { if (!list) return 0; } // (matrices, lists made: worked out, no steps)
@@ -524,7 +528,7 @@ static int steps_able(const char * s, const char * ans) {
   }
   if (!list) { // (M3: vectors, typed or the answer one; their computations and the lines' and curves' forms)
     static const char * const vops[] = {"\xc3\x97", "\xc2\xb7", "proj_", "scal_", "angle(", "pn(", "cross(", "lines(", "tanline(",
-                                        "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "abs(("};
+                                        "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "abs((", "curl(", "div(", "divergence(", "crit(", "extrema("};
     for (unsigned k = 0; k < sizeof(vops) / sizeof(*vops); ++k) if (strstr(s, vops[k])) return 1;
     if ((strchr(s, '[') || (ans && *ans == '[')) && !list_call(s)) return 1;
   }

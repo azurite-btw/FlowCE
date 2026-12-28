@@ -344,9 +344,9 @@ static NOINL gen vangle(const gen & u,const gen & v,const gen & du,const gen & d
 static NOINL int vcall(const gen & g,vecteur & a){
   if (is(g,at_of) && arg(g).type==_VECT && arg(g)._VECTptr->size()==2){
     const gen & f=arg(g,0),& x=arg(g,1);
-    static const char * const N[]={"proj","scal","angle","pn","lines","tanline","arclen","arcparam","posvel","meets","oncurve","line2p","param","domr"};
+    static const char * const N[]={"proj","scal","angle","pn","lines","tanline","arclen","arcparam","posvel","meets","oncurve","line2p","param","domr","curl","div","divergence","crit","extrema"};
     int k=0;
-    for (int i=0;i<14 && !k;++i) if (named(f,N[i])) k=i+1;
+    for (int i=0;i<19 && !k;++i) if (named(f,N[i])) k=i+1;
     if (!k) return 0;
     a=x.type==_VECT && x.subtype==_SEQ__VECT?*x._VECTptr:vecteur(1,x);
     return k;
@@ -357,6 +357,11 @@ static NOINL gen vstep(const gen & g,gen & d,gen & q);
 static NOINL gen m3curve(int k,const vecteur & a0,bool show); // (steps_m3c.inc)
 static NOINL gen cfind(const gen & e,bool show); // (steps_m3c.inc: an example of v from a condition)
 static NOINL bool cfindable(const gen & g); // (steps_m3c.inc)
+static NOINL gen la_call(int k,const vecteur & a,bool show); // (steps_la.inc)
+static NOINL int la_lim(const gen & g,bool show,gen & v); // (steps_la.inc)
+static NOINL gen la_egv(const gen & g); // (steps_la.inc)
+static NOINL gen la_problem(const gen & g); // (steps_la.inc)
+static NOINL bool la_isegv(const gen & g); // (steps_la.inc)
 static const char * cm_; // (the message of a line or curve problem: steps_m3c.inc)
 static NOINL gen vstep1(const gen & g,gen & d,gen & q){
   if (g.type==_IDNT){ d=g; const gen v=ev(g); q=isvec(v)?v:g; return v; }
@@ -388,7 +393,7 @@ static NOINL gen vstep1(const gen & g,gen & d,gen & q){
   if (const int k=vcall(g,ca)){
     if (k>=5){ // lines and curves: their own steps (steps_m3c.inc)
       const gen r=m3curve(k,ca,true);
-      ++vops_; vtop_=3; d=g; q=r;
+      ++vops_; vtop_=3; d=k>14 && ca.size()==1?SYM2(at_of,arg(g,0),ev(ca[0])):g; q=r;
       if (is_undef(r)) vmsg_=cm_;
       return r;
     }
@@ -585,6 +590,18 @@ bool steps_m3_answer(gen & g,const char ** msg,GIAC_CONTEXT){
   *msg=0;
   ctx_=contextptr; // (vecish's ev of a name below: |u| with u = (1,2,1) stored, read in the calculator's context)
   if (g.type!=_SYMB) return false;
+  if (is(g,at_limit) || la_isegv(g)){
+    std::vector<step_t> tmp,* const o=out_;
+    gen x(idn("x")),* const ov=var_,v;
+    out_=&tmp; var_=&x; depth_=0;
+    const gen P=la_egv(g);
+    const int k=la_isegv(g)?0:la_lim(g,false,v);
+    out_=o; var_=ov;
+    if (!is_undef(P)){ g=P; return true; }
+    if (!k) return false;
+    if (k==3) g=v; else *msg=k==2?"does not exist":"could not be worked out";
+    return true;
+  }
   if (cfindable(g)){ // (|(1,2)+(a,b)| = |(a,b)| typed: an example of v, a and b found)
     std::vector<step_t> tmp;
     std::vector<step_t> * o=out_;
@@ -626,6 +643,7 @@ bool steps_m3_answer(gen & g,const char ** msg,GIAC_CONTEXT){
 }
 // the problem's header on the steps page, in the course's notation (u x v, proj_v u, |u|)
 static NOINL gen m3_problem(const gen & input){
+  { const gen h=la_problem(input); if (!is_zero(h)) return h; }
   if (!vecish(input) || is(input,at_solve) || is(input,at_csolve)) return 0; // (a system's lists are no vectors)
   std::vector<step_t> tmp;
   std::vector<step_t> * o=out_;

@@ -308,6 +308,7 @@ static NOINL gen pw_user(const gen & g){
 static NOINL bool pw_steps(const gen & input){
   if (!is_undef(pw_alone(input,true,CTX))) return true;
   const gen us=pw_user(input),g=is_zero(us)?input:us;
+  if (is(g,at_equal) && !lop(g,at_abs).empty() && lidnt(g).size()==1) return pw_steps(SYM2(at_solve,g,lidnt(g)[0])); // (typed alone)
   if (g.type!=_SYMB || arg(g).type!=_VECT || arg(g)._VECTptr->size()<2) return false;
   const vecteur & a=*arg(g)._VECTptr;
   gen x=a[1],c;
@@ -320,8 +321,28 @@ static NOINL bool pw_steps(const gen & input){
   const size_t m0=mark();
   bool ok=false;
   if (is(g,at_solve)){
-    vecteur ps=lop(is(a[0],at_equal)?a[0]:ev(a[0]),at_piecewise);
     gen q=a[0];
+    if (is(q,at_equal) && !has_op(q,*at_piecewise)){ // |x-2|+|x+1|=5: each one as a piecewise function
+      const vecteur ab=lop(ev(q),at_abs);
+      gen e=ev(q);
+      unsigned n=0;
+      EACH(it,ab){
+        const gen A=rn(arg(*it));
+        if (!dep(A)) continue;
+        if (!polyf(A) || !only_x(A) || !is_one(degx(A))){ n=0; break; }
+        const gen r=ratn(-co(A,0)/co(A,1)),p=SYM(at_piecewise,makesequence(symbolic(spos(co(A,1))?at_superieur_egal:at_inferieur_egal,makesequence(x,r)),A,rn(-A)));
+        S(n?R_ALINE:R_PWABS,*it,p);
+        if (n) out_->back().a=symb_equal(*it,p);
+        e=subst(e,*it,p,true,CTX);
+        ++n;
+      }
+      if (n==1){ // (|x-1|=x+3: two cases, abs_steps)
+        const gen u(idn("u__")),t=sub(ev(q),ab[0],u);
+        if (ab.size()>1 || !dep(t) || arg(t,0)==u || arg(t,1)==u) n=0;
+      }
+      if (n) q=e; else cut(m0);
+    }
+    vecteur ps=lop(is(q,at_equal)?q:ev(q),at_piecewise);
     if (ps.size()>1 && is(q,at_equal)){ // (several: all on one side, as one function)
       const gen d=symb_plus(arg(q,0),symb_neg(arg(q,1)));
       S(R_QSTD,norm(d));

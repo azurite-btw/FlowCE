@@ -5826,6 +5826,7 @@ giac::gen steps_iq_points(const giac::gen & g,const giac::context * contextptr);
 giac::gen steps_app(const giac::gen & g,const char ** msg,const giac::context * contextptr); // steps.cc
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
 bool steps_m3_answer(giac::gen & g,const char ** msg,const giac::context * contextptr); // steps.cc (steps_m3.inc)
+giac::gen steps_la_order(const giac::gen & A,const giac::gen & P,const giac::context * contextptr); // steps_la.inc: eigenvectors by their eigenvalues
 #endif
 giac::gen steps_series_value(const giac::gen & s,const giac::context * contextptr); // steps.cc
 giac::gen steps_series_answer(const giac::gen & g,const giac::context * contextptr); // steps.cc
@@ -7090,6 +7091,11 @@ void answer_before(giac::gen & g,answer_ctx & a,const char * buf,bool focus){
 #endif
   a.taylor=(g.is_symb_of_sommet(at_series) || g.is_symb_of_sommet(at_taylor)) && g._SYMBptr->feuille.type==_VECT && g._SYMBptr->feuille._VECTptr->size()>=3
     && !is_inf(eval(g._SYMBptr->feuille._VECTptr->back(),1,contextptr));
+  if (a.taylor && isv(g,at_taylor,4) && is_zero((*g._SYMBptr->feuille._VECTptr)[2])){ // (taylor(f,x,0,4): around 0 to order 4, as series; order 0 is nobody's question)
+    vecteur v=*g._SYMBptr->feuille._VECTptr;
+    swapgen(v[2],v[3]);
+    g=seq(v,at_taylor);
+  }
   if (a.taylor) a.tin=g;
   trace_time("before answer_before");
   const gen app=hold_vars(steps_app(g,&a.appmsg,contextptr)); // area(...) and the other applications: their integral
@@ -7772,6 +7778,15 @@ static __attribute__((noinline)) void proper(giac::gen & g,const giac::gen & in,
   }
   else if (!strcmp(h,"jordan") && n==2 && ckmatrix(v[0])){ g=makesequence(named("P",v[0]),named("J",v[1])); steps_why="A = P J P^(-1)"; }
   else if (!strcmp(h,"egv") && !n) msg="not enough eigenvectors for a matrix of them";
+#if defined FLOWCE_VECTORS || defined HOSTGIAC
+  else if ((!strcmp(h,"egv") || !strcmp(h,"eigenvects")) && ckmatrix(g)) g=steps_la_order(eval(f,1,contextptr),g,contextptr);
+#endif
+  else if (!strcmp(h,"eigenvals") && n>1){ // (the smallest first: giac's order changes)
+    vecteur w(v);
+    double p,q;
+    for (unsigned i=1;i<n;++i) for (unsigned j=i;j && real_of(w[j-1],p) && real_of(w[j],q) && p>q;--j) swapgen(w[j-1],w[j]);
+    g=gen(w,g.subtype);
+  }
   else if (!strcmp(h,"egvl") && ckmatrix(g)){ // (giac: on the diagonal of a matrix)
     vecteur w;
     std::vector<double> d; // (the smallest first: giac's order changes from one time to the next)

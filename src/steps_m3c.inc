@@ -694,6 +694,7 @@ static NOINL gen m3curve(int k,const vecteur & a0,bool show){
   vecteur a;
   EACH(it,a0) a.push_back(ev(*it));
   cm_=0;
+  if (k>14) return la_call(k,a,show);
   const unsigned n=a.size();
   if (k==5 && n==2 && isvec(a[0]) && isvec(a[1])) return clines(a[0],a[1],show);
   if (k==6 && n==2 && isvec(a[0])) return ctan(a[0],a[1],show);

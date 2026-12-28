@@ -137,7 +137,7 @@ and Degrees work as well as Radians.
 ### All four packs in one app
 
 Series, vectors, statistics and differential equations, together. With this toolchain the original is
-274 KB too big for that. Here 89 KB is still free: [how it fits](docs/how.md#room).
+274 KB too big for that. Here 54 KB is still free: [how it fits](docs/how.md#room).
 
 | | | |
 |:-:|:-:|:-:|

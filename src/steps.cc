@@ -70,6 +70,10 @@ enum {
   R_JPART1, R_JPART2, R_JPART3, R_JOR, R_JAND, R_JTURN, R_JNONE,
   R_LTMOVE, R_LTPOS, R_LTNEG, R_LTZ, R_LTZT, R_LTZF, R_LTDISC, R_LTROOT, R_LTSQ, R_LTUP, R_LTDN, R_LTNO, R_LTLIN, R_LTDIV, R_LTFLIP, R_ANGS, R_ANGI,
   R_RTNEG, R_RTDOM, R_RTPOS, R_RTBEL, R_LTX2, R_DSFOR, R_DSPUT, R_DSAT, R_DSBACK, R_DSONE,
+  R_LASWAP, R_LASCALE, R_LACLEAR, R_LAIS, R_LARREF, R_LADET2, R_LACOF, R_LAZERO, R_LADSW, R_LADCLR, R_LADIAG, R_LAINV2,
+  R_LAINV, R_LAAUG, R_LANOINV, R_LACHAR, R_LAEQ, R_LAEIG, R_LAEVEC, R_LAFREE, R_LACOLS, R_LACURL, R_LAVEC, R_LACONS,
+  R_LADIV, R_LAADD, R_LAPART, R_LASET, R_LANOCRIT, R_LASECOND, R_LAHESS, R_LAMIN, R_LAMAX, R_LASADDLE, R_LATNO, R_LADIR,
+  R_LAMOVE, R_LAPATH, R_LADEP, R_LADIFF, R_LADNE, R_LAPOLAR, R_LABOUND, R_LALIM, R_LAONE, R_PWABS,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -751,6 +755,52 @@ static const rule_t RULES[]={
   {ST("The derivative there, from the equation"),0,T_A},
   {ST("Put it back: the other function"),0,T_A},
   {ST("Two separate equations: each one alone"),0,T_A},
+  {ST("Swap two rows"),0,T_A},
+  {ST("Make the leading number 1"),0,T_A},
+  {ST("Make the rest of its column 0"),0,T_A},
+  {ST("Already reduced"),0,T_A},
+  {ST("The reduced matrix"),0,T_A},
+  {ST("The determinant is ad - bc"),0,T_A},
+  {ST("Expand along the line with the most zeros"),0,T_A},
+  {ST("A column of zeros: the determinant is 0"),0,T_A},
+  {ST("Swap two rows: the sign changes"),0,T_A},
+  {ST("Make the numbers below it 0"),0,T_A},
+  {ST("A triangle: multiply the diagonal"),0,T_A},
+  {ST("Swap a and d, change the signs of b and c"),0,T_A},
+  {ST("The inverse"),0,T_A},
+  {ST("Write the identity next to the matrix"),0,T_A},
+  {ST("The determinant is 0: no inverse"),0,T_A},
+  {ST("The eigenvalues solve this"),0,T_A},
+  {ST("Solve it"),0,T_A},
+  {ST("The eigenvalues"),0,T_A},
+  {ST("The vectors for this eigenvalue"),0,T_A},
+  {ST("A vector that this matrix sends to 0"),0,T_A},
+  {ST("The vectors as columns"),0,T_A},
+  {ST("Each component from two derivatives"),ST("[R_y-Q_z,P_z-R_x,Q_x-P_y]"),T_A},
+  {ST("The curl"),0,T_A},
+  {ST("The curl is 0: a conservative field"),0,T_A},
+  {ST("Each component by its own letter"),ST("P_x+Q_y+R_z"),T_A},
+  {ST("Add them"),0,T_A},
+  {ST("The partial derivatives"),0,T_A},
+  {ST("Both are 0 at a critical point"),0,T_A},
+  {ST("Never both 0: no critical point"),0,T_A},
+  {ST("The second derivatives"),0,T_A},
+  {ST("D from the second derivatives"),ST("D=f_(xx)*f_(yy)-f_(xy)^2"),T_A},
+  {ST("D > 0 and concave up: a minimum"),0,T_A},
+  {ST("D > 0 and concave down: a maximum"),0,T_A},
+  {ST("D < 0: a saddle point"),0,T_A},
+  {ST("D = 0: the test does not tell"),0,T_A},
+  {ST("Continuous there: put the point in"),0,T_A},
+  {ST("Move the point to the origin"),0,T_A},
+  {ST("Come in along a path"),0,T_A},
+  {ST("It depends on the path: no limit"),0,T_A},
+  {ST("Two paths differ: no limit"),0,T_A},
+  {ST("It grows without bound: no limit"),0,T_A},
+  {ST("Polar coordinates: r goes to 0"),0,T_A},
+  {ST("r goes to 0, the rest stays bounded"),0,T_A},
+  {ST("The limit"),0,T_A},
+  {ST("One expression in all of it"),0,T_A},
+  {ST("Each absolute value: where it turns"),0,T_A_is_B},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -5218,7 +5268,7 @@ static NOINL gen serfix(const gen & g){
   gen x=v[1],a=0,n=v.size()>2?v[2]:gen(5);
   if (is(x,at_equal)){ a=arg(x,1); x=arg(x,0); }
   else if (!t){ if (v.size()>3) return g; n=5; if (v.size()==3) a=v[2]; } // series(f,x,a,n); series(f,x[,a]): order 5
-  else if (v.size()>3) a=v[3];
+  else if (v.size()>3){ a=v[3]; if (is_zero(n)) swapgen(a,n); } // (taylor(f,x,0,4): around 0 to order 4, as series; order 0 is nobody's question)
   return x.type==_IDNT?SYM(at_series,makesequence(v[0],x,a,n)):g;
 }
 gen limit_simp(const gen & g); // answer.cc: a ratio with k in exponents simplified first
@@ -8895,6 +8945,7 @@ gen steps_int_value(const gen & g,GIAC_CONTEXT){
 #endif
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
 #include "steps_fg.inc"
+#include "steps_la.inc"
 const int steps_m3_rule0=R_VGIVEN,steps_m3_noalign=R_VLN;
 #endif
 // g's letters: vs the ones it works in (diff's x, sum's k, the equation's unknown), o the ones that stand
@@ -9005,7 +9056,8 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (pw_steps(input) || iq_steps(input)){ *in0=input; return !out.empty(); }
   if (has_op(input,*at_piecewise) && !is(input,at_laplace)) return false; // (no piece holds there, ...)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
-  if (m3_steps(input)){ *in0=input; return !out.empty(); } // (vectors: u x v, proj_v u, |u|, u+3v)
+  { gen v; const int k=la_lim(input,true,v); if (k){ *in0=input; return k>1; } }
+  if (la_steps(input) || m3_steps(input)){ *in0=input; return !out.empty(); } // (vectors: u x v, proj_v u, |u|, u+3v)
 #endif
 #ifdef WITH_DESOLVE
   if (de_steps(input) || lp_steps(input)){ *in0=input; return true; }

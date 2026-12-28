@@ -1,15 +1,20 @@
 # Left to do
 
-The only list of open work, gone through on 2026-12-28 after build 88: what is rare or has no good way was moved to "Dropped". When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
+The only list of open work, gone through on 2026-12-28 after build 90: what is rare or has no good way was moved to "Dropped". When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
 
 ## Open
 
-Nothing that a class commonly asks for, after build 88.
+Nothing that a class commonly asks for, after build 90.
+
+A comparison with what algebra, calculus 1 to 3, linear algebra and differential equations courses ask for (2026-12-28, about 55 problems) found these, all done in build 90: steps for rref, determinants, inverses, eigenvalues and eigenvectors; curl, divergence, critical points of f(x,y) and limits in two letters; steps for equations with two absolute values; `taylor(f,x,0,n)`, which expanded around n.
 
 ## Dropped, not worth it
 
 Rare, not taught, or tried without gain. Taken up again only if the user asks.
 
+- **Statistics distributions** (t, chi-square, Poisson): the calculator's own DISTR menu has them.
+- **Matrices** (`src/steps_la.inc`): no steps for eigenvalues without a short formula (decimals, `rootof`), eigenvectors that are not real or too few, eigenvalues above 3×3, inverses above 4×4.
+- **Two letters:** critical points where the derivatives have a sine or cosine of both (sin(x)·sin(y): "could not be solved") or are zero along a line; a limit that none of the paths and none of the bounds decide says "could not be worked out".
 - **Integrals:** products of several angles with a zero below the bar of order 4 and more when the product changes sign after half a turn, of order 6 and more, or with more than 12 zeros (`many_angles`); ∫√(3−2x−x²)/(x²+4), decimals between bounds only.
 - **Inequalities:** two letters (a·√x+b>1), √x>a², more than 9 pieces, 0<sin(x)<x.
 - **Differential equations:** y''+by'+cy=0 with the sign of b²−4c open is solved for b²−4c > 0 only (it says so); steps for an order above 2 with given values; y''=y³ stays an integral (elliptic functions).
@@ -23,7 +28,7 @@ Rare, not taught, or tried without gain. Taken up again only if the user asks.
 
 ## Room
 
-**88 KB free in build 89**, whose `hot.txt` has 367 functions. Free, and how much slower than build 88 (54 KB free, 416 functions) at the median for answers, steps, analyses:
+**54 KB free in build 90** (54,198 bytes): its new steps took 34 KB. `hot.txt` has 367 functions since build 89, which had 88 KB free. Free then, and how much slower than build 88 (54 KB free, 416 functions) at the median for answers, steps, analyses:
 
 | Off the list | Free | Slower | |
 |---|---|---|---|

@@ -93,6 +93,10 @@ static const fm_item m_vapps[] = {
   {0, 0, "PQ", "Line through two points", 0, 0},
   {0, 0, "x=t", "Parameterize a line or curve", 0, 0},
   {0, 0, "dom", "Domain of r(t)", 0, 0},
+  {0, 0, "curl", "Curl of a field", 0, 0},
+  {0, 0, "div", "Divergence of a field", 0, 0},
+  {0, 0, "f(x,y)", "Minimum, maximum, saddle", 0, 0},
+  {0, 0, "lim", "Limit of f(x,y)", 0, 0},
 };
 #endif
 static const fm_item m_apps[] = { // (each opens its form: app_form)
@@ -1116,7 +1120,7 @@ struct af_field { char role; const char * word, * var, * empty, * hint; }; // em
 // curve, A B its bounds, y x its axis (empty: y = 0, x = 0)
 static const af_field & af_field_of(char c) {
 #ifdef FLOWCE_VECTORS
-  static const char codes[] = "12abcfAByxnFGoX{}DjkmuvLMrpsqdiwSPQE";
+  static const char codes[] = "12abcfAByxnFGoX{}DjkmuvLMrpsqdiwSPQEVZT";
 #else
   static const char codes[] = "12abcfAByxnFGoX{}Djkm";
 #endif
@@ -1158,6 +1162,9 @@ static const af_field & af_field_of(char c) {
     {AF_F, 0, "P", 0, "a point: (x,y,z)"},
     {AF_G, 0, "Q", 0, "another point: (x,y,z)"},
     {AF_F, "curve", 0, 0, "its equation: 2x+3y=5 or x^2+y^2=9"},
+    {AF_F, 0, "F", 0, "the field: (P,Q,R) in x, y and z"},
+    {AF_F, 0, "f(x,y)", 0, "the function, in x and y"},
+    {AF_A, "at", 0, 0, "the point: (0,0)"},
 #endif
   };
   return F[strchr(codes, c) - codes];
@@ -1166,9 +1173,9 @@ static const af_field & af_field_of(char c) {
 #ifdef FLOWCE_VECTORS
 enum { AF_VEC = 7 };
 static const char * const AF_SPEC[] = {"12ab", "12aby", "12abx", "cAB", "cABy", "fAB", "fn",
-  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "m", "jk", "fD", "{}", "FGoX", "f", "fn"};
+  "uv", "LM", "rp", "rsq", "r", "diw", "rS", "rp", "PQ", "E", "r", "V", "V", "Z", "ZT", "m", "jk", "fD", "{}", "FGoX", "f", "fn"};
 static const char * const AF_NAME[] = {"area(", "volume(", "volume(", "arclength(", "surfacearea(", "average(", "tangent(",
-  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "canonical_form(", "lineeq(", "invf(", "cases(", "combfg(", "diffquot(", "subst("};
+  "pn(", "lines(", "tanline(", "arclen(", "arcparam(", "posvel(", "meets(", "oncurve(", "line2p(", "param(", "domr(", "curl(", "div(", "crit(", "limit(", "canonical_form(", "lineeq(", "invf(", "cases(", "combfg(", "diffquot(", "subst("};
 #define AF_LABEL(k) ((k) == AF_VALUE ? "Value at x" : (k) == AF_DQ ? "Difference quotient" : (k) == AF_CB ? "Combine functions" : (k) == AF_PC ? "Piecewise function" : (k) == AF_IV ? "Inverse function" : (k) == AF_SQ ? "Complete the square" : (k) == AF_LN ? "Line through two points" : (k) >= AF_VEC ? m_vapps[(k) - AF_VEC].label : m_apps[k].label)
 #else
 enum { AF_VEC = 99 };
@@ -1220,7 +1227,7 @@ static const char * af_call(int k, int * bad) {
     if (!sp[i]) { strcat(c, ")"); return c; } // (a point typed (4,0,-3): [4,0,-3]; an empty optional box: 0)
     const char * v = af_val[af_field_of(sp[i]).role];
     const int n = strlen(v);
-    if (i) strcat(c, ",");
+    if (i) strcat(c, sp[i] == 'T' ? ",[x,y]," : ",");
     if (!n) { strcat(c, "0"); continue; }
     char * e = c + strlen(c);
     strcat(c, v);
@@ -1573,11 +1580,14 @@ int focus_popover(int key, const char ** text, int * back) {
     const int ss = sub_slot(sub), sel = sub ? (sub_last[ss] < m.n ? sub_last[ss] : 0) : pop_last[id] < m.n ? pop_last[id] : 0;
     static const char * const NAME[] = {"Algebra", "Calculus", "Trig", "Symbols", "More", "Math", "Applications", "Vectors", "Vectors, lines, curves", "Applications"};
     title = NAME[sub ? 6 + ss : id];
+    vis = m.grid || m.n <= 11 ? 99 : 11; // (the vectors' forms: more than the page holds at a readable height)
+    top = sel >= vis ? sel - vis + 1 : 0;
     geometry(m);
     prepare_kept(m, sub ? 6 + ss : id);
     open_page(m, id, 0, sel);
     cur = id;
     int r = run_keys(m, sel, fk_pop), res = FA_NONE;
+    vis = 99; top = 0;
     if (r >= 0) {
       if (sub) sub_last[ss] = (signed char)r; else pop_last[id] = (signed char)r;
       const fm_item & it = m.items[r];
