@@ -968,3 +968,9 @@ integrate(sec(x)^2*sin(3x),x)	-4*cos(x)-1/cos(x)
 integrate(sin(x)^2*tan(3x),x)	cos(2*x)/4-ln(abs(sin((6*x-pi)/6)))/12-ln(abs(cos(x)))/3-ln(abs(sin((6*x-5*pi)/6)))/12
 integrate(sin(2x)*tan(4x),x)	-(sqrt(2)*ln(abs(tan((8*x-3*pi)/8)))+sqrt(2)*ln(abs(tan((8*x-pi)/8)))+4*sin(2*x))/8
 desolve(y''=2y^3,x,y)	integrate(1/sqrt(y^4+C1),y)=x+C2, integrate(1/sqrt(y^4+C1),y)=-x+C2
+solve(piecewise(x<0,x^2,x+1)=piecewise(x<1,2-x,x),x)	x=-2, x=1/2
+solve(piecewise(x<0,-x,x)=piecewise(x<0,-x,2x),x)	x<=0
+desolve([y''=y^3,y(0)=1,y'(0)=0],y)	integrate(1/sqrt(t^4/2-1/2),t,1,y)=x
+desolve([y''=6*y^2,y(0)=1,y'(0)=2],y)	(1-x)^-2
+integrate(tan(x)^3*tan(3x),x)	x-sqrt(3)*ln(abs(sin((6*x-pi)/6)))/27+tan(x)^3/9-11*tan(x)/9+sqrt(3)*ln(abs(sin((6*x-5*pi)/6)))/27
+integrate(sec(x)^3*sin(2x+1),x)	-sin(1)*tan(x)/(2*cos(x))+2*cos(1)/cos(x)-3*sin(1)*ln(abs(tan((2*x-pi)/4)))/2

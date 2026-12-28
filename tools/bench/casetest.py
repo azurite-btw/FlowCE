@@ -8,7 +8,7 @@ def ev(t, **v):
     try: return bool(eval(t, S, v))
     except (ValueError, ZeroDivisionError): return False
 for q, l in zip(Q, out):
-    ca = dict(p.split(': ') for p in l.split(' -> ')[1].split('; '))
+    p = l.split(' -> cases(')[1][:-1].split(','); ca = dict(zip(p[1::2], p[::2])) # (value, condition, ...)
     for a in (2, -3, 0, .7, -.2):
         t = [v for c, v in ca.items() if ev(c.replace('a=0', 'a==0'), a=a)]
         for x in [i / 8 for i in range(-80, 81)]:

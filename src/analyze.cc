@@ -186,8 +186,43 @@ static NOINL bool defat(const gen & g,const gen & v){
   return true;
 }
 gen root_shift(const gen & f,const gen & x,const gen & p,GIAC_CONTEXT); // answer.cc
+// a limit of a sum read off its terms (giac: 3 s each on the calculator): at a number, c ln|u| with u=0 there beside terms with values;
+// at +-infinity, c ln(P), c atan(P) and numbers, P a polynomial. undef: not that
+static NOINL gen lim_terms(const gen & g,const gen & p){
+  const bool far=is_inf(p);
+  const vecteur w=g.is_symb_of_sommet(at_plus) && g._SYMBptr->feuille.type==_VECT?*g._SYMBptr->feuille._VECTptr:vecteur(1,g);
+  gen sum=0,up=0; // (up: of ln|x|, or of -ln|x-p|)
+  EACH(it,w){
+    if (!dep(*it)){ sum=sum+*it; continue; }
+    if (!far && defat(*it,p)) continue;
+    const vecteur l=lop(*it,at_ln),a=lop(*it,at_atan);
+    if (l.size()+a.size()!=1) return undef;
+    const gen h=l.size()?l[0]:a[0],c=ratnormal(*it/h,CTX);
+    double y;
+    if (dep(c) || !real(c,y)) return undef;
+    gen u=h._SYMBptr->feuille;
+    const bool bars=u.is_symb_of_sommet(at_abs);
+    if (bars) u=u._SYMBptr->feuille;
+    if (!far){
+      if (!l.size() || !bars || !is_zero(ratnormal(at(u,p),CTX))) return undef;
+      if (!is_zero(up) && !is_strictly_positive(up*-c,CTX)) return undef;
+      up=-c;
+      continue;
+    }
+    if (lvarx(u,X)!=vecteur(1,X)) return undef;
+    const gen d=_degree(makesequence(u,X),CTX),k=_lcoeff(makesequence(u,X),CTX);
+    if (d.type!=_INT_ || d.val<1 || !real(k,y)) return undef;
+    const bool neg=(y<0)!=(p==minus_inf && (d.val&1));
+    if (l.size()){ if (neg && !bars) return undef; up=up+c*d; sum=sum+c*symb_ln(y<0?gen(-k):k); }
+    else { if (!angle_radian(CTX)) return undef; sum=sum+(neg?-c:c)*cst_pi_over_2; }
+  }
+  up=ratnormal(up,CTX);
+  if (!is_zero(up)) return is_strictly_positive(up,CTX)?plus_inf:minus_inf;
+  return far?ev(sum):gen(undef);
+}
 // the limit of g at p (dir: -1 left, 1 right, 0 both)
 static NOINL gen lim(const gen & g,const gen & p,int dir){ if (ispw(g)){ const gen e=piece(g,p,dir); return is_undef(e)?e:lim(e,p,dir); }
+  if (lop(g,at_ln).size()+lop(g,at_atan).size()){ const gen q=lim_terms(g,p); if (!is_undef(q)) return q; }
   if (p.type==_SYMB && hasroot(p) && lop(g,at_ln).size()) return limit(root_shift(g,X,p,CTX),*X._IDNTptr,0,dir,CTX);
   return limit(g,*X._IDNTptr,p,dir,CTX); }
 

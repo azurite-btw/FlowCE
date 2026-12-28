@@ -69,6 +69,7 @@ enum {
   R_CETRY, R_CEREAL, R_CEONE, R_CECPX, R_HNFAC, R_HNROOT, R_SELFABS, R_SELFPOS,
   R_JPART1, R_JPART2, R_JPART3, R_JOR, R_JAND, R_JTURN, R_JNONE,
   R_LTMOVE, R_LTPOS, R_LTNEG, R_LTZ, R_LTZT, R_LTZF, R_LTDISC, R_LTROOT, R_LTSQ, R_LTUP, R_LTDN, R_LTNO, R_LTLIN, R_LTDIV, R_LTFLIP, R_ANGS, R_ANGI,
+  R_RTNEG, R_RTDOM,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -740,6 +741,8 @@ static const rule_t RULES[]={
   {ST("Divide by a negative: the sign flips"),0,T_A},
   {ST("Split into single angles"),0,T_A_is_B},
   {ST("Integrate each term"),ST("integrate(cot(u),u)=ln(abs(sin(u)))"),T_integrate_A_and_V_is_B},
+  {ST("A square root is never negative"),0,T_A},
+  {ST("Where the root is defined"),0,T_A},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -7396,9 +7399,62 @@ static NOINL bool letter_steps(const gen & L,const gen & R,int rl){
   else if (!num) PL(R_LTLIN,"%0=0,%1@2%3",A,ratn(B*X+C),G,zero);
   return !ctrl_c && !interrupted;
 }
+static NOINL void three(const gen & A,gen lo,gen hi,int r1,int r2);
+static NOINL void root_lin(int rule,const gen & P,const gen & k,int rl){ // P rl k, then x alone
+  PL(rule,"%0@2%1",P,k,gen(rl));
+  if (!(P==X)){ rel_=rl; ++depth_; eq_linear(P,k); --depth_; rel_=0; }
+}
+// sqrt(P) rl k, k's sign sg: both sides squared, or all or nothing where k is below 0
+static NOINL void root_part(const gen & B,const gen & P,const gen & k,int sg,int rl){
+  const bool lt=rl<3;
+  const gen q=ratn(k*k);
+  if (sg<0 || (!sg && (rl==1 || rl==4))){
+    PL(R_RTNEG,sg?"%0>=0,%1<0":"%0>=0",B,k);
+    if (!lt) root_lin(R_RTDOM,P,0,4);
+    return;
+  }
+  if (!lt){ root_lin(R_RSQ,P,q,rl); return; }
+  PL(R_RSQ,"0<=%0@2%1",P,q,gen(rl));
+  if (!(P==X)){ ++depth_; three(P,0,q,2,rl); --depth_; }
+}
+// a sqrt(P)+b rl c, P of degree 1: the root alone (a letter's multiple: where it is positive, negative, 0), then root_part. false: not that
+static NOINL bool root_ineq(const gen & L,const gen & R,int rl){
+  gen B=undef,D=L-R;
+  const vecteur w=mergevecteur(lop(D,at_pow),lop(D,at_sqrt));
+  EACH(it,w){
+    if (!dep(*it)) continue;
+    if (!is_undef(B) || (is(*it,at_pow) && !(arg(*it,1)==gen(1)/2))) return false;
+    B=*it;
+  }
+  if (is_undef(B)) return false;
+  const gen P=is(B,at_pow)?arg(B,0):arg(B),u(idn("u__")),f=evx(sub(D,B,u));
+  if (dep(f) || !polyf(P) || !only_x(P) || !is_one(degx(P))) return false;
+  gen a,b;
+  if (!is_linear_wrt(f,u,a,b,CTX) || is_zero(a) || dep(b,u)) return false;
+  const gen r=SYM(at_sqrt,P),m=ratn(-b),G(rl),F(flip(rl));
+  if (evd(m).type!=_DOUBLE_) return false;
+  const int sg=is_zero(m)?0:spos(m)?1:-1;
+  if (!(L==(is_one(a)?B:ev(a*B))) || !(R==m)) PL(R_LTMOVE,"%0@2%1",is_one(a)?r:gen(symb_prod(a,r)),m,G);
+  if (evd(a).type==_DOUBLE_){
+    const bool pos=spos(a);
+    const gen k=ratn(m/a);
+    if (!is_one(a)) PL(pos?R_LTDIV:R_LTFLIP,"%0@2%1",r,k,pos?G:F);
+    root_part(r,P,k,pos?sg:-sg,pos?rl:flip(rl));
+    return true;
+  }
+  if (!sg || lidnt(a).size()!=1) return false; // (power_cases in answer.cc)
+  const gen k=positive_first(ratq(m,a));
+  PL(R_LTPOS,"%0>0,%1@3%2",a,r,k,G); ++depth_; root_part(r,P,k,sg,rl); --depth_;
+  PL(R_LTNEG,"%0<0,%1@3%2",a,r,k,F); ++depth_; root_part(r,P,k,-sg,flip(rl)); --depth_;
+  const bool all=rl<3?sg>0:sg<0;
+  PL(all?R_LTZT:R_LTZF,"%0=0,0@2%1",a,m,G);
+  if (all){ ++depth_; root_lin(R_RTDOM,P,0,4); --depth_; }
+  return true;
+}
 // an inequality: linear as an equation (the sign flipping by a negative), else ineq_sign
 static NOINL bool ineq_steps(const gen & L,const gen & R,int rl){
   if (has_op(L,*at_sin) || has_op(L,*at_cos) || has_op(L,*at_tan) || has_op(R,*at_sin) || has_op(R,*at_cos) || has_op(R,*at_tan)) return ineq_trig(L,R,rl);
+  if (root_ineq(L,R,rl)) return true;
   const gen f=rats(L,R);
   if (dep(f) && !only_x(f)) return letter_steps(L,R,rl);
   if (!dep(f) || !only_x(f) || !polyf(nmr(f)) || !polyf(dnm(f))) return false;
@@ -8729,6 +8785,19 @@ struct steps_quiet {
   NOINL ~steps_quiet(){ out_=o; var_=v; la_=l; }
   void in(const gen & g){ in_=&g; }
 };
+// solve(3*sqrt(x)-1>1,x): offered where root_ineq takes it
+int steps_root_able(const char * s,GIAC_CONTEXT){
+  const gen g(s,contextptr);
+  if (!is(g,at_solve)) return 0;
+  const bool two=arg(g).type==_VECT && arg(g)._VECTptr->size()==2;
+  const gen e=two?arg(g,0):arg(g),x=two?arg(g,1):gen(idn("x")); // (sqrt(x)>2 typed alone)
+  const int r=rel_of(e);
+  if (!r || x.type!=_IDNT) return 0;
+  ctx_=contextptr;
+  steps_quiet q;
+  q.in(g); q.x=x;
+  return root_ineq(ev(arg(e,0)),ev(arg(e,1)),r);
+}
 // answer.cc: the integral g by its steps, where giac found no formula (e^(6x) e^(e^(2x))); undef: they have none
 gen steps_int_value(const gen & g,GIAC_CONTEXT){
   ctx_=contextptr;

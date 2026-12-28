@@ -4,15 +4,13 @@ The only list of open work. When an item is done, delete it here, note it in [sp
 
 Every item was seen on build 18's sources or later, on the PC build or the emulator. Function names are given instead of lines, which move.
 
-## Order (set 2026-12-27)
+## Order (set 2026-12-28)
 
-1. **Needs the user: the start screen of build 84 on a real calculator** (Clawd's peek, the fade). Build 81 was tried on one: the user's only note was the old greeting.
-2. **A key lost after the start screen:** a key pressed during it, then `1+2` typed 3.5 s later, sometimes loses the "1" (2 of 9 runs, builds 81 and 82 alike). Not known yet: the app or only the emulator.
-3. **Still slow:** the steps of x²/(x²+x+1)² and (x³+x)/(x²−2x+5)² (about 33 s each), and analyze of one antiderivative with a square root (48 s). "Slow" below.
-4. **Rare math gaps:** for example y''=y³ with starting values, fourth-order angle products like tan(x)³·tan(3x), steps for a·√x>1, and equations with two piecewise functions.
-5. **Two interface ideas, not decided by the user:** key hints on the home page whenever the line is empty, and the expression instead of "Ans" in the top strip ("Interface" below).
-6. **More speed or room** (looked at after build 59, 138 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
-7. The other items, none of them urgent. The list was gone through on 2026-12-26 before release 1.2: what is left is rare, needs a method of its own, or was not chosen.
+1. **Still slow:** the steps of x²/(x²+x+1)² and (x³+x)/(x²−2x+5)² (about 33 s each; looked at again for build 85: no try is wasted, each becomes a step), and analyze of one antiderivative with a square root (37 s, 49 up to build 84). "Slow" below.
+2. **Rare math gaps, what is left:** integrals of angle products with a zero below the bar of order 5, or of order 4 when the product changes sign after half a turn (sec(x)⁴·tan(3x), 42 s); √x>a with the letter alone; steps for a/x>1.
+3. **Two interface ideas, not decided by the user:** key hints on the home page whenever the line is empty, and the expression instead of "Ans" in the top strip ("Interface" below).
+4. **More speed or room** (looked at after build 59, 138 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
+5. The other items, none of them urgent. The list was gone through on 2026-12-26 before release 1.2: what is left is rare, needs a method of its own, or was not chosen.
 
 **The settings of `share.py`, measured on build 59** (room, answers slower than build 58): `SHARE=5` with the list of 556 functions (`git show c5dabaf:tools/dev/hot.txt`) 85 KB, 0.6%; `SHARE=3` with it 126 KB, 1.5%; as it is now 146 KB, 2.3%; without a list 289 KB, 37%. The user takes up to 10%.
 
@@ -22,7 +20,7 @@ The app is the one with all four packs (`p1111`). After large changes add to `to
 
 Its five worst finds are fixed in build 67, the others in builds 68 and 69, except:
 
-1. **Integrals of several angles** are done for zeros below the bar of order 1 and 2, and of order 3 when the product has period π (`many_angles` in `src/answer.cc`, build 81; steps: `angles` in `src/steps.cc`); not beyond (sec(x)³·sin(2x+1), tan(x)³·tan(3x)) or with more than 12 zeros. Some of those do not end. Longer answers show "Done" on the PC build's one line.
+1. **Integrals of several angles** are done for zeros below the bar of order 1 to 3, and of order 4 when the product has period π (`many_angles` in `src/answer.cc`, builds 81 and 85; steps: `angles` in `src/steps.cc`); not beyond (sec(x)⁴·tan(3x)) or with more than 12 zeros. Some of those do not end. Longer answers show "Done" on the PC build's one line.
 2. **Still slow** (calculator): `sum(atan(1/n)/n,n,1,inf)` 10.6 s (40 up to build 72, 20 in 73, 13 in 77), in giac's series of the term for the tests.
 3. **No formula found** for `integrate(sqrt(3-2*x-x^2)/(x^2+4),x)`: giac splits it and leaves a part (`intcheck` in the bench; between bounds it gives decimals).
 
@@ -45,7 +43,7 @@ Looked at and not the same, so kept: `evalc` (typing 1/(1+i√3) does not split 
 
 The proposals of the scan of build 35 are all built (A and B: build 36, D: 37, C and E: 39).
 
-1. **Analyze of an antiderivative with a square root in it** takes 48 s since build 74 (over two minutes before): `analyze(integrate((2x-3)/((2x^2+3)*(x-2)),x))`. Left: 14 s of limits, 10 s of looking for zeros in decimals.
+1. **Analyze of an antiderivative with a square root in it** takes 37 s since build 85 (48 since 74, over two minutes before): `analyze(integrate((2x-3)/((2x^2+3)*(x-2)),x))`. Left: 10 s of looking for zeros in decimals, the rest spread.
 
 ## Left from the check of build 34 (2026-12-25)
 
@@ -56,16 +54,15 @@ Four agents went over it. All else they found is fixed ([speed.md](speed.md), bu
 
 ## Requests on build 30
 
-1. **Piecewise functions, what is left:** an equation with two piecewise functions in it has no steps (`cases_solve` in `src/answer.cc` takes one).
-2. **Combining functions, what is left** (`fg_` in `src/steps.cc`): no domain is given when it needs tan, or a sine or cosine in a condition (x/sin(x)), or for a piecewise function; the answer stands without one.
-3. **Systems of inequalities, what is left** (`src/steps_iq.inc`): borders with sin, e^x, roots or |x| ("could not be solved"; Graph shades them), letters besides x and y.
+1. **Combining functions, what is left** (`fg_` in `src/steps.cc`): no domain is given when it needs tan, or a sine or cosine in a condition (x/sin(x)), or for a piecewise function; the answer stands without one.
+2. **Systems of inequalities, what is left** (`src/steps_iq.inc`): borders with sin, e^x, roots or |x| ("could not be solved"; Graph shades them), letters besides x and y.
 
 ## Fixes
 
 1. **Five test problems offer steps and show none:** [nosteps.txt](../tools/hostgiac/nosteps.txt). The offer is decided before the search, and only the search knows. They are rare and have no method in common: x⁴+5 below the bar, sign(x) without bounds, two integrals that are not real or diverge on their interval, a sum with (−x)ⁿ.
 2. **sin(xy)=1/2 and its kind still take 8 s to open** (emulator, build 72), 7 to move. Profiled on 2026-12-27, no worthwhile speedup left: about half is drawing the lines (`ui_seg16`, `ui_stroke`), a quarter finding them (`levels` in `src/focus_graph.cc`), a quarter the function's values; whole-number steps in place of the divisions in `corner` gave 1% and were left out. Near a pole of the inside (cos(x/y)=0 along y=0) the lines too close together are left out, with a ragged edge.
 3. **`or` and `and` of a sine with something else** (`sin(x)>0 or x>1`) are done (`mixed_solve` in `src/answer.cc`, build 76); not when the answer has more than 9 pieces, or with a letter besides x. Steps since build 77 (`joined_steps` in `src/steps.cc`), when each condition has its own: not `0<sin(x)<x`.
-4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`), degree 2 with one letter too (`a*x^2+x>1`, `quad_cases`, build 77); not with two letters or another power. Steps for degree 1 and 2 since build 78 (`letter_steps` in `src/steps.cc`); not for `a*sqrt(x)>1`, `a/x>1` and `a*sin(x)>1`.
+4. **Letters in powers:** `a*x^2>1`, `a*sqrt(x)>1` and `a/x>1` are done (`power_cases`), degree 2 with one letter too (`a*x^2+x>1`, `quad_cases`, build 77); not with two letters or another power. Steps for degree 1 and 2 since build 78 (`letter_steps` in `src/steps.cc`); for `a*sqrt(x)>1` and √ of a line in x since build 85 (`root_ineq`); not for `a/x>1` and `a*sin(x)>1`.
 5. **The inverse of a function (`invf`), what is left:** "No formula found" for x³+x and e^(3x)+e^x (cubic formulas, not taught), 8^x−3·2^(−x), a cube inside another cube, piecewise functions, x·|x| and √(x+1)−√x (`iv_solve` in `src/steps_inv.inc`).
 6. **`fsolve`, what is left** (`touching_root`, `bisection_solver` in `src/giac/ksolve.cc`): on the calculator, with 7 digits, a root where the curve is very flat is right to about 4: (sin(x)−1)²=0 gives 1.57075 and 7.85419.
 
@@ -82,7 +79,7 @@ All four (series, vectors, statistics, differential equations) are in the defaul
 
 The user's decisions (2026-12-25): one app, a little time lost is fine; an infinite sum shows its value with the reason below it; steps for differential equations, last.
 
-1. **`desolve`, what is left:** of the second order, y''+by'+cy=0 with the sign of b²−4c open is solved for b²−4c > 0 only (it says so), and y''=y³ without values is left as an integral since build 81 (its solutions are elliptic functions); with values it "could not be solved". y''=k/y³ is solved since build 80. y''=−1/y² is a relation between x and y since build 79 (`dn_fall`), for C1 > 0 without values. No steps for an order above 2 with given values, or for systems. y'+xy=1 with a given point has no closed form.
+1. **`desolve`, what is left:** of the second order, y''+by'+cy=0 with the sign of b²−4c open is solved for b²−4c > 0 only (it says so), and y''=y³ without values is left as an integral since build 81 (its solutions are elliptic functions); with values, as an integral from the starting value since build 85 (`d2_quad` in `src/steps_dn.inc`). y''=k/y³ is solved since build 80. y''=−1/y² is a relation between x and y since build 79 (`dn_fall`), for C1 > 0 without values. No steps for an order above 2 with given values, or for systems. y'+xy=1 with a given point has no closed form.
 2. **Sums by a test** take 2 to 5 s (build 73: `sum(ln(n)/n^2,n,1,inf)` 3.8 s, `sum(2^n/n!,n,0,inf)` 2.4 s), part of it the first 200 terms for the decimal value: `sum200` in `src/answer.cc`.
 
 ## Possible trims
@@ -116,7 +113,6 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 82 to 84 on a real calculator (81 was tried by the user, 64 looked at).
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose

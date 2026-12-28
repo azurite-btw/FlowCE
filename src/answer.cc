@@ -1528,8 +1528,8 @@ static __attribute__((noinline)) giac::gen cos_split(const giac::gen & f,const g
   F=evl(sbs(F,t,u)/a);
   return derives(F,f,x)?F:gen(0);
 }
-// f a product of sin, cos, tan of several angles n X+b (X=w x, n whole), one below the bar at least, its zeros there of order 1 to 3:
-// f = the sum of r cot(X-p) (period pi) or r/sin(X-p), of r/sin(X-p)^2 or r cot(X-p)/sin(X-p), r cos/sin^3, and what is left at infinity, a cos(d X+q). giac's fraction in tan(x/2)
+// f a product of sin, cos, tan of several angles n X+b (X=w x, n whole), one below the bar at least, its zeros there of order 1 to 4:
+// f = the sum of r cot(X-p) (period pi) or r/sin(X-p), of r/sin(X-p)^2 or r cot(X-p)/sin(X-p), r cos/sin^3 or r/sin^3, r/sin^4, and what is left at infinity, a cos(d X+q). giac's fraction in tan(x/2)
 // has degree 8 and more: sec(4x+3)*tan(x-1) did not end
 struct angle_factor { giac::gen n,b; bool c; int e; };
 static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const giac::gen & x,giac::gen * sum=0){ // *sum: f as that sum (the steps)
@@ -1551,7 +1551,7 @@ static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const
     else if (isv(g,at_division,2)){ todo.push_back(a[0]); es.push_back(e); todo.push_back(a[1]); es.push_back(-e); }
     else if (isv(g,at_pow,2) && a[1].type==_INT_){ todo.push_back(a[0]); es.push_back(e*a[1]); }
     else if (g.is_symb_of_sommet(at_sin) || g.is_symb_of_sommet(at_cos) || g.is_symb_of_sommet(at_tan)){
-      if (e.type!=_INT_ || abs(e.val)>3 || v.size()>5) return 0;
+      if (e.type!=_INT_ || abs(e.val)>4 || v.size()>5) return 0;
       const gen n=dv(a,x),b=ratn(a-n*x);
       double y;
       if ((n.type!=_INT_ && n.type!=_FRAC) || is_zero(n) || !free_of(b,x) || !real_of(b,y)) return 0;
@@ -1613,7 +1613,7 @@ static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const
   }
   for (unsigned i=0;i<v.size();++i) if (v[i].e<0) for (int j=0;j<v[i].n.val;++j){ // f near X=p: r/u^o (1+s u+(s^2+w2)/2 u^2)
     const gen p=ratn(((v[i].c?cst_pi/2:gen(0))+j*cst_pi-v[i].b)/v[i].n);
-    gen r=k,s=0,w2=0; // (w2: the second order of ln)
+    gen r=k,s=0,w2=0,w3=0; // (w2, w3: the second and third derivative of ln, without its pole)
     int o=0;
     bool seen=false;
     for (unsigned l=0;l<v.size() && !seen;++l){
@@ -1622,37 +1622,54 @@ static __attribute__((noinline)) giac::gen many_angles(const giac::gen & f,const
       if (!real_of(q,y)) return 0;
       if (fabs(y)<1e-5){ seen=l<i && v[l].e<0; o-=v[l].e; r=r*pow(v[l].n*q1,v[l].e,contextptr); w2=w2-v[l].e*v[l].n*v[l].n/3; continue; }
       w2=w2-v[l].e*pow(v[l].n/q,2,contextptr);
+      w3=w3+2*v[l].e*pow(v[l].n/q,3,contextptr)*q1;
       s=s+v[l].e*v[l].n*q1/q;
-      const bool tn=l+1<v.size() && !v[l].c && v[l+1].c && v[l].e==-v[l+1].e && v[l].n==v[l+1].n && v[l].b==v[l+1].b
+      const gen T=evl(symb_tan(u));
+      const bool tn=!(contains(T,at_tan) && !free_of(T,cst_pi)) && l+1<v.size() && !v[l].c && v[l+1].c && v[l].e==-v[l+1].e && v[l].n==v[l+1].n && v[l].b==v[l+1].b
         && real_of(evl(symb_cos(u)),y) && fabs(y)>1e-5; // (a tan as one)
-      if (tn){ s=s+v[l].e*v[l].n*evl(symb_tan(u)); ++l; w2=w2-v[l].e*pow(v[l].n/evl(symb_cos(u)),2,contextptr); }
-      r=r*pow(tn?evl(symb_tan(u)):q,v[l-tn].e,contextptr);
+      if (tn){ s=s+v[l].e*v[l].n*T; ++l; w3=w3-2*v[l].e*pow(v[l].n/evl(symb_cos(u)),3,contextptr)*evl(-symb_sin(u)); w2=w2-v[l].e*pow(v[l].n/evl(symb_cos(u)),2,contextptr); }
+      r=r*pow(tn?T:q,v[l-tn].e,contextptr);
     }
     if (seen || o<1) continue;
-    if (o>2+!odd) return 0;
+    if (o>3+!odd) return 0;
     const bool c1=(is_one(v[i].n) && v[i].c) || p==cst_pi/2;
-    const gen u=ratn(X-p),z=ratn(u+cst_pi/2);
+    const gen u=ratn(X-p),z=ratn(u+cst_pi/2),sc=symbolic(c1?at_sec:at_csc,c1?z:u),ct=c1?symb_tan(z):symbolic(at_cot,u),tr=c1?symb_cos(z):symb_sin(u),tn=c1?symb_tan(z):symb_inv(symb_tan(u)); // (tr, tn: 1/sc and ct in the antiderivative: checked by dv, which has no sec, cot)
     r=ratn(evl(r));
     s=ratn(evl(s));
     { const gen q=evl(r); if (q.type==_INT_ || q.type==_FRAC) r=q; } // (-4/(3*3); not 1/(5*tan(2)): 1/(5*tan(2)*ln(...)) was printed)
-    if (o==3){ // cos/sin^3 is 1/u^3 and nothing in 1/u
-      if (sum) P=P+(c1?-r:r)*symb_prod(symb_pow(symbolic(c1?at_sec:at_csc,c1?z:u),2),c1?symb_tan(z):symbolic(at_cot,u));
-      F=F-r/2*symb_inv(symb_pow(c1?symb_cos(z):symb_sin(u),2));
+    gen A[5]; // (A[m]: of 1/u^m, then of the function that is 1/u^m there)
+    A[o]=r;
+    if (o>1) A[o-1]=r*s;
+    if (o>2) A[o-2]=r*(s*s+w2)/2;
+    if (o>3){ A[1]=r*(s*s*s+3*s*w2+w3)/6; A[2]=A[2]-2*r/3; } // (1/sin^4: 1/u^4+2/(3u^2))
+    for (int m=o;m;--m){
+      double y;
+      if (m<o){
+        A[m]=ratn(A[m]);
+        if (!real_of(A[m],y)) return 0;
+        if (fabs(y)<1e-5) A[m]=0;
+      }
+      if (A[m].type==_SYMB){ const gen q=_simplify(A[m],contextptr); if (q.print(contextptr).size()<A[m].print(contextptr).size()) A[m]=q; } // (3*sqrt(3)/81, (5*2-4)/64)
+      const gen & a=A[m];
+      if (m==4){
+        if (sum) P=P+a*symb_pow(sc,4);
+        F=F+(c1?a:-a)*(c1?symb_pow(tn,3):symb_inv(symb_pow(symb_tan(u),3)))/3; // (and its own ct, with the next)
+      }
+      else if (m==3){
+        if (sum) P=P+(c1?-a:a)*(odd?symb_pow(sc,3):symb_prod(symb_pow(sc,2),ct)); // (cos/sin^3 is 1/u^3 and nothing in 1/u, 1/sin^3 has 1/(2u))
+        F=F-a/2*(odd?symb_prod(tn,symb_inv(tr)):symb_inv(symb_pow(tr,2)));
+      }
+      else if (m==2){
+        const gen h=o==4?ratn(a+A[4]):a;
+        if (sum) P=P+a*(odd?symb_prod(sc,ct):symb_pow(sc,2));
+        F=F+(c1?h:-h)*(odd?symb_inv(tr):tn);
+      }
+      else {
+        const gen h=odd && o==3?ratn(a-r/2):a;
+        if (sum) P=P+(odd?h*symbolic(at_csc,u):c1?-h*symb_tan(z):h*symbolic(at_cot,u));
+        F=F+a*symb_ln(symb_abs(odd?symb_tan(ratn(u/2)):tr));
+      }
     }
-    double y;
-    if (o>1 && !real_of(s,y)) return 0;
-    if (o==2 || (o==3 && fabs(y)>1e-5)){
-      const gen h=o==3?ratn(r*s):r;
-      if (sum) P=P+h*(odd?c1?symb_prod(symbolic(at_sec,z),symb_tan(z)):symb_prod(symbolic(at_csc,u),symbolic(at_cot,u)):symb_pow(symbolic(c1?at_sec:at_csc,c1?z:u),2));
-      F=F+(c1?h:-h)*(odd?symb_inv(c1?symb_cos(z):symb_sin(u)):c1?symb_tan(z):symb_inv(symb_tan(u)));
-    }
-    if (o>1){
-      r=ratn(r*(o==2?s:(s*s+w2)/2));
-      if (!real_of(r,y)) return 0;
-      if (fabs(y)<1e-5) continue;
-    }
-    if (sum) P=P+(odd?r*symbolic(at_csc,u):c1?-r*symb_tan(z):r*symbolic(at_cot,u));
-    F=F+r*symb_ln(symb_abs(odd?symb_tan(ratn(u/2)):c1?symb_cos(z):symb_sin(u)));
   }
   F=F/w;
   if (sum) *sum=P;
@@ -6711,12 +6728,19 @@ static giac::gen degree_node(const giac::gen & g,const giac::gen & f,const giac:
   if (s==at_asin || s==at_acos || s==at_atan) return sym1(&s,f)/k;
   return sym1(&s,f);
 }
-// solve(eq,x) with one piecewise function in eq: each piece's solutions, those its condition (and none before it)
+giac::gen steps_pw_join(const giac::gen & g,const giac::gen & x,const giac::context * contextptr); // steps_pw.inc
+// solve(eq,x) with piecewise functions in eq: each piece's solutions, those its condition (and none before it)
 // lets through; giac lost them all when no piece is without a condition. "?": could not be solved
 static __attribute__((noinline)) giac::gen cases_solve(const giac::gen & g){
   using namespace giac;
-  const gen eq=g._SYMBptr->feuille[0],x=g._SYMBptr->feuille[1],no=string2gen("?",false);
-  const vecteur p=lop(eq,at_piecewise);
+  gen eq=g._SYMBptr->feuille[0];
+  const gen x=g._SYMBptr->feuille[1],no=string2gen("?",false);
+  vecteur p=lop(eq,at_piecewise);
+  const bool two=p.size()>1 && x.type==_IDNT && isv(eq,at_equal,2);
+  if (two){ // (several: left minus right as one, each condition whole)
+    const gen j=steps_pw_join(eq._SYMBptr->feuille[0]-eq._SYMBptr->feuille[1],x,contextptr);
+    if (!is_undef(j)){ eq=symb_equal(j,0); p=vecteur(1,j); }
+  }
   if (p.size()!=1 || x.type!=_IDNT || inequality(eq)) return g;
   const vecteur v=gen2vecteur(p[0]._SYMBptr->feuille);
   vecteur r;
@@ -6726,7 +6750,8 @@ static __attribute__((noinline)) giac::gen cases_solve(const giac::gen & g){
     if (free_of(ei,x)){ // (4 = 4 where x < 0: all of that piece)
       const gen t=isv(ei,at_equal,2)?ratnormal(ei._SYMBptr->feuille[0]-ei._SYMBptr->feuille[1],contextptr):ratnormal(ei,contextptr);
       if (!is_zero(t)) continue;
-      if (last || i) return no; // (its condition alone does not say where it holds)
+      if (two && isv(v[i],at_equal,2)){ if (!equalposcomp(r,v[i]._SYMBptr->feuille[1])) r.push_back(v[i]._SYMBptr->feuille[1]); continue; } // (one point)
+      if (!two && (last || i)) return no; // (its condition alone does not say where it holds)
       r.push_back(v[i]);
       continue;
     }
@@ -6738,6 +6763,7 @@ static __attribute__((noinline)) giac::gen cases_solve(const giac::gen & g){
       bool ok=true;
       for (unsigned k=0;ok && k<=i && k+1<v.size();k+=2){
         gen t=eval(subst(v[k],x,u,false,contextptr),1,contextptr);
+        if (isv(t,at_equal,2)) t=is_zero(ratnormal(t._SYMBptr->feuille[0]-t._SYMBptr->feuille[1],contextptr))?1:0;
         if (!is_zero(t) && !is_one(t)) t=eval(subst(v[k],x,evalf_double(u,1,contextptr),false,contextptr),1,contextptr);
         if (!is_zero(t) && !is_one(t)) return no;
         ok=is_one(t)==(k==i);

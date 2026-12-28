@@ -480,6 +480,38 @@ static NOINL bool hn_run(deq2 & e,vecteur & out){
   out.push_back(g);
   return true;
 }
+// (hard: only where no formula exists: W without a double zero, of degree 3 or more)
+// y''=F(y) with y(x0)=y0, y'(x0)=v0 and no formula: y'^2=W(y)=v0^2+2 times F's integral from y0; x-x0 is the integral of 1/sqrt(W) from y0 to y
+static NOINL bool d2_quad(deq2 & e,vecteur & out,bool hard){
+  const int d=e.der[0]?0:1;
+  if (!e.n || e.der[0]==e.der[1] || !(e.at[0]==e.at[1]) || dep(e.F,e.x) || dep(e.F,idn("D__"))) return false;
+  { gen * const old=var_; var_=&e.y; const bool ok=polyf(e.F); var_=old; if (!ok) return false; }
+  const gen u(idn(e.y==idn("u")?"w":"u")),t(idn(e.x==idn("t") || e.y==idn("t")?"s":"t")),y0=e.val[1-d],v0=e.val[d];
+  const gen A=ev(SYM2(at_integrate,e.F,e.y)),A0=ev(sub(A,e.y,y0)),W=evx(2*(A-A0)+v0*v0),s0=ev(is_zero(v0)?ev(sub(e.F,e.y,y0)):v0);
+  if (evd(s0).type!=_DOUBLE_ || evd(y0).type!=_DOUBLE_) return false;
+  if (hard && (is_strictly_greater(3,_degree(makesequence(W,e.y),CTX),CTX) || dep(_gcd(makesequence(W,ev(D(W,e.y))),CTX),e.y))) return false;
+  if (is_zero(s0)){ PL(R_DESOL,"%0=%1",e.y,y0); out.push_back(y0); return true; } // (at rest where the force is 0)
+  PL(R_DNLET,"%0=%1',%1''=%0*diff(%0,%1)",u,e.y);
+  S(R_DESEP,symb_prod(u,txt("d"+pr(u))),symb_prod(e.F,txt("d"+pr(e.y))));
+  S(R_DEINT,SYM2(at_integrate,u,u),SYM2(at_integrate,e.F,e.y));
+  S(R_DECON,ev(symb_pow(u,2)/2),symb_plus(A,txt("C")));
+  S(R_DEIC,ev(v0*v0/2),symb_plus(A0,txt("C")));
+  S(R_DEPUT,ev(symb_pow(u,2)/2),evx(W/2));
+  const gen r=SYM(at_sqrt,W),i=symb_inv(r),dx=txt("d"+pr(e.x));
+  const bool neg=spos(-s0);
+  PL(R_DNBACK,"%0'=%1",e.y,neg?gen(symb_neg(r)):r);
+  S(R_DESEP,symb_prod(i,txt("d"+pr(e.y))),neg?gen(symb_neg(dx)):dx);
+  const gen x=ev(e.x-e.at[0]),n=_degree(makesequence(W,e.y),CTX),c=ratn(W/pow(e.y,n,CTX));
+  if (!dep(c,e.y) && spos(c) && spos(y0) && n!=2){ // (y'=c y^(n/2): a power)
+    const gen q=1-n/2,Y=ev(SYM2(at_pow,smp(ev(symb_pow(y0,q))+(neg?-q:q)*ev(SYM(at_sqrt,c))*x),1/q));
+    if (d2_ok(e,Y)){ PL(R_DESOL,"%0=%1",e.y,Y); out.push_back(Y); return true; }
+  }
+  const gen g=symb_equal(symbolic(at_integrate,makesequence(sub(i,e.y,t),t,y0,e.y)),neg?ev(-x):x);
+  S(R_DEIC,arg(g,0),arg(g,1));
+  out.push_back(g);
+  strcpy(dn_why_,"left as an integral");
+  return true;
+}
 static bool dn_other_; // not what giac solves: separable, linear
 // input solved here: its solutions in out, its steps written; false: not one of these
 static NOINL bool dn_run(const gen & input,vecteur & out){
@@ -500,7 +532,7 @@ static NOINL bool dn_run(const gen & input,vecteur & out){
       S(R_DESOL,v.size()==1?v[0]:gen(v,_SEQ__VECT));
     }
   }
-  else if (d2_read(input,e2,false)){ var_=&e2.x; ok=e2.lin?d2_run(e2,out):d2_red(e2,out); }
+  else if (d2_read(input,e2,false)){ var_=&e2.x; ok=e2.lin?d2_run(e2,out):d2_quad(e2,out,true) || d2_red(e2,out); if (!ok && !e2.lin){ cut(m); out.clear(); *dn_why_=0; ok=d2_quad(e2,out,false); } }
   else if (d2_read(input,e2,true)){ var_=&e2.x; ok=hn_run(e2,out); }
   var_=old;
   if (!ok) cut(m);

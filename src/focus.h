@@ -15,7 +15,7 @@ extern "C" {
 void focus_status(void);                // status bar (statusline / statusflags in focus mode)
 void focus_status_msg(const char * msg); // a message in the status bar ("computing...")
 int focus_trig(void); // getkey: a TI-83 Premium CE's trig key, the six functions to choose (0: none)
-void focus_idle(void); // getkey, idle for a few seconds: slow refreshes (battery)
+void focus_idle(int away); // getkey, idle for a few seconds (away: for most of a minute): slow refreshes (battery)
 void focus_wake(void); // getkey, turned on after 2nd ON at the console: the start screen again
 void focus_warm(void); // getkey at the console, idle: the menus' previews laid out ahead (focus_menu.cc)
 extern volatile char getkey_console; // k_csdk.c: set while the console itself waits for a key

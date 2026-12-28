@@ -232,7 +232,7 @@ int getkey(int allow_suspend){
         if ((j&0x3ff)==0x3ff)
           display_time();
         if ((j&0x1ff)==0x1ff)
-          focus_idle();
+          focus_idle(j>5000);
         else if ((j>=0x1f || !typed) && (j&3)==3 && getkey_console) // (0.3 s after a key, then every 40 ms: a menu opened before it is laid out takes 0.4 s, not 0.15)
           focus_warm();
         i=key_n?key_pop():os_GetCSC();

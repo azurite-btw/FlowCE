@@ -1122,8 +1122,8 @@ static int stat_x = SZ_R;      // where the right zone starts (further left with
 static int stat_chip;          // the view shows the 2nd/alpha chip (the program editor types with them)
 
 // battery level 0-4: boot_GetBatteryStatus takes about 150 ms, during which a key is not seen, so it
-// is read at startup, then when the calculator has been idle for a few seconds (focus_idle) at most
-// once a minute (every few seconds, a quick key pressed then was lost), never while keys are handled
+// is read at startup, then when no key came for most of a minute (focus_idle) at most
+// once a minute (after a few seconds, a quick key pressed then was lost), never while keys are handled
 static int battery_lv = 4, battery_min = -1;
 static void read_battery() {
 #ifdef TICE
@@ -1722,8 +1722,8 @@ void focus_set_theme(int i) {
   ui_set_theme(ui_themes[i]);
   save_ui();
 }
-extern "C" void focus_idle(void) { // getkey, after a few idle seconds
-  read_battery();
+extern "C" void focus_idle(int away) { // getkey, after a few idle seconds
+  if (away) read_battery();
   status_draw(0);
 }
 // turned on after 2nd ON at the console's key wait (getkey; not after the idle power-off, nor in a

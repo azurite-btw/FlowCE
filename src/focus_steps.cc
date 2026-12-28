@@ -294,6 +294,7 @@ static bool trig_ineq(const char * s) {
 static int ineq_able(const char * s, const char * ans) {
   if (!strchr(s, '<') && !strchr(s, '>') && !strstr(s, "abs(")) return -1;
   if (trig_ineq(s)) return strpbrk(s, "<>") != 0;
+  if (starts(s, "solve(") && strstr(s, "sqrt(") && !strstr(s, "abs(") && !strstr(s, " and ")) return steps_root_able(s, contextptr) && !(ans && strstr(ans, "could not"));
   if (refused(s, NI)) return 0;
   if (const char * r = strpbrk(s, "<>")) if (strstr(s, " and ") || strpbrk(r + 1, "<>")) return 0; // (-2<2x<5: an answer only)
   if (const char * a = strstr(s, "abs(")) if (strstr(a + 4, "abs(") || strchr(s, '^')) return 0; // (one absolute value, linear)
@@ -403,7 +404,9 @@ static __attribute__((noinline)) bool complex_equation(const char * s) {
 int focus_steps_able(const char * s, const char * ans) {
   if (*s == '\1') return one_name(s + 1) && !holds(s + 1); // (F4's completed square: main.cc)
   if (complex_equation(s)) return 0;
-  if (const char * c = strstr(s, "cases(")) { // a piecewise function: worked out, in one operation (steps_pw.inc)
+  const char * c = strstr(s, "cases(");
+  if (!c) c = strstr(s, "piecewise(");
+  if (c) { // a piecewise function: worked out, in one operation (steps_pw.inc)
     if (ans && starts(ans, "undefined") && !starts(s, "limit(")) return 0; // (no piece holds there)
     if (c > s && c[-1] == '=') { // f(2)=cases(...): its value (answer.cc)
       char * const v = (char *)malloc(2 * strlen(s) + 64);
@@ -493,7 +496,7 @@ static int joined_able(const char * s, const char * ans) {
 }
 static int steps_able(const char * s, const char * ans) {
 #ifdef WITH_DESOLVE
-  if (starts(s, "desolve(")) return !(ans && strstr(ans, "integrate(") && !strstr(ans, "=x+C2")) && steps_de_able(s, contextptr);
+  if (starts(s, "desolve(")) return !(ans && strstr(ans, "integrate(") && !strstr(ans, "=x+C2") && !strstr(ans, ",t,")) && steps_de_able(s, contextptr);
   if (starts(s, "laplace(") || starts(s, "ilaplace(")) return steps_lp_able(s, contextptr);
 #endif
   { const int k = joined_able(s, ans); if (k >= 0) return k; }

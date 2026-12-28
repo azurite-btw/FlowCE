@@ -655,3 +655,13 @@ sum ; (pi/e^2)^n ; 0
 sum(sin(1)^k,k,0,inf)
 sum ; sin(n*pi/2)/n ; 1
 sum ; sqrt(n)-sqrt(n+1) ; 1
+solve(a*sqrt(x)>1,x)
+solve(-2*sqrt(3-x)<=-4,x)
+solve(sqrt(x)<-1,x)
+solve(piecewise(x<0,x^2,x+1)=piecewise(x<1,2-x,x),x)
+solve(piecewise(x<0,-x,x)=piecewise(x<0,-x,2x),x)
+desolve([y''=y^3,y(0)=1,y'(0)=0],y)
+desolve([y''=6*y^2,y(0)=1,y'(0)=2],y)
+integrate(tan(x)^3*tan(3x),x)
+integrate(sec(x)^3*sin(2x+1),x)
+integrate(csc(x)^4*cos(2x+1),x)

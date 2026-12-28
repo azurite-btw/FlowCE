@@ -320,12 +320,18 @@ static NOINL bool pw_steps(const gen & input){
   const size_t m0=mark();
   bool ok=false;
   if (is(g,at_solve)){
-    const vecteur ps=lop(is(a[0],at_equal)?a[0]:ev(a[0]),at_piecewise);
-    if (ps.size()==1 && is(a[0],at_equal) && pw_of(ps[0],v) && pw_split(v,P)){
+    vecteur ps=lop(is(a[0],at_equal)?a[0]:ev(a[0]),at_piecewise);
+    gen q=a[0];
+    if (ps.size()>1 && is(q,at_equal)){ // (several: all on one side, as one function)
+      const gen d=symb_plus(arg(q,0),symb_neg(arg(q,1)));
+      S(R_QSTD,norm(d));
+      if (pw_of(d,v,true)){ q=symb_equal(SYM(at_piecewise,gen(v,_SEQ__VECT)),0); ps=vecteur(1,arg(q,0)); }
+    }
+    if (ps.size()==1 && is(q,at_equal) && pw_of(ps[0],v) && pw_split(v,P)){
       vecteur r;
       ok=true;
       for (unsigned k=0;ok && 2*k<v.size();++k){
-        const gen e=subst(a[0],ps[0],pw_f(v,k),true,CTX);
+        const gen e=subst(q,ps[0],pw_f(v,k),true,CTX);
         pw_row(v,k);
         if (!dep(e)){ // (a number = a number)
           const bool t=is_zero(rn(ev(arg(e,0)-arg(e,1))));
