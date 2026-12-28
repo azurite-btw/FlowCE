@@ -6,14 +6,13 @@ Every item was seen on build 18's sources or later, on the PC build or the emula
 
 ## Order (set 2026-12-27)
 
-1. **First, build 84 (asked by the user, 2026-12-27): optimize.** Take out dead, unnecessary and redundant code, and anything else that helps, not only in the app: the compiler and its settings, the build, the tools and the checks too. Where it is worth it, replace something by its simplest alternative. The changes are gone over with an agent.
-2. **Needs the user: the start screen of build 83 on a real calculator** (Clawd's peek, the fade). Build 81 was tried on one: the user's only note was the old greeting.
-3. **A key lost after the start screen:** a key pressed during it, then `1+2` typed 3.5 s later, sometimes loses the "1" (2 of 9 runs, builds 81 and 82 alike). Not known yet: the app or only the emulator.
-4. **Still slow:** the steps of x²/(x²+x+1)² and (x³+x)/(x²−2x+5)² (about 33 s each), and analyze of one antiderivative with a square root (48 s). "Slow" below.
-5. **Rare math gaps:** for example y''=y³ with starting values, fourth-order angle products like tan(x)³·tan(3x), steps for a·√x>1, and equations with two piecewise functions.
-6. **Two interface ideas, not decided by the user:** key hints on the home page whenever the line is empty, and the expression instead of "Ans" in the top strip ("Interface" below).
-7. **More speed or room** (looked at after build 59, 138 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
-8. The other items, none of them urgent. The list was gone through on 2026-12-26 before release 1.2: what is left is rare, needs a method of its own, or was not chosen.
+1. **Needs the user: the start screen of build 84 on a real calculator** (Clawd's peek, the fade). Build 81 was tried on one: the user's only note was the old greeting.
+2. **A key lost after the start screen:** a key pressed during it, then `1+2` typed 3.5 s later, sometimes loses the "1" (2 of 9 runs, builds 81 and 82 alike). Not known yet: the app or only the emulator.
+3. **Still slow:** the steps of x²/(x²+x+1)² and (x³+x)/(x²−2x+5)² (about 33 s each), and analyze of one antiderivative with a square root (48 s). "Slow" below.
+4. **Rare math gaps:** for example y''=y³ with starting values, fourth-order angle products like tan(x)³·tan(3x), steps for a·√x>1, and equations with two piecewise functions.
+5. **Two interface ideas, not decided by the user:** key hints on the home page whenever the line is empty, and the expression instead of "Ans" in the top strip ("Interface" below).
+6. **More speed or room** (looked at after build 59, 138 KB free): 92 busy functions more in `hot.txt` (`hotlist.py` on v59) take 24 KB for about 1% of time: not done, too little to notice. Splitting the app's largest functions (`analyze_of`, `ssteps`, `answer_after`, `Console_GetKey`) would give a few KB each at best, by hand: only when room is short again.
+7. The other items, none of them urgent. The list was gone through on 2026-12-26 before release 1.2: what is left is rare, needs a method of its own, or was not chosen.
 
 **The settings of `share.py`, measured on build 59** (room, answers slower than build 58): `SHARE=5` with the list of 556 functions (`git show c5dabaf:tools/dev/hot.txt`) 85 KB, 0.6%; `SHARE=3` with it 126 KB, 1.5%; as it is now 146 KB, 2.3%; without a list 289 KB, 37%. The user takes up to 10%.
 
@@ -117,7 +116,7 @@ Trace a steps search with `STEPDBG=1 host/bin/hostgiac-worktree -S -e '<problem>
 ## Not tested
 
 - Build 44, release 1.0, on a real calculator: speed, and how the sharper small text looks on its screen.
-- Builds 82 and 83 on a real calculator (81 was tried by the user, 64 looked at).
+- Builds 82 to 84 on a real calculator (81 was tried by the user, 64 looked at).
 - Pack sets other than all four: they build, nothing more is checked.
 
 ## Known limits, left on purpose
