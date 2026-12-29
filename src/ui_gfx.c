@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include "ui_gfx.h"
 #include "ramcode.h"
-#ifdef TICE
+#if defined TICE || defined FLOWCE_EVO
 #include <time.h>
 #include <sys/lcd.h>
 #define PALETTE ((unsigned short *)lcd_Palette)
@@ -36,7 +36,7 @@ void ui_noclip(void) { ui_cx0 = 0; ui_cy0 = band_y0; ui_cx1 = UI_W; ui_cy1 = ban
 // heap runs out, the allocator takes it first (ui_strip_release), before the out-of-memory stop;
 // the screen is drawn directly until the calculation ends (ui_strip_rearm).
 enum { STRIP_ROWS = 64 };
-#ifdef TICE
+#if defined TICE || defined FLOWCE_EVO
 extern volatile char oom_soft; // allocator_custom.c: NULL when memory is short
 #else
 static char oom_soft;

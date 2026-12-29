@@ -2480,7 +2480,7 @@ const Char *Console_GetLine()
       if (return_val == CONSOLE_NEW_LINE_SET && !big_integers()) focus_disp_later(); // (main1 shows it with its answer)
       else {
         Console_Disp(1);
-        if (return_val == CONSOLE_NEW_LINE_SET) focus_status_msg("ON or clear: stop"); // (focus_busy_tick, which says it, may never run)
+        if (return_val == CONSOLE_NEW_LINE_SET) focus_status_msg(STOP_KEYS); // (focus_busy_tick, which says it, may never run)
       }
       if (return_val == CONSOLE_MEM_ERR) return nullptr;
       if (return_val == -2) return "kill";

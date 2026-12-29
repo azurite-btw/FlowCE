@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""screens.py <folder> <key>...: FlowCE for the Evo on an emulated Cortex-M33, its loader and calls imitated (sizetest/check.py): the keys
+are pressed one after another, each once the screen has rested, and `=name` saves the screen as <folder>/name.png. Keys: 0-9 . , ( ) + - * / ^ x
+and the names of evo_api.h in lower case (enter, clear, 2nd, sin, frac, f1...), `'text` typed letter by letter; `stop:50` holds clear 50 looks into the next calculation, `off` is 2nd ON.
+Prints what is left when the app ends by itself. Needs unicorn (pip)."""
+import re, struct, sys, zlib
+from pathlib import Path
+H = Path(__file__).resolve().parent; sys.path.insert(0, str(H.parent / 'sizetest'))
+import check; from unicorn.arm_const import *
+K = {n.lower(): int(v) for n, v in re.findall(r'\bK_(\w+)\s*(?:=\s*)?(\d+)', (H.parent / 'rEVOluTIon/api/evo_api.h').read_text())}
+K |= {str(d): K[f'd{d}'] for d in range(10)} | dict(zip('.,()+-*/^x', (K[n] for n in 'dot comma lparen rparen add sub mul div pow xt'.split())))
+L = dict(zip('abcdefghijklmnopqrstuvwyz', 'math frac prgm pow sin cos tan div square comma lparen rparen mul log 7 8 9 sub ln 4 5 6 add 1 2'.split()))
+def png(u, f):
+    b = struct.unpack('<76800H', u.mem_read(check.FB, 153600)); rows = b''.join(b'\0' + b''.join(bytes(((v >> 11) * 255 // 31, (v >> 5 & 63) * 255 // 63, (v & 31) * 255 // 31)) for v in b[y * 320:y * 320 + 320]) for y in range(240))
+    c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    f.write_bytes(b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', 320, 240, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(rows)) + c(b'IEND', b''))
+class done(Exception): pass
+def play(p, out, keys, gap=0, base=check.RAM):
+    keys = [k for w in keys for k in ([x for c in w[1:] for x in (['alpha', L[c]] if c.isalpha() and c != 'x' else [c])] if w[0] == "'" and len(w) > 1 else [w])]; s = dict(ms=1000, rest=0, stop=0, off=False); said = []
+    def call(u, i):
+        r = lambda n: u.reg_read((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)[n]); v = 0
+        if i == 3: said.append(bytes(u.mem_read(r(2), 64)).split(b'\0')[0].decode())
+        elif i == 6: v = K['enter'] # (wait_key: only the last message)
+        elif i == 7:
+            s['rest'] += 1
+            while keys and s['rest'] > 40: # (the CE's idle work runs meanwhile)
+                k = keys.pop(0)
+                if k[0] == '=': png(u, out / f'{k[1:]}.png'); continue
+                if k[:5] == 'stop:': s['stop'] = int(k[5:]); continue
+                s['rest'] = 0; v = K['clear' if k == 'off' else k]; s['off'] = k == 'off'; break
+            if s['off']: v = K['clear'] # (2nd ON: clear without end)
+            if not keys and s['rest'] > 40: raise done
+        elif i == DELAY: s['ms'] += r(0)
+        elif i == TICKS: s['ms'] += 1; v = s['ms']
+        elif i == DOWN and r(0) == K['clear'] and s['stop']: s['stop'] -= 1; v = not s['stop']
+        u.reg_write(UC_ARM_REG_R0, int(v))
+    try: check.run(p, gap, base, call)
+    except done: return said, True
+    return said, False
+offs = {n: int(o) // 4 for n, o in re.findall(r'\(\*(\w+)\)\([^;]*;\s*/\*\s*(\d+)', (H.parent / 'rEVOluTIon/api/evo_api.h').read_text())}
+TICKS, DELAY, DOWN = offs['ticks'], offs['delay_ms'], offs['key_down']
+if __name__ == '__main__':
+    out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
+    said, alive = play((H / 'out/flowce.evapp').read_bytes(), out, sys.argv[2:]); print('running' if alive else 'ended', said)

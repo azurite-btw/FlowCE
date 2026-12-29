@@ -196,6 +196,9 @@ static void save_failed(const char * why="Not saved: memory full"){
   focus_status_keep(why);
 }
 void save_console_state_smem(const char * filename){
+#ifdef FLOWCE_EVO
+  return; // shortcut: no session kept, with the files (k_csdk.c)
+#endif
   console_changed=0;
   int skipped=0; // (variables too large for the memory left)
   struct freer { char * p; ~freer(){ free(p); } } state={khicas_state(skipped)};
@@ -546,11 +549,13 @@ string get_tivar(const char * varname){
   if (varname[0]=='['){
     // matrix
   } else {
+#ifndef FLOWCE_EVO
     const equ_t * eqptr=os_GetEquationData(varname,nullptr);
     if (!eqptr)
       return "";
     ptr=(unsigned char *)eqptr->data;
     len=eqptr->len;
+#endif
   }
   return detokenize(ptr,len);
 }
@@ -889,6 +894,9 @@ fracfloat & operator += (fracfloat & f,float x){
   return f;
 }
 
+#ifdef FLOWCE_EVO // (the OS's matrices)
+string get_timatrix(int matrix_index){ return ""; }
+#else
 // d must be positive
 bool dfc(real_t d,double eps,vector<int> &v){
   //real_t d=os_RealCopy(&d_);
@@ -1064,4 +1072,4 @@ string get_timatrix(int matrix_index){
   res +=']';
   return res;
 }
-
+#endif

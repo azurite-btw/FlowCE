@@ -36,7 +36,7 @@ static std::vector<an_pt> * kp_; // analyze_points: the points, no report
 static gen * kper_;
 
 static NOINL bool stop(){ return ctrl_c || interrupted; }
-#ifdef HOSTGIAC
+#if defined HOSTGIAC && !defined FLOWCE_EVO
 double hg_now_ms(); // tools/hostgiac/driver.cc
 #define now_ms hg_now_ms
 #define TIMED(what,expr) ([&]{ double t0_=now_ms(); auto r_=(expr); if (getenv("ANDBG")) fprintf(stderr,"  %6.2f ms  %s %s\n",now_ms()-t0_,what,""); return r_; }())

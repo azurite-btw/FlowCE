@@ -1532,7 +1532,7 @@ bool focus_busy_tick() {
   const int x0 = UI_W / 2 - 15;
   if (!screen_is_ours() || (busy_fr < 0 && (hm != HM_HINT || M.hist))) { busy_next = -1; return false; } // (a program draws)
   if (busy_fr < 0) {
-    focus_status_msg("ON or clear: stop");
+    focus_status_msg(STOP_KEYS);
     ui_noclip();
     ui_fill(0, m - 18, UI_W, b + 10 - (m - 18), col(UC_BG)); // the prompt and its key hints
     ui_text(&ui_tr12, "Calculating", UI_W / 2, m, UC_SUB, UC_BG, 1);

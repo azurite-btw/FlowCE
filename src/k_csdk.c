@@ -75,6 +75,10 @@ static const int STATUS_AREA_PX=18;
 #include <string.h>
 #include <debug.h>
 #include <time.h>
+#ifdef FLOWCE_EVO
+#include "evo_api.h"
+#include "evo_runtime.h"
+#endif
 #define FILENAME_MAXRECORDS 32
 #define FILENAME_MAXSIZE 9
 static char os_filenames[FILENAME_MAXRECORDS][FILENAME_MAXSIZE];
@@ -153,6 +157,7 @@ int key_closes_card(int n){
   for (int i=0;i<9 && i<n;++i) if (k==dig[i]) return 1;
   return 0;
 }
+#ifndef FLOWCE_EVO // (evo/app/sys.c)
 // (the OS leaves the keypad in its "any key" mode, where the rows are not valid: scanned once first,
 // as keypadc's kb_Scan, then the OS's mode again)
 void kb_scan(void){
@@ -164,6 +169,7 @@ void kb_scan(void){
   *m=m0;
   __asm__ volatile("ei");
 }
+#endif
 // Left or right held on the console: repeated after 0.3 s, then every 70 ms (the OS: 0.5 s, 95 ms). k: the
 // key just read, 0 if none; returns the key to use
 static unsigned char arrow;     // the one held, 0: none
@@ -189,12 +195,16 @@ static __attribute__((noinline)) int arrow_hold(int k){
 // a TI-83 Premium CE (the boot code's hardware type 1; KhiCAS's 83 build: FRANCAIS): its keyboard has
 // trig, resol and frac where the TI-84 Plus CE has sin, cos and tan, pi on 2nd trig
 int sdk_ti83(void){
+#ifdef FLOWCE_EVO
+  return 0;
+#else
   static signed char m=-1;
   if (m<0){
     const system_info_t * i=os_GetSystemInfo();
     m=i && i->hardwareType==1;
   }
   return m;
+#endif
 }
 static char typed; // a key was pressed since the start
 int getkey(int allow_suspend){
@@ -203,6 +213,9 @@ int getkey(int allow_suspend){
   for (;;){
     int i=0,j=0,joff=10000;
     for (;!i;j++){
+#ifdef FLOWCE_EVO // shortcut: FlowCE does not turn the Evo off by itself, when the SDK has a call for it (2nd ON leaves FlowCE: sys.c)
+      if (j==joff) j=5120; // (still away: focus_idle)
+#else
       if (kb_On || j==joff
           //&& allow_suspend
           ){
@@ -228,6 +241,7 @@ int getkey(int allow_suspend){
         os_wait_1ms(100);
         continue;
       }
+#endif
       if (j<joff && !lcd_off){ // (off: a key pressed in a bag was typed)
         if ((j&0x3ff)==0x3ff)
           display_time();
@@ -244,6 +258,17 @@ int getkey(int allow_suspend){
     }
     int decal=(alpha>>1)<<5; // 0 or 32 for upper or lowercase
     int Alpha=alpha,Shift=shift;
+#ifdef FLOWCE_EVO // its letters are elsewhere: D ^, H /, M *, R -, W +, " its exact/decimal key (F4 here: the forms), B n/d
+    if (Alpha){
+      static const unsigned char at[]={sk_Power,'D',sk_Div,'H',sk_Mul,'M',sk_Sub,'R',sk_Add,'W',sk_TglExact,'"'};
+      for (unsigned n=0;n<sizeof(at);n+=2) if (i==at[n]){
+        shift=0; prevalpha=alpha; if (!alphalock) alpha=0;
+        return at[n+1]=='"'?'"':KEY_CHAR_A+(at[n+1]-'A')+decal;
+      }
+    }
+    else if (i==sk_TglExact){ shift=0; prevalpha=0; return Shift?KEY_CHAR_RECIP:KEY_CTRL_F4; }
+    else if (i==sk_Matrice && !Shift){ prevalpha=0; return KEY_CHAR_NDFRAC; }
+#endif
     shift=0; prevalpha=alpha;
     if (!alphalock)
       alpha=0;
@@ -385,7 +410,11 @@ void GetKey(int * key){
   if (*key==KEY_CTRL_QUIT && !getkey_console) home=30; // (30: no screen is that deep)
 }
 int iskeydown(int key){
+#ifdef FLOWCE_EVO
+  return 0;
+#else
   return kb_Data[1] == key;
+#endif
 }
 
 // if (kb_On) ...
@@ -415,6 +444,19 @@ void os_wait_1ms(int ms){
 double millis(){
   return rtc_Days*86400.0+rtc_Hours*3600.+rtc_Minutes*60.+rtc_Seconds;
 }
+#ifdef FLOWCE_EVO
+// shortcut: no files yet (stage 3): FlowCE starts new each time
+static int radians=1;
+int os_set_angle_unit(int mode){ radians=mode!=0; return true; }
+int os_get_angle_unit(){ return radians; }
+int file_exists(const char * filename){ return 0; }
+int read_file_size;
+const char * read_file(const char * filename){ return 0; }
+bool session_guard(bool on){ return false; }
+bool session_aside(void){ return false; }
+int write_file(const char * filename,const char * s,int len){ return false; }
+int os_file_browser(const char ** filenames,int maxrecords,const char * extension,int storage){ return 0; }
+#else
 int os_set_angle_unit(int mode){
   if (mode) os_ResetFlag(TRIG,DEGREES); else os_SetFlag(TRIG,DEGREES);
   return true;
@@ -616,6 +658,7 @@ int os_file_browser(const char ** filenames,int maxrecords,const char * extensio
   }
   return cur;
 }
+#endif
 // gfx_Begin, gfx_SetDrawBuffer(); gfx_End
 // GFX_LCD_WIDTH, HEIGHT, gfx_vbuffer=LCD RAM buffer 76800 bytes
 // gfx_vram Total of 153600 bytes in size = 320x240x2
@@ -631,6 +674,9 @@ int os_file_browser(const char ** filenames,int maxrecords,const char * extensio
 // gfx_SetTextScale(uint8_t width_scale, uint8_t height_scale)
 // gfx_SetTextConfig
 void sync_screen(){
+#ifdef FLOWCE_EVO
+  evo_sync();
+#endif
 }
 
 int convertcolor(int c){
@@ -697,6 +743,9 @@ void statuslinemsg(const char * msg,int warncolor){
 }
 
 void set_time(int h,int m){
+#ifdef FLOWCE_EVO
+  evo_api()->set_time(h,m);
+#else
   uint8_t month;
   uint16_t year;
   uint8_t day_of_month;
@@ -704,6 +753,7 @@ void set_time(int h,int m){
   boot_GetDate(&day_of_month, &month, &year);
   boot_SetTime(s,m,h);
   boot_SetDate(day_of_month, month, year);
+#endif
 }
 
 void get_time(int *h,int *m){

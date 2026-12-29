@@ -842,7 +842,11 @@ void focus_splash(int first) {
   static const char name[] = "FlowCE";
   enum { NL = 6 };
   static const unsigned char lcol[NL] = {UC_INK, UC_INK, UC_INK, UC_INK, UC_ACC, UC_ACC};
+#ifdef FLOWCE_EVO
+  const char * tag = "TI-84 Evo test: do not use";
+#else
   const char * tag = "calculus on your TI-84 Plus CE";
+#endif
   int w = 0;
   for (int i = 0; i < NL; ++i) w += ui_text_width(&ui_mi28, name + i, 1);
   const int x0 = (UI_W - w) / 2;
