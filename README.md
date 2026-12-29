@@ -12,8 +12,8 @@ This is a port of [FlowCE Speed](https://github.com/azurite-btw/FlowCE), build 9
 | 1 | 2026-12-29 | The first one. Menus, answers, steps, Analyze, graphs and sessions as in build 90 for the CE. |
 | 2 | 2026-12-29 | Up, down and del repeat while held, as on the CE: in menus, lists, the history and on the line. A held digit, letter, x, point or parenthesis repeats where text is typed. |
 | 3 | 2026-12-29 | `draw_polygon` with a polygon that is not closed ended the app. |
-| 4 | not released yet | Fractions are stacked everywhere, in exponents and bounds of integrals too. A very wide fraction keeps its "+ C". |
-| 5 | not released yet | `2nd` functions are on the keys they are printed on: π, *e*, `[`, `]`, the root and matrices were on the TI-84 Plus CE's keys. `n/d` and the root work in forms. `alpha` `3` types θ. |
+| 4 | 2026-12-29 | Not released on its own, part of 5. Fractions are stacked everywhere, in exponents and bounds of integrals too. A very wide fraction keeps its "+ C". |
+| 5 | 2026-12-29 | `2nd` functions are on the keys they are printed on: π, *e*, `[`, `]`, the root and matrices were on the TI-84 Plus CE's keys. `n/d` and the root work in forms. `alpha` `3` types θ. |
 
 ## Install
 
