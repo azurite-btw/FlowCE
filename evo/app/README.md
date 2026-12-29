@@ -39,11 +39,11 @@ steps of `integrate(sqrt(x)/sqrt(1+x^3),x)` need 288 KB. Analyze: 369 functions,
 `check.sh [folder]` runs all of it (20 minutes): `ce_tests.py <folder>` writes the CE's full check (`tools/bench/check.py full`) as scenes for `compare_ce.py`
 and problems for `answers.py`; `quick.py` is its quick presses, the processor's time counted (1 minute). Build 4, 2026-12-29, against build 91 for the CE:
 4,030 screens (interface, history, graphs, steps, Analyze, intervals' inputs, "Run session"), 1,464 answers, 1,037 known answers, 62 series of quick
-presses, 2,470 lines for the caret. Nothing fails that is right on the CE. It reports about 170 screens that differ, and 250 by 40 pixels or less:
+presses, 2,470 lines for the caret. Nothing fails that is right on the CE. It reports 131 screens that differ (170 when `card1` loses a key), and 256 by 40 pixels or less:
 
 - "F4 forms" comes at once here, on the CE after up to a minute (103 pixels in rows 205-211);
 - terms in another order, a last digit, the y-axis one pixel over in a moved graph, a trace that starts at another of two points as near;
-- `card1`: the emulated CE misses a key, and every screen after it is one step behind;
+- `card1`, in some runs: the emulated CE misses a key, and every screen after it is one step behind;
 - `circle`, `line`, `point`, `plotseq` and their kind graph here: the CE's build leaves them out (21 answers "DIFFERENT", with unfinished entries like `a+2b/`);
 - out of memory on both: `expand((x+y+z+1)^25)`, `integrate((6-5x)*e^(12x-5x^2)+(20x-24)*sec(12x-5x^2)^2,x)`.
 
