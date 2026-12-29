@@ -1,6 +1,6 @@
 # Left to do on the TI-84 Evo
 
-The open work of the Evo port only, after build 2 (2026-12-29). What concerns both calculators is in the CE's list, [remaining.md](remaining.md) on the `speed` branch, and comes here with a merge. When an item is done, delete it here and note it under Builds in the [README](../README.md).
+The open work of the Evo port only, after build 3 (2026-12-29). What concerns both calculators is in the CE's list, [remaining.md](remaining.md) on the `speed` branch, and comes here with a merge. When an item is done, delete it here and note it under Builds in the [README](../README.md).
 
 ## Open
 
