@@ -12,6 +12,9 @@ the held keys and the memory. `include/` stands in for the CE toolchain's header
 - CLEAR stops a calculation: apps don't see ON. 2nd MODE or 2nd ON leaves FlowCE.
 - Memory: 80 KB free for a calculation, besides a 40 KB reserve given back when it runs out: "Out of memory", and FlowCE goes on. A block that
   doesn't fit even then: a message, and FlowCE closes. Stack 64 KB ("Too many recursion levels" 16 KB above its end).
+- Graph: a held key moves 25 frames a second at most (without the limit, too fast to follow on the real Evo).
+
+Real TI-84 Evo (2026-12-29): starts, types, answers and graphs, fast.
 
 Not there yet: files (no session, theme or program is kept), the battery's level, turning off by itself.
 

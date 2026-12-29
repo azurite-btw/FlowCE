@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """screens.py <folder> <key>...: FlowCE for the Evo on an emulated Cortex-M33, its loader and calls imitated (sizetest/check.py): the keys
 are pressed one after another, each once the screen has rested, and `=name` saves the screen as <folder>/name.png. Keys: 0-9 . , ( ) + - * / ^ x
-and the names of evo_api.h in lower case (enter, clear, 2nd, sin, frac, f1...), `'text` typed letter by letter; `stop:50` holds clear 50 looks into the next calculation, `off` is 2nd ON.
+and the names of evo_api.h in lower case (enter, clear, 2nd, sin, frac, f1...), `'text` typed letter by letter; `stop:50` holds clear 50 looks into the next calculation, `hold:right:1000` holds a key 1000 ms, `off` is 2nd ON.
 Prints what is left when the app ends by itself. Needs unicorn (pip)."""
 import re, struct, sys, zlib
 from pathlib import Path
@@ -16,23 +16,25 @@ def png(u, f):
     f.write_bytes(b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', 320, 240, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(rows)) + c(b'IEND', b''))
 class done(Exception): pass
 def play(p, out, keys, gap=0, base=check.RAM):
-    keys = [k for w in keys for k in ([x for c in w[1:] for x in (['alpha', L[c]] if c.isalpha() and c != 'x' else [c])] if w[0] == "'" and len(w) > 1 else [w])]; s = dict(ms=1000, rest=0, stop=0, off=False); said = []
+    keys = [k for w in keys for k in ([x for c in w[1:] for x in (['alpha', L[c]] if c.isalpha() and c != 'x' else [c])] if w[0] == "'" and len(w) > 1 else [w])]; s = dict(ms=1000, rest=0, stop=0, off=False, held=0, until=0); said = []
     def call(u, i):
         r = lambda n: u.reg_read((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)[n]); v = 0
         if i == 3: said.append(bytes(u.mem_read(r(2), 64)).split(b'\0')[0].decode())
         elif i == 6: v = K['enter'] # (wait_key: only the last message)
         elif i == 7:
             s['rest'] += 1
-            while keys and s['rest'] > 40: # (the CE's idle work runs meanwhile)
+            while keys and s['rest'] > 40 and s['ms'] >= s['until']: # (the CE's idle work runs meanwhile)
                 k = keys.pop(0)
                 if k[0] == '=': png(u, out / f'{k[1:]}.png'); continue
                 if k[:5] == 'stop:': s['stop'] = int(k[5:]); continue
+                if k[:5] == 'hold:': _, k, ms = k.split(':'); s['held'], s['until'] = K[k], s['ms'] + int(ms)
                 s['rest'] = 0; v = K['clear' if k == 'off' else k]; s['off'] = k == 'off'; break
             if s['off']: v = K['clear'] # (2nd ON: clear without end)
-            if not keys and s['rest'] > 40: raise done
+            if not keys and s['rest'] > 40 and s['ms'] >= s['until']: raise done
         elif i == DELAY: s['ms'] += r(0)
-        elif i == TICKS: s['ms'] += 1; v = s['ms']
+        elif i == TICKS: s['ms'] += .05; v = s['ms']
         elif i == DOWN and r(0) == K['clear'] and s['stop']: s['stop'] -= 1; v = not s['stop']
+        elif i == DOWN and r(0) == s['held']: v = s['ms'] < s['until']
         u.reg_write(UC_ARM_REG_R0, int(v))
     try: check.run(p, gap, base, call)
     except done: return said, True
