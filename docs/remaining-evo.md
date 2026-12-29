@@ -22,10 +22,10 @@ Its SDK has no call for these.
 
 ## Room
 
-The app is 2383084 bytes. 2,398,804 is the largest file tried on a real Evo, and it ran ([evo/sizetest](../evo/sizetest/README.md)), so 15 KB are left before a larger size has to be tried.
+The app is 2,384,356 bytes. 2,398,804 is the largest file tried on a real Evo, and it ran ([evo/sizetest](../evo/sizetest/README.md)), so 15 KB are left before a larger size has to be tried.
 
 ## Looked at
 
 - **A higher resolution:** the screen is 320 x 240 pixels, as the CE's, and FlowCE uses all of them.
-- **Smoother letters** (8 or 16 shades for 4): hardly to be seen in a comparison, a little softer, and 16 shades take 30 KB more for the fonts. The palette has no room for 8 shades of all color pairs; a 16-bit screen would take 77 KB from the calculations.
+- **Smoother letters** instead of build 2's sharper ones (8 or 16 shades for 4): hardly to be seen in a comparison, a little softer, and 16 shades take 30 KB more for the fonts. The palette has no room for 8 shades of all color pairs; a 16-bit screen would take 77 KB from the calculations.
 - **Code paced by the frame rate:** only `hold` (`src/focus_graph.cc`), capped since build 1. The other animations, the busy dots and the repeated keys go by the clock.

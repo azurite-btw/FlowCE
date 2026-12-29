@@ -14,6 +14,8 @@ DEFS=$(sed -n '/^DEFS :=/,/[^\\]$/p' "$HG/Makefile" | sed 's/^DEFS :=//; s/\\$//
 AINC=${APP:+-DFLOWCE_EVO -I$H/../app/include}; [ -z "$APP" ] || DEFS="${DEFS/-DHOSTGIAC_TT/} $AINC"
 FILES="tiinput tiinput_glue steps analyze focus_steps ui_math mathinput answer ui_gfx ui_font ui_fontdata"
 [ -z "$APP" ] || FILES=$(cd "$R/src"; ls *.cc *.c | sed 's/\.[a-z]*$//' | grep -vE '^(allocator_custom|graphic|ramcode|fcmp)$') # (the CE's memory, screen and assembly: evo/app/sys.c)
+FONT=$R/src/ui_fontdata.c; [ -z "$APP" -o -n "$CEFONTS" ] || FONT=$(cd "$H/../app" && pwd)/ui_fontdata.c # (CEFONTS=1: the CE's letters, for compare_ce.py)
+[ "$(cat "$O/.font" 2>/dev/null)" = "$FONT" ] || { rm -f "$O/app/ui_fontdata.o"; echo "$FONT" > "$O/.font"; }
 cat > "$W/Makefile" <<M
 CXX := $X-g++ $EVO $PRE -std=gnu++14 -nostdinc++ -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-sized-deallocation -D_GNU_SOURCE -D_POSIX_TIMERS=1 -D_POSIX_MONOTONIC_CLOCK=1 $DEFS -I$T/src -I$T/ustl -I$R/src/tommath -isystem $HG/include $INC -I$O -w -MMD -MP
 CC := $X-gcc $EVO $INC -w -MMD -MP
@@ -32,6 +34,7 @@ $O/app/%.o: $R/src/%.c ; @mkdir -p \$(@D); \$(CC) $AINC -isystem $HG/include -I$
 $O/test/%.o: $HG/%.cc ; @mkdir -p \$(@D); \$(CXX) -iquote $T/giac -I$T -c \$< -o \$@
 $O/speed.o: $H/../speed/speed.cc $O/problems.h ; \$(CXX) -iquote $T/giac -I$T -c \$< -o \$@
 $O/libc/%.o: $API/libc/%.c $H/build.sh ; @mkdir -p \$(@D); \$(CC) -std=gnu11 -I$API/libc -Dqsort=sdk_qsort -Drand=sdk_rand -Dsrand=sdk_srand ${APP:+-Dclock=sdk_clock -Dos_GetCSC=sdk_GetCSC -Dti_Read=sdk_Read -Dti_GetC=sdk_GetC \$(if \$(filter malloc,\$*),-Dmalloc=sdk_malloc -Drealloc=sdk_realloc)} -c \$< -o \$@
+$O/app/ui_fontdata.o: $FONT ; @mkdir -p \$(@D); \$(CC) $AINC -I$R/src -c \$< -o \$@
 $O/sys.o: $H/../app/sys.c ; \$(CC) $AINC -c \$< -o \$@
 $O/crt0.o: $API/crt0.S ; \$(CC) -c \$< -o \$@
 $O/shim.o: $H/shim.c ; \$(CC) -c \$< -o \$@

@@ -9,6 +9,7 @@ the held keys and the memory. `include/` stands in for the CE toolchain's header
 
 - Screen: drawn in the CE's 8 bpp memory (77 KB); the rows that changed are shown at each wait and key check.
 - Keys: letters as printed on the Evo. n/d: a fraction. The exact/decimal key: F4 (the answer's other forms); with 2nd: x^-1.
+- The letters are the Evo's own: `ui_fontdata.c` here, which `python3 evo/app/fonts.py` makes from the CE's (run it again if `src/ui_fontdata.c` changes). Math is a little bolder with its strokes on whole pixels, the interface's text a pixel larger. `CEFONTS=1` builds with the CE's letters: `compare_ce.py` needs that.
 - A held arrow or DEL is repeated by FlowCE (`arrow_hold`, `src/k_csdk.c`): the SDK's `poll_key` gives each press once. 0.5 s, then every 95 ms, as the CE's OS.
 - CLEAR stops a calculation: apps don't see ON alone. 2nd MODE leaves FlowCE; so does 2nd ON, during a calculation too.
 - Memory: 80 KB free for a calculation, besides a 40 KB reserve given back when it runs out: "Out of memory", and FlowCE goes on. A block that

@@ -39,7 +39,11 @@ static const fm_item m_alg[] = { // (each example of what it takes or gives over
 static const fm_item m_aapps[] = { // the algebra menu's applications
   {"cases(,,,)", 4, "cases(x^2,x<0,x+1,x>0)", "Piecewise function", 0, FA_PW}, // (value, condition, ...: answer.cc)
   {0, 0, "(f∘g)(x)", "Combine functions", 0, FA_CB},
+#ifdef FLOWCE_EVO // (its letters are wider)
+  {0, 0, "(f(x+h)-f(x))/h", "Diff. quotient", 0, FA_DQ},
+#else
   {0, 0, "(f(x+h)-f(x))/h", "Difference quotient", 0, FA_DQ},
+#endif
   {0, 0, "f^(-1)(x)", "Inverse function", 0, FA_IV},
   {0, 0, "(x+3)^2-4", "Complete square", 0, FA_SQ},
   {0, 0, "y=m*x+b", "Line, two points", 0, FA_LN},
