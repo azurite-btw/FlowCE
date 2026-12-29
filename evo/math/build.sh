@@ -39,7 +39,7 @@ $O/port.o: $H/../libc.c ; \$(CC) -c \$< -o \$@
 -include \$(wildcard $O/*/*.d)
 M
 [ "$(cat "$O/.flags" 2>/dev/null)" = "$EVO $DEFS $INC" ] || { find "$O" -name '*.o' -delete; echo "$EVO $DEFS $INC" > "$O/.flags"; }
-rm -f "$W/math.elf"; make -s -k -f "$W/Makefile" -j"${JOBS:-8}" all
+[ -n "$SDK" ] || rm -f "$W/math.elf"; make -s -k -f "$W/Makefile" -j"${JOBS:-8}" all
 [ -z "$SDK" ] || exec python3 "$H/../speed/link.py" "$SDK" "$O" $APP
 cat > "$W/link.ld" <<'L'
 SECTIONS {
