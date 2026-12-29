@@ -480,6 +480,62 @@ static NOINL void edgeroots(const gen & u,pts & v){
     }
   }
 }
+#ifdef __arm__ // TI-84 Evo (evo/): the CE's flash and answers stay as they are
+// giac's decimals, the roots of a polynomial in x^(1/n), are off in the 5th digit and one can be missing (60x^6-80x^4+15sqrt(x)+2x^(2/5):
+// 0.753498 for 0.753487, no 1.04386): each to where u changes its sign, then the zeros between two that the signs show
+static NOINL void sharpen(const gen & u,pts & v){
+  pts w;
+  for (unsigned i=0;i<v.size() && !stop();++i){
+    double a=v[i].d,b=a,ya,yb;
+    if (v[i].v.type==_DOUBLE_) for (double h=1e-9*mag(a);h<2e-3*mag(a);h*=4){
+      a=v[i].d-h; b=v[i].d+h;
+      if (!realat(u,a,ya) || !realat(u,b,yb)) break;
+      if ((ya<0)==(yb<0)) continue; // (a double root: left as it is)
+      for (int q=0;q<50;++q){
+        const double m=(a+b)/2;
+        double y;
+        if (!realat(u,m,y)) break;
+        if ((y<0)==(ya<0)) a=m; else b=m;
+      }
+      v[i].d=(a+b)/2; v[i].v=gen(v[i].d);
+      break;
+    }
+    add(w,v[i].v,v[i].d);
+  }
+  if (stop()) return;
+  v.swap(w);
+  w=v;
+  for (unsigned i=0;i<=w.size() && !stop();++i){ // beside the zero on the left, inside, beside the one on the right (or 4, 16... times further out)
+    const double l=i?w[i-1].d:0,r=i<w.size()?w[i].d:0;
+    double xs=0,ys=0;
+    bool was=false;
+    for (int k=0;k<7;++k){
+      double x,y;
+      if (i && i<w.size()) x=k<6?l+(r-l)*(k?k*0.19:0.015):r-(r-l)*0.015;
+      else { double s=0.015*(1+mag(i?l:r)); for (int q=0;q<k;++q) s*=4; x=i?l+s:r-s; }
+      if (!realat(u,x,y)){ was=false; continue; }
+      if (was && (y<0)!=(ys<0)){ if (x<xs) cross(u,x,y,xs,ys,v); else cross(u,xs,ys,x,y,v); }
+      was=true; xs=x; ys=y;
+    }
+  }
+}
+// roots of x whose polynomial in x^(1/n) is of degree 30 or more: giac's solve takes 50 bytes times its square (175 KB with sqrt(x), x^(2/5) and x^7)
+// shortcut: decimals only there (0.000976563 for 1/1024); a solver that needs less memory would keep them exact
+static NOINL bool manyroots(const gen & u){
+  const vecteur k=rlvarx(u,X);
+  int n=1;
+  EACH(it,k) if (*it!=X){
+    const bool nth=it->is_symb_of_sommet(at_NTHROOT); // (5,x, printed surd(x,5))
+    if (!nth && !isroot(*it)) return false;
+    gen e=it->is_symb_of_sommet(at_sqrt)?gen(2):it->_SYMBptr->feuille[nth?0:1];
+    if (e.type==_FRAC) e=e._FRACptr->den;
+    if (e.type!=_INT_) return false;
+    n=lcm(gen(n),abs(e,CTX)).val;
+  }
+  double a,b;
+  return n>1 && realat(u,100,a) && realat(u,1000,b) && a!=0 && mag(b/a)<1e30 && n*log10(mag(b/a))>29.5;
+}
+#endif
 // the zeros already found in this analysis (f' and f'' have the domain's edges and factors of f again)
 struct zmem { gen u; pts z; };
 static std::vector<zmem> * zm_;
@@ -585,7 +641,14 @@ static NOINL void fzeros(const gen & g0,pts & v){
   if (g.is_symb_of_sommet(at_abs)) g=gen(g._SYMBptr->feuille);
   if (stop() || !dep(g) || g.is_symb_of_sommet(at_exp) || known(g,v)) return; // (exp: never 0)
   pts z;
-  if (!simple0(g,z)){ if (win_ && (mixed(g) || kinds(g)>1)) numroots(turn_?notan(g):g,z); else if (!noexact(g) && !never0(g)) solve0(g,z); }
+  if (!simple0(g,z)){ if (win_ && (mixed(g) || kinds(g)>1)) numroots(turn_?notan(g):g,z); 
+#ifdef __arm__
+    else if (manyroots(g)){ edgeroots(g,z); sharpen(g,z); }
+#endif
+    else if (!noexact(g) && !never0(g)) solve0(g,z); }
+#ifdef __arm__
+  if (!win_){ bool dec=false; for (unsigned i=0;i<z.size();++i) dec=dec || z[i].v.type==_DOUBLE_; if (dec) sharpen(g,z); }
+#endif
   if (ends_ && !win_){ // (x*asin(x): giac's solve finds nothing for its derivative)
     const vecteur k=rlvarx(g,X);
     bool fn=false;
