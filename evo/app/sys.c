@@ -48,12 +48,12 @@ void vGL_setArea(unsigned x0,unsigned y0,unsigned x1,unsigned y1,unsigned c){
   if (x0<x1) for (;y0<y1;++y0) memset(evo_screen+x0+y0*VIR_LCD_PIX_W,c,x1-x0);
 }
 
-// The clock, at the CE's 32768 Hz (the screens count in it) from the first look
+// The clock, at the CE's 32768 Hz (the screens count in it) from the first look, never 0 ("not started" there: Clawd's greeting didn't come)
 clock_t clock(void){
   static u32 t0; const u32 t=evo_api()->ticks();
   if (!t0) t0=t;
   sync_now_and_then();
-  return (clock_t)((unsigned long long)(t-t0)*32768/1000);
+  return (clock_t)((unsigned long long)(t-t0+1)*32768/1000);
 }
 unsigned evo_seconds(void){ u32 h=0,m=0; evo_api()->get_time(&h,&m); return h*3600+m*60; } // (no seconds there)
 void msleep(uint16_t ms){ evo_sync(); evo_api()->delay_ms(ms); }
