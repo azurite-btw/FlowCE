@@ -834,9 +834,6 @@ void focus_layouts_free() {
 // ellipsis when wider than the screen (one pass over t)
 static void help_line(const ui_face * f, const char * t, int base, int fg, const char * pre) {
   static const char ell[] = "\xe2\x80\xa6";
-#ifdef FLOWCE_EVO // (its letters are wider)
-  if (ui_text_width(f, t, -1) > UI_W - 20) f = &ui_tr9;
-#endif
   const int maxw = UI_W - 20, pw = pre ? ui_text_width(f, pre, -1) : 0;
   int n = strlen(t), tw = ui_text_width(f, t, n), cut = tw + pw > maxw;
   if (cut) { // the chars that fit with the ellipsis after them

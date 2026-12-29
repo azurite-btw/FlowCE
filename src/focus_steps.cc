@@ -1584,16 +1584,11 @@ static __attribute__((noinline)) unsigned cells(const std::vector<an_line> & v, 
     for (int c = 0; c < NC; ++c) w += cw[c] + GAP;
     if (w <= W || lv >= LVMIN) break;
   }
-#ifdef FLOWCE_EVO // (its words are wider: the gaps give)
-  const int gap = w <= W ? GAP : w <= W + 3 * (GAP - 6) ? GAP - (w - W + 2) / 3 : 6;
-#else
-  enum { gap = GAP };
-#endif
   for (; i < e && !oom_hit; ++i) {
     int a = 11, d = 3;
     for (int pass = 0; pass < 2; ++pass) { // (the row's baseline, then its cells)
       const char * p = v[i].math.c_str();
-      for (int c = 0, x = X; c < NC; x += cw[c++] + gap) {
+      for (int c = 0, x = X; c < NC; x += cw[c++] + GAP) {
         const int n = strcspn(p, "\t");
         mi_layout L;
         if (n && *p != '\1') { wide(p, n, lv, L); if (!pass) { if (L.asc > a) a = L.asc; if (L.desc > d) d = L.desc; } }
