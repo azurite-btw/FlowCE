@@ -20,7 +20,7 @@ You need:
 - a TI-84 Evo with firmware that [rEVOluTIon supports](https://github.com/Adamkadaban/rEVOluTIon#readme)
 - **2.5 MB free** in the archive. The installer checks. Doom fills most of it: remove it first (in EVOKER, select it and press `del`)
 - a USB-C data cable, and Python 3 on the computer
-- this branch's files, and `flowce.evapp` (or [build it](evo/app/README.md))
+- [this branch's files](https://github.com/azurite-btw/FlowCE/archive/refs/heads/ti-84-evo.zip), extracted, and `flowce.evapp` from the newest Evo build on the [releases page](https://github.com/azurite-btw/FlowCE/releases) (keep that file name), or [build it](evo/app/README.md)
 
 1. **Install rEVOluTIon 2.2.1 or newer** with the steps on [its page](https://github.com/Adamkadaban/rEVOluTIon#install). Keep its extracted folder on the computer.
 2. **Plug the calculator in** and leave it on the home screen, with the app icons.
