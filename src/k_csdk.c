@@ -174,22 +174,39 @@ void kb_scan(void){
 // key just read, 0 if none; returns the key to use
 static unsigned char arrow;     // the one held, 0: none
 static long arrow_t0,arrow_t;   // when it was pressed, when it repeats next
-enum { ARROW_WAIT=9830, ARROW_NEXT=2294, OS_WAIT=14746 }; // 0.3 s, 70 ms, 0.45 s (the OS repeats no sooner)
+#ifdef FLOWCE_EVO
+static char slow;               // at the CE's OS's pace: up, down, del
+#else
+enum { slow=0 };
+#endif
+enum { ARROW_WAIT=9830, ARROW_NEXT=2294, OS_WAIT=14746, OS_NEXT=3113 }; // 0.3 s, 70 ms, 0.45 s (the OS repeats no sooner)
 static __attribute__((noinline)) int arrow_hold(int k){
   const long t=(long)(clock)();
   if (arrow){
+#ifdef FLOWCE_EVO // (its OS repeats no key: here also up, down and del, at the CE's pace, on every screen)
+    if (!evo_api()->key_down(arrow)) arrow=0;
+#else
     kb_scan();
     if (!getkey_console || !(kb_row(7)&(arrow==sk_Left?2:4))) arrow=0;
+#endif
     else if (k==arrow && t-arrow_t0>OS_WAIT) k=0; // (the OS's repeat; sooner, a second quick press)
   }
   if (arrow && !k && t-arrow_t>=0){
-    arrow_t=t+ARROW_NEXT;
+    arrow_t=t+(slow?OS_NEXT:ARROW_NEXT);
     return arrow;
   }
   if (k) arrow=0;
   if ((k==sk_Left || k==sk_Right) && getkey_console && !shift && !alpha){
     arrow=(unsigned char)k; arrow_t0=t; arrow_t=t+ARROW_WAIT;
+#ifdef FLOWCE_EVO
+    slow=0;
+#endif
   }
+#ifdef FLOWCE_EVO
+  else if (((k>=sk_Down && k<=sk_Up) || k==sk_Del) && !shift && (!alpha || alphalock)){
+    arrow=(unsigned char)k; arrow_t0=t; arrow_t=t+16384; slow=1;
+  }
+#endif
   return k;
 }
 // a TI-83 Premium CE (the boot code's hardware type 1; KhiCAS's 83 build: FRANCAIS): its keyboard has
