@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ce_tests.py <folder>: the CE's full check (tools/bench/check.py) as scenes for compare_ce.py, one file a part, from the same lists: <folder>/<part>.txt,
-and answers.txt, its problems for answers.py with the PC build's answers. Env KB: the bench."""
+all.txt with all of them, and answers.txt, its problems for answers.py with the PC build's answers. Env KB: the bench."""
 import ast, glob, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -34,6 +34,13 @@ L = [x for x in lines('problems/ana.txt') if 'sin^4' not in x and '9+x^2)/x^2' n
 parts['analyze-sessions'] = {f'as{s}': ' '.join(f'{P(f"analyze({x})")} enter f5 clear' for x in L[s::4]) for s in range(4)}
 parts['intervals'] = {f'iv{i}': P(l.split('\t')[0]) + ' enter up' for i, l in enumerate(x for x in open(Path(__file__).resolve().parents[2] / 'tools/hostgiac/intervals.txt') if x[0] != '#')}
 for n, q in parts.items(): (D / f'{n}.txt').write_text(''.join(f'{a}: {b}\n' for a, b in q.items())); print(n, len(q), 'scenes,', sum(k[:2] != 'p:' and k != 'restart' and not re.match(r'w\d+$', k) for b in q.values() for k in b.split()), 'screens')
+# all.txt: every part in one file, the long sessions cut so that no job is left alone at the end, and scenes.txt's sessions run again
+cut = {'graph-sessions': 7, 'steps-sessions': 15, 'analyze-sessions': 15}; A = []
+for n in sorted(parts, key=lambda n: n not in cut):
+    for a, k in parts[n].items():
+        Q = re.split(r' (?=p:)', k); c = cut.get(n, len(Q)); A += [(f'{a}_{i // c}' if n in cut else a, ' '.join(Q[i:i + c])) for i in range(0, len(Q), c)]
+rs = [l for l in open(Path(__file__).parent / 'scenes.txt') if l[:2] == 'rs']
+assert len({a for a, _ in A}) == len(A); (D / 'all.txt').write_text(''.join(f'{a}: {k}\n' for a, k in A) + ''.join(rs))
 # the problems answered: check.py's two lists, then pccmp.sh's (results/pccmp/all: run it once)
 U = list(dict.fromkeys(lines('problems.txt') + lines('problems/broad.txt') + lines('results/pccmp/all'))); (D / 'in.txt').write_text('\n'.join(U) + '\n')
 def pc(part): # (a part a session, as pccmp.sh)

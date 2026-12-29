@@ -159,7 +159,7 @@ Build 27: 1,000 generated functions on the PC: 232 rows list more points than th
 
 | | Original | Ours |
 |---|---|---|
-| All four packs | 3,092,167 B: does not fit | 2,763,847 B: fits, 54 KB free (the default, build 90) |
+| All four packs | 3,092,167 B: does not fit | 2,764,039 B: fits, 54 KB free (the default, build 91) |
 | Statistics and differential equations (the original's release set) | 2,846,199 B: 28 KB too big | not built |
 | No packs | not recorded | 2,643,559 B: 174 KB free (build 27) |
 

@@ -28,7 +28,10 @@
 FlowCE Speed is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) 3.0, itself built on
 KhiCAS and the Giac engine. It keeps what makes FlowCE good, and reworks the engine, the steps and
 the screens underneath. [**Download the latest release**](https://github.com/azurite-btw/FlowCE/releases/latest)
-or read [how to install it](#install). The numbers below are those of build 69, release 1.2.
+or read [how to install it](#install).
+**For the TI-84 Evo** there is a version too, from the same source: [install it](https://github.com/azurite-btw/FlowCE/tree/ti-84-evo#readme).
+It needs a third-party jailbreak. Everything below is about the TI-84 Plus CE; the times are those of build 69 (release 1.2),
+the rest is up to date with build 91. The latest release is build 89: what came after it is in [the build log](docs/speed.md).
 
 ## Against the original
 
@@ -93,6 +96,8 @@ side gets its own steps, and **F5** shows everything on one page.
 - **Laplace transforms** and their inverses, of piecewise functions too
 - **Integrals and sums:** Euler's substitutions, reduction formulas for secⁿ and cscⁿ, telescoping sums
 - **Inequalities:** with sines, and systems of them
+- **Matrices** (after release 1.4): row reduction, determinants, inverses, eigenvalues and eigenvectors
+- **Two letters** (after release 1.4): curl, divergence, critical points and limits
 
 ### One answer, several forms
 
@@ -172,7 +177,7 @@ Room was the other limit: an app has 43 flash pages, and all four packs had to f
 
 - **Repeated machine code is shared.** A link step of our own finds identical instruction runs and turns
   them into functions, twice over, and the ends of functions too: over 500 KB freed (`tools/dev/share.py`), part of it spent again on speed.
-- **Speed only where it counts.** The 460 functions where the time goes are compiled for speed, all others
+- **Speed only where it counts.** The 367 functions where the time goes are compiled for speed, all others
   for size. One fast setting for everything would take 160 KB more (`tools/dev/cold_ir.py`).
 - **Float comparisons are calls.** 98 KB less, and right where the compiler's inline code went wrong.
 - **A line reader of our own** replaces the generated one, 38 KB smaller (`src/giac/kreader.cc`).
@@ -182,7 +187,7 @@ The whole story, with the measuring tools, the compiler's faults and what did no
 
 ## How it is checked
 
-- **908 problems with known answers,** each run on every full check.
+- **1,037 problems with known answers,** each run on every full check.
 - **1,305 problems for steps:** 1,251 have them, 1,106 in the original (PC builds).
 - **1,436 textbook answers** compared with the build before: each one that changes is looked at.
 - **Random problems:** thousands of equations, inequalities, transforms and piecewise functions, each
@@ -190,7 +195,8 @@ The whole story, with the measuring tools, the compiler's faults and what did no
 - **On the emulator:** the 184 timed problems, and sessions of 120 step problems and 120 analyses.
 - **Independent checks:** an analysis' points against a scan of the function, shaded regions pixel by pixel.
 
-The checks and times are from the emulator, not from a real calculator. Found a wrong answer?
+The checks and times are from the emulator, not from a real calculator. The Evo version passes the same checks
+([what differs](evo/app/README.md)). Found a wrong answer?
 [Open an issue](https://github.com/azurite-btw/FlowCE/issues) with what you typed.
 
 ## Install
@@ -292,7 +298,8 @@ The whole list, with reasons and the way back: [docs/pruning.md](docs/pruning.md
 | [docs/how.md](docs/how.md) | how it got fast, and how all four packs fit |
 | [docs/speed.md](docs/speed.md) | what each build changed, and by how much |
 | [docs/factoring.md](docs/factoring.md) | what the factoring steps explain, and their tests |
-| [docs/remaining.md](docs/remaining.md) | what is left to fix |
+| [docs/remaining.md](docs/remaining.md) | what is left to fix, for both calculators |
+| [evo/app/README.md](evo/app/README.md) | the TI-84 Evo version: how it is built and tested |
 
 ## Building
 
@@ -307,6 +314,8 @@ and every script that compares and times builds. `tools/emu/` drives the CEmu em
 PC version, and `tests/host/` holds PC tests of the editor and the 2D layout.
 
 The app must fit in 43 flash pages (at most 2,818,045 bytes); the build prints the room left.
+
+The TI-84 Evo version is built from the same files with `FLOWCE_EVO` defined, by `evo/math/build.sh`: [evo/app/README.md](evo/app/README.md).
 
 ## Credits and license
 
