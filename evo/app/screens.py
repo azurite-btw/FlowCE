@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """screens.py <folder> <key>...: FlowCE for the Evo on an emulated Cortex-M33, its loader and calls imitated (sizetest/check.py): the keys
 are pressed one after another, each once the screen has rested, and `=name` saves the screen as <folder>/name.png. Keys: 0-9 . , ( ) + - * / ^ x
-and the names of evo_api.h in lower case (enter, clear, 2nd, sin, frac, f1...), `'text` typed letter by letter; `stop:50` holds clear 50 looks into the next calculation, `hold:right:1000` holds a key 1000 ms, `off` is 2nd ON.
+and the names of evo_api.h in lower case (enter, clear, 2nd, sin, frac, f1...), `'text` typed letter by letter; `stop:50` holds clear 50 looks into the next calculation, `offin:50` presses 2nd ON there, `hold:right:1000` holds a key 1000 ms, `off` is 2nd ON.
 `start` starts FlowCE again with the files it wrote (`start full`: no room for more; `start hold:del:500`: DEL held).
 Prints what is left when the app ends by itself. Needs unicorn (pip)."""
 import re, struct, sys, zlib
@@ -25,16 +25,18 @@ def play(p, out, keys, gap=0, base=check.RAM, files=None): # (files: the archive
         if i == 3: said.append(bytes(u.mem_read(r(2), 64)).split(b'\0')[0].decode())
         elif i == 6: v = K['enter'] # (wait_key: only the last message)
         elif i == 7:
-            s['rest'] += 1
+            if s.pop('slept', 0): s['rest'] += 1
+            elif 'offin' in s: s['offin'] -= 1; s['off'] = s['off'] or s['offin'] < 0 # (it calculates: no wait between two looks)
             while keys and s['rest'] > 40 and s['ms'] >= s['until']: # (the CE's idle work runs meanwhile)
                 k = keys.pop(0)
                 if k[0] == '=': png(u, out / f'{k[1:]}.png'); continue
                 if k[:5] == 'stop:': s['stop'] = int(k[5:]); continue
+                if k[:6] == 'offin:': s['offin'] = int(k[6:]); continue
                 if k[:5] == 'hold:': _, k, ms = k.split(':'); s['held'], s['until'] = K[k], s['ms'] + int(ms)
                 s['rest'] = 0; v = K['clear' if k == 'off' else k]; s['off'] = k == 'off'; break
             if s['off']: v = K['clear'] # (2nd ON: clear without end)
             if not keys and s['rest'] > 40 and s['ms'] >= s['until']: raise done
-        elif i == DELAY: s['ms'] += r(0)
+        elif i == DELAY: s['ms'] += r(0); s['slept'] = 1
         elif i in (FIND, WRITE):
             n = bytes(u.mem_read(r(0), 9)).split(b'\0')[0].decode()
             if i == WRITE:

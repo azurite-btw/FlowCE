@@ -60,14 +60,14 @@ void msleep(uint16_t ms){ evo_sync(); evo_api()->delay_ms(ms); }
 
 // The next key pressed, as the CE's code, 0 if none. After 2nd ON the calculator gives clear without end, until the app is left.
 char evo_off;
+static char stop_off; static unsigned char early[8],n_early,n_quits; static uint8_t row[8]; // while it calculates: 2nd ON seen, the keys pressed, giac's stop keys
 int evo_quit(void){ // getkey's answer then
-  static unsigned char n;
-  if (++n>200) _Exit(0); // (a screen that doesn't close)
+  stop_off=0; row[6]=0; // (stopped by now: the session is saved in full)
+  if (++n_quits>200) _Exit(0); // (a screen that doesn't close)
   return KEY_CTRL_QUIT;
 }
-uint8_t os_GetCSC(void){
+static uint8_t next_key(void){
   static unsigned char more; AppAPI * api=evo_api();
-  sync_now_and_then();
   if (evo_off) return 0;
   if (more){ --more; return K_CLEAR; }
   const u16 k=api->poll_key();
@@ -77,6 +77,13 @@ uint8_t os_GetCSC(void){
   }
   return k==K_TOGGLE?0x2E:k==K_POW?0x0E:k>=K_ADD && k<=K_DIV?k-1:k; // (sk_Recip, sk_Power: internal.h, __evo_ce_key)
 }
+uint8_t os_GetCSC(void){
+  sync_now_and_then();
+  if (!n_early || evo_off) return next_key();
+  const uint8_t k=early[0];
+  memmove(early,early+1,--n_early);
+  return k;
+}
 // the keys held: 7: the arrows (down 1, left 2, right 4, up 8), 6: + 2, - 4
 void kb_scan(void){ sync_now_and_then(); }
 unsigned kb_row(int g){
@@ -85,8 +92,13 @@ unsigned kb_row(int g){
   return g==6?api->key_down(K_ADD)<<1|api->key_down(K_SUB)<<2:0;
 }
 const uint8_t * evo_stop_keys(void){ // from giac's stop checks (keypadc.h)
-  static uint8_t row[8],n;
-  if (!(++n&15)){ row[6]=evo_api()->key_down(K_CLEAR)?64:0; sync_now_and_then(); }
+  static uint8_t n;
+  if (!(++n&15)){
+    const uint8_t k=next_key();
+    if (k && n_early<sizeof(early)) early[n_early++]=k;
+    if (evo_off && !n_quits) stop_off=1;
+    row[6]=stop_off || evo_api()->key_down(K_CLEAR)?64:0; sync_now_and_then();
+  }
   return row;
 }
 

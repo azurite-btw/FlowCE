@@ -1207,7 +1207,11 @@ static void status_draw(int force) {
   int dl = force || strcmp(buf, stat_l), dm = force || df || strcmp(mid, stat_m), dr = force || df || r != stat_r;
   const ui_face * const lf = &ui_tb10;
   const int c2 = fl & 1, cw = fl & 3 ? ui_text_width(lf, CHIP(fl), -1) + 10 : 0; // (the 2nd / alpha chip)
+#ifdef FLOWCE_EVO // (no battery: the SDK has no call for its level)
+  enum { BX = UI_W - 6 };
+#else
   enum { BX = UI_W - 30 }; // (the battery: it ends with the page's lines)
+#endif
   const int fx = BX - 8 - ui_text_width(lf, fnl, -1) - 2 * (strchr(fnl, 1) != 0), zx = *fnl ? fx - cw - 14 : SZ_R; // (the name; the zone)
   if (dr && zx != stat_x) { stat_x = zx; dm = true; }
   if (!dl && !dm && !dr) { focus_phase = ph; return; }
@@ -1251,10 +1255,12 @@ static void status_draw(int force) {
     else if (!*fnl) { // the app's name by the battery (the 2nd/alpha chip takes its place)
       ui_text(&ui_tr10, "FlowCE", BX - 8, 12, UC_HEADSUB, UC_HEAD, 2);
     }
+#ifndef FLOWCE_EVO
     const int bx = BX;
     ui_rframe(0, bx, 4, 15, 8, 2, UC_HEADSUB, UC_HEAD);
     ui_fill(bx + 15, 6, 1, 4, col(UC_HEADSUB));
     ui_fill(bx + 2, 6, lv > 0 ? (lv * 11 + 3) / 4 : 1, 4, col(lv <= 1 ? UC_RED : UC_HEADSUB));
+#endif
   }
   ui_noclip();
   focus_phase = ph;

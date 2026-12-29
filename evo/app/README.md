@@ -9,19 +9,23 @@ the held keys and the memory. `include/` stands in for the CE toolchain's header
 
 - Screen: drawn in the CE's 8 bpp memory (77 KB); the rows that changed are shown at each wait and key check.
 - Keys: letters as printed on the Evo. n/d: a fraction. The exact/decimal key: F4 (the answer's other forms); with 2nd: x^-1.
-- CLEAR stops a calculation: apps don't see ON. 2nd MODE or 2nd ON leaves FlowCE.
+- CLEAR stops a calculation: apps don't see ON alone. 2nd MODE leaves FlowCE; so does 2nd ON, during a calculation too.
 - Memory: 80 KB free for a calculation, besides a 40 KB reserve given back when it runs out: "Out of memory", and FlowCE goes on. A block that
   doesn't fit even then: a message, and FlowCE closes. Stack 64 KB ("Too many recursion levels" 16 KB above its end).
 - Graph: a held key moves 25 frames a second at most (without the limit, too fast to follow on the real Evo).
 
-Real TI-84 Evo (2026-12-29): starts, types, answers and graphs, fast; `integrate(1/x^3,x,-1,2)` runs out of memory and `1+1` follows. Saving not tried there yet.
+Real TI-84 Evo (2026-12-29): starts, types, answers and graphs, fast; running out of memory, then `1+1`; saving, 2nd ON.
 
 - Files: `FLOWCES` (history, variables, settings), written on quitting (2nd MODE, 2nd ON) if it changed, and `FLOWCEU` (the theme), when it is
   chosen. They stay when the app is deleted. DEL held until the start screen is over starts without the session (one that would end the app).
 
-Not there yet: sessions with a name and programs (the File menu), the battery's level, turning off by itself. 2nd ON during a calculation
-waits for its end.
+Not there yet: sessions with a name and programs (the File menu), the battery's level and turning off by itself (the SDK has no
+call for them: no battery is drawn, and 2nd ON is the only way off).
 
-Emulated chip: menus, steps, a graph, letters, stopping, out of memory (`integrate(1/x^3,x,-1,2)`, `expand((x+y+z+a)^60)`), endless recursion;
+Emulated chip: menus, steps, a graph, letters, stopping, out of memory (`expand((x+y+z+a)^60)`), endless recursion;
 100 problems in one session lose no memory. Saving: variables, functions, degrees, theme and history back after a restart; 2nd ON from a
 menu and a graph; archive full (quit or stay); the session skipped.
+
+`answers.py tools/hostgiac/known.txt` types the 1,037 known answers into the app (1 minute): all right but `integrate(x^2/(x^8+1),x,0,inf)`, out of
+memory (137 KB; no exact answer on the PC either). 9 show as DIFFERENT: unfinished entries, which the app refuses, and answers of several lines. The
+steps of `integrate(sqrt(x)/sqrt(1+x^3),x)` need 288 KB. Analyze: 369 functions, 65 KB at most.

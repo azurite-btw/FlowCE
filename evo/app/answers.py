@@ -15,9 +15,10 @@ def solve(q, limit, before=()):
     s = dict(ms=1000., rest=0, step=0, t=time.monotonic()); got = []; todo = [*before, q]
     def call(u, i):
         w = lambda a: struct.unpack('<I', u.mem_read(a, 4))[0]; v = 0
+        if i in (7, 32) and time.monotonic() - s['t'] > limit: got.append('TIME'); raise done # (32: key_down, giac's stop checks)
         if i == 7:
-            s['rest'] += 1
-            if s['rest'] > 40:
+            s['rest'] += s.pop('slept', 0) # (not while it calculates: no wait between two looks)
+            if s['rest'] > 8:
                 s['rest'] = 0; s['step'] += 1
                 if s['step'] < 3: v = K['enter'] # (the start screen)
                 elif todo: u.mem_write(w(SYM['_ZL9Edit_Line']), todo.pop(0).encode() + b'\0'); s['t'] = time.monotonic(); v = K['enter']
@@ -26,9 +27,8 @@ def solve(q, limit, before=()):
                     got.append(bytes(u.mem_read(a, 2100)).split(b'\0')[0].decode(errors='replace') if a else '(nothing entered)'); raise done
         elif i == 3: got.append('CLOSED: ' + bytes(u.mem_read(u.reg_read(UC_ARM_REG_R2), 64)).split(b'\0')[0].decode())
         elif i == 6: raise done
-        elif i == DELAY: s['ms'] += u.reg_read(UC_ARM_REG_R0)
+        elif i == DELAY: s['ms'] += u.reg_read(UC_ARM_REG_R0); s['slept'] = 1
         elif i == TICKS: s['ms'] += .05; v = int(s['ms'])
-        elif i == 32 and time.monotonic() - s['t'] > limit: got.append('TIME'); raise done # (32: key_down, giac's stop checks)
         u.reg_write(UC_ARM_REG_R0, v)
     try: check.run(P, 0, RAM, call)
     except done: pass
@@ -43,7 +43,7 @@ if __name__ == '__main__':
     a = argparse.ArgumentParser(); a.add_argument('file'); a.add_argument('-j', type=int, default=12); a.add_argument('-t', type=int, default=60); a.add_argument('-o', default='/dev/null'); A = a.parse_args()
     Q = [l.rstrip('\n').split('\t')[:2] for l in open(A.file) if '\t' in l and l[0] != '#']; n = Counter(); sets = [i for i, q in enumerate(Q) if any(s in q[0] for s in SETS)]
     Q = [(q, flat(want), A.t, [Q[k][0] for k in sets if k < i]) for i, (q, want) in enumerate(Q)]
-    with ProcessPoolExecutor(A.j) as p, open(A.o, 'w') as f:
+    with ProcessPoolExecutor(A.j, max_tasks_per_child=25) as p, open(A.o, 'w', 1) as f:
         for q, want, got, t in p.map(go, Q):
             got = flat(got); k = 'same' if got == want else 'other order' if sorted(got.replace('+', '')) == sorted(want.replace('+', '')) else got if got in STOPS else 'DIFFERENT'
             n[k] += 1; f.write(f'{k}\t{t:.1f}s\t{q}\n' + ('' if k == 'same' else f'  evo {got}\n  pc  {want}\n'))
