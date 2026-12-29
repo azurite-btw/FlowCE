@@ -22,7 +22,7 @@ Its SDK has no call for these.
 
 ## Room
 
-The app is 2,383,412 bytes. 2,398,804 is the largest file tried on a real Evo, and it ran ([evo/sizetest](../evo/sizetest/README.md)), so 15 KB are left before a larger size has to be tried.
+The app is 2,383,380 bytes. 2,398,804 is the largest file tried on a real Evo, and it ran ([evo/sizetest](../evo/sizetest/README.md)), so 15 KB are left before a larger size has to be tried.
 
 ## Looked at
 

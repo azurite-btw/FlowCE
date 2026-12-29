@@ -35,3 +35,13 @@ memory (137 KB; no exact answer on the PC either). 9 show as DIFFERENT: unfinish
 steps of `integrate(sqrt(x)/sqrt(1+x^3),x)` need 288 KB. Analyze: 369 functions, 65 KB at most.
 
 `compare_ce.py [-j jobs] [-s state] [-o folder] <file> [name...]` presses the same keys in FlowCE for the CE (CEmu, `tools/emu`) and here, and compares every screen below the status line; `scenes.txt` has the menus, forms and graphs (5 minutes with `-j 5`). Against build 90 what differs is the clock, the free memory, last digits (doubles are longer here), marks one pixel over, and places where the emulated CE held a key too long (another `wN` before it settles that).
+
+`ce_tests.py <folder>` writes the CE's full check (`tools/bench/check.py full`) as scenes for `compare_ce.py` and problems for `answers.py`; `quick.py` is its quick presses, the
+processor's time counted (1 minute). All of it, on 2026-12-29 against build 90: 3,837 screens (interface 288, history 536, graphs 158 and 1,275, steps 480, 156 and 336, Analyze 200 and
+360, intervals' inputs 48), 1,464 answers, 1,037 known answers, 62 series of quick presses, 2,470 lines for the caret. Nothing fails that is right on the CE. What differs:
+
+- the CE cuts off "+ C" in a wide answer (its compiler's error, `hero_paint`);
+- "F4 forms" comes at once here, on the CE after up to a minute;
+- terms in another order, a last digit, the y-axis one pixel over in a moved graph, a trace that starts at another of two points as near;
+- `circle`, `line`, `point` and `plotseq` graph here: the CE's build leaves them out;
+- out of memory on both: `expand((x+y+z+1)^25)`, `integrate((6-5x)*e^(12x-5x^2)+(20x-24)*sec(12x-5x^2)^2,x)`.
