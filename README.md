@@ -18,9 +18,9 @@
 
 <table align="center">
   <tr>
-    <td align="center"><b>3.2×</b><br>faster answers</td>
-    <td align="center"><b>3.1×</b><br>faster analyses</td>
-    <td align="center"><b>+145</b><br>problems with steps</td>
+    <td align="center"><b>3.1×</b><br>faster answers</td>
+    <td align="center"><b>3.0×</b><br>faster analyses</td>
+    <td align="center"><b>+174</b><br>problems with steps</td>
     <td align="center"><b>4 of 4</b><br>math packs in one app</td>
   </tr>
 </table>
@@ -30,34 +30,34 @@ KhiCAS and the Giac engine. It keeps what makes FlowCE good, and reworks the eng
 the screens underneath. [**Download the latest release**](https://github.com/azurite-btw/FlowCE/releases/latest)
 or read [how to install it](#install).
 **For the TI-84 Evo** there is a version too, from the same source: [install it](https://github.com/azurite-btw/FlowCE/tree/ti-84-evo#readme).
-It needs a third-party jailbreak. Everything below is about the TI-84 Plus CE; the times are those of build 69 (release 1.2),
-the rest is up to date with build 91. The latest release is build 89: what came after it is in [the build log](docs/speed.md).
+It needs a third-party jailbreak. Everything below is about the TI-84 Plus CE and measured with build 91, release 1.5.
+What each build changed: [the build log](docs/speed.md).
 
 ## Against the original
 
 How long you wait, on average, on the same emulated calculator (the older hardware with parallel flash):
 
-| | FlowCE 3.0 | Build 69 | |
+| | FlowCE 3.0 | Build 91 | |
 |---|--:|--:|--:|
-| An answer (184 textbook problems) | 7.8 s | 2.4 s | **3.2×** |
-| Analyzing a function (60 functions) | 14.7 s | 4.7 s | **3.1×** |
-| Opening a graph (15 graphs) | 2.6 s | 1.3 s | **1.9×** |
+| An answer (184 textbook problems) | 7.8 s | 2.5 s | **3.1×** |
+| Analyzing a function (60 functions) | 14.7 s | 4.9 s | **3.0×** |
+| Opening a graph (15 graphs) | 2.6 s | 1.4 s | **1.9×** |
 | Moving a graph | 1.5 s | 0.5 s | **3.0×** |
 | Zooming in on a graph | 1.8 s | 0.9 s | **2.0×** |
 | Tracing to the next point | 1.4 s | 0.35 s | **4.0×** |
 | Opening a menu (F1 to F4) | 0.30 s | 0.14 s | **2.2×** |
 | Moving the cursor, left or right | 0.045 s | 0.010 s | **4.5×** |
 
-Answers that take over 10 seconds: 38 of the 184 in FlowCE 3.0, 2 in build 69.
+Answers that take over 10 seconds: 38 of the 184 in FlowCE 3.0, 3 in build 91.
 
 From `enter` to the first step on screen:
 
-| Problem | FlowCE 3.0 | Build 69 |
+| Problem | FlowCE 3.0 | Build 91 |
 |---|--:|--:|
-| ∫ x·eˣ dx | 3.0 s | 1.8 s |
+| ∫ x·eˣ dx | 3.0 s | 1.9 s |
 | ∫ 1/(x² − 4) dx | 8.7 s | 2.5 s |
-| x² − 5x + 6 = 0 | 2.4 s | 1.1 s |
-| (x²·sin x)′ | 2.2 s | 1.4 s |
+| x² − 5x + 6 = 0 | 2.4 s | 1.2 s |
+| (x²·sin x)′ | 2.2 s | 1.7 s |
 | lim sin(x)/x, x → 0 | 4.1 s | 2.3 s |
 
 The original was stopped at 90 seconds on two answers, so its average is a little too low. Nothing in these
@@ -96,8 +96,8 @@ side gets its own steps, and **F5** shows everything on one page.
 - **Laplace transforms** and their inverses, of piecewise functions too
 - **Integrals and sums:** Euler's substitutions, reduction formulas for secⁿ and cscⁿ, telescoping sums
 - **Inequalities:** with sines, and systems of them
-- **Matrices** (after release 1.4): row reduction, determinants, inverses, eigenvalues and eigenvectors
-- **Two letters** (after release 1.4): curl, divergence, critical points and limits
+- **Matrices:** row reduction, determinants, inverses, eigenvalues and eigenvectors
+- **Two letters:** curl, divergence, critical points and limits
 
 ### One answer, several forms
 
@@ -188,7 +188,7 @@ The whole story, with the measuring tools, the compiler's faults and what did no
 ## How it is checked
 
 - **1,037 problems with known answers,** each run on every full check.
-- **1,305 problems for steps:** 1,251 have them, 1,106 in the original (PC builds).
+- **1,336 problems for steps:** 1,282 have them, 1,108 in the original (PC builds).
 - **1,436 textbook answers** compared with the build before: each one that changes is looked at.
 - **Random problems:** thousands of equations, inequalities, transforms and piecewise functions, each
   answer checked against the problem itself with numbers.
