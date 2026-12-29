@@ -51,6 +51,13 @@ extern "C" {
   #define STANDALONE // don't use graphx and fileioc
   #define kb_Data (uint8_t)((volatile uint16_t*)0xF50010)
   #include "dbg.h"
+#ifdef FLOWCE_EVO
+  #define STOP_KEYS "Clear: stop" // (apps do not see the Evo's ON)
+  #define OOM_RESERVE 40960 // given back when memory runs out (giac asked for a block of 21 KB there)
+#else
+  #define STOP_KEYS "ON or clear: stop"
+  #define OOM_RESERVE 8192 // (allocator_custom.c)
+#endif
   #define max_heap_size 60
   void sdk_init(void);
   void sdk_end(void);
@@ -77,6 +84,9 @@ extern "C" {
   extern int read_file_size;
   bool session_guard(bool on);
   bool session_aside(void);
+#ifdef FLOWCE_EVO
+  const char * write_failed(void); // why the last write_file returned 0
+#endif
 #ifdef __cplusplus
   int write_file(const char * filename,const char * s,int len=0);
 #else
@@ -125,7 +135,15 @@ extern "C" {
   int key_closes_card(int n); // key_latch, and: the next key closes an open card of n items
   // the keypad's rows as the hardware sees them now (held keys): 6: + -, 7: the arrows (down 1, left 2, right 4, up 8)
   void kb_scan(void); // reads them
+#ifdef FLOWCE_EVO
+  unsigned kb_row(int g); // evo/app/sys.c
+  extern char evo_off; // 2nd ON was pressed
+  void idle_save(void); // main.cc
+  int evo_quit(void);
+  int evo_held(unsigned char k); // the key of this CE code is down
+#else
   static inline unsigned kb_row(int g){ return ((volatile unsigned short *)0xF50010)[g]; }
+#endif
   void key_discard(void); // forget the key key_waiting() kept
   inline void ck_getkey(int *key){ GetKey(key);}
   void enable_back_interrupt();

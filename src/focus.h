@@ -18,6 +18,12 @@ int focus_trig(void); // getkey: a TI-83 Premium CE's trig key, the six function
 void focus_idle(int away); // getkey, idle for a few seconds (away: for most of a minute): slow refreshes (battery)
 void focus_wake(void); // getkey, turned on after 2nd ON at the console: the start screen again
 void focus_warm(void); // getkey at the console, idle: the menus' previews laid out ahead (focus_menu.cc)
+#ifdef FLOWCE_EVO
+extern char getkey_text; // k_csdk.c: the next GetKey is a text field's, a held character repeats there
+#define TEXT_FIELD getkey_text = 1;
+#else
+#define TEXT_FIELD
+#endif
 extern volatile char getkey_console; // k_csdk.c: set while the console itself waits for a key
 #ifdef __cplusplus
 }

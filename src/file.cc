@@ -246,6 +246,9 @@ void save_console_state_smem(const char * filename){
 
 {
     if (!write_file(filename,savebuf,len)){
+#ifdef FLOWCE_EVO
+      return save_failed(write_failed());
+#endif
       string var(remove_extension(filename)); // (as write_file: 8 letters)
       if (var.size()>8)
         var=var.substr(0,8);
@@ -546,11 +549,13 @@ string get_tivar(const char * varname){
   if (varname[0]=='['){
     // matrix
   } else {
+#ifndef FLOWCE_EVO
     const equ_t * eqptr=os_GetEquationData(varname,nullptr);
     if (!eqptr)
       return "";
     ptr=(unsigned char *)eqptr->data;
     len=eqptr->len;
+#endif
   }
   return detokenize(ptr,len);
 }
@@ -889,6 +894,9 @@ fracfloat & operator += (fracfloat & f,float x){
   return f;
 }
 
+#ifdef FLOWCE_EVO // (the OS's matrices)
+string get_timatrix(int matrix_index){ return ""; }
+#else
 // d must be positive
 bool dfc(real_t d,double eps,vector<int> &v){
   //real_t d=os_RealCopy(&d_);
@@ -1064,4 +1072,4 @@ string get_timatrix(int matrix_index){
   res +=']';
   return res;
 }
-
+#endif

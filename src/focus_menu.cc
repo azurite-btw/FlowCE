@@ -842,7 +842,11 @@ void focus_splash(int first) {
   static const char name[] = "FlowCE";
   enum { NL = 6 };
   static const unsigned char lcol[NL] = {UC_INK, UC_INK, UC_INK, UC_INK, UC_ACC, UC_ACC};
+#ifdef FLOWCE_EVO
+  const char * tag = "calculus on your TI-84 Evo";
+#else
   const char * tag = "calculus on your TI-84 Plus CE";
+#endif
   int w = 0;
   for (int i = 0; i < NL; ++i) w += ui_text_width(&ui_mi28, name + i, 1);
   const int x0 = (UI_W - w) / 2;
@@ -919,7 +923,7 @@ int focus_prompt(const char * t, const char * sub, std::string & s, bool numeric
     ui_fill(x + ui_text_width(f, c + beg, pos - beg), Y + 4, 2, H - 8, ui_col(1, UC_ACC));
     if (band) ui_band_end();
     int key;
-    GetKey(&key);
+    TEXT_FIELD GetKey(&key);
     if (key == KEY_CHAR_PMINUS) key = '-';
     if (key == KEY_CTRL_EXE || key == KEY_CTRL_OK) res = KEY_CTRL_EXE;
     else if (key == KEY_CTRL_EXIT) res = KEY_CTRL_EXIT;
@@ -1414,7 +1418,7 @@ static const char * form_run(int k) {
   int next = 0; // another menu's key left the card: that menu's id + 1
   for (;;) {
     int key, sel = af_sel;
-    if (!next) GetKey(&key);
+    if (!next) { TEXT_FIELD GetKey(&key); }
     else key = next == 6 ? KEY_CTRL_SYMB : KEY_CTRL_F1 + next - 1;
     next = 0;
     if (key == KEY_CTRL_SHIFT || key == KEY_CTRL_ALPHA) continue;

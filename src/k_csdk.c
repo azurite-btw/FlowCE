@@ -75,6 +75,10 @@ static const int STATUS_AREA_PX=18;
 #include <string.h>
 #include <debug.h>
 #include <time.h>
+#ifdef FLOWCE_EVO
+#include "evo_api.h"
+#include "evo_runtime.h"
+#endif
 #define FILENAME_MAXRECORDS 32
 #define FILENAME_MAXSIZE 9
 static char os_filenames[FILENAME_MAXRECORDS][FILENAME_MAXSIZE];
@@ -153,6 +157,7 @@ int key_closes_card(int n){
   for (int i=0;i<9 && i<n;++i) if (k==dig[i]) return 1;
   return 0;
 }
+#ifndef FLOWCE_EVO // (evo/app/sys.c)
 // (the OS leaves the keypad in its "any key" mode, where the rows are not valid: scanned once first,
 // as keypadc's kb_Scan, then the OS's mode again)
 void kb_scan(void){
@@ -164,45 +169,92 @@ void kb_scan(void){
   *m=m0;
   __asm__ volatile("ei");
 }
+#endif
 // Left or right held on the console: repeated after 0.3 s, then every 70 ms (the OS: 0.5 s, 95 ms). k: the
 // key just read, 0 if none; returns the key to use
 static unsigned char arrow;     // the one held, 0: none
 static long arrow_t0,arrow_t;   // when it was pressed, when it repeats next
-enum { ARROW_WAIT=9830, ARROW_NEXT=2294, OS_WAIT=14746 }; // 0.3 s, 70 ms, 0.45 s (the OS repeats no sooner)
+#ifdef FLOWCE_EVO
+static char slow;               // at the CE's OS's pace: all but left and right on the console
+static char arrow_alpha;        // a character: alpha as it was pressed
+char getkey_text;
+// k types a character (not a template, which would nest, nor an operator): it repeats where text is typed, never in a
+// menu, where a held digit would choose in one card after the other
+static int types_char(int k){
+  if (shift || !(getkey_console || getkey_text)) return 0;
+  if (alpha) return (k>=sk_Add && k<=sk_Math && k!=sk_Annul && k!=sk_Vars && k!=sk_Stat && k!=sk_GraphVar) || k==sk_TglExact;
+  static const unsigned char c[]={sk_0,sk_1,sk_2,sk_3,sk_4,sk_5,sk_6,sk_7,sk_8,sk_9,sk_DecPnt,sk_LParen,sk_RParen,sk_GraphVar};
+  return k && memchr(c,k,sizeof(c));
+}
+#else
+enum { slow=0 };
+#endif
+enum { ARROW_WAIT=9830, ARROW_NEXT=2294, OS_WAIT=14746, OS_NEXT=3113 }; // 0.3 s, 70 ms, 0.45 s (the OS repeats no sooner)
 static __attribute__((noinline)) int arrow_hold(int k){
   const long t=(long)(clock)();
   if (arrow){
+#ifdef FLOWCE_EVO // (its OS repeats no key: here also up, down and del, at the CE's pace, on every screen, and characters)
+    if (!evo_held(arrow)) arrow=0;
+#else
     kb_scan();
     if (!getkey_console || !(kb_row(7)&(arrow==sk_Left?2:4))) arrow=0;
     else if (k==arrow && t-arrow_t0>OS_WAIT) k=0; // (the OS's repeat; sooner, a second quick press)
+#endif
   }
   if (arrow && !k && t-arrow_t>=0){
-    arrow_t=t+ARROW_NEXT;
+    arrow_t=t+(slow?OS_NEXT:ARROW_NEXT);
+#ifdef FLOWCE_EVO
+    if (arrow_alpha && !alphalock) alpha=arrow_alpha; // (one letter's alpha, again)
+#endif
     return arrow;
   }
   if (k) arrow=0;
   if ((k==sk_Left || k==sk_Right) && getkey_console && !shift && !alpha){
     arrow=(unsigned char)k; arrow_t0=t; arrow_t=t+ARROW_WAIT;
+#ifdef FLOWCE_EVO
+    slow=arrow_alpha=0;
+#endif
   }
+#ifdef FLOWCE_EVO
+  else if ((((k>=sk_Down && k<=sk_Up) || k==sk_Del) && !shift && (!alpha || alphalock)) || types_char(k)){
+    arrow=(unsigned char)k; arrow_t0=t; arrow_t=t+16384; slow=1; arrow_alpha=types_char(k)?alpha:0;
+  }
+#endif
   return k;
 }
 // a TI-83 Premium CE (the boot code's hardware type 1; KhiCAS's 83 build: FRANCAIS): its keyboard has
 // trig, resol and frac where the TI-84 Plus CE has sin, cos and tan, pi on 2nd trig
 int sdk_ti83(void){
+#ifdef FLOWCE_EVO
+  return 0;
+#else
   static signed char m=-1;
   if (m<0){
     const system_info_t * i=os_GetSystemInfo();
     m=i && i->hardwareType==1;
   }
   return m;
+#endif
 }
 static char typed; // a key was pressed since the start
 int getkey(int allow_suspend){
   sync_screen();
   display_time();//statusline(0);
+#ifdef FLOWCE_EVO
+  if (evo_off) return evo_quit(); // (2nd ON: each screen closes, then the console saves and quits)
+#endif
   for (;;){
     int i=0,j=0,joff=10000;
+#ifdef FLOWCE_EVO
+    char away=0;
+#endif
     for (;!i;j++){
+#ifdef FLOWCE_EVO // shortcut: FlowCE does not turn the Evo off by itself, when the SDK has a call for it (2nd ON leaves FlowCE: sys.c)
+      if (j==joff){ // (no key for 100 s: what is new is saved, once until the next key)
+        if (getkey_console && !away) idle_save();
+        away=1; j=5120; // (still away: focus_idle)
+      }
+#else
       if (kb_On || j==joff
           //&& allow_suspend
           ){
@@ -228,6 +280,7 @@ int getkey(int allow_suspend){
         os_wait_1ms(100);
         continue;
       }
+#endif
       if (j<joff && !lcd_off){ // (off: a key pressed in a bag was typed)
         if ((j&0x3ff)==0x3ff)
           display_time();
@@ -236,6 +289,9 @@ int getkey(int allow_suspend){
         else if ((j>=0x1f || !typed) && (j&3)==3 && getkey_console) // (0.3 s after a key, then every 40 ms: a menu opened before it is laid out takes 0.4 s, not 0.15)
           focus_warm();
         i=key_n?key_pop():os_GetCSC();
+#ifdef FLOWCE_EVO
+        if (evo_off) return evo_quit();
+#endif
         if (arrow || i) i=arrow_hold(i);
         if (i) typed=1;
         ++getkey_polls;
@@ -244,6 +300,17 @@ int getkey(int allow_suspend){
     }
     int decal=(alpha>>1)<<5; // 0 or 32 for upper or lowercase
     int Alpha=alpha,Shift=shift;
+#ifdef FLOWCE_EVO // its letters are elsewhere: D ^, H /, M *, R -, W +, " its exact/decimal key (F4 here: the forms), B n/d
+    if (Alpha){
+      static const unsigned char at[]={sk_Power,'D',sk_Div,'H',sk_Mul,'M',sk_Sub,'R',sk_Add,'W',sk_TglExact,'"'};
+      for (unsigned n=0;n<sizeof(at);n+=2) if (i==at[n]){
+        shift=0; prevalpha=alpha; if (!alphalock) alpha=0;
+        return at[n+1]=='"'?'"':KEY_CHAR_A+(at[n+1]-'A')+decal;
+      }
+    }
+    else if (i==sk_TglExact){ shift=0; prevalpha=0; return Shift?KEY_CHAR_RECIP:KEY_CTRL_F4; }
+    else if (i==sk_Matrice && !Shift){ prevalpha=0; return KEY_CHAR_NDFRAC; }
+#endif
     shift=0; prevalpha=alpha;
     if (!alphalock)
       alpha=0;
@@ -382,10 +449,17 @@ void GetKey(int * key){
   if (getkey_console) home=0;
   if (home){ --home; *key=KEY_CTRL_EXIT; return; }
   *key=getkey(0);
+#ifdef FLOWCE_EVO
+  getkey_text=0;
+#endif
   if (*key==KEY_CTRL_QUIT && !getkey_console) home=30; // (30: no screen is that deep)
 }
 int iskeydown(int key){
+#ifdef FLOWCE_EVO
+  return 0;
+#else
   return kb_Data[1] == key;
+#endif
 }
 
 // if (kb_On) ...
@@ -415,6 +489,92 @@ void os_wait_1ms(int ms){
 double millis(){
   return rtc_Days*86400.0+rtc_Hours*3600.+rtc_Minutes*60.+rtc_Seconds;
 }
+#ifdef FLOWCE_EVO
+static int radians=1;
+int os_set_angle_unit(int mode){ radians=mode!=0; return true; }
+int os_get_angle_unit(){ return radians; }
+extern volatile char oom_soft; // (evo/app/sys.c: malloc returns 0 when memory is short)
+// The archive's files, which all apps share: 1 to 8 capitals or digits. FlowCE's own two, and the sessions saved under a name, marked as the CE's
+// ("XCAS", 0); any other file is left alone. A script is a Python AppVar ("PYCD") or a plain text.
+static const char * evo_name(const char * f){ // 0: no such name
+  static char n[9];
+  int i=0;
+  if (!strcmp(f,"session") || !strcmp(f,"session.xw")) return "FLOWCES";
+  if (!strcmp(f,"FocusUI")) return "FLOWCEU";
+  for (;i<8 && f[i] && f[i]!='.';++i){
+    const char c=f[i]>='a' && f[i]<='z'?f[i]-32:f[i];
+    if (!(c>='A' && c<='Z') && !(i && c>='0' && c<='9')) return 0;
+    n[i]=c;
+  }
+  n[i]=0;
+  return i && strncmp(n,"FLOWCE",6)?n:0;
+}
+static bool evo_own(const char * n){ return !strncmp(n,"FLOWCE",6); }
+static const char * evo_kind(const char * p,u32 l){ // the CE's extension for a file, 0: another app's
+  if (l>5 && !memcmp(p,"XCAS",5)) return "xw";
+  if (l>5 && (!memcmp(p,"PYCD",4) || !memcmp(p,"PYSC",4))) return "py";
+  if (!l || l>32000) return 0;
+  for (u32 i=0;i<l;++i) if ((unsigned char)p[i]<32 && p[i]!='\n' && p[i]!='\r' && p[i]!='\t' && (p[i] || i<l-1 || !i)) return 0;
+  return "py";
+}
+int read_file_size;
+const char * read_file(const char * filename){
+  static char * text; // a script's, with a 0 at its end
+  const char * const n=evo_name(filename),* const ext=strchr(filename,'.'); u32 l=0;
+  const char * p=n?(const char *)evo_api()->file_find(n,&l):0;
+  if (!p || !l) return 0;
+  if (!evo_own(n)){
+    const char * const k=evo_kind(p,l);
+    if (!k || (ext && strcmp(ext+1,k))) return 0;
+    if (*k=='p'){
+      const u32 dx=(unsigned char)p[4],skip=l<6 || (memcmp(p,"PYCD",4) && memcmp(p,"PYSC",4))?0:dx?6+dx:5; // (dx: the name it had on the computer)
+      if (skip>=l) return 0;
+      free(text); oom_soft=1; text=(char *)malloc(l-skip+1); oom_soft=0;
+      if (!text) return 0;
+      memcpy(text,p+skip,l-skip); text[l-skip]=0;
+      read_file_size=l-skip;
+      return text;
+    }
+    p+=5; l-=5;
+  }
+  if (!l || p[l-1]) return 0; // (FlowCE's end with a 0)
+  read_file_size=l;
+  return p;
+}
+int file_exists(const char * filename){ return read_file(filename)?1:0; }
+bool session_guard(bool on){ return on && evo_api()->key_down(K_DEL); } // (a session that ends the app at each start: DEL held skips it)
+bool session_aside(void){ return false; }
+static const char * evo_failed;
+const char * write_failed(void){ return evo_failed; }
+int write_file(const char * filename,const char * s,int len){
+  const char * const n=evo_name(filename); u32 l=0;
+  evo_failed="Name: letters, then digits";
+  if (!n) return false;
+  if (!len) len=strlen(s)+1;
+  const char * const old=(const char *)evo_api()->file_find(n,&l);
+  const int tag=evo_own(n)?0:5;
+  evo_failed="Name used by another app";
+  if (old && tag && (l<=5 || memcmp(old,"XCAS",5))) return false;
+  if (old && l==(u32)len+tag && !memcmp(old+tag,s,len)) return true; // (the flash wears)
+  evo_failed="Not saved: archive full";
+  if (!tag) return !evo_api()->file_write(n,s,len); // (without room, the old one is kept)
+  oom_soft=1; char * const b=(char *)malloc(len+tag); oom_soft=0;
+  if (!b){ evo_failed="Not saved: memory full"; return false; }
+  memcpy(b,"XCAS",5); memcpy(b+tag,s,len);
+  const bool ok=!evo_api()->file_write(n,b,len+tag);
+  free(b);
+  return ok;
+}
+int os_file_browser(const char ** filenames,int maxrecords,const char * extension,int storage){
+  static char names[32][9]; // (fileBrowser's)
+  u32 at=0,l; int k=0; const void * p;
+  while (k<maxrecords && k<31 && (p=evo_api()->file_next(&at,names[k],&l))){
+    const char * const kind=evo_own(names[k])?0:evo_kind((const char *)p,l);
+    if (kind && !strcmp(kind,extension+2)){ filenames[k]=names[k]; ++k; }
+  }
+  return k;
+}
+#else
 int os_set_angle_unit(int mode){
   if (mode) os_ResetFlag(TRIG,DEGREES); else os_SetFlag(TRIG,DEGREES);
   return true;
@@ -616,6 +776,7 @@ int os_file_browser(const char ** filenames,int maxrecords,const char * extensio
   }
   return cur;
 }
+#endif
 // gfx_Begin, gfx_SetDrawBuffer(); gfx_End
 // GFX_LCD_WIDTH, HEIGHT, gfx_vbuffer=LCD RAM buffer 76800 bytes
 // gfx_vram Total of 153600 bytes in size = 320x240x2
@@ -631,6 +792,9 @@ int os_file_browser(const char ** filenames,int maxrecords,const char * extensio
 // gfx_SetTextScale(uint8_t width_scale, uint8_t height_scale)
 // gfx_SetTextConfig
 void sync_screen(){
+#ifdef FLOWCE_EVO
+  evo_sync();
+#endif
 }
 
 int convertcolor(int c){
@@ -697,6 +861,9 @@ void statuslinemsg(const char * msg,int warncolor){
 }
 
 void set_time(int h,int m){
+#ifdef FLOWCE_EVO
+  evo_api()->set_time(h,m);
+#else
   uint8_t month;
   uint16_t year;
   uint8_t day_of_month;
@@ -704,6 +871,7 @@ void set_time(int h,int m){
   boot_GetDate(&day_of_month, &month, &year);
   boot_SetTime(s,m,h);
   boot_SetDate(day_of_month, month, year);
+#endif
 }
 
 void get_time(int *h,int *m){

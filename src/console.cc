@@ -52,8 +52,10 @@ void raw_set_pixel(unsigned x,unsigned y,int c){
 }
 
   void draw_polygon(vector< vector<int> > & v1,int color){
-    if (v1.back()!=v1.front())
-      v1.push_back(v1.front());
+    if (v1.back()!=v1.front()){
+      const vector<int> first(v1.front()); // (push_back may move v1: copy first)
+      v1.push_back(first);
+    }
     const int n=v1.size()-1;
     for (int i=0;i<n;++i){
       const int x1=v1[i][0],y1=v1[i][1],x2=v1[i+1][0],y2=v1[i+1][1];
@@ -1874,9 +1876,16 @@ int Console_GetKey(){
       continue;
     }
     if (key==KEY_CTRL_F5){
+#ifdef FLOWCE_EVO // (the OS's Y= and matrices: no call for them)
+      enum { SAVE, SAVEAS, LOAD, NEW, SESSION, SCRIPT, CLEAR, CONFIG, SHORT, ABOUT, QUIT, N, EXPR, MATR };
+#else
       enum { SAVE, SAVEAS, LOAD, NEW, SESSION, SCRIPT, CLEAR, EXPR, MATR, CONFIG, SHORT, ABOUT, QUIT, N };
+#endif
       static const char * const names[N]={"Save session ","Save session as","Load session","New session","Run session","Run script (->)","Clear history",
-        "Expression Y0-Y9 [X,T...]","Matrices [A]-[I] [matr]","Config [mode]","Shortcuts","About","Quit"};
+#ifndef FLOWCE_EVO
+        "Expression Y0-Y9 [X,T...]","Matrices [A]-[I] [matr]",
+#endif
+        "Config [mode]","Shortcuts","About","Quit"};
       MenuItem smallmenuitems[N];
       for (int i=0;i<N;++i) smallmenuitems[i].text=(char *)names[i];
       Menu smallmenu;
@@ -2480,7 +2489,7 @@ const Char *Console_GetLine()
       if (return_val == CONSOLE_NEW_LINE_SET && !big_integers()) focus_disp_later(); // (main1 shows it with its answer)
       else {
         Console_Disp(1);
-        if (return_val == CONSOLE_NEW_LINE_SET) focus_status_msg("ON or clear: stop"); // (focus_busy_tick, which says it, may never run)
+        if (return_val == CONSOLE_NEW_LINE_SET) focus_status_msg(STOP_KEYS); // (focus_busy_tick, which says it, may never run)
       }
       if (return_val == CONSOLE_MEM_ERR) return nullptr;
       if (return_val == -2) return "kill";

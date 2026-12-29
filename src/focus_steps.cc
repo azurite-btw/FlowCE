@@ -30,7 +30,7 @@ void oom_rearm(); // main.cc: the memory reserve, taken again
 #include <stdio.h>
 #define ADBG(...) sprintf((char *)0xFB0000, __VA_ARGS__)
 #endif
-#ifndef HOSTGIAC
+#if !defined HOSTGIAC || defined FLOWCE_EVO
 extern int dconsole_mode; // console.cc: 0, giac's notes ("Unable to isolate x...") go nowhere
 static void quiet(int on) { dconsole_mode = !on; }
 #else
@@ -905,7 +905,7 @@ static __attribute__((noinline)) void lay_steps(const char * head, const std::ve
         title = ""; // (steps_title's text is one buffer)
       }
       k0 = NP;
-#ifndef HOSTGIAC
+#if !defined HOSTGIAC || defined FLOWCE_EVO
       { // (the first step is whole once the part of its integral in blue is known, or there is none)
         const char * t; int n;
         if (!early_ && SEC && (inner(1, t, n) || (SEC == 1 && (!d || !unsolved())))) first_screen();
@@ -1425,7 +1425,7 @@ static void waiting(const char * head, const char * T = "Working out the steps")
   ui_fill(0, FOCUS_SB, UI_W, Y0 - FOCUS_SB, ui_col(0, UC_BG)); // (the page starts under them: a graph's rows stayed)
   ui_draw_text(&ui_tr12, T, -1, (UI_W - ui_text_width(&ui_tr12, T, -1)) / 2, wait_y, ui_ramp(0, UC_SUB, UC_BG), 0);
   focus_busy(wait_y + 10);
-  focus_status_msg("ON or clear: stop");
+  focus_status_msg(STOP_KEYS);
 }
 
 // the steps of the calculation typed as in (its answer ans): computed (the waiting screen, ON
@@ -1783,7 +1783,7 @@ static __attribute__((noinline)) void open_work(int cur) {
   const bool k = cards;
   const char * const why = lay_work(part);
   if (why) {
-#ifndef HOSTGIAC
+#if !defined HOSTGIAC || defined FLOWCE_EVO
     while (key_waiting()) key_discard(); // (the clear that stopped it)
 #endif
     clear_page();

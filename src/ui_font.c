@@ -3,7 +3,7 @@
 #include "ui_font.h"
 #include "ui_gfx.h"
 #include "ramcode.h"
-#ifdef TICE
+#if defined TICE || defined FLOWCE_EVO
 extern volatile char oom_soft; // allocator_custom.c: NULL when memory is short
 #else
 static char oom_soft;

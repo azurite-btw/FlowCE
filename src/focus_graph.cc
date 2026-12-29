@@ -16,6 +16,10 @@
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
+#ifdef FLOWCE_EVO
+#include "evo_api.h"
+#include "evo_runtime.h"
+#endif
 #include <giac/giacPCH.h> // first: its "#define std ustl"
 #include "k_csdk.h"
 #include "focus.h"
@@ -1930,35 +1934,49 @@ static NOINL float tnear(int c) {
 }
 // a key that moves (arrows; + -): moved while it is held, a frame at a time, faster the longer
 // (key: the one that called; let go already, a tap: it moves once)
+#ifdef FLOWCE_EVO // (it draws faster than a view can be followed: 25 frames a second, each half the CE's step but the first, a tap's)
+enum { FRAME_MS = 40, HALF = 2 };
+#define PART (fr ? 2 : 1)
+#define ZOOM (fr ? 0.94f : 0.88f)
+#else
+enum { HALF = 1, PART = 1 };
+static const float ZOOM = 0.88f;
+#endif
 static NOINL void hold(int key) {
   const unsigned ka = key == KEY_CTRL_LEFT ? KB_LEFT : key == KEY_CTRL_RIGHT ? KB_RIGHT : key == KEY_CTRL_UP ? KB_UP : key == KEY_CTRL_DOWN ? KB_DOWN : 0;
   const unsigned kz = key == KEY_CHAR_PLUS ? KB_ADD : key == KEY_CHAR_MINUS ? KB_SUB : 0;
   int fr = 0;
   for (;; ++fr) {
+#ifdef FLOWCE_EVO
+    const unsigned t0 = evo_api()->ticks();
+#endif
     kb_scan();
     unsigned a = kb_row(7), z = kb_row(6);
     const bool tap = !fr && !(a & ka) && !(z & kz);
     if (tap) { a = ka; z = kz; }
     if (!(a & 15) && !(z & (KB_ADD | KB_SUB))) break;
-    const float sp = fr < 4 ? 1 : fr < 12 ? 2 : 3, w = vx1 - vx0, h = vy1 - vy0;
+    const float sp = fr < 4 * HALF ? 1 : fr < 12 * HALF ? 2 : 3, w = vx1 - vx0, h = vy1 - vy0;
     float cx, cy;
     if (z & (KB_ADD | KB_SUB)) zcenter(cx, cy);
-    if (z & KB_ADD) zoom_at(cx, cy, 0.88f);
-    if (z & KB_SUB) zoom_at(cx, cy, 1 / 0.88f);
+    if (z & KB_ADD) zoom_at(cx, cy, ZOOM);
+    if (z & KB_SUB) zoom_at(cx, cy, 1 / ZOOM);
     if (vy0 != vy0 || vy1 - vy0 <= 0) { vy0 = -10; vy1 = 10; }
     if (!mode) {
-      const float dx = 8 * sp * w / (UI_W - 1), dy = 8 * sp * h / (GH - 1); // (whole pixels: the rows reused; 8: every 4)
+      const float dx = 8 / PART * sp * w / (UI_W - 1), dy = 8 / PART * sp * h / (GH - 1); // (whole pixels: the rows reused; 8: every 4)
       if (a & KB_LEFT) { vx0 -= dx; vx1 -= dx; }
       if (a & KB_RIGHT) { vx0 += dx; vx1 += dx; }
       if (a & KB_UP) { vy0 += dy; vy1 += dy; }
       if (a & KB_DOWN) { vy0 -= dy; vy1 -= dy; }
     } else if (a & (KB_LEFT | KB_RIGHT)) { // (a curve: t by 1/360 of its range)
-      tx += (a & KB_RIGHT ? 1 : -1) * (KIND_ ? (PT1[tf] - PT0[tf]) / 360 : w / (UI_W - 1)) * (fr < 6 ? 1 : fr < 16 ? 3 : 6);
+      tx += (a & KB_RIGHT ? 1 : -1) * (KIND_ ? (PT1[tf] - PT0[tf]) / 360 : w / (UI_W - 1)) * (fr < 6 * HALF ? 1 : fr < 16 * HALF ? 3 : 6) / PART;
       if (KIND_) tx = tx < PT0[tf] ? PT0[tf] : tx > PT1[tf] ? PT1[tf] : tx;
       follow();
     }
     if (tap) break;
     paint(!(IW_ && IW_->C && !NF && !z && fr < 4)); // (an equation alone: the cells it has make the full frame as quick)
+#ifdef FLOWCE_EVO
+    { const unsigned d = evo_api()->ticks() - t0; if (d < FRAME_MS) os_wait_1ms(FRAME_MS - d); }
+#endif
     for (int i = 0; fr == 0 && i < 20; ++i) { // (a tap moves once)
       os_wait_1ms(10);
       kb_scan();

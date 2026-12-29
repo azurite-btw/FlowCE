@@ -146,7 +146,7 @@ void oom_rearm(){ // (focus_steps.cc too)
   ui_strip_rearm(); // the screen strip, if a calculation took it: the next repaint takes it again
   if (!oom_reserve){
     oom_soft=1;
-    oom_reserve=malloc(8192);
+    oom_reserve=malloc(OOM_RESERVE);
     oom_soft=0;
   }
 }
@@ -164,6 +164,13 @@ static int eval_stopped; // the last do_eval: 1 interrupted (ON), 2 out of memor
 // recursion levels" (f(x):=1+x*integrate(f(t^2),t,-1,1) then f(3)): 16 KB above it in an area of
 // 40 KB or more, as before (at least 24 KB for giac), else 4 KB. The deepest calculations measured
 // use 9 KB (tools/emu/stackprobe.py), FlowCE's screens 7 KB.
+#ifdef FLOWCE_EVO
+static size_t stack_top; // (main; the app's own stack: STACK bytes, evo/app/link.py)
+static void stack_floor(){
+  giac::stack_floor=stack_top-(STACK-16384);
+  giac::stack_hit=false;
+}
+#else
 static const size_t stack_full=0xD2A800-0xD1A881; // 65,407 B
 static size_t stack_bottom;
 extern "C" {
@@ -208,6 +215,7 @@ static void stack_floor(){
   giac::stack_floor=stack_bottom+(flowce_stack_top-stack_bottom>=40960?16384:4096);
   giac::stack_hit=false;
 }
+#endif
 
 void do_eval(giac::gen & g);
 void do_eval(giac::gen & g){
@@ -407,6 +415,15 @@ void save(const char * fname){
   save_console_state_smem((filename+".xw").c_str()); 
 }
 
+#ifdef FLOWCE_EVO
+extern "C" void idle_save(void){ // (getkey: the session as on quitting; one under a name still counts as changed)
+  const int c=console_changed;
+  if (!c) return;
+  save("session");
+  console_changed=c;
+}
+#endif
+
 void save_session(){
   if (strcmp(session_filename,"session") && console_changed){
     std::string tmp(session_filename);
@@ -420,7 +437,7 @@ void save_session(){
 }
 
 static bool starting; // main1: the session restored at start (the FlowCE start screen)
-#ifdef TICE
+#if defined TICE && !defined FLOWCE_EVO
 // The installer's appvars, AppIns00, AppIns01...: INST leaves the first four (255 KB) in the archive
 // (Bernard, 2026-10-22: the installer should remove them). Deleted at the start, the OS's way for an
 // archived variable (_ChkFindSym, then _DelVarArc, as the toolchain's ti_Delete). Eight names missing
@@ -591,7 +608,7 @@ void do_run(const char * s){
   focus_busy(1); // "Calculating" after 0.4 s, from giac's checks of the ON key
   giac::control_c_hook=focus_busy_tick;
   answer_before(g,actx,buf,true);
-  const char * const note=answer_note(g);
+  const char * note=answer_note(g);
   if (actx.tabled)
     eval_stopped=0;
   else {
@@ -653,11 +670,16 @@ void do_run(const char * s){
     if (v.size()>2){
       char equation_buf[3] = {0x5e, 0, 0};
       equation_buf[1] = yn;
+#ifndef FLOWCE_EVO
       os_CreateEquation(equation_buf,(equ_t *)&v.front());
+#endif
     }
   }
   }
   Console_NewLine(LINE_TYPE_OUTPUT,1);
+#ifdef FLOWCE_EVO
+  if (yn) note="Stored in FlowCE, not in Y="; // (the OS's list: no call for it)
+#endif
   focus_status_keep(msg.empty()?note:0);
   if (oom_hit)
     giac::ctrl_c=giac::interrupted=false;
@@ -725,6 +747,9 @@ extern "C" void * _atexit_functions;
 
 void stop(const char * s)
 {
+#ifdef FLOWCE_EVO
+  _Exit(1); // (as below, without the static objects' ends)
+#else
   _atexit_functions=0;
 #if __clang_major__ >= 19 // CE toolchain v15: GNU as
   asm("ld  sp, (0xD19888)");
@@ -738,6 +763,7 @@ void stop(const char * s)
 #endif
   lcd_Control = 0b100100101101; // TI-OS default
   exit(1);
+#endif
 }
 
 extern "C" unsigned char __heapbot[];
@@ -758,6 +784,9 @@ int main1(){
   starting=true;
   restore_session("session");
   answer_simplify(); // the restored setting, for the status bar
+#ifdef FLOWCE_EVO
+  os_set_angle_unit(angle_radian(contextptr)); // (the session's: the OS's is not known)
+#endif
   angle_radian(os_get_angle_unit(),contextptr);
 	
   focus_init();
@@ -771,6 +800,15 @@ int main1(){
         // && confirm("Quitter?","F1: confirm,  F5: cancel")==KEY_CTRL_F1
         ){
       save("session"); // FIXME TICE
+#ifdef FLOWCE_EVO
+      if (!console_changed && strcmp(session_filename,"session")) // (save without confirmation, as below)
+        save(session_filename);
+      if (console_changed && !evo_off && confirm("Session could not be saved","F1: quit,  F5: stay")!=KEY_CTRL_F1){
+        Console_Disp(1);
+        continue;
+      }
+      break;
+#endif
       if (strcmp(session_filename,"session")) // save without confirmation
         save(session_filename);
       break;
@@ -790,7 +828,9 @@ int main1(){
       Console_Output((Char*)"Session saved");
     }
     else {
+#ifndef FLOWCE_EVO // (idle_save, and at the end: here each save is a write to the flash)
       save_console_state_smem("session.xw"); 
+#endif
       run(expr);
       focus_evaluated();
     }
@@ -802,6 +842,20 @@ int main1(){
 
 // uintptr_t stack_ptr=0;
 
+#ifdef FLOWCE_EVO
+// (named by giac's own screens, which the app does not open; the CE's link drops them)
+void draw_filled_polygon(vector< vector<int> > &,int,int,int,int,int){}
+void draw_arc(int,int,int,int,int,double,double){}
+extern "C" int main(){
+  char c;
+  stack_top=(size_t)&c;
+  sdk_init();
+  oom_rearm();
+  stack_floor();
+  main1();
+  _Exit(0);
+}
+#else
 int main(){
   uintptr_t appstart=(0x3b0000-3);
   appstart -= *(uintptr_t *) appstart;
@@ -854,6 +908,7 @@ int main(){
 #endif
   return 0;
 }
+#endif
 
 int do_confirm(const char * s){
   return confirm(s,("F1: yes,     F5: cancel"))==KEY_CTRL_F1;
