@@ -4,6 +4,7 @@ The open work of the Evo port only, after build 1 (2026-12-29). What concerns bo
 
 ## Open
 
+- **Scan for code paced by the frame rate** (asked for by the user), and cap what draws absurdly fast on the Evo's quicker hardware, as moving the graph did: uncontrollable with a key held, until `hold` (`src/focus_graph.cc`) was capped at 25 frames a second. To look for: loops that move or step something once per frame drawn or per key check, with no clock.
 - **Two problems run out of memory:** `integrate(x^2/(x^8+1),x,0,inf)` needs 137 KB (no exact answer on the PC either), the steps of `integrate(sqrt(x)/sqrt(1+x^3),x)` 288 KB. About 80 KB is free for a calculation, besides a 40 KB reserve.
 - **Not tested:** the File menu's "Run session", and more than 31 saved files (the list stops at 31: `os_file_browser`, `src/k_csdk.c`).
 
