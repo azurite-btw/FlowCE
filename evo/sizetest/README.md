@@ -10,4 +10,4 @@ Built with rEVOluTIon 7484db9 and Arm GNU Toolchain 14.2. The app shows "ALL PAR
 
 Needs EVOKER 2.0 or newer on the calculator: apps run in place from the archive only since then (upstream a0f1d59, 2026-12-26). Tests on OS 7.1.0.4421 before that (2026-12-20/21, with 1.x and hand-made payloads) crashed when code in the archive looped or used the stack; why is not known, so this is also a test of that.
 
-Result on a calculator: not run yet.
+Result on a real TI-84 Evo (2026-12-28, installed with rEVOluTIon 2.2.1): size2400 (2,398,804 bytes in one file) shows "ALL PARTS OK". So the calculator takes one file of that size, and code in it runs in place with loops, calls and the stack. The free RAM and read time it showed: not noted yet.
