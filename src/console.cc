@@ -984,6 +984,8 @@ bool inputdouble(const char * msg1,double & d){
       return "i";
     case KEY_CHAR_PI:
       return "pi";
+    case KEY_CHAR_THETA:
+      return "theta";
     case KEY_CHAR_ANS:
       return "ans()";
     case KEY_CHAR_COMMA:
@@ -1379,7 +1381,7 @@ static void ans_drop(){
   console_set_caret(p-s);
 }
 static bool ans_replaced_by(int key){
-  return ti_value_key(key) || key==KEY_CHAR_NDFRAC || key==KEY_CHAR_PMINUS || key==KEY_CHAR_LPAR || key==KEY_CHAR_LBRCKT || key==KEY_CTRL_PASTE ||
+  return ti_value_key(key) || KEY_IS_TEMPLATE(key) || key==KEY_CHAR_PMINUS || key==KEY_CHAR_LPAR || key==KEY_CHAR_LBRCKT || key==KEY_CTRL_PASTE ||
     (key>' ' && key<=126 && !strchr("+-*/^=,)]}<>!:&|%'",key));
 }
 // menu: from KhiCAS' own menus or the search (abs is the modulus there; in the symbols |x| goes where the caret is)
@@ -1801,7 +1803,7 @@ int Console_GetKey(){
     // be extended).
     if (key=='\t') // the TI-84 CE's x^-1 key (the French model's exact/decimal key: a tab)
       key=KEY_CHAR_RECIP;
-    if (key==KEY_CHAR_NDFRAC || (key>=' ' && key<=126) || keytostring(key,0,false)) // (typing, an entry of the history selected)
+    if (KEY_IS_TEMPLATE(key) || (key>=' ' && key<=126) || keytostring(key,0,false)) // (typing, an entry of the history selected)
       to_edit_line();
     // TI: an operator first on an empty line works on the last answer (*2: Ans*2; the (-) key is
     // a minus sign)
@@ -1866,10 +1868,11 @@ int Console_GetKey(){
     }
     if (key==KEY_EQW_TEMPLATE) // the old equation editor: Focus edits in 2D inline
       continue;
-    if (key==KEY_CHAR_NDFRAC){ // a TI-83 Premium CE's frac key: a fraction, the caret in its numerator
+    if (KEY_IS_TEMPLATE(key)){ // a TI-83 Premium CE's frac key: a fraction, the caret in its numerator
       if (Current_Line==Last_Line && Edit_Line && !Line[Last_Line].readonly){
-        Console_Input((const Char *)"()/()");
-        for (int k=0;k<4;++k)
+        const bool root=key!=KEY_CHAR_NDFRAC; // (the caret in its index, as on the calculator)
+        Console_Input((const Char *)(root?"surd(,)":"()/()"));
+        for (int k=0;k<(root?1:4);++k)
           Console_MoveCursor(CURSOR_LEFT);
         Console_Disp(0);
       }

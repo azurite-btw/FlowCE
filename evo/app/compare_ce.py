@@ -27,6 +27,7 @@ def ce(state, keys, limit, shift=0):
             e.run(50); t += 50; g = e.hash(); q = q + 50 if g == h else 0; h = g
         e.cmd(f'screenshot {bmp}'); out.append(Image.open(bmp).convert('RGB').tobytes())
     e.close(); os.remove(bmp); return out
+UP = {'^': '/', '/': '*', '*': '-', '-': '+'} # (2nd: what the CE has on the first of each pair is printed on the second there)
 def evo(keys):
     A = {l.split()[2]: int(l.split()[0], 16) for l in subprocess.run([os.environ.get('NM', 'arm-none-eabi-nm'), str(B / 'evo/obj-sdk-app/app.elf')], capture_output=True, text=True).stdout.splitlines() if len(l.split()) == 3}
     out = []; w = lambda u, a: struct.unpack('<I', u.mem_read(a, 4))[0]
@@ -37,6 +38,7 @@ def evo(keys):
         u.mem_write(w(u, A['_ZL9Edit_Line']), t.encode() + b'\0'); u.mem_write(A['Cursor'], struct.pack('<i', len(t) - max(0, len(t) - 38))); u.mem_write(w(u, A['Line']) + w(u, A['Last_Line']) * 16 + 8, struct.pack('<ii', max(0, len(t) - 38), len(t)))
     screens.paste = paste
     files, parts = {}, [['enter', 'enter', 'enter']]
+    keys = [UP.get(k, k) if b == '2nd' else k for b, k in zip(['', *keys], keys)]
     for k in keys:
         if k == 'restart': parts[-1] += ['2nd', 'mode']; parts.append(['wait:8000'])
         elif not re.match(r'w\d+$', k): parts[-1] += [k] if k[:2] == 'p:' else [k, '=s']

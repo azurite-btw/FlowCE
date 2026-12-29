@@ -13,6 +13,7 @@ This is a port of [FlowCE Speed](https://github.com/azurite-btw/FlowCE), build 9
 | 2 | 2026-12-29 | Up, down and del repeat while held, as on the CE: in menus, lists, the history and on the line. A held digit, letter, x, point or parenthesis repeats where text is typed. |
 | 3 | 2026-12-29 | `draw_polygon` with a polygon that is not closed ended the app. |
 | 4 | not released yet | Fractions are stacked everywhere, in exponents and bounds of integrals too. A very wide fraction keeps its "+ C". |
+| 5 | not released yet | `2nd` functions are on the keys they are printed on: π, *e*, `[`, `]`, the root and matrices were on the TI-84 Plus CE's keys. `n/d` and the root work in forms. `alpha` `3` types θ. |
 
 ## Install
 
@@ -47,7 +48,7 @@ You need:
 
 - **Quit** with `2nd` `mode` or `2nd` `on`. Both save the session. FlowCE also saves after 100 seconds without a key.
 - **Stop a calculation** with `clear`; `on` alone does nothing.
-- **The exact/decimal key** shows an answer's other forms, as F4 does. The `n/d` key types a fraction.
+- **The exact/decimal key** shows an answer's other forms, as F4 does. The `n/d` key types a fraction. `2nd` with the exact/decimal key is x⁻¹, `2nd` `n/d` the settings (degrees).
 - **Session names** have 1 to 8 letters or digits.
 - **Not there:** the battery's level, turning off by itself, and the calculator's own Y= and matrices.
 

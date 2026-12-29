@@ -1,19 +1,19 @@
 # This fork and the original
 
-Build 69 (release 1.2) against the original FlowCE 3.0, both measured on 2026-12-26: the code with `git diff`, the behaviour by running both. What is older says so.
+Build 91 (release 1.5) against the original FlowCE 3.0, both measured on 2026-12-29: the code with `git diff`, the behaviour by running both. What is older says so.
 
 | | Original | Forked at | Newer on `main` | Ours since |
 |---|---|---|---|---|
-| FlowCE | [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) | `aa2c5cb` (2026-11-27, version 3.0) | nothing | 65 commits on `speed`, to build 69 |
-| giac | [tommyb3ll/ti-ce-giac](https://github.com/tommyb3ll/ti-ce-giac) | `95bfe97` (the submodule of that commit) | nothing | 25 commits on `speed` |
+| FlowCE | [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE) | `aa2c5cb` (2026-11-27, version 3.0) | nothing | 139 commits on `speed`, to build 91 |
+| giac | [tommyb3ll/ti-ce-giac](https://github.com/tommyb3ll/ti-ce-giac) | `95bfe97` (the submodule of that commit) | nothing | 26 commits on `speed` |
 
 Two branches of the original hold work we do not have: [Not merged](#not-merged).
 
 ## In short
 
-- **Faster everywhere measured:** answers 3.2 times as fast in total, analyses 3.1, first steps 1.6 to 3.5, graphs 1.9 to 4, menus 2 to 3.
+- **Faster everywhere measured:** answers 3.1 times as fast in total, analyses 3.0, first steps 1.3 to 3.6, graphs 1.9 to 4, menus 2 to 3.
 - **More right answers:** divergent integrals, trig equations and inequalities, limits, `ifactor`, letters in inequalities.
-- **More steps:** of 1,305 problems, 1,251 have steps instead of 1,106.
+- **More steps:** of 1,336 problems, 1,282 have steps instead of 1,108.
 - **Another look:** no filled blocks, steps one at a time, interval notation.
 - **Smaller:** all four packs fit in one app; the original's did not with the toolchain used here. KhiCAS + Flow and the web installer are gone.
 - **What the original does better:** [below](#where-the-original-is-better).
@@ -28,46 +28,46 @@ Two branches of the original hold work we do not have: [Not merged](#not-merged)
 
 Emulated seconds, or milliseconds until the calculator takes the next key.
 
-| What | Original | Build 69 |
+| What | Original | Build 91 |
 |---|---|---|
 | 42 short problems, answers | 444.0 s | 83.0 s |
-| 142 textbook problems, answers | 998.8 s | 362.6 s |
-| 60 functions analyzed | 880.0 s | 284.8 s |
+| 142 textbook problems, answers | 998.8 s | 377.9 s |
+| 60 functions analyzed | 880.1 s | 294.7 s |
 | All steps ready, 13 problems both finish (build 27) | 129.1 s | 64.2 s |
-| Start, until the home page is still (2 entries, 34 entries) | 3.3 s, 3.8 s | 2.2 s, 2.2 s |
+| Start, until the home page is still (2 entries, 34 entries) | 3.3 s, 3.8 s | 2.5 s, 2.5 s |
 
-- Of 184 answers timed one by one, 179 are faster, 1.7 times as fast in the median case. The two that take clearly longer: the Taylor series of sin x (4.0 s instead of 3.5) and the limit of ∫4/(4−x²) from 0 to t as t nears 2 (7.6 s instead of 6.7). The totals are led by slow problems: 38 took over 10 s, now 2. The original was stopped at 90 s on two of them, so its total is too low.
-- Build 49 was 7% faster on answers and 5% on analyses. The time went into room (shared machine code, builds 53 and 59: 184 KB) and into checks of answers.
+- Of 184 answers timed one by one, 180 are faster, 1.7 times as fast in the median case. Three take longer: the limit of ∫4/(4−x²) from 0 to t as t nears 2 (7.8 s instead of 6.7), `egcd(2^25,3)` (0.5 s instead of 0.4) and ∫e^(−x²) from 0 to 1 (2.15 s instead of 2.05). The totals are led by slow problems: 38 took over 10 s, now 3. The original was stopped at 90 s on two of them, so its total is too low.
+- Build 49 took 10% less time for answers and 8% less for analyses, build 69 3% less for both. The time went into room (shared machine code, builds 53, 59, 87 and 89) and into checks of answers.
 
 First steps screen, everyday problems:
 
-| Problem | Original | Build 69 |
+| Problem | Original | Build 91 |
 |---|---|---|
-| ∫x·eˣ | 3.0 s | 1.8 s |
+| ∫x·eˣ | 3.0 s | 1.9 s |
 | ∫1/(x²−4) | 8.7 s | 2.5 s |
-| x²−5x+6=0 | 2.4 s | 1.1 s |
-| (x²·sin x)′ | 2.2 s | 1.4 s |
+| x²−5x+6=0 | 2.4 s | 1.2 s |
+| (x²·sin x)′ | 2.2 s | 1.7 s |
 | lim sin(x)/x at 0 | 4.1 s | 2.3 s |
 
 Graphs, 15 of them (the sum of all 15, and how many times as fast it is):
 
-| Action | Faster by | Original | Build 69 |
+| Action | Faster by | Original | Build 91 |
 |---|---|---|---|
-| Open | 1.9 times | 39.2 s | 20.2 s |
+| Open | 1.9 times | 39.2 s | 20.4 s |
 | Move right | 3.0 | 23.1 s | 7.8 s |
-| Zoom in | 2.0 | 27.3 s | 13.6 s |
+| Zoom in | 2.0 | 27.3 s | 13.7 s |
 | Trace on | 2.7 | 16.8 s | 6.2 s |
-| Trace a step | 4.0 | 21.2 s | 5.2 s |
+| Trace a step | 4.0 | 21.2 s | 5.3 s |
 
-Parametric and polar graphs gain least on a zoom: 1.2 and 1.1 times.
+Parametric and polar graphs gain least on a zoom: 1.2 and 1.1 times. Opening the parametric one is slower than in the original: 2.9 s instead of 1.7.
 
 Keys (busy time):
 
-| Action | Original | Build 69 |
+| Action | Original | Build 91 |
 |---|---|---|
-| Enter on `1+1`, short history | 205 ms | 145 ms |
-| Enter with 34 entries | 360 ms | 170 ms |
-| Open Algebra, Calculus, Trig, Symbols | 285, 425, 265, 240 ms | 145, 145, 125, 135 ms |
+| Enter on `1+1`, short history | 205 ms | 155 ms |
+| Enter with 34 entries | 360 ms | 185 ms |
+| Open Algebra, Calculus, Trig, Symbols | 285, 425, 265, 240 ms | 140, 140, 130, 130 ms |
 | Left or right in a line | 45 to 50 ms | 10 ms |
 | Type a digit | 10 to 20 ms | 10 to 20 ms |
 
@@ -77,11 +77,11 @@ Typing itself is about the same.
 
 ## Answers
 
-Of 1,436 textbook problems, 62 give another answer, not counting decimals added to an exact one. About half are antiderivatives in another form, mostly shorter (two are longer, such as ∫√(2−x²)/x). The rest are "diverges" with the reason instead of "undefined", trig solutions that were missing, solutions that were none, Bezout and Divide as an equation, sums with their value, and integrals the original left unsolved.
+Of 1,436 textbook problems, 63 give another answer, not counting decimals added to an exact one. About half are antiderivatives in another form, mostly shorter (two are longer, such as ∫√(2−x²)/x). The rest are "diverges" with the reason instead of "undefined", trig solutions that were missing, solutions that were none, Bezout and Divide as an equation, sums with their value, and integrals the original left unsolved.
 
 These differ on the emulator:
 
-| Typed | Original | Build 69 |
+| Typed | Original | Build 91 |
 |---|---|---|
 | `integrate(1/x^2,x,-1,inf)` | −1 | diverges |
 | `integrate(1/(x^2-1),x,-inf,inf)` | 0 | diverges |
@@ -118,17 +118,18 @@ Other bugs of the original, found by an audit of build 13 and fixed here (the au
 
 ## Steps
 
-| Problems (PC) | Count | Original has steps | Build 69 |
+| Problems (PC) | Count | Original has steps | Build 91 |
 |---|---|---|---|
-| Textbook set | 654 | 637 | 649 |
+| Textbook set | 685 | 639 | 680 |
 | Rational functions | 266 | 235 | 266 |
 | Algebraic functions | 236 | 109 | 187 |
 | Trig | 114 | 104 | 114 |
 | Roots | 35 | 21 | 35 |
-| Together | 1,305 | 1,106 | 1,251 |
+| Together | 1,336 | 1,108 | 1,282 |
 
+- Counted with `stepcount.py`. 31 problems came to the textbook set since release 1.2, most of them for steps added since then; on the 1,305 of that release it is 1,106 and 1,251, as in build 69.
 - Each problem is counted once. Up to build 68 this table had 1,344 (979 and 1,128 with steps): 39 were in it twice, and 162 lines in the test files' own notation were not read, so they counted as without steps in both.
-- New: Euler's substitutions, reduction formulas for secⁿ and cscⁿ, power sums, telescoping sums, trig inequalities, |f|, letters that hold a value, degree mode, differential equations (also Cauchy-Euler and orders 3 to 6), Laplace transforms of pieces too, inverses of functions, systems that are not linear.
+- New: Euler's substitutions, reduction formulas for secⁿ and cscⁿ, power sums, telescoping sums, trig inequalities, |f|, letters that hold a value, degree mode, differential equations (also Cauchy-Euler, orders 3 to 6, and systems), matrices (row reduction, determinants, inverses, eigenvectors), curl, divergence and critical points of two letters, Laplace transforms of pieces too, inverses of functions, systems that are not linear.
 - The one that lost its steps, ∫√(1−x)/(x+1) from 2 to 3, is not real there.
 - The original crashes on three of the algebraic problems, on the PC. That was not tried on the emulator.
 - Steps are shown one at a time, the full page is on F5.
@@ -171,10 +172,10 @@ The room comes from sharing repeated machine code (`tools/dev/share.py`), float 
 
 | | Files | Lines added | Lines removed |
 |---|---|---|---|
-| FlowCE, all | 536 | 36,746 | 27,936 |
-| of these, new files (the bench: 130 or so) | 173 | 22,746 | |
+| FlowCE, all | 595 | 42,632 | 28,350 |
+| of these, new files (the bench: 146) | 232 | 26,552 | |
 | of these, deleted files | 253 | | 14,298 |
-| giac, all | 69 | 3,039 | 29,395 |
+| giac, all | 69 | 3,069 | 29,395 |
 | of these, deleted files | 38 | | 28,621 |
 
 What was removed and why: [pruning.md](pruning.md).
@@ -201,7 +202,7 @@ The lines in the next table are build 27's:
 
 ## Where the original is better
 
-- **Two slower answers:** under [Speed](#speed), 0.6 and 1.0 s.
+- **Three slower answers:** under [Speed](#speed), 0.1 to 1.2 s. **Opening a parametric graph** takes 1.2 s longer.
 - **One slower steps page:** ∫x²·e^(−x³) from 0 to ∞ has all its steps after 7.6 s (build 29) instead of 4.8 s. It has been so since build 14 at the latest.
 - **KhiCAS + Flow**, French, and installing from a web page exist only there.
 

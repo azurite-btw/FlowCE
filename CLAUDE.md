@@ -1,12 +1,12 @@
 # FlowCE (speed fork)
 
-**This branch, `ti-84-evo`, is the TI-84 Evo port** (build 4). Its open work: [docs/remaining.md](docs/remaining.md), edited on `speed` and merged here, its builds: [README.md](README.md), how to build and test: [evo/app/README.md](evo/app/README.md). Work is done on `speed`, not here.
+**This branch, `ti-84-evo`, is the TI-84 Evo port** (build 5). Its open work: [docs/remaining.md](docs/remaining.md), edited on `speed` and merged here, its builds: [README.md](README.md), how to build and test: [evo/app/README.md](evo/app/README.md). Work is done on `speed`, not here.
 
 A CAS for the TI-84 Plus CE and the TI-84 Evo, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
 - **One source for both calculators, on `speed`:** the Evo's parts are under `#ifdef FLOWCE_EVO`, its build, screen and keys in `evo/`. See [The Evo](#the-evo).
-- **Now (2026-12-29):** CE build 91 and Evo build 4 are the latest, made from the same source, neither packed nor released; the user has not tried them yet. Released: 89 is `speed-1.4`, the latest CE release (44 was `speed-1.0`, 54 `speed-1.1`, 69 `speed-1.2`, 77 `speed-1.3`). What each build changed: [docs/speed.md](docs/speed.md). `evo-3` (a pre-release) is the latest for the Evo. Next: high priority in [docs/remaining.md](docs/remaining.md). The user tries the builds on the calculator.
+- **Now (2026-12-29):** CE build 91 and Evo build 5 are the latest; the source has one small CE fix more (92 in docs/speed.md). 91 is `speed-1.5`, the latest CE release (44 was `speed-1.0`, 54 `speed-1.1`, 69 `speed-1.2`, 77 `speed-1.3`, 89 `speed-1.4`). What each build changed: [docs/speed.md](docs/speed.md). For the Evo `evo-3` (a pre-release) is the latest; build 5 is packed for testing (`flowce-bench/test-on-calculator/evo-5/flowce.evapp`), not released. Next: high priority in [docs/remaining.md](docs/remaining.md). The user tries the builds on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, for the CE and the Evo (edited on `speed` only), with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -57,6 +57,7 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 | `reader/build.sh`, then `reader/cmp < reader/seen.txt`, `cmp all 3`, `cmp rand 400000 <seed>` | the line reader against the old one, token by token (each under 20 s); `reader/treediff.py <texts>`: the trees that differ, `reader/rhs.py`: what each grammar rule reads; `reader/session.py <older state> dev`: stored values after leaving the app and opening it again |
 | `anacmp.py <older PC binary>`, `percmp.py` | analyze on 1,000 and 220 functions, its points checked by an independent scan |
 | `pccmp.sh <old binary> <new binary> 40` | the 1,448 answers of two PC builds (whole paths) |
+| `stepcount.py <PC build>...` | how many of the step problems have steps, for the README and docs/fork.md (10 s a build) |
 | `offered.py [out]` | problems that offer steps but have none |
 | `cmpsteps.py stepcorpus/*.txt` | step texts of the PC build against the reference (look at LOST STEPS and other) |
 | `chainprof.py <state> <problem> [min %]` | a slow problem as a call tree, each function with the time under it (`STEPS=1`: its steps; `analyze(f)` too; 1 min) |
@@ -129,11 +130,12 @@ Run from this folder; on Alpine in the container (`distrobox enter -T flowce -- 
     . evo/app/env.sh; app                              # builds evo/app/out/flowce.evapp (30 s)
     python3 evo/app/screens.py <folder> <keys...>      # screens after typing something
     python3 evo/app/compare_ce.py -o <folder> <file>   # the same keys on the CE's state "dev" and here
+    python3 evo/app/keytest.py                         # every key against what is printed on it (10 s): after a change in getkey
     evo/app/check.sh [folder]                          # everything (20 min): build and install the CE's `dev` first
 
 - A change in `src/` reaches both calculators: build both, check the CE with `check.py`, then the Evo. Something for one of them alone goes under `FLOWCE_EVO`.
 - **Branch `ti-84-evo`** is what Evo users download: `speed` and its own README.md (with the Evo's builds), line 3 of CLAUDE.md, and `docs/remaining-evo.md`, a pointer that old release notes link to. Work on `speed`, then `git merge speed` in its worktree `~/Projects/flowce-evo`: if git reports a conflict in one of those three, keep the branch's own (`git checkout --ours README.md`). Never merge it back into `speed`.
-- **Limits:** one app file of 2,398,804 bytes is the largest proven on a real Evo (build 4: 2,383,192); 80 KB is free for a calculation, besides a 40 KB reserve.
+- **Limits:** one app file of 2,398,804 bytes is the largest proven on a real Evo (build 5: 2,383,500); 80 KB is free for a calculation, besides a 40 KB reserve.
 - **Sending an app to the calculator is the user's step** (`evo/sizetest/install.py`). Don't contact it, even when it is plugged in.
 - **Release,** only when the user asks: tag `evo-<build>` on `ti-84-evo`, marked as a pre-release so that the CE's stays "latest", with `flowce.evapp` under that name; keep a copy as `flowce-bench/evo/flowce-evo-build<n>.evapp`.
 

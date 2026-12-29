@@ -8,7 +8,9 @@ the held keys and the memory. `include/` stands in for the CE toolchain's header
     python3 evo/sizetest/install.py evo/rEVOluTIon evo/app/out/flowce.evapp                   # 2.4 MB must be free: remove the speed test first
 
 - Screen: drawn in the CE's 8 bpp memory (77 KB); the rows that changed are shown at each wait and key check.
-- Keys: letters as printed on the Evo. n/d: a fraction. The exact/decimal key: F4 (the answer's other forms); with 2nd: x^-1.
+- Keys: letters and 2nd functions as printed on the Evo, where + - * / sit one row higher than on the CE and what is above them stayed: 2nd / is pi, 2nd * e, 2nd - and + the
+  brackets, 2nd x^ a root (its index first), 2nd vars the matrices. n/d: a fraction. 2nd n/d ("angle"): the settings. The exact/decimal key: F4 (the answer's other forms); with
+  2nd (printed "mem"): x^-1, which has no key. `keytest.py` presses every key (86, 10 s) and compares the line with what is printed.
 - A held arrow or DEL is repeated by FlowCE (`arrow_hold`, `src/k_csdk.c`): the SDK's `poll_key` gives each press once. 0.5 s, then every 95 ms, as the CE's OS. So is a held character (`types_char`), where text is typed: `TEXT_FIELD` marks the fields besides the main line.
 - CLEAR stops a calculation: apps don't see ON alone. 2nd MODE leaves FlowCE; so does 2nd ON, during a calculation too.
 - Memory: 80 KB free for a calculation, besides a 40 KB reserve given back when it runs out: "Out of memory", and FlowCE goes on. A block that
