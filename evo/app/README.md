@@ -1,4 +1,4 @@
-# FlowCE on the TI-84 Evo (experimental)
+# FlowCE on the TI-84 Evo
 
 FlowCE's own screens (`src/`), compiled for the Evo with `FLOWCE_EVO`. What the calculator gives is in one file, `sys.c`: the screen, the clock,
 the held keys and the memory. `include/` stands in for the CE toolchain's headers. The CE's code is unchanged without `FLOWCE_EVO`.

@@ -1,5 +1,7 @@
 # FlowCE (speed fork)
 
+**This branch, `ti-84-evo`, is the TI-84 Evo port** (build 1). Its open work: [docs/remaining-evo.md](docs/remaining-evo.md), its builds: [README.md](README.md), how to build and test: [evo/app/README.md](evo/app/README.md). The rest of this file is about the CE.
+
 A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
