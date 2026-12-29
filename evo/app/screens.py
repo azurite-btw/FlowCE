@@ -48,7 +48,7 @@ def play(p, out, keys, gap=0, base=check.RAM, files=None): # (files: the archive
                 v = 0xFFFFFFFE if 'full' in files else 0
                 if not v: files[n] = bytes(u.mem_read(r(1), r(2))); said.append(f'{n} written, {r(2)} bytes')
             elif n in files:
-                try: u.mem_map(0x70000000, 0x100000)
+                try: u.mem_map(0x70000000, 0x1000000)
                 except Exception: pass
                 v = 0x70000000 + 0x8000 * sorted(files).index(n); u.mem_write(v, files[n])
             at = r(2 if i == NEXT else 1)

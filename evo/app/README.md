@@ -45,3 +45,5 @@ processor's time counted (1 minute). All of it, on 2026-12-29 against build 90: 
 - terms in another order, a last digit, the y-axis one pixel over in a moved graph, a trace that starts at another of two points as near;
 - `circle`, `line`, `point` and `plotseq` graph here: the CE's build leaves them out;
 - out of memory on both: `expand((x+y+z+1)^25)`, `integrate((6-5x)*e^(12x-5x^2)+(20x-24)*sec(12x-5x^2)^2,x)`.
+
+"Run session" (`rs...` in `scenes.txt`, 193 screens): as on the CE. 1 to 200 saved sessions: the list shows 31, opens and saves.

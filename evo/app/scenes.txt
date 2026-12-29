@@ -233,3 +233,16 @@ graph-ln: ln x ) f5 1 w5 f1 right right left up down right + right - left f1 lef
 graph-ln-m: ln x ) f5 1 w5 f2 down clear f3 down clear f4 down clear f5 down clear clear
 graph-cub: x ^ 3 right - 3 x f5 1 w5 f1 right right left up down right + right - left f1 left up + right f1 right 2nd right right f1 right clear
 graph-cub-m: x ^ 3 right - 3 x f5 1 w5 f2 down clear f3 down clear f4 down clear f5 down clear clear
+# Run session (File, 5)
+rsempty: f5 8 5 1 add 1 enter
+rsone: p:1+1 enter f5 8 5 up up clear 2 add 2 enter
+rsmath: p:diff(x^2*sin(x),x) enter p:integrate(x*e^x,x) enter p:solve(x^2-5x+6=0,x) enter p:1/2+1/3 enter f5 8 5 up up up enter
+rsvar: p:3=>a enter p:a+1 enter p:a+1=>a enter p:a^2 enter f5 8 5 f5 8 5 up up up
+rserr: p:1+1 enter p:sin(1+ enter p:1/0 enter p:[1,2]+[1,2,3] enter p:2+2 enter f5 8 5 up up clear
+rsgraph: p:1+1 enter p:plotparam([cos(3t),sin(2t)],t,0,2*pi) enter clear clear p:2+3 enter f5 8 5 clear clear up up
+rsfun: p:f(x):=x^2+1 enter p:f(3) enter p:diff(f(x),x) enter f5 8 5 up up enter
+rsmany: p:1+x+x enter p:2+x+x enter p:3+x+x enter p:4+x+x enter p:5+x+x enter p:6+x+x enter p:7+x+x enter p:8+x+x enter p:9+x+x enter p:10+x+x enter p:11+x+x enter p:12+x+x enter p:13+x+x enter p:14+x+x enter p:15+x+x enter p:16+x+x enter p:17+x+x enter p:18+x+x enter p:19+x+x enter p:20+x+x enter p:21+x+x enter p:22+x+x enter p:23+x+x enter p:24+x+x enter p:25+x+x enter f5 8 5 up up up up up up up up up up up up clear 1 enter
+rsfull: p:1*2 enter p:2*2 enter p:3*2 enter p:4*2 enter p:5*2 enter p:6*2 enter p:7*2 enter p:8*2 enter p:9*2 enter p:10*2 enter p:11*2 enter p:12*2 enter p:13*2 enter p:14*2 enter p:15*2 enter p:16*2 enter p:17*2 enter p:18*2 enter p:19*2 enter p:20*2 enter p:21*2 enter p:22*2 enter p:23*2 enter p:24*2 enter p:25*2 enter p:26*2 enter p:27*2 enter p:28*2 enter p:29*2 enter p:30*2 enter p:31*2 enter p:32*2 enter p:33*2 enter p:34*2 enter p:35*2 enter p:36*2 enter p:37*2 enter p:38*2 enter p:39*2 enter p:40*2 enter f5 8 5 up up up up up up up up clear 1 enter
+rsoom: p:1+1 enter p:expand((x+y+z+1)^25) enter p:2+2 enter f5 8 5 1 enter
+rsreopen: p:2=>b enter p:b+5 enter restart f5 8 5 up up
+rsans: p:5 enter p:ans()+1 enter p:ans()*2 enter f5 8 5 up

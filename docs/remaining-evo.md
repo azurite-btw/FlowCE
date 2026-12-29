@@ -5,11 +5,11 @@ The open work of the Evo port only, after build 2 (2026-12-29). What concerns bo
 ## Open
 
 - **Two problems run out of memory:** `integrate(x^2/(x^8+1),x,0,inf)` needs 137 KB (no exact answer on the PC either), the steps of `integrate(sqrt(x)/sqrt(1+x^3),x)` 288 KB. About 80 KB is free for a calculation, besides a 40 KB reserve.
-- **Not tested:** the File menu's "Run session", and more than 31 saved files (the list stops at 31: `os_file_browser`, `src/k_csdk.c`).
 
 ## Low priority
 
 - **Saving while idle, at the main screen only** (`getkey`, `src/k_csdk.c`): with a graph, a menu or steps open nothing is saved until FlowCE quits.
+- **The lists of saved sessions and scripts show the first 31** (`os_file_browser`, `src/k_csdk.c`), without a word about the rest. More do no harm: tried with 200.
 
 ## Waits for rEVOluTIon
 
