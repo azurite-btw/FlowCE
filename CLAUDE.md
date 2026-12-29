@@ -6,7 +6,7 @@ A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make i
 - **Now (2026-12-28):** build 90 is the latest, 89 is `speed-1.4`, the latest release (44 was `speed-1.0`, 54 `speed-1.1`, 69 `speed-1.2`, 77 `speed-1.3`). What each build changed: [docs/speed.md](docs/speed.md). Next: Open in [docs/remaining.md](docs/remaining.md). The user tries the builds on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
-- What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
+- What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, for the CE and the Evo (edited on `speed` only), with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
 
 | Read | For |
 |---|---|
