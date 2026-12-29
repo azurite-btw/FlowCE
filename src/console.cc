@@ -52,8 +52,10 @@ void raw_set_pixel(unsigned x,unsigned y,int c){
 }
 
   void draw_polygon(vector< vector<int> > & v1,int color){
-    if (v1.back()!=v1.front())
-      v1.push_back(v1.front());
+    if (v1.back()!=v1.front()){
+      const vector<int> first(v1.front()); // (push_back may move v1: copy first)
+      v1.push_back(first);
+    }
     const int n=v1.size()-1;
     for (int i=0;i<n;++i){
       const int x1=v1[i][0],y1=v1[i][1],x2=v1[i+1][0],y2=v1[i+1][1];

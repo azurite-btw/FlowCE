@@ -11,6 +11,7 @@ This is a port of [FlowCE Speed](https://github.com/azurite-btw/FlowCE), build 9
 |--:|---|---|
 | 1 | 2026-12-29 | The first one. Menus, answers, steps, Analyze, graphs and sessions as in build 90 for the CE. |
 | 2 | 2026-12-29 | Up, down and del repeat while held, as on the CE: in menus, lists, the history and on the line. A held digit, letter, x, point or parenthesis repeats where text is typed. |
+| 3 | not out yet | `draw_polygon` of a polygon that is not closed ended the app. |
 
 ## Install
 
