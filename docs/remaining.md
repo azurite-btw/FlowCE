@@ -1,23 +1,53 @@
 # Left to do
 
-The only list of open work, gone through on 2026-12-28 after build 90: what is rare or has no good way was moved to "Dropped". When an item is done, delete it here, note it in [speed.md](speed.md), and add its input to [known.txt](../tools/hostgiac/known.txt) if it had a wrong answer.
+The one list of open work, for the TI-84 Plus CE and the TI-84 Evo. It is edited on the `speed` branch only and reaches `ti-84-evo` with a merge. When an item is done, delete it here and note it: for the CE in [speed.md](speed.md), for the Evo under Builds in [its README](https://github.com/azurite-btw/FlowCE/blob/ti-84-evo/README.md#builds). If it had a wrong answer, add its input to [known.txt](../tools/hostgiac/known.txt).
 
-## Open
+- [TI-84 Plus CE](#ti-84-plus-ce) (after build 90): [high](#ce-high-priority), [low](#ce-low-priority)
+- [TI-84 Evo](#ti-84-evo) (after build 3): [high](#evo-high-priority), [low](#evo-low-priority)
+- [Background](#background): nothing to do there; dropped ideas, decisions, room, known limits
+
+# TI-84 Plus CE
+
+## CE: high priority
 
 - **Fractions shown as n/d** (asked for by the user): a fraction used as a power, or inside other functions such as integrals, should be stacked with a bar, not written n/d. Where it is decided: `K_FRAC` in `src/mathinput.cc`, which writes a fraction in small text (`sm`) on one line on purpose.
+- **Analyze misses zeros when different roots of x are mixed** (`fzeros`, `src/analyze.cc`): with √x and x^(2/5), for example, giac's `solve` needs a polynomial of degree 30 to 140 and leaves zeros out, or gives them wrong in the 5th digit. PC build: `2*x^4-x^(2/5)+9*x^(1/4)-3/x^3` shows no x-intercept (0.722238) and no inflection point (1.06698); `2*x^6-4*x^4+6*sqrt(x)+x^(2/5)` shows 0.753493 and 1.04385 for 0.753487 and 1.04386, and no inflection point (0.91621). Fixed on the Evo branch (`bcdb010`: `sharpen`, `manyroots`), where doubles have 64 bits; on the CE to be tried with its 32-bit floats, and for size and time.
+- **"+ C" cut off** (calculator only, since a build between 84 and 88, so in releases with those): a long antiderivative, `integrate(x^2*sin(x),x)`, runs off the right edge with its "+ C". The compiler drops the call that measures "+ C" (`int cw = anti ? c_width() : 0;`, `hero_paint`, `src/focus.cc`): it sets hl to 0 between the test and `call nz`. Way out: call it always, then `if (!anti) cw = 0;`. `tools/dev/v15_flagcheck.py` is there to refuse such a build and misses it, because the replaced flags go through a `push af`/`pop af`: it must keep them on a stack. Checked on build 90's code, this is the only such place.
 
-Otherwise nothing that a class commonly asks for, after build 90.
-
-A comparison with what algebra, calculus 1 to 3, linear algebra and differential equations courses ask for (2026-12-28, about 55 problems) found these, all done in build 90: steps for rref, determinants, inverses, eigenvalues and eigenvectors; curl, divergence, critical points of f(x,y) and limits in two letters; steps for equations with two absolute values; `taylor(f,x,0,n)`, which expanded around n.
-
-## Low priority
-
-Limits of build 90, put here by the user. After anything under Open.
+## CE: low priority
 
 - **Critical points with a sine or cosine of both letters** (`la_crit`, `src/steps_la.inc`): `crit(sin(x)*sin(y))` says "could not be solved".
 - **Critical points are slow** (`la_crit`): `crit(x^3-3x*y+y^3)` takes 7.6 s, its steps 16 s (emulator).
 - **Eigenvalues without a short formula** (`la_eigen`): decimals or `rootof`, as for [[1,2,3],[4,5,6],[7,8,10]], have no steps.
 - **Statistics distributions:** t, chi-square, Poisson are not in the app; the calculator's own DISTR menu has them.
+- **`draw_polygon` with a polygon that is not closed** (`draw_polygon`, `src/console.cc`): `v1.push_back(v1.front())` reads the first point after the list may have moved. It ended the Evo app; no crash seen on the CE. Fixed on the Evo branch (`c28920f`).
+
+# TI-84 Evo
+
+## Evo: high priority
+
+- **Two problems run out of memory:** `integrate(x^2/(x^8+1),x,0,inf)` needs 137 KB (no exact answer on the PC either), the steps of `integrate(sqrt(x)/sqrt(1+x^3),x)` 288 KB. About 80 KB is free for a calculation, besides a 40 KB reserve.
+- **Fractions shown as n/d:** the same code as the CE's, see there.
+
+## Evo: low priority
+
+- **Saving while idle, at the main screen only** (`getkey`, `src/k_csdk.c`): with a graph, a menu or steps open nothing is saved until FlowCE quits.
+- **The lists of saved sessions and scripts show the first 31** (`os_file_browser`, `src/k_csdk.c`), without a word about the rest. More do no harm: tried with 200.
+- **"…" for "+ C"** in a very wide answer, `integrate(5/((x-5)^2*(x+2)),x)` (`hero_paint`, `src/focus.cc`).
+- **The same code as the CE's, see there:** critical points with a sine or cosine of both letters, eigenvalues without a short formula, statistics distributions.
+- **Waits for rEVOluTIon,** whose SDK has no call for these:
+  - The battery's level (`src/focus.cc`: none is drawn).
+  - Turning off after a while (`getkey`, `src/k_csdk.c`).
+  - The calculator's own Y= and matrices (`src/file.cc`, `src/console.cc`): out of the File menu; `x^2=>Y1` is stored in FlowCE only, and says so.
+  - ON alone to stop a calculation (`evo/app/sys.c`): `clear` does it.
+
+# Background
+
+Not open work. About the CE where nothing else is said; the math and the interface are the same code on both.
+
+## Courses compared
+
+A comparison with what algebra, calculus 1 to 3, linear algebra and differential equations courses ask for (2026-12-28, about 55 problems) found these, all done in build 90: steps for rref, determinants, inverses, eigenvalues and eigenvectors; curl, divergence, critical points of f(x,y) and limits in two letters; steps for equations with two absolute values; `taylor(f,x,0,n)`, which expanded around n.
 
 ## Dropped, not worth it
 
@@ -36,7 +66,7 @@ Rare, not taught, or tried without gain. Taken up again only if the user asks.
 - **Speed, looked at:** remembering `ratnormal`'s results (no gain), programs run from RAM (no gain), the boot ROM's float routines (3%), one gcd method instead of three (slow integrals use them), a shaded region's strips shifted on a pan, 16-bit divisions in `src/mathinput.cc` (1 to 2%).
 - **Room, looked at:** packing the fonts' pixels (3 to 13% before the code that reads them), a rewrite of the interface (4 to 5% of the app; giac is 64%).
 
-## Room
+## Room on the CE
 
 **54 KB free in build 90** (54,198 bytes): its new steps took 34 KB. `hot.txt` has 367 functions since build 89, which had 88 KB free. Free then, and how much slower than build 88 (54 KB free, 416 functions) at the median for answers, steps, analyses:
 
@@ -50,6 +80,16 @@ Rare, not taught, or tried without gain. Taken up again only if the user asks.
 So the next ones cost short answers most. Measured on build 86, the list all but empty gave 40 KB more than the 113 KB setting there and cost ten times as much: 31%, 29%, 29%, graphs 9%. Splitting the app's largest functions would give a few KB each at best.
 
 Drop nothing from `hot.txt` without timing it. The user takes up to 10% of speed for room. If that is not enough: list and row tools (13 KB), special functions like the incomplete gamma (10 KB), eigenvalues with decimals (7.5 KB), 80 commands named nowhere in the app (15 KB); the user wants to keep what a class might use. What was cut, and how to bring it back: [pruning.md](pruning.md).
+
+## Room on the Evo
+
+The app is 2,383,380 bytes. 2,398,804 is the largest file tried on a real Evo, and it ran ([evo/sizetest](https://github.com/azurite-btw/FlowCE/blob/ti-84-evo/evo/sizetest/README.md)), so 15 KB are left before a larger size has to be tried.
+
+## Looked at on the Evo
+
+- **A higher resolution:** the screen is 320 x 240 pixels, as the CE's, and FlowCE uses all of them.
+- **Smoother letters** (8 or 16 shades for 4): hardly to be seen in a comparison, a little softer, and 16 shades take 30 KB more for the fonts. The palette has no room for 8 shades of all color pairs; a 16-bit screen would take 77 KB from the calculations.
+- **Code paced by the frame rate:** only `hold` (`src/focus_graph.cc`), capped since build 1. The other animations, the busy dots and the repeated keys go by the clock.
 
 ## Decided by the user
 

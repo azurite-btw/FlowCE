@@ -50,7 +50,7 @@ You need:
 - **Session names** have 1 to 8 letters or digits.
 - **Not there:** the battery's level, turning off by itself, and the calculator's own Y= and matrices.
 
-What is left to do: [docs/remaining-evo.md](docs/remaining-evo.md). How it is built and tested: [evo/app/README.md](evo/app/README.md).
+What is left to do: [the list for both calculators](https://github.com/azurite-btw/FlowCE/blob/speed/docs/remaining.md#ti-84-evo). How it is built and tested: [evo/app/README.md](evo/app/README.md).
 
 ## Credits and license
 
