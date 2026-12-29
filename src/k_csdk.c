@@ -454,28 +454,87 @@ double millis(){
 static int radians=1;
 int os_set_angle_unit(int mode){ radians=mode!=0; return true; }
 int os_get_angle_unit(){ return radians; }
-// shortcut: the last session and the theme only; other names (the File menu's) when they can't touch another app's files
-static const char * evo_name(const char * f){ return !strcmp(f,"session") || !strcmp(f,"session.xw")?"FLOWCES":!strcmp(f,"FocusUI")?"FLOWCEU":0; }
+extern volatile char oom_soft; // (evo/app/sys.c: malloc returns 0 when memory is short)
+// The archive's files, which all apps share: 1 to 8 capitals or digits. FlowCE's own two, and the sessions saved under a name, marked as the CE's
+// ("XCAS", 0); any other file is left alone. A script is a Python AppVar ("PYCD") or a plain text.
+static const char * evo_name(const char * f){ // 0: no such name
+  static char n[9];
+  int i=0;
+  if (!strcmp(f,"session") || !strcmp(f,"session.xw")) return "FLOWCES";
+  if (!strcmp(f,"FocusUI")) return "FLOWCEU";
+  for (;i<8 && f[i] && f[i]!='.';++i){
+    const char c=f[i]>='a' && f[i]<='z'?f[i]-32:f[i];
+    if (!(c>='A' && c<='Z') && !(i && c>='0' && c<='9')) return 0;
+    n[i]=c;
+  }
+  n[i]=0;
+  return i && strncmp(n,"FLOWCE",6)?n:0;
+}
+static bool evo_own(const char * n){ return !strncmp(n,"FLOWCE",6); }
+static const char * evo_kind(const char * p,u32 l){ // the CE's extension for a file, 0: another app's
+  if (l>5 && !memcmp(p,"XCAS",5)) return "xw";
+  if (l>5 && (!memcmp(p,"PYCD",4) || !memcmp(p,"PYSC",4))) return "py";
+  if (!l || l>32000) return 0;
+  for (u32 i=0;i<l;++i) if ((unsigned char)p[i]<32 && p[i]!='\n' && p[i]!='\r' && p[i]!='\t' && (p[i] || i<l-1 || !i)) return 0;
+  return "py";
+}
 int read_file_size;
 const char * read_file(const char * filename){
-  const char * const n=evo_name(filename); u32 l=0;
-  const char * const p=n?(const char *)evo_api()->file_find(n,&l):0;
-  if (!p || !l || p[l-1]) return 0; // (FlowCE's end with a 0)
+  static char * text; // a script's, with a 0 at its end
+  const char * const n=evo_name(filename),* const ext=strchr(filename,'.'); u32 l=0;
+  const char * p=n?(const char *)evo_api()->file_find(n,&l):0;
+  if (!p || !l) return 0;
+  if (!evo_own(n)){
+    const char * const k=evo_kind(p,l);
+    if (!k || (ext && strcmp(ext+1,k))) return 0;
+    if (*k=='p'){
+      const u32 dx=(unsigned char)p[4],skip=l<6 || (memcmp(p,"PYCD",4) && memcmp(p,"PYSC",4))?0:dx?6+dx:5; // (dx: the name it had on the computer)
+      if (skip>=l) return 0;
+      free(text); oom_soft=1; text=(char *)malloc(l-skip+1); oom_soft=0;
+      if (!text) return 0;
+      memcpy(text,p+skip,l-skip); text[l-skip]=0;
+      read_file_size=l-skip;
+      return text;
+    }
+    p+=5; l-=5;
+  }
+  if (!l || p[l-1]) return 0; // (FlowCE's end with a 0)
   read_file_size=l;
   return p;
 }
 int file_exists(const char * filename){ return read_file(filename)?1:0; }
 bool session_guard(bool on){ return on && evo_api()->key_down(K_DEL); } // (a session that ends the app at each start: DEL held skips it)
 bool session_aside(void){ return false; }
+static const char * evo_failed;
+const char * write_failed(void){ return evo_failed; }
 int write_file(const char * filename,const char * s,int len){
-  const char * const n=evo_name(filename);
+  const char * const n=evo_name(filename); u32 l=0;
+  evo_failed="Name: letters, then digits";
   if (!n) return false;
   if (!len) len=strlen(s)+1;
-  const char * const old=read_file(filename);
-  if (old && read_file_size==len && !memcmp(old,s,len)) return true; // (the flash wears)
-  return !evo_api()->file_write(n,s,len); // (without room, the old one is kept)
+  const char * const old=(const char *)evo_api()->file_find(n,&l);
+  const int tag=evo_own(n)?0:5;
+  evo_failed="Name used by another app";
+  if (old && tag && (l<=5 || memcmp(old,"XCAS",5))) return false;
+  if (old && l==(u32)len+tag && !memcmp(old+tag,s,len)) return true; // (the flash wears)
+  evo_failed="Not saved: archive full";
+  if (!tag) return !evo_api()->file_write(n,s,len); // (without room, the old one is kept)
+  oom_soft=1; char * const b=(char *)malloc(len+tag); oom_soft=0;
+  if (!b){ evo_failed="Not saved: memory full"; return false; }
+  memcpy(b,"XCAS",5); memcpy(b+tag,s,len);
+  const bool ok=!evo_api()->file_write(n,b,len+tag);
+  free(b);
+  return ok;
 }
-int os_file_browser(const char ** filenames,int maxrecords,const char * extension,int storage){ return 0; }
+int os_file_browser(const char ** filenames,int maxrecords,const char * extension,int storage){
+  static char names[32][9]; // (fileBrowser's)
+  u32 at=0,l; int k=0; const void * p;
+  while (k<maxrecords && k<31 && (p=evo_api()->file_next(&at,names[k],&l))){
+    const char * const kind=evo_own(names[k])?0:evo_kind((const char *)p,l);
+    if (kind && !strcmp(kind,extension+2)){ filenames[k]=names[k]; ++k; }
+  }
+  return k;
+}
 #else
 int os_set_angle_unit(int mode){
   if (mode) os_ResetFlag(TRIG,DEGREES); else os_SetFlag(TRIG,DEGREES);

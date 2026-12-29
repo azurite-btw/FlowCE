@@ -247,7 +247,7 @@ void save_console_state_smem(const char * filename){
 {
     if (!write_file(filename,savebuf,len)){
 #ifdef FLOWCE_EVO
-      return save_failed(strcmp(filename,"session.xw")?"One session only on the Evo":"Not saved: archive full");
+      return save_failed(write_failed());
 #endif
       string var(remove_extension(filename)); // (as write_file: 8 letters)
       if (var.size()>8)

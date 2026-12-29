@@ -84,6 +84,9 @@ extern "C" {
   extern int read_file_size;
   bool session_guard(bool on);
   bool session_aside(void);
+#ifdef FLOWCE_EVO
+  const char * write_failed(void); // why the last write_file returned 0
+#endif
 #ifdef __cplusplus
   int write_file(const char * filename,const char * s,int len=0);
 #else

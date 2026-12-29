@@ -789,6 +789,8 @@ int main1(){
         ){
       save("session"); // FIXME TICE
 #ifdef FLOWCE_EVO
+      if (!console_changed && strcmp(session_filename,"session")) // (save without confirmation, as below)
+        save(session_filename);
       if (console_changed && !evo_off && confirm("Session could not be saved","F1: quit,  F5: stay")!=KEY_CTRL_F1){
         Console_Disp(1);
         continue;

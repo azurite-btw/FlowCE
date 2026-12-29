@@ -19,7 +19,10 @@ Real TI-84 Evo (2026-12-29): starts, types, answers and graphs, fast; running ou
 - Files: `FLOWCES` (history, variables, settings), written on quitting (2nd MODE, 2nd ON) if it changed, and `FLOWCEU` (the theme), when it is
   chosen. They stay when the app is deleted. DEL held until the start screen is over starts without the session (one that would end the app).
 
-Not there yet: sessions with a name and programs (the File menu), the battery's level and turning off by itself (the SDK has no
+- File menu: sessions under a name, 1 to 8 letters or digits, marked `XCAS` as the CE's; another app's file is never replaced. Run script: a text or
+  Python AppVar sent with `installer/install.py --file NAME=script.py`.
+
+Not there yet: the OS's matrices and Y= in the File menu, the battery's level and turning off by itself (the SDK has no
 call for them: no battery is drawn, and 2nd ON is the only way off).
 
 Emulated chip: menus, steps, a graph, letters, stopping, out of memory (`expand((x+y+z+a)^60)`), endless recursion;
