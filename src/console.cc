@@ -1874,9 +1874,16 @@ int Console_GetKey(){
       continue;
     }
     if (key==KEY_CTRL_F5){
+#ifdef FLOWCE_EVO // (the OS's Y= and matrices: no call for them)
+      enum { SAVE, SAVEAS, LOAD, NEW, SESSION, SCRIPT, CLEAR, CONFIG, SHORT, ABOUT, QUIT, N, EXPR, MATR };
+#else
       enum { SAVE, SAVEAS, LOAD, NEW, SESSION, SCRIPT, CLEAR, EXPR, MATR, CONFIG, SHORT, ABOUT, QUIT, N };
+#endif
       static const char * const names[N]={"Save session ","Save session as","Load session","New session","Run session","Run script (->)","Clear history",
-        "Expression Y0-Y9 [X,T...]","Matrices [A]-[I] [matr]","Config [mode]","Shortcuts","About","Quit"};
+#ifndef FLOWCE_EVO
+        "Expression Y0-Y9 [X,T...]","Matrices [A]-[I] [matr]",
+#endif
+        "Config [mode]","Shortcuts","About","Quit"};
       MenuItem smallmenuitems[N];
       for (int i=0;i<N;++i) smallmenuitems[i].text=(char *)names[i];
       Menu smallmenu;

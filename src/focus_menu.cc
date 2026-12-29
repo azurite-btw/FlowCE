@@ -843,7 +843,7 @@ void focus_splash(int first) {
   enum { NL = 6 };
   static const unsigned char lcol[NL] = {UC_INK, UC_INK, UC_INK, UC_INK, UC_ACC, UC_ACC};
 #ifdef FLOWCE_EVO
-  const char * tag = "TI-84 Evo test: do not use";
+  const char * tag = "calculus on your TI-84 Evo";
 #else
   const char * tag = "calculus on your TI-84 Plus CE";
 #endif

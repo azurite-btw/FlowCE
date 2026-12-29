@@ -8,5 +8,5 @@ s = (S / 'api/app.ld').read_text(); assert s.count('LENGTH = 0x200000') == 1
 (O / 'app.ld').write_text(s.replace('LENGTH = 0x200000', 'LENGTH = 0x300000')); build_app.API = O
 image = build_app.link_app(build_app.find_cc(), build_app.find_ld(), sorted(O.rglob('*.o')), O / 'app.elf', '_start', *((130000, 65536) if APP else (60000, 49152)), evimg.FLAG_DIRECT_SCREEN)
 h = evimg.validate(image); print({k: h[k] for k in ('text_size', 'data_size', 'bss_size', 'stack_size', 'reloc_count')})
-p = evopack.build_app_package(image, *(('FLOWCE TEST', 'Experimental: do not use') if APP else ('FLOWCE SPEED', 'A few problems, timed')))
+p = evopack.build_app_package(image, *(('FLOWCE', 'Calculus with steps') if APP else ('FLOWCE SPEED', 'A few problems, timed')))
 F = H.parent / ('app/out/flowce.evapp' if APP else 'speed/out/speed.evapp'); F.parent.mkdir(exist_ok=True); F.write_bytes(p); print(F, len(p), 'bytes')

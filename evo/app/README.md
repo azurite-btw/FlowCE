@@ -1,4 +1,4 @@
-# FlowCE on the TI-84 Evo: the first version with a screen and keys (experimental, do not use)
+# FlowCE on the TI-84 Evo (experimental)
 
 FlowCE's own screens (`src/`), compiled for the Evo with `FLOWCE_EVO`. What the calculator gives is in one file, `sys.c`: the screen, the clock,
 the held keys and the memory. `include/` stands in for the CE toolchain's headers. The CE's code is unchanged without `FLOWCE_EVO`.
@@ -16,13 +16,13 @@ the held keys and the memory. `include/` stands in for the CE toolchain's header
 
 Real TI-84 Evo (2026-12-29): starts, types, answers and graphs, fast; running out of memory, then `1+1`; saving, 2nd ON.
 
-- Files: `FLOWCES` (history, variables, settings), written on quitting (2nd MODE, 2nd ON) if it changed, and `FLOWCEU` (the theme), when it is
+- Files: `FLOWCES` (history, variables, settings), written on quitting (2nd MODE, 2nd ON) and after 100 s without a key, if it changed, and `FLOWCEU` (the theme), when it is
   chosen. They stay when the app is deleted. DEL held until the start screen is over starts without the session (one that would end the app).
 
 - File menu: sessions under a name, 1 to 8 letters or digits, marked `XCAS` as the CE's; another app's file is never replaced. Run script: a text or
   Python AppVar sent with `installer/install.py --file NAME=script.py`.
 
-Not there yet: the OS's matrices and Y= in the File menu, the battery's level and turning off by itself (the SDK has no
+Not there: the OS's matrices and Y= (left out of the File menu; `x^2=>Y1` is stored in FlowCE only, and says so), the battery's level and turning off by itself (the SDK has no
 call for them: no battery is drawn, and 2nd ON is the only way off).
 
 Emulated chip: menus, steps, a graph, letters, stopping, out of memory (`expand((x+y+z+a)^60)`), endless recursion;

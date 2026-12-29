@@ -215,9 +215,15 @@ int getkey(int allow_suspend){
 #endif
   for (;;){
     int i=0,j=0,joff=10000;
+#ifdef FLOWCE_EVO
+    char away=0;
+#endif
     for (;!i;j++){
 #ifdef FLOWCE_EVO // shortcut: FlowCE does not turn the Evo off by itself, when the SDK has a call for it (2nd ON leaves FlowCE: sys.c)
-      if (j==joff) j=5120; // (still away: focus_idle)
+      if (j==joff){ // (no key for 100 s: what is new is saved, once until the next key)
+        if (getkey_console && !away) idle_save();
+        away=1; j=5120; // (still away: focus_idle)
+      }
 #else
       if (kb_On || j==joff
           //&& allow_suspend

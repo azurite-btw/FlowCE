@@ -415,6 +415,15 @@ void save(const char * fname){
   save_console_state_smem((filename+".xw").c_str()); 
 }
 
+#ifdef FLOWCE_EVO
+extern "C" void idle_save(void){ // (getkey: the session as on quitting; one under a name still counts as changed)
+  const int c=console_changed;
+  if (!c) return;
+  save("session");
+  console_changed=c;
+}
+#endif
+
 void save_session(){
   if (strcmp(session_filename,"session") && console_changed){
     std::string tmp(session_filename);
@@ -599,7 +608,7 @@ void do_run(const char * s){
   focus_busy(1); // "Calculating" after 0.4 s, from giac's checks of the ON key
   giac::control_c_hook=focus_busy_tick;
   answer_before(g,actx,buf,true);
-  const char * const note=answer_note(g);
+  const char * note=answer_note(g);
   if (actx.tabled)
     eval_stopped=0;
   else {
@@ -668,6 +677,9 @@ void do_run(const char * s){
   }
   }
   Console_NewLine(LINE_TYPE_OUTPUT,1);
+#ifdef FLOWCE_EVO
+  if (yn) note="Stored in FlowCE, not in Y="; // (the OS's list: no call for it)
+#endif
   focus_status_keep(msg.empty()?note:0);
   if (oom_hit)
     giac::ctrl_c=giac::interrupted=false;
@@ -816,7 +828,7 @@ int main1(){
       Console_Output((Char*)"Session saved");
     }
     else {
-#ifndef FLOWCE_EVO // (at the end only: here each save is a write to the flash)
+#ifndef FLOWCE_EVO // (idle_save, and at the end: here each save is a write to the flash)
       save_console_state_smem("session.xw"); 
 #endif
       run(expr);
