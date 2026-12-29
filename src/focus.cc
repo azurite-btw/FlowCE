@@ -1050,7 +1050,8 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       int anti = e.in >= 0 && is_antideriv(Line[e.in].str) && !console_form_check((const char *)Line[e.out].str);
       const ui_face * cu = &ui_mu20, * ci = &ui_mi20; // "+ C": as large as a large answer when it fits
       const auto c_width = [&] { return ui_text_width(cu, "+ ", -1) + ui_text_width(ci, "C", -1) + 6; };
-      int cw = anti ? c_width() : 0;
+      int cw = c_width();
+      if (!anti) cw = 0; // (not `anti ? c_width() : 0`: the CE's compiler dropped that call, and + C was cut off)
       fitc c = fitted(r, HERO_LV, RW - cw, bot - top > 18 ? bot - top : 18, MI_F_IMPLDOT);
       if (anti && c.lv == HERO_LV) {
         cu = &ui_mu28; ci = &ui_mi28;
@@ -1060,7 +1061,9 @@ __attribute__((noinline)) static void hero_paint() { // in the current clip
       ui_math_ink(layout_of(r, c.lv, MI_F_IMPLDOT, -1), r, c.lv, it, ib);
       base = top + (bot - top - (ib - it)) / 2 - it; // (its ink in the middle)
       cy = base + ib + VH - 2;
-      if ((c.w > RW - cw || c.lv >= 5) && wrapped(r, RW - cw, bot - top, c.w > RW - cw ? UI_NSIZES : c.lv)) { // on several lines
+      const bool many = (c.w > RW - cw || c.lv >= 5) && wrapped(r, RW - cw, bot - top, c.w > RW - cw ? UI_NSIZES : c.lv);
+      if (!many && anti && c.w > RW - cw) { cu = &ui_mu12; ci = &ui_mi12; cw = c_width(); x = (UI_W - c.w - cw) / 2; } // (one wide fraction: a small + C, not "...")
+      if (many) { // on several lines
         int bx = (UI_W - wl_w - cw - wl_in) / 2,
             b0 = top + (bot - top - wl_n * wl_h) / 2 + wl_a + 2; cy = b0 + (wl_n - 1) * wl_h + wl_d + VH - 4; // (deep fractions of the last line reached the chips)
         for (int k = 0; k < wl_n; ++k) {

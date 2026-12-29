@@ -690,20 +690,7 @@ static void cons(int n, int x, int y, int sm) {
   ox = x; oy = y;
   switch (k) {
   case K_FRAC: { // bar at the axis, parts centered, gaps g (classic: 1 px bar, 2 px gaps)
-    int g = GAP, b = BAR;
-                      // stops after it, still in the exponent, as in KhiCAS)
-    if (sm && M->wf) { // proportional fonts: a fraction in an exponent is inline, a/b; a sum in
-      const int sw = lw("/", 1, sm), q = lw("(", 1, sm), pa = needp(sn[0]) ? q : 0, pb = needp(sn[1]) ? q : 0;
-      if (pa) { dtext("(", 1, sm, 0, 0); dtext(")", 1, sm, pa + A.w, 0); } // parentheses: 1/(N+1), not 1/N+1
-      sl(0, pa, 0, sm);
-      t = 2 * pa + A.w;
-      dtext("/", 1, sm, t, 0);
-      t += sw;
-      if (pb) { dtext("(", 1, sm, t, 0); dtext(")", 1, sm, t + pb + B.w, 0); }
-      sl(1, t + pb, 0, sm);
-      cw = t + 2 * pb + B.w;
-      break;
-    }
+    int g = sm && M->wf ? mx(1, GAP - 1) : GAP, b = BAR; // (in an exponent or a bound: closer)
     cw = mx(A.w, B.w) + 2 * g;
     dec(MI_HLINE, sm, 0, -ax, cw, b);
     sl(0, (cw - A.w) / 2, -ax - g - A.ds, sm);
@@ -791,10 +778,10 @@ static void cons(int n, int x, int y, int sm) {
     dec(MI_INTEGRAL, sm, 0, top, s, bot - top);
     t = s + 1;
     if (k == K_DEFINT) { // b right of the sign's top, a at its foot, in under the slant; never overlapping
-      const int e = M->wf ? mx(1, a / 8) : 0;
+      const int e = M->wf ? mx(1, a / 8) : 0, q = M->wf ? mx(2, a / 4) : 1; // q: half the least room between them
       u = (cd - ca) / 2;
-      sl(2, s + 1 + e - itk, mx(bot - C.ds, u + 1 + C.as), 1);
-      sl(3, s + 1 + e, mn(top + D.as, u - 1 - D.ds), 1);
+      sl(2, s + 1 + e - itk, mx(bot - C.ds, u + q + C.as), 1);
+      sl(3, s + 1 + e, mn(top + D.as, u - q - D.ds), 1);
       t += mx(C.w - itk, D.w) + 1 + e;
     }
     if (M->wf) t += th - 1;
