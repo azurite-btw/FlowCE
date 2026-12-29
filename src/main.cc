@@ -772,6 +772,9 @@ int main1(){
   starting=true;
   restore_session("session");
   answer_simplify(); // the restored setting, for the status bar
+#ifdef FLOWCE_EVO
+  os_set_angle_unit(angle_radian(contextptr)); // (the session's: the OS's is not known)
+#endif
   angle_radian(os_get_angle_unit(),contextptr);
 	
   focus_init();
@@ -785,6 +788,13 @@ int main1(){
         // && confirm("Quitter?","F1: confirm,  F5: cancel")==KEY_CTRL_F1
         ){
       save("session"); // FIXME TICE
+#ifdef FLOWCE_EVO
+      if (console_changed && !evo_off && confirm("Session could not be saved","F1: quit,  F5: stay")!=KEY_CTRL_F1){
+        Console_Disp(1);
+        continue;
+      }
+      break;
+#endif
       if (strcmp(session_filename,"session")) // save without confirmation
         save(session_filename);
       break;
@@ -801,14 +811,12 @@ int main1(){
     // should save in another file
     else if (strcmp(expr,"=>")==0 || strcmp(expr,"=>\n")==0){
       save_session();
-#ifdef FLOWCE_EVO
-      Console_Output((Char*)"No files on the Evo yet");
-#else
       Console_Output((Char*)"Session saved");
-#endif
     }
     else {
+#ifndef FLOWCE_EVO // (at the end only: here each save is a write to the flash)
       save_console_state_smem("session.xw"); 
+#endif
       run(expr);
       focus_evaluated();
     }

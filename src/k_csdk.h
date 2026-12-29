@@ -134,6 +134,8 @@ extern "C" {
   void kb_scan(void); // reads them
 #ifdef FLOWCE_EVO
   unsigned kb_row(int g); // evo/app/sys.c
+  extern char evo_off; // 2nd ON was pressed
+  int evo_quit(void);
 #else
   static inline unsigned kb_row(int g){ return ((volatile unsigned short *)0xF50010)[g]; }
 #endif

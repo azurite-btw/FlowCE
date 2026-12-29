@@ -7,6 +7,7 @@
 #include "evo_api.h"
 #include "evo_runtime.h"
 #include "../../src/graphic.h"
+#include "../../src/k_defs.h"
 
 // The screen: FlowCE draws in the CE's 8 bpp memory, and the rows that changed (a checksum of each) are shown at each wait,
 // key check and look at the clock.
@@ -58,14 +59,21 @@ unsigned evo_seconds(void){ u32 h=0,m=0; evo_api()->get_time(&h,&m); return h*36
 void msleep(uint16_t ms){ evo_sync(); evo_api()->delay_ms(ms); }
 
 // The next key pressed, as the CE's code, 0 if none. After 2nd ON the calculator gives clear without end, until the app is left.
+char evo_off;
+int evo_quit(void){ // getkey's answer then
+  static unsigned char n;
+  if (++n>200) _Exit(0); // (a screen that doesn't close)
+  return KEY_CTRL_QUIT;
+}
 uint8_t os_GetCSC(void){
   static unsigned char more; AppAPI * api=evo_api();
   sync_now_and_then();
+  if (evo_off) return 0;
   if (more){ --more; return K_CLEAR; }
   const u16 k=api->poll_key();
   if (k==K_CLEAR){
     while (more<32 && api->poll_key()==K_CLEAR) ++more;
-    if (more==32) exit(0);
+    if (more==32){ evo_off=1; return 0; }
   }
   return k==K_TOGGLE?0x2E:k==K_POW?0x0E:k>=K_ADD && k<=K_DIV?k-1:k; // (sk_Recip, sk_Power: internal.h, __evo_ce_key)
 }

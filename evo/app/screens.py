@@ -2,6 +2,7 @@
 """screens.py <folder> <key>...: FlowCE for the Evo on an emulated Cortex-M33, its loader and calls imitated (sizetest/check.py): the keys
 are pressed one after another, each once the screen has rested, and `=name` saves the screen as <folder>/name.png. Keys: 0-9 . , ( ) + - * / ^ x
 and the names of evo_api.h in lower case (enter, clear, 2nd, sin, frac, f1...), `'text` typed letter by letter; `stop:50` holds clear 50 looks into the next calculation, `hold:right:1000` holds a key 1000 ms, `off` is 2nd ON.
+`start` starts FlowCE again with the files it wrote (`start full`: no room for more; `start hold:del:500`: DEL held).
 Prints what is left when the app ends by itself. Needs unicorn (pip)."""
 import re, struct, sys, zlib
 from pathlib import Path
@@ -15,8 +16,10 @@ def png(u, f):
     c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
     f.write_bytes(b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', 320, 240, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(rows)) + c(b'IEND', b''))
 class done(Exception): pass
-def play(p, out, keys, gap=0, base=check.RAM):
+def play(p, out, keys, gap=0, base=check.RAM, files=None): # (files: the archive's, kept for the next start)
+    files = {} if files is None else files
     keys = [k for w in keys for k in ([x for c in w[1:] for x in (['alpha', L[c]] if c.isalpha() and c != 'x' else [c])] if w[0] == "'" and len(w) > 1 else [w])]; s = dict(ms=1000, rest=0, stop=0, off=False, held=0, until=0); said = []
+    if keys and keys[0][:5] == 'hold:': _, k, ms = keys.pop(0).split(':'); s['held'], s['until'] = K[k], s['ms'] + int(ms)
     def call(u, i):
         r = lambda n: u.reg_read((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)[n]); v = 0
         if i == 3: said.append(bytes(u.mem_read(r(2), 64)).split(b'\0')[0].decode())
@@ -32,6 +35,16 @@ def play(p, out, keys, gap=0, base=check.RAM):
             if s['off']: v = K['clear'] # (2nd ON: clear without end)
             if not keys and s['rest'] > 40 and s['ms'] >= s['until']: raise done
         elif i == DELAY: s['ms'] += r(0)
+        elif i in (FIND, WRITE):
+            n = bytes(u.mem_read(r(0), 9)).split(b'\0')[0].decode()
+            if i == WRITE:
+                v = 0xFFFFFFFE if 'full' in files else 0
+                if not v: files[n] = bytes(u.mem_read(r(1), r(2))); said.append(f'{n} written, {r(2)} bytes')
+            elif n in files:
+                try: u.mem_map(0x70000000, 0x100000)
+                except Exception: pass
+                v = 0x70000000 + 0x8000 * sorted(files).index(n); u.mem_write(v, files[n])
+            if i == FIND and r(1): u.mem_write(r(1), struct.pack('<I', len(files.get(n, b''))))
         elif i == TICKS: s['ms'] += .05; v = s['ms']
         elif i == DOWN and r(0) == K['clear'] and s['stop']: s['stop'] -= 1; v = not s['stop']
         elif i == DOWN and r(0) == s['held']: v = s['ms'] < s['until']
@@ -40,7 +53,10 @@ def play(p, out, keys, gap=0, base=check.RAM):
     except done: return said, True
     return said, False
 offs = {n: int(o) // 4 for n, o in re.findall(r'\(\*(\w+)\)\([^;]*;\s*/\*\s*(\d+)', (H.parent / 'rEVOluTIon/api/evo_api.h').read_text())}
-TICKS, DELAY, DOWN = offs['ticks'], offs['delay_ms'], offs['key_down']
+TICKS, DELAY, DOWN, FIND, WRITE = (offs[n] for n in 'ticks delay_ms key_down file_find file_write'.split())
 if __name__ == '__main__':
     out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
-    said, alive = play((H / 'out/flowce.evapp').read_bytes(), out, sys.argv[2:]); print('running' if alive else 'ended', said)
+    files = {}
+    for w in ' '.join(sys.argv[2:]).split(' start '):
+        if w[:5] == 'full ': files['full'] = w = w[5:]
+        said, alive = play((H / 'out/flowce.evapp').read_bytes(), out, w.split(), files=files); print('running' if alive else 'ended', said)

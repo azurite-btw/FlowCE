@@ -210,6 +210,9 @@ static char typed; // a key was pressed since the start
 int getkey(int allow_suspend){
   sync_screen();
   display_time();//statusline(0);
+#ifdef FLOWCE_EVO
+  if (evo_off) return evo_quit(); // (2nd ON: each screen closes, then the console saves and quits)
+#endif
   for (;;){
     int i=0,j=0,joff=10000;
     for (;!i;j++){
@@ -250,6 +253,9 @@ int getkey(int allow_suspend){
         else if ((j>=0x1f || !typed) && (j&3)==3 && getkey_console) // (0.3 s after a key, then every 40 ms: a menu opened before it is laid out takes 0.4 s, not 0.15)
           focus_warm();
         i=key_n?key_pop():os_GetCSC();
+#ifdef FLOWCE_EVO
+        if (evo_off) return evo_quit();
+#endif
         if (arrow || i) i=arrow_hold(i);
         if (i) typed=1;
         ++getkey_polls;
@@ -445,16 +451,30 @@ double millis(){
   return rtc_Days*86400.0+rtc_Hours*3600.+rtc_Minutes*60.+rtc_Seconds;
 }
 #ifdef FLOWCE_EVO
-// shortcut: no files yet (stage 3): FlowCE starts new each time
 static int radians=1;
 int os_set_angle_unit(int mode){ radians=mode!=0; return true; }
 int os_get_angle_unit(){ return radians; }
-int file_exists(const char * filename){ return 0; }
+// shortcut: the last session and the theme only; other names (the File menu's) when they can't touch another app's files
+static const char * evo_name(const char * f){ return !strcmp(f,"session") || !strcmp(f,"session.xw")?"FLOWCES":!strcmp(f,"FocusUI")?"FLOWCEU":0; }
 int read_file_size;
-const char * read_file(const char * filename){ return 0; }
-bool session_guard(bool on){ return false; }
+const char * read_file(const char * filename){
+  const char * const n=evo_name(filename); u32 l=0;
+  const char * const p=n?(const char *)evo_api()->file_find(n,&l):0;
+  if (!p || !l || p[l-1]) return 0; // (FlowCE's end with a 0)
+  read_file_size=l;
+  return p;
+}
+int file_exists(const char * filename){ return read_file(filename)?1:0; }
+bool session_guard(bool on){ return on && evo_api()->key_down(K_DEL); } // (a session that ends the app at each start: DEL held skips it)
 bool session_aside(void){ return false; }
-int write_file(const char * filename,const char * s,int len){ return false; }
+int write_file(const char * filename,const char * s,int len){
+  const char * const n=evo_name(filename);
+  if (!n) return false;
+  if (!len) len=strlen(s)+1;
+  const char * const old=read_file(filename);
+  if (old && read_file_size==len && !memcmp(old,s,len)) return true; // (the flash wears)
+  return !evo_api()->file_write(n,s,len); // (without room, the old one is kept)
+}
 int os_file_browser(const char ** filenames,int maxrecords,const char * extension,int storage){ return 0; }
 #else
 int os_set_angle_unit(int mode){

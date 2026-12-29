@@ -196,9 +196,6 @@ static void save_failed(const char * why="Not saved: memory full"){
   focus_status_keep(why);
 }
 void save_console_state_smem(const char * filename){
-#ifdef FLOWCE_EVO
-  return; // shortcut: no session kept, with the files (k_csdk.c)
-#endif
   console_changed=0;
   int skipped=0; // (variables too large for the memory left)
   struct freer { char * p; ~freer(){ free(p); } } state={khicas_state(skipped)};
@@ -249,6 +246,9 @@ void save_console_state_smem(const char * filename){
 
 {
     if (!write_file(filename,savebuf,len)){
+#ifdef FLOWCE_EVO
+      return save_failed(strcmp(filename,"session.xw")?"One session only on the Evo":"Not saved: archive full");
+#endif
       string var(remove_extension(filename)); // (as write_file: 8 letters)
       if (var.size()>8)
         var=var.substr(0,8);
