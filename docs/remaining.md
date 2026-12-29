@@ -3,7 +3,7 @@
 The one list of open work, for the TI-84 Plus CE and the TI-84 Evo. Both are built from the `speed` branch. The list is edited there only and reaches `ti-84-evo` with a merge. When an item is done, delete it here and note it: for the CE in [speed.md](speed.md), for the Evo under Builds in [its README](https://github.com/azurite-btw/FlowCE/blob/ti-84-evo/README.md#builds). If it had a wrong answer, add its input to [known.txt](../tools/hostgiac/known.txt).
 
 - [TI-84 Plus CE](#ti-84-plus-ce) (after build 91): [high](#ce-high-priority), [low](#ce-low-priority)
-- [TI-84 Evo](#ti-84-evo) (after build 4): [high](#evo-high-priority), [low](#evo-low-priority)
+- [TI-84 Evo](#ti-84-evo) (after build 5): [high](#evo-high-priority), [low](#evo-low-priority)
 - [Background](#background): nothing to do there; dropped ideas, decisions, room, known limits
 
 # TI-84 Plus CE

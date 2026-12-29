@@ -1276,11 +1276,17 @@ static int af_edit(char * s, int * p, int key, const mi_metrics & m) {
   if (mk && me_key(s, AF_W, p, mk)) return 1;
   char t[24];
   const char * w = key >= ' ' && key < 127 ? 0 : keytostring(key, 0, false);
+#ifdef FLOWCE_EVO
+  if (KEY_IS_TEMPLATE(key)) w = key == KEY_CHAR_NDFRAC ? "()/()" : "surd(,)";
+#endif
   if (w ? strlen(w) > 20 : key < ' ' || key >= 127) return 0;
   if (w) strcpy(t, w); else { t[0] = (char)key; t[1] = 0; }
   int n = strlen(t), in = n; // in: the caret after the text
   if (!strcmp(t, "^")) { strcpy(t, "^()"); n = 3; in = 2; }
   else if (n > 1 && t[n - 1] == '(') { t[n++] = ')'; t[n] = 0; }
+#ifdef FLOWCE_EVO
+  if (KEY_IS_TEMPLATE(key)) in = key == KEY_CHAR_NDFRAC ? 1 : 6;
+#endif
   if (len + n >= AF_W) return 1;
   memmove(s + *p + n, s + *p, len - *p + 1);
   memcpy(s + *p, t, n);

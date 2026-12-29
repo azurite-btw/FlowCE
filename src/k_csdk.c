@@ -310,6 +310,11 @@ int getkey(int allow_suspend){
     }
     else if (i==sk_TglExact){ shift=0; prevalpha=0; return Shift?KEY_CHAR_RECIP:KEY_CTRL_F4; }
     else if (i==sk_Matrice && !Shift){ prevalpha=0; return KEY_CHAR_NDFRAC; }
+    else if (Shift){ // (what is printed above + - * / stayed where it was, the keys moved up one; the matrices are above vars, angle above n/d: the settings have it)
+      static const struct { unsigned char k; unsigned short to; } at[]={{sk_Power,KEY_CHAR_POWROOT},{sk_Div,KEY_CHAR_PI},{sk_Mul,KEY_CHAR_E+32},
+        {sk_Sub,KEY_CHAR_LBRCKT},{sk_Add,KEY_CHAR_RBRCKT},{sk_Vars,KEY_CHAR_MAT},{sk_Matrice,KEY_CTRL_SETUP}};
+      for (unsigned n=0;n<sizeof(at)/sizeof(*at);++n) if (i==at[n].k){ shift=0; prevalpha=0; return at[n].to; }
+    }
 #endif
     shift=0; prevalpha=alpha;
     if (!alphalock)

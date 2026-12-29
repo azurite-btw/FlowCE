@@ -171,6 +171,11 @@
 #define KEY_CTRL_SOLVE 31108
 #define KEY_CTRL_APPS 31104
 #define KEY_CTRL_SYMB 31105
+#ifdef FLOWCE_EVO // the keys that type a template: n/d and, with 2nd, the root
+#define KEY_IS_TEMPLATE(k) ((k)==KEY_CHAR_NDFRAC || (k)==KEY_CHAR_POWROOT)
+#else
+#define KEY_IS_TEMPLATE(k) ((k)==KEY_CHAR_NDFRAC)
+#endif
 #define KEY_CHAR_NDFRAC 31110 // (a TI-83 Premium CE's frac key: a fraction, the caret in its numerator)
 //#define KEY_CTRL_NUM 31106
 //#define KEY_CTRL_PLOT 31107
