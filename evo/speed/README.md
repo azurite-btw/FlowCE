@@ -13,4 +13,21 @@ Linked with the SDK's own C library (api/libc), which is built with r9 kept: sta
 Heap 68 KB on the emulator: 230 KB of RAM are two drawing buffers of the PC's test code, which the app won't have.
 Running out of memory isn't handled yet, so don't add heavy problems.
 
-Emulated chip: all nine right, at two places in the archive and in RAM. Real Evo: not run yet.
+Emulated chip: all nine right, at two places in the archive and in RAM. 
+
+Real TI-84 Evo (2026-12-29), all nine right, 5,109 ms together:
+
+| problem | ms |
+|---|---|
+| `1/2+1/3` | 7 |
+| `solve(x^2=8,x)` | 38 |
+| `diff(x^9*sin(x),x)` | 14 |
+| `factor(x^8-1)` | 112 |
+| `integrate(x^2*exp(x),x)` | 59 |
+| `integrate(1/(x^2+9),x)` | 72 |
+| `limit(sin(x)/x,x,0)` | 20 |
+| `integrate(1/(x^4+1),x,0,inf)` | 1,098 |
+| `tan(x)=x+sin(x)` | 3,689 |
+
+The last two are about 32 and 121 million instructions (evo/math, counted from code size): 29-33 million a second, some 5 cycles each
+at 156 MHz. Likely the archive's wait states, not measured apart; then the busiest code in RAM would be the way to speed it up.
