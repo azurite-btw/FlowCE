@@ -5,6 +5,7 @@ The only list of open work, gone through on 2026-12-28 after build 90: what is r
 ## Open
 
 - **Fractions shown as n/d** (asked for by the user): a fraction used as a power, or inside other functions such as integrals, should be stacked with a bar, not written n/d. Where it is decided: `K_FRAC` in `src/mathinput.cc`, which writes a fraction in small text (`sm`) on one line on purpose.
+- **Analyze misses zeros when different roots of x are mixed** (`fzeros`, `src/analyze.cc`): with √x and x^(2/5), for example, giac's `solve` needs a polynomial of degree 30 to 140 and leaves zeros out, or gives them wrong in the 5th digit. PC build: `2*x^4-x^(2/5)+9*x^(1/4)-3/x^3` shows no x-intercept (0.722238) and no inflection point (1.06698); `2*x^6-4*x^4+6*sqrt(x)+x^(2/5)` shows 0.753493 and 1.04385 for 0.753487 and 1.04386, and no inflection point (0.91621). Fixed on the Evo branch (`bcdb010`: `sharpen`, `manyroots`), where doubles have 64 bits; on the CE to be tried with its 32-bit floats, and for size and time.
 
 Otherwise nothing that a class commonly asks for, after build 90.
 
