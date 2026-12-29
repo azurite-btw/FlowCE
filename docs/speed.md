@@ -2,7 +2,7 @@
 
 What the `speed` branch changes, what it gained, and what is still slow. Everything against the original: [fork.md](fork.md). What is left to do: [remaining.md](remaining.md).
 
-All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 73, not released; 69 is `speed-1.2` (44 was `speed-1.0`, 54 `speed-1.1`).
+All times are from an emulated TI-84 Plus CE with parallel flash (hardware before revision M), OS 5.4.0. The later builds have not been timed on a real calculator. "Build" numbers are the test builds made along the way; the current one is 91, not released; 89 is `speed-1.4`, the latest release (44 was `speed-1.0`, 54 `speed-1.1`, 69 `speed-1.2`, 77 `speed-1.3`).
 
 ## Results
 
@@ -147,6 +147,7 @@ What each build brought, and the reasons worth knowing. The full log, with every
 | 88 | **Systems of differential equations** typed as equations, x'=x+2y,y'=2x+y, with or without x(0)=1,y(0)=0, dx/dt or x'(t) too (`typed_des`, `src/steps_ds.inc`): they gave wrong answers (1, (1-x)/2) or none. One function is taken out, the rest is the second order's work, so they have steps, the matrix form y'=Ay as well (10.4 to 4.0 s); three functions by giac's matrix form, without steps. x'=2x alone is read too. **Steps for a·sin(x)>1** and its kind with cos, tan, ln, e^x (`letter_fn`); the answer 37.5 to 2.1 s. **The domain of combined functions** with a sine, cosine or tan in a condition: x/sin(x), ln(cos(x)) (`fg_trig`, `src/steps_fg.inc`). **Systems of inequalities with |x| or a root of x** in a border, with corners and steps. Room 73 to 54 KB. `dschk.py` checks the three with random problems. |
 | 89 | Released as `speed-1.4`. **Room: 54 to 88 KB.** 49 more functions off `hot.txt`, picked by size against time on build 88's code; answers 2.6% slower, steps 2.8%, analyses 2.7%, graphs 0.3%. `steps_able` and giac's parser stay fast: off the list, short answers were up to 10% slower. No other change. |
 | 90 | **Steps for matrices** (`src/steps_la.inc`): row reduction, determinants (2×2, cofactors for 3×3, a triangle above), inverses (formula, [A\|I]), eigenvalues and eigenvectors. Eigenvectors come from the steps' own work, in the order of the eigenvalues (giac's order changed): 2.9 to 0.6 s, 3×3 6.0 to 2.4 s; the other matrix answers 0.2 s slower. **Two letters:** `curl`, `div`, `crit` (minimum, maximum, saddle), `limit(f,[x,y],[a,b])`, with steps, forms in Vectors, lines, curves (that list scrolls now) and catalog entries. **Equations with two absolute values** have steps. `taylor(f,x,0,4)` was around 4, now around 0. Everything else as fast as build 89 (median answers +0.3%, steps +0.1%). Room 88 to 54 KB. `lachk.py` checks all of it with random problems by numbers. |
+| 91 | Not released. **Fractions are stacked everywhere** (`K_FRAC`, `src/mathinput.cc`), in exponents, bounds of integrals and small text too, where they were written n/d; bounds that hold one stand further apart. **"+ C" is whole again:** beside a wide antiderivative it ran off the right edge since a build between 84 and 88 (`hero_paint`, `src/focus.cc`; the compiler dropped the call that measures it). Beside one very wide fraction it is drawn smaller. `tools/dev/v15_flagcheck.py` finds this kind now (flags kept over `push af`/`pop af`); it was the only place. `draw_polygon` with an open polygon no longer reads a point that may have moved. **One source for the CE and the Evo:** the port's parts are under `FLOWCE_EVO`, its build is in `evo/`. Full check against build 90: the answers are the same and 0.1 to 0.2% slower (median); every screen that differs holds a fraction in small text, an integral's bounds or a "+ C". 54 KB free. |
 
 ### Things that went wrong, and why
 
@@ -200,8 +201,8 @@ What each build brought, and the reasons worth knowing. The full log, with every
 - A spike narrower than 4 columns between smooth samples is not drawn until zoomed in.
 - Zooming a parametric or polar graph shows a rough picture first, and the sharp one 0.2–0.3 s later than build 7 did.
 - A few y-values in analyze went from exact to decimal.
-- 138 KB of flash is free with the four packs (build 64). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) far more, part of it spent on speed.
-- A port to the TI-84 Evo was looked at and set aside (2026-12-26). The math engine alone is 1.83 MB there (Cortex-M33, `-Os`; `flowce-bench/evo/size.mk`), and the largest block of memory measured with the rEVOluTIon jailbreak is about 390 KB (`~/Projects/calcplex-port/docs`). It would have to run from flash; whether that can work was not settled.
+- 54 KB of flash is free with the four packs (build 91; 138 KB in build 64). The float comparisons as shared functions (`src/fcmp.c`, `tools/dev/fcmp_ir.py`) freed 98 KB, shared machine code (`tools/dev/share.py`) far more, part of it spent on speed.
+- The TI-84 Evo has its own version since 2026-12-29, from the same source: [evo/app/README.md](../evo/app/README.md).
 - Tearing (a frame caught half drawn) cannot be judged in the emulator.
 
 ## Still slow

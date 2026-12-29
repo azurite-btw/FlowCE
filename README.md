@@ -2,8 +2,8 @@
 
 A full computer algebra system on the TI-84 Evo: type math the way it looks, get exact answers, and press `enter` to see every step.
 
-This is a port of [FlowCE Speed](https://github.com/azurite-btw/FlowCE), build 90, made for the TI-84 Plus CE. It runs as an app of
-[rEVOluTIon](https://github.com/Adamkadaban/rEVOluTIon), a third-party jailbreak. The TI-84 Plus CE version is on the `speed` branch.
+This is a port of [FlowCE Speed](https://github.com/azurite-btw/FlowCE), build 91, made for the TI-84 Plus CE. It runs as an app of
+[rEVOluTIon](https://github.com/Adamkadaban/rEVOluTIon), a third-party jailbreak. The TI-84 Plus CE version is on the `speed` branch; both are built from the same source.
 
 ## Builds
 
@@ -12,6 +12,7 @@ This is a port of [FlowCE Speed](https://github.com/azurite-btw/FlowCE), build 9
 | 1 | 2026-12-29 | The first one. Menus, answers, steps, Analyze, graphs and sessions as in build 90 for the CE. |
 | 2 | 2026-12-29 | Up, down and del repeat while held, as on the CE: in menus, lists, the history and on the line. A held digit, letter, x, point or parenthesis repeats where text is typed. |
 | 3 | 2026-12-29 | `draw_polygon` with a polygon that is not closed ended the app. |
+| 4 | not released yet | Fractions are stacked everywhere, in exponents and bounds of integrals too. A very wide fraction keeps its "+ C". |
 
 ## Install
 

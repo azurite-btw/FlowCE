@@ -1,11 +1,12 @@
 # FlowCE (speed fork)
 
-**This branch, `ti-84-evo`, is the TI-84 Evo port** (build 3). Its open work: [docs/remaining.md](docs/remaining.md), edited on `speed` and merged here, its builds: [README.md](README.md), how to build and test: [evo/app/README.md](evo/app/README.md). The rest of this file is about the CE.
+**This branch, `ti-84-evo`, is the TI-84 Evo port** (build 4). Its open work: [docs/remaining.md](docs/remaining.md), edited on `speed` and merged here, its builds: [README.md](README.md), how to build and test: [evo/app/README.md](evo/app/README.md). Work is done on `speed`, not here.
 
-A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
+A CAS for the TI-84 Plus CE and the TI-84 Evo, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **Now (2026-12-28):** build 90 is the latest, 89 is `speed-1.4`, the latest release (44 was `speed-1.0`, 54 `speed-1.1`, 69 `speed-1.2`, 77 `speed-1.3`). What each build changed: [docs/speed.md](docs/speed.md). Next: Open in [docs/remaining.md](docs/remaining.md). The user tries the builds on the calculator.
+- **One source for both calculators, on `speed`:** the Evo's parts are under `#ifdef FLOWCE_EVO`, its build, screen and keys in `evo/`. See [The Evo](#the-evo).
+- **Now (2026-12-29):** CE build 91 and Evo build 4 are the latest, made from the same source, neither packed nor released; the user has not tried them yet. Released: 89 is `speed-1.4`, the latest CE release (44 was `speed-1.0`, 54 `speed-1.1`, 69 `speed-1.2`, 77 `speed-1.3`). What each build changed: [docs/speed.md](docs/speed.md). `evo-3` (a pre-release) is the latest for the Evo. Next: high priority in [docs/remaining.md](docs/remaining.md). The user tries the builds on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
 - What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, for the CE and the Evo (edited on `speed` only), with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
@@ -31,10 +32,10 @@ Run from `~/Projects/flowce-bench`. One command builds, installs and compares wi
     python3 check.py ref <state>                                   # after a test build is accepted: compare with it from now on
 
 - **Two tiers.** Use `quick` while working and `full` once at the end. When only the interface changed (no change in giac, `answer.cc` or the steps), `full ui history` and `quick graph steps analyze math` are enough: the user asked for checks of what a change can affect. Group several changes into one build.
-- The reference is build 72 (`ref/STATE`). Move it on after each accepted build: every screen changed on purpose is drawn again, which doubled the time of `full`. Everything `full` reports is new since then: look at all of it.
+- The reference is build 90 (`ref/STATE`), so what `full` reports of small fractions, bounds and "+ C" is build 91's. Move it on after each accepted build: every screen changed on purpose is drawn again, which doubled the time of `full`. Everything `full` reports is new since then: look at all of it.
 - The PC build and the app both have all four packs, but `#ifdef FLOWCE_SERIES` without `HOSTGIAC` differs: try sums, series and limits on the emulator too.
 - Before `ref`, install the build under its own name: `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly <name> shots`. `dev` is overwritten by every check. `ref` also copies the PC build in `host/bin`, so run it while that matches the same sources (after `check.py full`).
-- The variant tested is `en-steps-p1111-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (73 KB).
+- The variant tested is `en-steps-p1111-v15-nightly` (`p<series><vectors><stats><diffeq>`: the packs). It must fit 43 flash pages (2,818,045 B); the build prints the room left (54 KB).
 - Apps built with the plain v15 toolchain (`*-v15`) reset at the first key in this emulator: use them for size only.
 - The PC has 7 GB of RAM and no swap: one build at a time. An emulator takes only a few MB: `check.py` runs up to 22 at once (`EMUS`), its parts side by side; what the reference showed in the steps and analyses is kept in `ref/<state>/` (`refcache.py`).
 - Put temporary files in `flowce-bench/tmp`. Screenshots add up fast and `/tmp` has a small quota.
@@ -118,6 +119,24 @@ The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock
 
 Function names in profiles can be wrong: the linker merges identical functions, so an unrelated giac name often stands for a UI one.
 
+## The Evo
+
+The TI-84 Evo has a Cortex-M33; FlowCE runs there as an app of [rEVOluTIon](https://github.com/Adamkadaban/rEVOluTIon), a third-party jailbreak. How it works, what differs and all check results: [evo/app/README.md](evo/app/README.md). Where the tools come from: [tools/bench/README.md](tools/bench/README.md#the-evos-tools).
+
+Run from this folder; on Alpine in the container (`distrobox enter -T flowce -- bash -c '...'`):
+
+    ~/Projects/flowce-bench/hb.sh                      # the PC build's tree is what the Evo build compiles: after each change in giac or tools/hostgiac
+    . evo/app/env.sh; app                              # builds evo/app/out/flowce.evapp (30 s)
+    python3 evo/app/screens.py <folder> <keys...>      # screens after typing something
+    python3 evo/app/compare_ce.py -o <folder> <file>   # the same keys on the CE's state "dev" and here
+    evo/app/check.sh [folder]                          # everything (20 min): build and install the CE's `dev` first
+
+- A change in `src/` reaches both calculators: build both, check the CE with `check.py`, then the Evo. Something for one of them alone goes under `FLOWCE_EVO`.
+- **Branch `ti-84-evo`** is what Evo users download: `speed` and its own README.md (with the Evo's builds), line 3 of CLAUDE.md, and `docs/remaining-evo.md`, a pointer that old release notes link to. Work on `speed`, then `git merge speed` in its worktree `~/Projects/flowce-evo`: if git reports a conflict in one of those three, keep the branch's own (`git checkout --ours README.md`). Never merge it back into `speed`.
+- **Limits:** one app file of 2,398,804 bytes is the largest proven on a real Evo (build 4: 2,383,192); 80 KB is free for a calculation, besides a 40 KB reserve.
+- **Sending an app to the calculator is the user's step** (`evo/sizetest/install.py`). Don't contact it, even when it is plugged in.
+- **Release,** only when the user asks: tag `evo-<build>` on `ti-84-evo`, marked as a pre-release so that the CE's stays "latest", with `flowce.evapp` under that name; keep a copy as `flowce-bench/evo/flowce-evo-build<n>.evapp`.
+
 ## Emulator quirks
 
 - Its clock sometimes jumps 1–2 s, turning a press into a hold: several moves or zooms from one key. Repeat before calling it a bug.
@@ -138,7 +157,7 @@ Function names in profiles can be wrong: the linker merges identical functions, 
 - `shortcut:` comments mark known limits.
 - The steps are in `src/steps.cc` and the `src/steps_*.inc` files it includes; each file's first lines say what it covers. `steps_quiet` runs steps that are thrown away: some answers come from their own steps that way (`steps_de_value`, `steps_int_value`).
 
-- The compiler can drop a guarded call when it zeroes a register between the test and the call (`x ? f(x) : 0`). `tools/dev/v15_flagcheck.py` refuses such a build: put the call in a small `noinline` function.
+- The compiler can drop a guarded call when it zeroes a register between the test and the call (`x ? f(x) : 0`). `tools/dev/v15_flagcheck.py` refuses such a build: make the call always and drop its value after (`cw` in `hero_paint`), or put it in a small `noinline` function.
 - The link step makes every C++ function and variable private to the program (`tools/dev/intern_ir.py`), so the compiler drops unused parameters and settings that never change: one named in an assembly file (`.s`) must be left out there. C names stay public.
 - The link step replaces repeated instruction runs by shared functions named `__share_<n>`, repeated ends of functions by jumps to `__tail_<n>` and the entry of a stack frame by `__frame_<bytes>` (`tools/dev/share.py`); `obj/lto_c.s` is the assembly before it. Functions in `tools/dev/hot.txt` are left alone, and only they and their short helpers are inlined fully (`tools/dev/cold_ir.py`): when the slow parts change add what `python3 hotlist.py dev problems.txt steps-hot.txt packs-hot.txt ana-hot.txt` finds: a new list alone drops functions that are quiet because they are fast (answers 3.4% slower). To force the link step, delete `src15n/obj/lto.*` and `src15n/obj/DEMO.o`.
 - Float comparisons become calls of `src/fcmp.c` at the link step (`tools/dev/fcmp_ir.py`): 98 KB less flash, and right answers where the compiler's own inline comparison went wrong (analyze missed critical numbers of x·sin x in every earlier build; the faulty instructions were not found).

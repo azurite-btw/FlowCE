@@ -46,6 +46,18 @@ Copying the whole `flowce-bench` folder (1.1 GB) covers all but the headers and 
 
 Before work goes on, in both repositories: `upstream` as a second remote ([tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE); giac's is in its README), a `gh auth login`, and the branch `speed` checked out in `src/giac` (a fresh clone leaves it on a bare commit).
 
+## The Evo's tools
+
+In `~/Projects/flowce-bench/evo-tools`, not in git; `evo/app/env.sh` looks for them there. 1.1 GB, all of it can be fetched again:
+
+| What | Where | From |
+|---|---|---|
+| The compiler | `evo-tools/arm/root` | Arm GNU Toolchain 14.2.Rel1, `arm-none-eabi`, x86_64 Linux (developer.arm.com), extracted so that `bin` is in `root` |
+| The emulated processor | `evo-tools/uc` | `python3 -m pip install --target uc unicorn==2.1.4` |
+| rEVOluTIon, for its SDK | `evo/rEVOluTIon` in the repository's folder (ignored by git; a link will do) | [its repository](https://github.com/Adamkadaban/rEVOluTIon), `7484db9` |
+
+On Alpine all of it runs in the container. The build also needs the PC build's tree (`hb.sh`). `flowce-bench/evo` holds what the build makes, and the released apps.
+
 ## Good to know
 
 - An app built with toolchain 15.0 itself (`*-v15`) resets at its first key: use it for its size only.
