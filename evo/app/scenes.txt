@@ -1,0 +1,235 @@
+# tools/bench/uishots.py's walks, with the Evo's key names (compare_ce.py)
+m1: f1 down down right up 2 clear f1 enter clear clear f1 f2 f3 f4 f5 clear
+m2: f2 down right down down up left clear f2 2 clear clear f2 1 x ) clear
+m3: f3 down down down up clear f4 right right down clear f5 down down down clear
+m4: math down down down right clear mode down down up clear 2nd clear alpha clear alpha clear 2nd f1 clear 2nd f3 clear alpha f2 clear
+typ: 1 / x ^ 2 right right + sin x ) right + 2nd * 5 right left left left del del del clear
+hist: 1 + 1 enter 2 / 3 enter f4 clear 2nd ^ enter x ^ 2 enter up up up up down left right enter clear clear f4 clear
+long: 2 * x ^ 3 right + 5 * x ^ 2 right - 4 * x + 7 + 1 2 3 + 4 5 + 6 7 8 9 + 1 1 1 f2 clear enter up up f1 clear clear
+steps: x ^ 2 enter enter down down clear f2 clear f1 1 clear clear
+answ: f2 1 x ^ 2 enter f4 f4 f2 clear enter clear enter down clear clear
+pick: f2 2 clear clear f2 1 x right enter f1 1 clear 1 + 2 enter up up f3 1 clear f2 0 clear clear f4 5 9 right clear mode 9 clear clear f5 1 clear clear 2nd f1 2 clear f2 enter clear math 3 clear clear
+form: f2 0 1 clear clear clear f2 0 enter x ^ 2 down clear clear f2 7 clear f1 7 clear
+theme: f5 down down enter down down enter clear f2 clear 1 / 2 enter f1 clear
+# every entry of the menus, and what it opens
+f1-1: f1 1 down clear clear clear
+f1-2: f1 2 down clear clear clear
+f1-3: f1 3 down clear clear clear
+f1-4: f1 4 down clear clear clear
+f1-5: f1 5 down clear clear clear
+f1-6: f1 6 down clear clear clear
+f1-7: f1 7 down clear clear clear
+f1-8: f1 8 down clear clear clear
+f1-9: f1 9 down clear clear clear
+f1-0: f1 0 down clear clear clear
+f2-1: f2 1 down clear clear clear
+f2-2: f2 2 down clear clear clear
+f2-3: f2 3 down clear clear clear
+f2-4: f2 4 down clear clear clear
+f2-5: f2 5 down clear clear clear
+f2-6: f2 6 down clear clear clear
+f2-7: f2 7 down clear clear clear
+f2-8: f2 8 down clear clear clear
+f2-9: f2 9 down clear clear clear
+f2-0: f2 0 down clear clear clear
+f3-1: f3 1 down clear clear clear
+f3-2: f3 2 down clear clear clear
+f3-3: f3 3 down clear clear clear
+f3-4: f3 4 down clear clear clear
+f3-5: f3 5 down clear clear clear
+f3-6: f3 6 down clear clear clear
+f3-7: f3 7 down clear clear clear
+f3-8: f3 8 down clear clear clear
+f3-9: f3 9 down clear clear clear
+f3-0: f3 0 down clear clear clear
+f4-1: f4 1 down clear clear clear
+f4-2: f4 2 down clear clear clear
+f4-3: f4 3 down clear clear clear
+f4-4: f4 4 down clear clear clear
+f4-5: f4 5 down clear clear clear
+f4-6: f4 6 down clear clear clear
+f4-7: f4 7 down clear clear clear
+f4-8: f4 8 down clear clear clear
+f4-9: f4 9 down clear clear clear
+f4-0: f4 0 down clear clear clear
+2nd-f1: 2nd f1 down down up clear clear
+2nd-f1-1: 2nd f1 1 clear clear clear
+2nd-f1-2: 2nd f1 2 clear clear clear
+2nd-f1-3: 2nd f1 3 clear clear clear
+2nd-f1-4: 2nd f1 4 clear clear clear
+2nd-f1-5: 2nd f1 5 clear clear clear
+2nd-f1-6: 2nd f1 6 clear clear clear
+2nd-f1-7: 2nd f1 7 clear clear clear
+2nd-f1-8: 2nd f1 8 clear clear clear
+2nd-f1-9: 2nd f1 9 clear clear clear
+2nd-f2: 2nd f2 down down up clear clear
+2nd-f2-1: 2nd f2 1 clear clear clear
+2nd-f2-2: 2nd f2 2 clear clear clear
+2nd-f2-3: 2nd f2 3 clear clear clear
+2nd-f2-4: 2nd f2 4 clear clear clear
+2nd-f2-5: 2nd f2 5 clear clear clear
+2nd-f2-6: 2nd f2 6 clear clear clear
+2nd-f2-7: 2nd f2 7 clear clear clear
+2nd-f2-8: 2nd f2 8 clear clear clear
+2nd-f2-9: 2nd f2 9 clear clear clear
+2nd-f3: 2nd f3 down down up clear clear
+2nd-f3-1: 2nd f3 1 clear clear clear
+2nd-f3-2: 2nd f3 2 clear clear clear
+2nd-f3-3: 2nd f3 3 clear clear clear
+2nd-f3-4: 2nd f3 4 clear clear clear
+2nd-f3-5: 2nd f3 5 clear clear clear
+2nd-f3-6: 2nd f3 6 clear clear clear
+2nd-f3-7: 2nd f3 7 clear clear clear
+2nd-f3-8: 2nd f3 8 clear clear clear
+2nd-f3-9: 2nd f3 9 clear clear clear
+2nd-f4: 2nd f4 down down up clear clear
+2nd-f4-1: 2nd f4 1 clear clear clear
+2nd-f4-2: 2nd f4 2 clear clear clear
+2nd-f4-3: 2nd f4 3 clear clear clear
+2nd-f4-4: 2nd f4 4 clear clear clear
+2nd-f4-5: 2nd f4 5 clear clear clear
+2nd-f4-6: 2nd f4 6 clear clear clear
+2nd-f4-7: 2nd f4 7 clear clear clear
+2nd-f4-8: 2nd f4 8 clear clear clear
+2nd-f4-9: 2nd f4 9 clear clear clear
+2nd-f5: 2nd f5 down down up clear clear
+2nd-f5-1: 2nd f5 1 clear clear clear
+2nd-f5-2: 2nd f5 2 clear clear clear
+2nd-f5-3: 2nd f5 3 clear clear clear
+2nd-f5-4: 2nd f5 4 clear clear clear
+2nd-f5-5: 2nd f5 5 clear clear clear
+2nd-f5-6: 2nd f5 6 clear clear clear
+2nd-f5-7: 2nd f5 7 clear clear clear
+2nd-f5-8: 2nd f5 8 clear clear clear
+2nd-f5-9: 2nd f5 9 clear clear clear
+alpha-f1: alpha f1 down down up clear clear
+alpha-f1-1: alpha f1 1 clear clear clear
+alpha-f1-2: alpha f1 2 clear clear clear
+alpha-f1-3: alpha f1 3 clear clear clear
+alpha-f1-4: alpha f1 4 clear clear clear
+alpha-f1-5: alpha f1 5 clear clear clear
+alpha-f1-6: alpha f1 6 clear clear clear
+alpha-f1-7: alpha f1 7 clear clear clear
+alpha-f1-8: alpha f1 8 clear clear clear
+alpha-f1-9: alpha f1 9 clear clear clear
+alpha-f2: alpha f2 down down up clear clear
+alpha-f2-1: alpha f2 1 clear clear clear
+alpha-f2-2: alpha f2 2 clear clear clear
+alpha-f2-3: alpha f2 3 clear clear clear
+alpha-f2-4: alpha f2 4 clear clear clear
+alpha-f2-5: alpha f2 5 clear clear clear
+alpha-f2-6: alpha f2 6 clear clear clear
+alpha-f2-7: alpha f2 7 clear clear clear
+alpha-f2-8: alpha f2 8 clear clear clear
+alpha-f2-9: alpha f2 9 clear clear clear
+alpha-f3: alpha f3 down down up clear clear
+alpha-f3-1: alpha f3 1 clear clear clear
+alpha-f3-2: alpha f3 2 clear clear clear
+alpha-f3-3: alpha f3 3 clear clear clear
+alpha-f3-4: alpha f3 4 clear clear clear
+alpha-f3-5: alpha f3 5 clear clear clear
+alpha-f3-6: alpha f3 6 clear clear clear
+alpha-f3-7: alpha f3 7 clear clear clear
+alpha-f3-8: alpha f3 8 clear clear clear
+alpha-f3-9: alpha f3 9 clear clear clear
+alpha-f4: alpha f4 down down up clear clear
+alpha-f4-1: alpha f4 1 clear clear clear
+alpha-f4-2: alpha f4 2 clear clear clear
+alpha-f4-3: alpha f4 3 clear clear clear
+alpha-f4-4: alpha f4 4 clear clear clear
+alpha-f4-5: alpha f4 5 clear clear clear
+alpha-f4-6: alpha f4 6 clear clear clear
+alpha-f4-7: alpha f4 7 clear clear clear
+alpha-f4-8: alpha f4 8 clear clear clear
+alpha-f4-9: alpha f4 9 clear clear clear
+alpha-f5: alpha f5 down down up clear clear
+alpha-f5-1: alpha f5 1 clear clear clear
+alpha-f5-2: alpha f5 2 clear clear clear
+alpha-f5-3: alpha f5 3 clear clear clear
+alpha-f5-4: alpha f5 4 clear clear clear
+alpha-f5-5: alpha f5 5 clear clear clear
+alpha-f5-6: alpha f5 6 clear clear clear
+alpha-f5-7: alpha f5 7 clear clear clear
+alpha-f5-8: alpha f5 8 clear clear clear
+alpha-f5-9: alpha f5 9 clear clear clear
+math-1: math 1 2 clear clear
+math-2: math 2 2 clear clear
+more-2: f5 2 down down clear clear clear
+math-3: math 3 2 clear clear
+more-3: f5 3 down down clear clear clear
+math-4: math 4 2 clear clear
+more-4: f5 4 down down clear clear clear
+more-4-1: f5 4 1 down clear clear clear
+more-4-2: f5 4 2 down clear clear clear
+more-4-3: f5 4 3 down clear clear clear
+more-4-4: f5 4 4 down clear clear clear
+more-4-5: f5 4 5 down clear clear clear
+more-4-6: f5 4 6 down clear clear clear
+more-4-7: f5 4 7 down clear clear clear
+more-4-8: f5 4 8 down clear clear clear
+more-4-9: f5 4 9 down clear clear clear
+math-5: math 5 2 clear clear
+more-5: f5 5 down down clear clear clear
+more-5-1: f5 5 1 down clear clear clear
+more-5-2: f5 5 2 down clear clear clear
+more-5-3: f5 5 3 down clear clear clear
+more-5-4: f5 5 4 down clear clear clear
+more-5-5: f5 5 5 down clear clear clear
+more-5-6: f5 5 6 down clear clear clear
+more-5-7: f5 5 7 down clear clear clear
+more-5-8: f5 5 8 down clear clear clear
+more-5-9: f5 5 9 down clear clear clear
+math-6: math 6 2 clear clear
+more-6: f5 6 down down clear clear clear
+more-6-1: f5 6 1 down clear clear clear
+more-6-2: f5 6 2 down clear clear clear
+more-6-3: f5 6 3 down clear clear clear
+more-6-4: f5 6 4 down clear clear clear
+more-6-5: f5 6 5 down clear clear clear
+more-6-6: f5 6 6 down clear clear clear
+more-6-7: f5 6 7 down clear clear clear
+more-6-8: f5 6 8 down clear clear clear
+more-6-9: f5 6 9 down clear clear clear
+math-7: math 7 2 clear clear
+more-7: f5 7 down down clear clear clear
+more-7-1: f5 7 1 down clear clear clear
+more-7-2: f5 7 2 down clear clear clear
+more-7-3: f5 7 3 down clear clear clear
+more-7-4: f5 7 4 down clear clear clear
+more-7-5: f5 7 5 down clear clear clear
+more-7-6: f5 7 6 down clear clear clear
+more-7-7: f5 7 7 down clear clear clear
+more-7-8: f5 7 8 down clear clear clear
+more-7-9: f5 7 9 down clear clear clear
+math-8: math 8 2 clear clear
+math-9: math 9 2 clear clear
+more-9: f5 9 down down clear clear clear
+more-9-1: f5 9 1 down clear clear clear
+more-9-2: f5 9 2 down clear clear clear
+more-9-3: f5 9 3 down clear clear clear
+more-9-4: f5 9 4 down clear clear clear
+more-9-5: f5 9 5 down clear clear clear
+more-9-6: f5 9 6 down clear clear clear
+more-9-7: f5 9 7 down clear clear clear
+more-9-8: f5 9 8 down clear clear clear
+more-9-9: f5 9 9 down clear clear clear
+file: f5 8 down down down down down down down down down down down clear clear
+file-new: 1 + 1 enter f5 8 4 math enter 2 enter up clear f5 8 5 clear
+file-short: f5 8 up up enter down down clear clear
+modes: mode 1 clear mode 2 clear mode 3 clear mode 4 clear 1 / 3 enter mode clear
+keys2: 2nd ln clear 2nd log clear 2nd square clear 2nd sin clear 2nd cos clear 2nd tan clear 2nd pow clear 2nd div clear 2nd mul clear 2nd sub clear 2nd lparen clear 2nd rparen clear 2nd neg clear 2nd dot clear 2nd comma clear
+keys: ln clear log clear square clear sin clear cos clear tan clear pow clear comma clear neg clear sto clear vars clear stat clear prgm clear lparen clear
+history: 1 / 2 enter x ^ 2 enter 3 enter up up right right clear up enter enter clear up up del clear
+# graphs
+graph-sin: sin x ) f5 1 w5 f1 right right left up down right + right - left f1 left up + right f1 right 2nd right right f1 right clear
+graph-sin-m: sin x ) f5 1 w5 f2 down clear f3 down clear f4 down clear f5 down clear clear
+graph-inv: 1 / x f5 1 w5 f1 right right left up down right + right - left f1 left up + right f1 right 2nd right right f1 right clear
+graph-inv-m: 1 / x f5 1 w5 f2 down clear f3 down clear f4 down clear f5 down clear clear
+graph-tan: tan x ) f5 1 w5 f1 right right left up down right + right - left f1 left up + right f1 right 2nd right right f1 right clear
+graph-tan-m: tan x ) f5 1 w5 f2 down clear f3 down clear f4 down clear f5 down clear clear
+graph-sq: x ^ 2 right - 3 f5 1 w7 f1 right right left up down right + right - left f1 left up + right f1 right 2nd right right f1 right clear
+graph-sq-m: x ^ 2 right - 3 f5 1 w5 f2 down clear f3 down clear f4 down clear f5 down clear clear
+graph-ln: ln x ) f5 1 w5 f1 right right left up down right + right - left f1 left up + right f1 right 2nd right right f1 right clear
+graph-ln-m: ln x ) f5 1 w5 f2 down clear f3 down clear f4 down clear f5 down clear clear
+graph-cub: x ^ 3 right - 3 x f5 1 w5 f1 right right left up down right + right - left f1 left up + right f1 right 2nd right right f1 right clear
+graph-cub-m: x ^ 3 right - 3 x f5 1 w5 f2 down clear f3 down clear f4 down clear f5 down clear clear

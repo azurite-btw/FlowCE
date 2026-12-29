@@ -16,6 +16,7 @@ def png(u, f):
     c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
     f.write_bytes(b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', 320, 240, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(rows)) + c(b'IEND', b''))
 class done(Exception): pass
+paste = None # (compare_ce.py's: `p:text` on the line at once)
 def play(p, out, keys, gap=0, base=check.RAM, files=None): # (files: the archive's, kept for the next start)
     files = {} if files is None else files
     keys = [k for w in keys for k in ([x for c in w[1:] for x in (['alpha', L[c]] if c.isalpha() and c != 'x' else [c])] if w[0] == "'" and len(w) > 1 else [w])]; s = dict(ms=1000, rest=0, stop=0, off=False, held=0, until=0); said = []
@@ -30,6 +31,7 @@ def play(p, out, keys, gap=0, base=check.RAM, files=None): # (files: the archive
             while keys and s['rest'] > 40 and s['ms'] >= s['until']: # (the CE's idle work runs meanwhile)
                 k = keys.pop(0)
                 if k[0] == '=': png(u, out / f'{k[1:]}.png'); continue
+                if k[:2] == 'p:': paste(u, k[2:].replace('~', ' ')); continue
                 if k[:5] == 'stop:': s['stop'] = int(k[5:]); continue
                 if k[:6] == 'offin:': s['offin'] = int(k[6:]); continue
                 if k[:5] == 'hold:': _, k, ms = k.split(':'); s['held'], s['until'] = K[k], s['ms'] + int(ms)

@@ -1934,11 +1934,12 @@ static NOINL float tnear(int c) {
 }
 // a key that moves (arrows; + -): moved while it is held, a frame at a time, faster the longer
 // (key: the one that called; let go already, a tap: it moves once)
-#ifdef FLOWCE_EVO // (it draws faster than a view can be followed: 25 frames a second, each half the CE's step)
-enum { STEP = 4, FRAME_MS = 40, HALF = 2 };
-static const float ZOOM = 0.94f;
+#ifdef FLOWCE_EVO // (it draws faster than a view can be followed: 25 frames a second, each half the CE's step but the first, a tap's)
+enum { FRAME_MS = 40, HALF = 2 };
+#define PART (fr ? 2 : 1)
+#define ZOOM (fr ? 0.94f : 0.88f)
 #else
-enum { STEP = 8, HALF = 1 };
+enum { HALF = 1, PART = 1 };
 static const float ZOOM = 0.88f;
 #endif
 static NOINL void hold(int key) {
@@ -1961,13 +1962,13 @@ static NOINL void hold(int key) {
     if (z & KB_SUB) zoom_at(cx, cy, 1 / ZOOM);
     if (vy0 != vy0 || vy1 - vy0 <= 0) { vy0 = -10; vy1 = 10; }
     if (!mode) {
-      const float dx = STEP * sp * w / (UI_W - 1), dy = STEP * sp * h / (GH - 1); // (whole pixels: the rows reused; 8: every 4)
+      const float dx = 8 / PART * sp * w / (UI_W - 1), dy = 8 / PART * sp * h / (GH - 1); // (whole pixels: the rows reused; 8: every 4)
       if (a & KB_LEFT) { vx0 -= dx; vx1 -= dx; }
       if (a & KB_RIGHT) { vx0 += dx; vx1 += dx; }
       if (a & KB_UP) { vy0 += dy; vy1 += dy; }
       if (a & KB_DOWN) { vy0 -= dy; vy1 -= dy; }
     } else if (a & (KB_LEFT | KB_RIGHT)) { // (a curve: t by 1/360 of its range)
-      tx += (a & KB_RIGHT ? 1 : -1) * (KIND_ ? (PT1[tf] - PT0[tf]) / 360 : w / (UI_W - 1)) * (fr < 6 * HALF ? 1 : fr < 16 * HALF ? 3 : 6) / HALF;
+      tx += (a & KB_RIGHT ? 1 : -1) * (KIND_ ? (PT1[tf] - PT0[tf]) / 360 : w / (UI_W - 1)) * (fr < 6 * HALF ? 1 : fr < 16 * HALF ? 3 : 6) / PART;
       if (KIND_) tx = tx < PT0[tf] ? PT0[tf] : tx > PT1[tf] ? PT1[tf] : tx;
       follow();
     }

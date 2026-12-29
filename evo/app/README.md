@@ -32,3 +32,5 @@ menu and a graph; archive full (quit or stay); the session skipped.
 `answers.py tools/hostgiac/known.txt` types the 1,037 known answers into the app (1 minute): all right but `integrate(x^2/(x^8+1),x,0,inf)`, out of
 memory (137 KB; no exact answer on the PC either). 9 show as DIFFERENT: unfinished entries, which the app refuses, and answers of several lines. The
 steps of `integrate(sqrt(x)/sqrt(1+x^3),x)` need 288 KB. Analyze: 369 functions, 65 KB at most.
+
+`compare_ce.py [-j jobs] [-s state] [-o folder] <file> [name...]` presses the same keys in FlowCE for the CE (CEmu, `tools/emu`) and here, and compares every screen below the status line; `scenes.txt` has the menus, forms and graphs (5 minutes with `-j 5`). Against build 90 what differs is the clock, the free memory, last digits (doubles are longer here), marks one pixel over, and places where the emulated CE held a key too long (another `wN` before it settles that).
