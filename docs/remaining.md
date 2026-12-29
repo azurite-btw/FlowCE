@@ -4,7 +4,9 @@ The only list of open work, gone through on 2026-12-28 after build 90: what is r
 
 ## Open
 
-Nothing that a class commonly asks for, after build 90.
+- **Fractions shown as n/d** (asked for by the user): a fraction used as a power, or inside other functions such as integrals, should be stacked with a bar, not written n/d. Where it is decided: `K_FRAC` in `src/mathinput.cc`, which writes a fraction in small text (`sm`) on one line on purpose.
+
+Otherwise nothing that a class commonly asks for, after build 90.
 
 A comparison with what algebra, calculus 1 to 3, linear algebra and differential equations courses ask for (2026-12-28, about 55 problems) found these, all done in build 90: steps for rref, determinants, inverses, eigenvalues and eigenvectors; curl, divergence, critical points of f(x,y) and limits in two letters; steps for equations with two absolute values; `taylor(f,x,0,n)`, which expanded around n.
 
