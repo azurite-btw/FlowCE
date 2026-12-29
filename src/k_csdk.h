@@ -140,6 +140,7 @@ extern "C" {
   extern char evo_off; // 2nd ON was pressed
   void idle_save(void); // main.cc
   int evo_quit(void);
+  int evo_held(unsigned char k); // the key of this CE code is down
 #else
   static inline unsigned kb_row(int g){ return ((volatile unsigned short *)0xF50010)[g]; }
 #endif

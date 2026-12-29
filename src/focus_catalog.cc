@@ -610,7 +610,7 @@ int focus_catalog(const char * query, char * out, int outsize) {
     update();
     int k;
     focus_phase = 0;
-    GetKey(&k);
+    TEXT_FIELD GetKey(&k);
     if (k == KEY_CTRL_ALPHA) { lock_alpha(); continue; } // still letters (ALPHA before a letter by habit)
     if (k == KEY_CTRL_SHIFT) { reset_kbd(); plain = 1; continue; } // 2nd: the next key unshifted (digits)
     if (plain && k == KEY_CTRL_SETUP) break; // (2nd quit)

@@ -77,6 +77,9 @@ static uint8_t next_key(void){
   }
   return k==K_TOGGLE?0x2E:k==K_POW?0x0E:k>=K_ADD && k<=K_DIV?k-1:k; // (sk_Recip, sk_Power: internal.h, __evo_ce_key)
 }
+int evo_held(unsigned char k){ // (next_key's codes, back)
+  return evo_api()->key_down(k==0x2E?K_TOGGLE:k==0x0E?K_POW:k>=K_ADD-1 && k<=K_DIV-1?k+1:k);
+}
 uint8_t os_GetCSC(void){
   sync_now_and_then();
   if (!n_early || evo_off) return next_key();

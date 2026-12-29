@@ -528,7 +528,7 @@ void focus_stats() {
   for (;;) {
     focus_bar_tabs(DATA_TABS, -1);
     paint_data();
-    const int key = key_();
+    TEXT_FIELD const int key = key_();
     emsg = 0;
     if (const int ch = typed(key)) { // a value typed: a new one in the cell
       if (!editing) { editing = 1; edn = 0; }
@@ -957,7 +957,7 @@ static NOINL void ploop() { // the distribution screen or a test's: keys until b
       paint_prob();
     } else { paint_prob(Y0, PTOP1); paint_prob(PBOT0, PBOT1); }
     full = false;
-    const int key = key_();
+    TEXT_FIELD const int key = key_();
     emsg = 0;
     if (const int ch = typed(key)) {
       if (!editing) { editing = 1; edn = 0; }

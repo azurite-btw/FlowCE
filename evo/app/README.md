@@ -9,7 +9,7 @@ the held keys and the memory. `include/` stands in for the CE toolchain's header
 
 - Screen: drawn in the CE's 8 bpp memory (77 KB); the rows that changed are shown at each wait and key check.
 - Keys: letters as printed on the Evo. n/d: a fraction. The exact/decimal key: F4 (the answer's other forms); with 2nd: x^-1.
-- A held arrow or DEL is repeated by FlowCE (`arrow_hold`, `src/k_csdk.c`): the SDK's `poll_key` gives each press once. 0.5 s, then every 95 ms, as the CE's OS.
+- A held arrow or DEL is repeated by FlowCE (`arrow_hold`, `src/k_csdk.c`): the SDK's `poll_key` gives each press once. 0.5 s, then every 95 ms, as the CE's OS. So is a held character (`types_char`), where text is typed: `TEXT_FIELD` marks the fields besides the main line.
 - CLEAR stops a calculation: apps don't see ON alone. 2nd MODE leaves FlowCE; so does 2nd ON, during a calculation too.
 - Memory: 80 KB free for a calculation, besides a 40 KB reserve given back when it runs out: "Out of memory", and FlowCE goes on. A block that
   doesn't fit even then: a message, and FlowCE closes. Stack 64 KB ("Too many recursion levels" 16 KB above its end).
