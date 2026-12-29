@@ -4,7 +4,7 @@ places in the archive, and with one byte damaged at its middle and near its end,
 import struct, sys
 from unicorn import *; from unicorn.arm_const import *
 FLASH, END, RAM, STUB = 0xD00000, 0x1000000, 0x20000000, 0x30000000
-def run(p, gap):
+def run(p, gap, base=RAM):
     u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS); u.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M33)
     u.mem_map(FLASH, END - FLASH, UC_PROT_READ | UC_PROT_EXEC); u.mem_map(RAM, 0x80000); u.mem_map(STUB, 0x1000)
     at = (END - gap - 48 - len(p)) & ~3; assert at >= FLASH, 'does not fit in the archive'
@@ -12,8 +12,8 @@ def run(p, gap):
     u.mem_write(at, p); T = at + 596 + 64; block = 400000
     ram = list(struct.unpack_from(f'<{data // 4}I', h, 64 + text))
     for (o,) in struct.iter_unpack('<I', h[64 + text + data:64 + text + data + 4 * nrel]):
-        v = ram[o // 4]; ram[o // 4] = v - RAM + RAM if v >= RAM else v - 0x8000000 + T if v >= 0x8000000 else v
-    u.mem_write(RAM, struct.pack(f'<{len(ram)}I', *ram)); api = STUB + 0x800
+        v = ram[o // 4]; ram[o // 4] = v - RAM + base if v >= RAM else v - 0x8000000 + T if v >= 0x8000000 else v
+    u.mem_write(base, struct.pack(f'<{len(ram)}I', *ram)); api = STUB + 0x800
     u.mem_write(STUB, b'\x70\x47' * 64); u.mem_write(api, struct.pack('<38I', *(STUB + 2 * i | 1 for i in range(38))))
     out, clock = [], [0]
     def hook(u, a, n, _):
@@ -22,11 +22,11 @@ def run(p, gap):
         if i == 14: clock[0] += 1; u.reg_write(UC_ARM_REG_R0, clock[0])
         if i == 38: u.emu_stop()
     u.hook_add(UC_HOOK_CODE, hook, begin=STUB, end=STUB + 128)
-    top = RAM + block; regs = (api, RAM, RAM + data + bss, top - stack)
-    for r, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R9, UC_ARM_REG_SP, UC_ARM_REG_LR), (*regs, RAM + got, top, STUB + 76 | 1)): u.reg_write(r, v)
+    top = base + block; regs = (api, base, base + data + bss, top - stack)
+    for r, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R9, UC_ARM_REG_SP, UC_ARM_REG_LR), (*regs, base + got, top, STUB + 76 | 1)): u.reg_write(r, v)
     u.emu_start(T + entry | 1, STUB + 0x700)
     return out
-for f in sys.argv[1:]:
+for f in sys.argv[1:] if __name__ == '__main__' else ():
     p = open(f, 'rb').read(); print(f, len(p), 'bytes'); good = run(p, 0); print('  ' + '\n  '.join(good))
     assert good[-1] == 'ALL PARTS OK' and run(p, 100004)[-1] == 'ALL PARTS OK'
     for k in (len(p) // 4, len(p) - 5000):

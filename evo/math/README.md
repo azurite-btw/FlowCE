@@ -35,7 +35,7 @@ one a cycle: 0.01-0.04 s, 0.2 s, 0.8 s. The real chip is slower by its archive's
 ## For stage 3
 
 - The C library isn't built with r9 kept: its `qsort` and `strtod` call back (comparison, malloc) with their own value in r9.
-  `evo/qsort.c` replaces the first; the shim restores r9 for malloc, with a fixed address that an app doesn't have.
-- The same library finds its own variables (stdio, malloc, locale, errno) by fixed addresses. An app is placed at load: it needs the
-  library built as the app is, or without those parts. `src/allocator_custom.c` can replace malloc (its pools assume the CE's sizes).
+  `evo/libc.c` replaces the first; the shim restores r9 for malloc, with a fixed address that an app doesn't have.
+- The same library finds its own variables (stdio, malloc, locale, errno) by fixed addresses, which an app can't. Solved: the SDK's
+  own library (api/libc) is built as the app is, see evo/speed. `src/allocator_custom.c` can replace malloc (its pools assume the CE's sizes).
 - The reserve for running out of memory can be larger than 8 KB here.
