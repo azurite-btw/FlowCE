@@ -29,7 +29,7 @@ FlowCE Speed is a fork of [tommyb3ll/FlowCE](https://github.com/tommyb3ll/FlowCE
 KhiCAS and the Giac engine. It keeps what makes FlowCE good, and reworks the engine, the steps and
 the screens underneath. [**Download the latest release**](https://github.com/azurite-btw/FlowCE/releases/latest)
 or read [how to install it](#install).
-**For the TI-84 Evo** there is a version too, from the same source: [install it](https://github.com/azurite-btw/FlowCE/tree/ti-84-evo#readme).
+**For the TI-84 Evo** there is a version with its own repository: [flowce-evo-port](https://github.com/azurite-btw/flowce-evo-port#readme).
 It needs a third-party jailbreak. Everything below is about the TI-84 Plus CE and measured with build 91, release 1.5.
 What each build changed: [the build log](docs/speed.md).
 
@@ -195,8 +195,7 @@ The whole story, with the measuring tools, the compiler's faults and what did no
 - **On the emulator:** the 184 timed problems, and sessions of 120 step problems and 120 analyses.
 - **Independent checks:** an analysis' points against a scan of the function, shaded regions pixel by pixel.
 
-The checks and times are from the emulator, not from a real calculator. The Evo version passes the same checks
-([what differs](evo/app/README.md)). Found a wrong answer?
+The checks and times are from the emulator, not from a real calculator. Found a wrong answer?
 [Open an issue](https://github.com/azurite-btw/FlowCE/issues) with what you typed.
 
 ## Install
@@ -299,7 +298,6 @@ The whole list, with reasons and the way back: [docs/pruning.md](docs/pruning.md
 | [docs/speed.md](docs/speed.md) | what each build changed, and by how much |
 | [docs/factoring.md](docs/factoring.md) | what the factoring steps explain, and their tests |
 | [docs/remaining.md](docs/remaining.md) | what is left to fix, for both calculators |
-| [evo/app/README.md](evo/app/README.md) | the TI-84 Evo version: how it is built and tested |
 
 ## Building
 
@@ -315,7 +313,7 @@ PC version, and `tests/host/` holds PC tests of the editor and the 2D layout.
 
 The app must fit in 43 flash pages (at most 2,818,045 bytes); the build prints the room left.
 
-The TI-84 Evo version is built from the same files with `FLOWCE_EVO` defined, by `evo/math/build.sh`: [evo/app/README.md](evo/app/README.md).
+The TI-84 Evo version is developed in [its own repository](https://github.com/azurite-btw/flowce-evo-port); `evo/` here is what its build 5 was made from.
 
 ## Credits and license
 

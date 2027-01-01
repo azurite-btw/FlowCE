@@ -1,13 +1,13 @@
 # FlowCE (speed fork)
 
-A CAS for the TI-84 Plus CE and the TI-84 Evo, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
+A CAS for the TI-84 Plus CE, based on KhiCAS/Giac. The goal of this fork: make it fast in real use without changing answers or screens. It holds FlowCE only: KhiCAS + Flow, the web installer and the other variants were removed (see [docs/pruning.md](docs/pruning.md)).
 
 - `src/` is the app, `src/giac/` a submodule with its own fork. Work is on branch `speed` in both; `main` stays untouched.
-- **One source for both calculators, on `speed`:** the Evo's parts are under `#ifdef FLOWCE_EVO`, its build, screen and keys in `evo/`. See [The Evo](#the-evo).
-- **Now (2026-12-29):** CE build 91 and Evo build 5 are the latest; the source has one small CE fix more (92 in docs/speed.md). 91 is `speed-1.5`, the latest CE release (44 was `speed-1.0`, 54 `speed-1.1`, 69 `speed-1.2`, 77 `speed-1.3`, 89 `speed-1.4`). What each build changed: [docs/speed.md](docs/speed.md). For the Evo build 5, `evo-5` (a pre-release), is the latest (4 was not released). Next: high priority in [docs/remaining.md](docs/remaining.md). The user tries the builds on the calculator.
+- **The TI-84 Evo has its own repository** since 2026-12-30: [flowce-evo-port](https://github.com/azurite-btw/flowce-evo-port) (`~/Projects/flowce-evo-port`). What is under `FLOWCE_EVO` and in `evo/` here is from its build 5 (tag `evo-5`) and is not developed or built any more.
+- **Now (2026-12-29):** CE build 91 is the latest; the source has one small CE fix more (92 in docs/speed.md). 91 is `speed-1.5`, the latest CE release (44 was `speed-1.0`, 54 `speed-1.1`, 69 `speed-1.2`, 77 `speed-1.3`, 89 `speed-1.4`). What each build changed: [docs/speed.md](docs/speed.md). Next: high priority in [docs/remaining.md](docs/remaining.md). The user tries the builds on the calculator.
 - `origin` is the user's fork, `upstream` the original. Push giac first, then FlowCE.
 - Commit or push only when the user asks. Git has no identity set here, so pass it with each commit, in both repositories: `GIT_AUTHOR_NAME` and `GIT_COMMITTER_NAME` `azurite-btw`, `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL` `114111818+azurite-btw@users.noreply.github.com`. Never the user's own address: the forks are public. Push with `git push origin refs/heads/speed:refs/heads/speed`.
-- What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, for the CE and the Evo (edited on `speed` only), with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
+- What is left to fix: [docs/remaining.md](docs/remaining.md), the only list of open work, with the function to change for each item. Delete an item when it is done and note it in [docs/speed.md](docs/speed.md).
 
 | Read | For |
 |---|---|
@@ -117,25 +117,6 @@ Finding what is slow (each script's first lines explain its arguments; run `. ./
 The PC build: `cd ~/Projects/flowce-bench; HG_BUILD=$PWD/host SAN= OPT=-O2 flock /tmp/flowce-build.lock bash ../flowce/tools/hostgiac/build.sh worktree` makes `host/bin/hostgiac-worktree`. The reference: `ref/<state>/hostgiac`; the original: `hostgiac-orig`. `-p -k -f <file>` answers a file in one session, `-S -e '<problem>'` prints steps (`STEPDBG=1`: the search), `-Q -e` whether steps are offered, `-A -e` analyze (`ANDEG=1`: degrees). The app: `./build.sh`, then `. ./env.sh; python3 install.py en-steps-p1111-v15-nightly dev shots`.
 
 Function names in profiles can be wrong: the linker merges identical functions, so an unrelated giac name often stands for a UI one.
-
-## The Evo
-
-The TI-84 Evo has a Cortex-M33; FlowCE runs there as an app of [rEVOluTIon](https://github.com/Adamkadaban/rEVOluTIon), a third-party jailbreak. How it works, what differs and all check results: [evo/app/README.md](evo/app/README.md). Where the tools come from: [tools/bench/README.md](tools/bench/README.md#the-evos-tools).
-
-Run from this folder; on Alpine in the container (`distrobox enter -T flowce -- bash -c '...'`):
-
-    ~/Projects/flowce-bench/hb.sh                      # the PC build's tree is what the Evo build compiles: after each change in giac or tools/hostgiac
-    . evo/app/env.sh; app                              # builds evo/app/out/flowce.evapp (30 s)
-    python3 evo/app/screens.py <folder> <keys...>      # screens after typing something
-    python3 evo/app/compare_ce.py -o <folder> <file>   # the same keys on the CE's state "dev" and here
-    python3 evo/app/keytest.py                         # every key against what is printed on it (10 s): after a change in getkey
-    evo/app/check.sh [folder]                          # everything (20 min): build and install the CE's `dev` first
-
-- A change in `src/` reaches both calculators: build both, check the CE with `check.py`, then the Evo. Something for one of them alone goes under `FLOWCE_EVO`.
-- **Branch `ti-84-evo`** is what Evo users download: `speed` and its own README.md (with the Evo's builds), line 3 of CLAUDE.md, and `docs/remaining-evo.md`, a pointer that old release notes link to. Work on `speed`, then `git merge speed` in its worktree `~/Projects/flowce-evo`: if git reports a conflict in one of those three, keep the branch's own (`git checkout --ours README.md`). Never merge it back into `speed`.
-- **Limits:** one app file of 2,398,804 bytes is the largest proven on a real Evo (build 5: 2,383,500); 80 KB is free for a calculation, besides a 40 KB reserve.
-- **Sending an app to the calculator is the user's step** (`evo/sizetest/install.py`). Don't contact it, even when it is plugged in.
-- **Release,** only when the user asks: tag `evo-<build>` on `ti-84-evo`, marked as a pre-release so that the CE's stays "latest", with `flowce.evapp` under that name; keep a copy as `flowce-bench/evo/flowce-evo-build<n>.evapp`.
 
 ## Emulator quirks
 

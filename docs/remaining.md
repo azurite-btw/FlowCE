@@ -1,9 +1,8 @@
 # Left to do
 
-The one list of open work, for the TI-84 Plus CE and the TI-84 Evo. Both are built from the `speed` branch. The list is edited there only and reaches `ti-84-evo` with a merge. When an item is done, delete it here and note it: for the CE in [speed.md](speed.md), for the Evo under Builds in [its README](https://github.com/azurite-btw/FlowCE/blob/ti-84-evo/README.md#builds). If it had a wrong answer, add its input to [known.txt](../tools/hostgiac/known.txt).
+The one list of open work for the TI-84 Plus CE. The TI-84 Evo's is in [its own repository](https://github.com/azurite-btw/flowce-evo-port/blob/main/docs/remaining.md). When an item is done, delete it here and note it in [speed.md](speed.md). If it had a wrong answer, add its input to [known.txt](../tools/hostgiac/known.txt).
 
 - [TI-84 Plus CE](#ti-84-plus-ce) (after build 91): [high](#ce-high-priority), [low](#ce-low-priority)
-- [TI-84 Evo](#ti-84-evo) (after build 5): [high](#evo-high-priority), [low](#evo-low-priority)
 - [Background](#background): nothing to do there; dropped ideas, decisions, room, known limits
 
 # TI-84 Plus CE
@@ -18,23 +17,6 @@ The one list of open work, for the TI-84 Plus CE and the TI-84 Evo. Both are bui
 - **Critical points are slow** (`la_crit`): `crit(x^3-3x*y+y^3)` takes 7.6 s, its steps 16 s (emulator).
 - **Eigenvalues without a short formula** (`la_eigen`): decimals or `rootof`, as for [[1,2,3],[4,5,6],[7,8,10]], have no steps.
 - **Statistics distributions:** t, chi-square, Poisson are not in the app; the calculator's own DISTR menu has them.
-
-# TI-84 Evo
-
-## Evo: high priority
-
-- **Two problems run out of memory:** `integrate(x^2/(x^8+1),x,0,inf)` needs 137 KB (no exact answer on the PC either), the steps of `integrate(sqrt(x)/sqrt(1+x^3),x)` 288 KB. About 80 KB is free for a calculation, besides a 40 KB reserve.
-
-## Evo: low priority
-
-- **Saving while idle, at the main screen only** (`getkey`, `src/k_csdk.c`): with a graph, a menu or steps open nothing is saved until FlowCE quits.
-- **The lists of saved sessions and scripts show the first 31** (`os_file_browser`, `src/k_csdk.c`), without a word about the rest. More do no harm: tried with 200.
-- **The same code as the CE's, see there:** critical points with a sine or cosine of both letters, eigenvalues without a short formula, statistics distributions.
-- **Waits for rEVOluTIon,** whose SDK has no call for these:
-  - The battery's level (`src/focus.cc`: none is drawn).
-  - Turning off after a while (`getkey`, `src/k_csdk.c`).
-  - The calculator's own Y= and matrices (`src/file.cc`, `src/console.cc`): out of the File menu; `x^2=>Y1` is stored in FlowCE only, and says so.
-  - ON alone to stop a calculation (`evo/app/sys.c`): `clear` does it.
 
 # Background
 
@@ -75,16 +57,6 @@ Rare, not taught, or tried without gain. Taken up again only if the user asks.
 So the next ones cost short answers most. Measured on build 86, the list all but empty gave 40 KB more than the 113 KB setting there and cost ten times as much: 31%, 29%, 29%, graphs 9%. Splitting the app's largest functions would give a few KB each at best.
 
 Drop nothing from `hot.txt` without timing it. The user takes up to 10% of speed for room. If that is not enough: list and row tools (13 KB), special functions like the incomplete gamma (10 KB), eigenvalues with decimals (7.5 KB), 80 commands named nowhere in the app (15 KB); the user wants to keep what a class might use. What was cut, and how to bring it back: [pruning.md](pruning.md).
-
-## Room on the Evo
-
-The app is 2,383,380 bytes. 2,398,804 is the largest file tried on a real Evo, and it ran ([evo/sizetest](https://github.com/azurite-btw/FlowCE/blob/ti-84-evo/evo/sizetest/README.md)), so 15 KB are left before a larger size has to be tried.
-
-## Looked at on the Evo
-
-- **A higher resolution:** the screen is 320 x 240 pixels, as the CE's, and FlowCE uses all of them.
-- **Smoother letters** (8 or 16 shades for 4): hardly to be seen in a comparison, a little softer, and 16 shades take 30 KB more for the fonts. The palette has no room for 8 shades of all color pairs; a 16-bit screen would take 77 KB from the calculations.
-- **Code paced by the frame rate:** only `hold` (`src/focus_graph.cc`), capped since build 1. The other animations, the busy dots and the repeated keys go by the clock.
 
 ## Decided by the user
 
